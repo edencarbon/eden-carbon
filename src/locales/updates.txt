@@ -1,0 +1,20 @@
+Aggiornamenti|Updates|Actualizaciones|Mises à jour|Updates
+Controlla le versioni pubblicate su GitHub.|Check for releases on GitHub.|Comprobar versiones en GitHub.|Vérifier les versions sur GitHub.|Auf GitHub nach Versionen suchen.
+Versione installata|Installed version|Versión instalada|Version installée|Installierte Version
+Versione pubblicata|Published version|Versión publicada|Version publiée|Veröffentlichte Version
+Nessuna versione pubblicata|No releases yet|Aún no hay versiones|Aucune version publiée|Noch keine Version veröffentlicht
+Ultimo controllo|Last checked|Última comprobación|Dernière vérification|Zuletzt geprüft
+Aggiornamento disponibile|Update available|Actualización disponible|Mise à jour disponible|Update verfügbar
+Apri versione su GitHub|View release on GitHub|Ver versión en GitHub|Voir la version sur GitHub|Version auf GitHub ansehen
+Hai già la versione più recente.|You have the latest version.|Tienes la versión más reciente.|Vous avez la dernière version.|Du hast die aktuelle Version.
+EDEN consulta le versioni pubbliche del progetto su GitHub. Non invia chat, file o dati della GPU. Non scarica né installa aggiornamenti.|EDEN checks this project's public releases on GitHub. Your chats, files and GPU details stay on your PC. Updates are never downloaded or installed automatically.|EDEN consulta las versiones públicas en GitHub. Tus chats, archivos y datos de GPU se quedan en tu PC. Las actualizaciones nunca se descargan ni instalan automáticamente.|EDEN consulte les versions publiques sur GitHub. Vos chats, fichiers et informations GPU restent sur le PC. Les mises à jour ne sont jamais téléchargées ni installées automatiquement.|EDEN prüft öffentliche Versionen auf GitHub. Chats, Dateien und GPU-Daten bleiben auf deinem PC. Updates werden nie automatisch heruntergeladen oder installiert.
+Controlla all’avvio|Check at startup|Comprobar al iniciar|Vérifier au démarrage|Beim Start prüfen
+Al massimo una volta al giorno|At most once a day|Como máximo una vez al día|Au maximum une fois par jour|Höchstens einmal täglich
+Attiva|Enable|Activar|Activer|Aktivieren
+Solo locale o arresto globale attivo|Local only or global stop is active|Solo local o parada global activos|Mode local ou arrêt global actif|Nur lokal oder globaler Stopp ist aktiv
+Controlla adesso|Check now|Comprobar ahora|Vérifier maintenant|Jetzt prüfen
+Nascondi questo aggiornamento|Dismiss this update|Ocultar esta actualización|Ignorer cette mise à jour|Dieses Update ausblenden
+Controllo aggiornamenti non riuscito. Riprova nelle impostazioni.|Could not check for updates. Retry in Settings.|No se pudieron comprobar las actualizaciones. Reintenta en Ajustes.|Vérification impossible. Réessayez dans les paramètres.|Updates konnten nicht geprüft werden. Versuche es in den Einstellungen erneut.
+GitHub non raggiungibile. Riprova più tardi|GitHub is unreachable. Try again later|GitHub no está disponible. Inténtalo más tarde|GitHub est inaccessible. Réessayez plus tard|GitHub ist nicht erreichbar. Versuche es später erneut
+Limite GitHub raggiunto. Riprova più tardi|GitHub request limit reached. Try again later|Límite de GitHub alcanzado. Inténtalo más tarde|Limite GitHub atteinte. Réessayez plus tard|GitHub-Limit erreicht. Versuche es später erneut
+Canale aggiornamenti non disponibile|Update channel unavailable|Canal de actualizaciones no disponible|Canal de mise à jour indisponible|Updatekanal nicht verfügbar

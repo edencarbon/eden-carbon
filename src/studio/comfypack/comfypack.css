@@ -1,0 +1,195 @@
+.cpk-overlay {
+  display: contents;
+}
+.cpk-layout,
+.cpk-text,
+.cpk-card,
+.cpk-card details > div,
+.cpk-guide li > div,
+.cpk-message,
+.cpk-operation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .55rem;
+  overflow-wrap: anywhere;
+}
+.cpk-layout {
+  gap: 1.08rem;
+  line-height: 1.45;
+  container-type: inline-size;
+}
+.cpk-layout p {
+  line-height: 1.5;
+}
+.cpk-heading,
+.cpk-controls,
+.cpk-links,
+.cpk-footnote,
+.cpk-footer,
+.cpk-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.cpk-heading,
+.cpk-footnote {
+  justify-content: space-between;
+}
+.cpk-layout .button,
+.cpk-footer .button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cpk-text .select,
+.cpk-text .select select {
+  max-width: 100%;
+  width: 100%;
+}
+.cpk-text .select select {
+  padding: .68rem 2.45rem .68rem .82rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--tile);
+  border-radius: .55rem;
+}
+.cpk-card,
+.cpk-message,
+.cpk-approve {
+  border-radius: .75rem;
+  border: 1px solid var(--line);
+  background: var(--tile);
+  padding: 1rem;
+}
+.cpk-size {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .6rem;
+}
+.cpk-size strong,
+.cpk-progress {
+  font-variant-numeric: tabular-nums;
+}
+.cpk-layout code,
+.cpk-guide pre {
+  font: .9rem/1.5 ui-monospace, Consolas, monospace;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cpk-card details {
+  border-top: 1px solid var(--line);
+  padding-top: .5rem;
+}
+.cpk-card summary {
+  cursor: pointer;
+  font-size: .95rem;
+  font-weight: 550;
+}
+.cpk-card details > div {
+  padding-top: .6rem;
+}
+.cpk-approve {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: .78rem;
+  cursor: pointer;
+}
+.cpk-approve input[type=checkbox] {
+  margin-top: .17rem;
+  accent-color: var(--silver);
+}
+.cpk-approve:has(:checked) {
+  border-color: var(--emphasis);
+}
+.cpk-approve:has(:disabled) {
+  cursor: default;
+  color: var(--dim);
+}
+.cpk-message {
+  border-inline-start: .22rem solid var(--emphasis);
+}
+.cpk-message .button {
+  justify-self: start;
+}
+.cpk-guide {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.cpk-guide li {
+  padding: 1.2rem 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: .9rem;
+}
+.cpk-guide li:last-child {
+  padding-bottom: 0;
+}
+.cpk-guide li > svg {
+  background: var(--tile);
+  padding: .58rem;
+  border-radius: .62rem;
+  width: 100%;
+  height: auto;
+}
+.cpk-guide pre,
+.cpk-tree {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: .58rem;
+  padding: .85rem;
+  margin: 0;
+}
+.cpk-guide pre:focus-visible {
+  outline: 2px solid var(--emphasis);
+}
+.cpk-tree code {
+  display: block;
+}
+.cpk-tree code svg {
+  margin-right: .4rem;
+}
+.cpk-footer {
+  justify-content: flex-end;
+  flex: 1;
+  width: 100%;
+}
+.cpk-operation,
+.cpk-progress progress {
+  flex: 1 1 12rem;
+}
+.cpk-operation progress,
+.cpk-progress progress {
+  width: 100%;
+  height: .58rem;
+  accent-color: var(--silver);
+}
+.pkg-shortcuts > .cpk-shortcut {
+  grid-column: 1 / -1;
+}
+@container (max-width: 30rem) {
+  .cpk-heading > .cpk-controls,
+  .cpk-links .button {
+    flex: 1 1 11rem;
+  }
+  .cpk-heading > .cpk-controls .button {
+    flex: 1;
+  }
+  .cpk-guide li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .55rem;
+  }
+  .cpk-guide li > svg {
+    display: none;
+  }
+  .cpk-size {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cpk-size strong {
+    grid-column: 2;
+  }
+}

@@ -1,0 +1,119 @@
+Aggiorna e disattiva|Update and disable|Actualizar y desactivar|Mettre à jour et désactiver|Aktualisieren und deaktivieren
+Aggiorna elenco|Refresh list|Actualizar lista|Actualiser la liste|Liste aktualisieren
+Apri bozza in chat|Open draft in chat|Abrir borrador en el chat|Ouvrir le brouillon dans le chat|Entwurf im Chat öffnen
+Attiva estensione|Enable extension|Activar extensión|Activer l’extension|Erweiterung aktivieren
+Attivate|Enabled|Activadas|Activées|Aktiviert
+Attivi|Enabled|Activos|Actifs|Aktiv
+Attive|Enabled|Activas|Actives|Aktiv
+Autorizza e attiva|Allow and enable|Autorizar y activar|Autoriser et activer|Erlauben und aktivieren
+Autorizza per questo progetto|Allow for this project|Autorizar para este proyecto|Autoriser pour ce projet|Für dieses Projekt erlauben
+Bozza della chat|Chat draft|Borrador del chat|Brouillon du chat|Chatentwurf
+Cancella filtro|Clear filter|Quitar filtro|Effacer le filtre|Filter löschen
+Catalogo locale|Local catalog|Catálogo local|Catalogue local|Lokaler Katalog
+Cerca un plugin…|Find a plugin…|Buscar un complemento…|Rechercher un plugin…|Plugin suchen…
+Cerca una skill…|Find a skill…|Buscar una habilidad…|Rechercher une compétence…|Skill suchen…
+Checklist Markdown|Markdown checklist|Lista de tareas Markdown|Liste de tâches Markdown|Markdown-Checkliste
+Conferma disinstallazione|Confirm uninstall|Confirmar desinstalación|Confirmer la désinstallation|Deinstallation bestätigen
+Conferma i dettagli dell’estensione prima di procedere.|Confirm the extension details before continuing.|Confirma los datos de la extensión antes de continuar.|Confirmez les détails de l’extension avant de continuer.|Prüfe und bestätige die Erweiterungsdetails.
+Conta parole, righe e caratteri Unicode nel testo che inserisci.|Count words, lines and Unicode characters in the text you enter.|Cuenta palabras, líneas y caracteres Unicode del texto introducido.|Comptez les mots, lignes et caractères Unicode du texte saisi.|Zählt Wörter, Zeilen und Unicode-Zeichen im eingegebenen Text.
+Controlla aggiornamento|Review update|Revisar actualización|Vérifier la mise à jour|Aktualisierung prüfen
+Controlla estensione|Review extension|Revisar extensión|Vérifier l’extension|Erweiterung prüfen
+Controlla nome, descrizione, origine e licenza.|Check the name, description, origin and license.|Comprueba el nombre, la descripción, el origen y la licencia.|Vérifiez le nom, la description, l’origine et la licence.|Name, Beschreibung, Herkunft und Lizenz prüfen.
+Controllo SHA-256 fallito. Verifica il file originale.|SHA-256 check failed. Verify the original file.|Falló la comprobación SHA-256. Verifica el archivo original.|Échec de la vérification SHA-256. Vérifiez le fichier original.|SHA-256-Prüfung fehlgeschlagen. Prüfe die Originaldatei.
+Copia SHA-256|Copy SHA-256|Copiar SHA-256|Copier le SHA-256|SHA-256 kopieren
+Descrizione breve|Short description|Descripción breve|Description courte|Kurzbeschreibung
+Dettagli e integrità|Details and integrity|Detalles e integridad|Détails et intégrité|Details und Integrität
+Dipendenze|Dependencies|Dependencias|Dépendances|Abhängigkeiten
+Disattivata|Disabled|Desactivada|Désactivée|Deaktiviert
+Disinstalla|Uninstall|Desinstalar|Désinstaller|Deinstallieren
+Disinstallare l’estensione?|Uninstall this extension?|¿Desinstalar esta extensión?|Désinstaller cette extension ?|Diese Erweiterung deinstallieren?
+Elabora esclusivamente il testo fornito allo strumento.|Processes only the text you give this tool.|Procesa únicamente el texto que le facilitas a la herramienta.|Traite uniquement le texte fourni à l’outil.|Verarbeitet nur den Text, den du dem Werkzeug gibst.
+Elabora testo|Process text|Procesar texto|Traiter le texte|Text verarbeiten
+Esamina e installa|Review and install|Revisar e instalar|Vérifier et installer|Prüfen und installieren
+Esporta manifest|Export manifest|Exportar manifiesto|Exporter le manifeste|Manifest exportieren
+Estensione disattivata. Verifica e autorizza i permessi nel progetto.|Extension disabled. Review and allow its permissions in this project.|Extensión desactivada. Revisa y autoriza los permisos en este proyecto.|Extension désactivée. Vérifiez et accordez les autorisations dans ce projet.|Erweiterung deaktiviert. Prüfe die Berechtigungen und erlaube sie in diesem Projekt.
+Estensione disinstallata.|Extension uninstalled.|Extensión desinstalada.|Extension désinstallée.|Erweiterung deinstalliert.
+Estensione modificata o rimossa. Aggiorna la lista e riprova.|Extension changed or removed. Refresh the list and try again.|Extensión modificada o eliminada. Actualiza la lista y vuelve a intentarlo.|Extension modifiée ou supprimée. Actualisez la liste et réessayez.|Erweiterung geändert oder entfernt. Aktualisiere die Liste und versuche es erneut.
+Estensione non valida, esecuzione bloccata.|Invalid extension. Execution blocked.|Extensión no válida. Ejecución bloqueada.|Extension invalide. Exécution bloquée.|Ungültige Erweiterung. Ausführung blockiert.
+Filtra estensioni|Filter extensions|Filtrar extensiones|Filtrer les extensions|Erweiterungen filtern
+Formato versione non valido. Usa tre numeri separati da punti.|Invalid version. Use three numbers separated by dots.|Versión no válida. Usa tres números separados por puntos.|Version invalide. Utilisez trois nombres séparés par des points.|Ungültige Version. Verwende drei Zahlen mit Punkten dazwischen.
+I plugin applicano operazioni integrate al testo che scegli. Importa un manifest JSON compatibile. Le estensioni restano disattivate fino alla tua autorizzazione.|Plugins apply built-in operations to the text you choose. Import a compatible JSON manifest. Extensions stay disabled until you allow them.|Los complementos aplican operaciones integradas al texto elegido. Importa un manifiesto JSON compatible. Las extensiones permanecen desactivadas hasta que las autorices.|Les plugins traitent le texte choisi avec les fonctions intégrées. Importez un manifeste JSON compatible. Les extensions restent désactivées tant que vous ne les autorisez pas.|Plugins wenden integrierte Funktionen auf deinen Text an. Importiere ein kompatibles JSON-Manifest. Erweiterungen bleiben bis zu deiner Freigabe deaktiviert.
+I tuoi plugin|Your plugins|Tus complementos|Vos plugins|Deine Plugins
+Identificatore|Identifier|Identificador|Identifiant|Kennung
+Identificatore duplicato in questo progetto.|Duplicate identifier in this project.|Identificador duplicado en este proyecto.|Identifiant en double dans ce projet.|Doppelte Kennung in diesem Projekt.
+Il catalogo incluso funziona anche senza connessione.|The built-in catalog works offline.|El catálogo incluido funciona sin conexión.|Le catalogue intégré fonctionne hors ligne.|Der integrierte Katalog funktioniert offline.
+Il controllo SHA-256 verifica il contenuto. L’identità dell’autore non è certificata.|SHA-256 checks the content. Author identity is unverified.|SHA-256 comprueba el contenido. La identidad del autor no está verificada.|SHA-256 vérifie le contenu. L’identité de l’auteur n’est pas certifiée.|SHA-256 prüft den Inhalt. Die Identität des Autors ist unbestätigt.
+Il file SKILL.md richiede solo name e description semplici tra righe --- e istruzioni in testo.|SKILL.md needs plain name and description fields between --- lines, followed by text instructions.|SKILL.md requiere los campos simples name y description entre líneas --- e instrucciones de texto.|SKILL.md exige des champs simples name et description entre deux lignes --- suivis d’instructions en texte.|SKILL.md benötigt einfache Felder für name und description zwischen zwei Zeilen mit --- und danach Anweisungen als Text.
+Il file supera il limite di 96 KiB.|The file exceeds the 96 KiB limit.|El archivo supera el límite de 96 KiB.|Le fichier dépasse la limite de 96 Kio.|Die Datei ist größer als 96 KiB.
+Il file è vuoto.|The file is empty.|El archivo está vacío.|Le fichier est vide.|Die Datei ist leer.
+Il progetto ha raggiunto il limite di 128 estensioni.|The project reached its limit of 128 extensions.|El proyecto alcanzó el límite de 128 extensiones.|Le projet a atteint la limite de 128 extensions.|Das Projekt hat das Limit von 128 Erweiterungen erreicht.
+Il risultato è vuoto o troppo lungo. Modifica il testo.|The result is empty or too long. Edit the text.|El resultado está vacío o es demasiado largo. Modifica el texto.|Le résultat est vide ou trop long. Modifiez le texte.|Das Ergebnis ist leer oder zu lang. Bearbeite den Text.
+Importa plugin|Import plugin|Importar complemento|Importer un plugin|Plugin importieren
+Importa skill|Import skill|Importar habilidad|Importer une compétence|Skill importieren
+Importa un file JSON o SKILL.md. Viene letto solo il file scelto.|Import JSON or SKILL.md. Only the selected file is read.|Importa JSON o SKILL.md. Solo se lee el archivo seleccionado.|Importez JSON ou SKILL.md. Seul le fichier choisi sera lu.|Importiere JSON oder SKILL.md. Nur die ausgewählte Datei wird gelesen.
+Incolla o scrivi qui…|Paste or type here…|Pega o escribe aquí…|Collez ou saisissez le texte ici…|Hier einfügen oder eingeben…
+Inserisci del testo da elaborare.|Enter text to process.|Introduce texto para procesar.|Saisissez le texte à traiter.|Gib den zu verarbeitenden Text ein.
+Inserisci il testo in uno schema modificabile per la revisione.|Insert your text into an editable review template.|Inserta el texto en una plantilla de revisión editable.|Insérez le texte dans un modèle de révision modifiable.|Fügt deinen Text in eine bearbeitbare Vorlage für die Überprüfung ein.
+Inserisci istruzioni leggibili fino a 32 KiB.|Enter plain text instructions up to 32 KiB.|Escribe instrucciones en texto de hasta 32 KiB.|Saisissez des instructions en texte de 32 Kio maximum.|Gib verständliche Anweisungen mit bis zu 32 KiB ein.
+Inserisci segnaposto|Insert placeholder|Insertar marcador|Insérer un espace réservé|Platzhalter einfügen
+Installa disattivata|Install disabled|Instalar sin activar|Installer sans activer|Deaktiviert installieren
+Installate|Installed|Instaladas|Installées|Installiert
+Istruzioni della skill|Skill instructions|Instrucciones de la habilidad|Instructions de la compétence|Skill-Anweisungen
+La versione installata resterà disattivata finché non autorizzi il suo permesso.|The installed version stays disabled until you grant permission.|La versión instalada seguirá desactivada hasta que concedas el permiso.|La version installée reste désactivée jusqu’à votre autorisation.|Die installierte Version bleibt deaktiviert, bis du die Berechtigung erteilst.
+Le skill sono istruzioni modificabili. Usa {{input}} per indicare dove inserire il testo. Se ometti il segnaposto, il testo viene aggiunto alla fine.|Skills are editable instructions. Use {{input}} to mark where to insert text. Without the placeholder, text is appended at the end.|Las habilidades son instrucciones editables. Usa {{input}} para indicar dónde insertar el texto. Sin marcador, el texto se añade al final.|Les compétences sont des instructions modifiables. Utilisez {{input}} pour marquer l’insertion du texte. Sans ce repère, le texte est ajouté à la fin.|Skills sind bearbeitbare Anweisungen. Mit {{input}} legst du fest, wo Text eingefügt wird. Ohne Platzhalter wird er angehängt.
+Le tue skill|Your skills|Tus habilidades|Vos compétences|Deine Skills
+Licenza dichiarata|Declared license|Licencia declarada|Licence déclarée|Angegebene Lizenz
+L’identificatore eden è riservato al catalogo incluso.|The eden prefix is reserved for the built-in catalog.|El prefijo eden está reservado al catálogo incluido.|Le préfixe eden est réservé au catalogue intégré.|Das Präfix eden ist für den integrierten Katalog reserviert.
+Manifest non valido o formato non supportato.|Invalid manifest or unsupported format.|Manifiesto no válido o formato no compatible.|Manifeste invalide ou format non pris en charge.|Ungültiges Manifest oder nicht unterstütztes Format.
+Mantieni la prima occorrenza di ogni riga e conserva l’ordine originale.|Keep the first occurrence of each line in its original order.|Conserva la primera aparición de cada línea en el orden original.|Conservez la première occurrence de chaque ligne dans son ordre d’origine.|Behält die erste Fassung jeder Zeile in der ursprünglichen Reihenfolge.
+Modello di testo|Text template|Plantilla de texto|Modèle de texte|Textvorlage
+Modifica skill|Edit skill|Editar habilidad|Modifier la compétence|Skill bearbeiten
+Modifica una copia|Edit a copy|Editar una copia|Modifier une copie|Kopie bearbeiten
+Modifica una copia personale della skill.|Edit a personal copy of this skill.|Edita una copia personal de esta habilidad.|Modifiez une copie personnelle de cette compétence.|Bearbeite eine persönliche Kopie des Skills.
+Nessun accesso a file, rete, credenziali, altre chat o note. Nessun codice eseguibile.|No access to files, network, credentials, other chats or notes. No executable code.|Sin acceso a archivos, red, credenciales, otros chats o notas. Sin código ejecutable.|Aucun accès aux fichiers, au réseau, aux identifiants, aux autres discussions ou notes. Aucun code exécutable.|Kein Zugriff auf Dateien, Netzwerk, Zugangsdaten, andere Chats oder Notizen. Kein ausführbarer Code.
+Nessuna estensione corrispondente.|No matching extensions.|No se encontraron extensiones.|Aucune extension correspondante.|Keine passenden Erweiterungen.
+Nome della skill|Skill name|Nombre de la habilidad|Nom de la compétence|Name des Skills
+Non dichiarata|Undeclared|No declarada|Non déclarée|Nicht angegeben
+Nuova skill|New skill|Nueva habilidad|Nouvelle compétence|Neuer Skill
+Operazione|Operation|Operación|Opération|Vorgang
+Origine dichiarata|Declared origin|Origen declarado|Origine déclarée|Angegebene Herkunft
+Per aggiornare serve una versione superiore.|Updates require a newer version.|Se requiere una versión más reciente para actualizar.|Une version plus récente est nécessaire pour la mise à jour.|Für das Update ist eine neuere Version erforderlich.
+Permessi o dipendenze non supportati.|Unsupported permissions or dependencies.|Permisos o dependencias no compatibles.|Autorisations ou dépendances non prises en charge.|Nicht unterstützte Berechtigungen oder Abhängigkeiten.
+Permesso|Permission|Permiso|Autorisation|Berechtigung
+Permesso attivato per questo progetto.|Permission granted for this project.|Permiso concedido para este proyecto.|Autorisation accordée pour ce projet.|Berechtigung für dieses Projekt erteilt.
+Permesso revocato.|Permission revoked.|Permiso revocado.|Autorisation révoquée.|Berechtigung entzogen.
+Plugin|Plugins|Complementos|Plugins|Plugins
+Prepara bozza|Prepare draft|Preparar borrador|Préparer le brouillon|Entwurf vorbereiten
+Prepara una richiesta di revisione mirata a regressioni e test.|Draft a code review request focused on regressions and tests.|Prepara una revisión centrada en regresiones y pruebas.|Préparez une demande de révision ciblée sur les régressions et les tests.|Erstellt eine Anfrage zur Codeprüfung mit Fokus auf Regressionen und Tests.
+Prepara una richiesta di sintesi, separando i punti da verificare.|Draft a summary request with a separate list of points to check.|Prepara una solicitud de resumen con los puntos por verificar separados.|Préparez une demande de résumé avec une liste des éléments à vérifier.|Erstellt eine Zusammenfassungsanfrage mit einer separaten Liste offener Prüfpunkte.
+Puoi revocare il permesso in qualsiasi momento da questa pagina.|You can revoke permission here at any time.|Puedes revocar el permiso aquí en cualquier momento.|Vous pouvez retirer cette autorisation ici à tout moment.|Du kannst die Berechtigung hier jederzeit entziehen.
+Può preparare una bozza su richiesta. Controllala prima dell’invio.|Prepares a draft on request. Check it before sending.|Prepara un borrador bajo demanda. Revísalo antes de enviar.|Prépare un brouillon sur demande. Vérifiez-le avant l’envoi.|Erstellt auf Wunsch einen Entwurf. Prüfe ihn vor dem Senden.
+Questa estensione richiede una versione più recente di EDEN.|This extension requires a newer EDEN version.|Esta extensión requiere una versión más reciente de EDEN.|Cette extension requiert une version plus récente d’EDEN.|Diese Erweiterung benötigt eine neuere EDEN-Version.
+Questo file appartiene all’altra sezione.|This file belongs in the other section.|Este archivo corresponde a la otra sección.|Ce fichier appartient à l’autre section.|Diese Datei gehört in den anderen Bereich.
+Revisione del codice|Code review|Revisión de código|Revue de code|Codeprüfung
+Revoca permesso|Revoke permission|Revocar permiso|Retirer l’autorisation|Berechtigung entziehen
+Righe uniche|Unique lines|Líneas únicas|Lignes uniques|Eindeutige Zeilen
+Ripristina e disattiva|Restore and disable|Restaurar y desactivar|Restaurer et désactiver|Wiederherstellen und deaktivieren
+Ripristina versione locale|Restore local version|Restaurar versión local|Restaurer la version locale|Lokale Version wiederherstellen
+Rivedi skill|Review skill|Revisar habilidad|Vérifier la compétence|Skill prüfen
+Scegli un manifest JSON o un singolo file SKILL.md.|Choose a JSON manifest or a single SKILL.md file.|Selecciona un manifiesto JSON o un único archivo SKILL.md.|Sélectionnez un manifeste JSON ou un seul fichier SKILL.md.|Wähle ein JSON-Manifest oder eine einzelne SKILL.md-Datei.
+Scegli un manifest JSON.|Choose a JSON manifest.|Selecciona un manifiesto JSON.|Sélectionnez un manifeste JSON.|Wähle ein JSON-Manifest.
+Schema di revisione|Review template|Plantilla de revisión|Modèle de révision|Prüfvorlage
+Si aprirà una nuova conversazione. Potrai modificare la bozza prima di inviarla.|A new chat will open. Edit your draft before sending it.|Se abrirá un nuevo chat. Podrás editar el borrador antes de enviarlo.|Une nouvelle discussion s’ouvrira. Vous pourrez modifier le brouillon avant de l’envoyer.|Ein neuer Chat wird geöffnet. Du kannst den Entwurf vor dem Senden bearbeiten.
+Sintesi breve|Brief summary|Resumen breve|Résumé bref|Kurze Zusammenfassung
+Skill|Skills|Habilidades|Compétences|Skills
+Statistiche testo|Text statistics|Estadísticas de texto|Statistiques du texte|Textstatistik
+Stato estensione|Extension status|Estado de la extensión|État de l’extension|Erweiterungsstatus
+Strumenti sospesi. Riprendi l’attività per usarli.|Tools are paused. Resume activity to use them.|Herramientas en pausa. Reanuda la actividad para usarlas.|Outils en pause. Reprenez l’activité pour les utiliser.|Werkzeuge pausiert. Setze die Aktivität fort, um sie zu nutzen.
+Testo da aggiungere alla skill (facoltativo)|Text to add to the skill (optional)|Texto de la habilidad (opcional)|Texte à ajouter à la compétence (facultatif)|Zusatztext für den Skill (optional)
+Testo da elaborare|Text to process|Texto que procesar|Texte à traiter|Zu verarbeitender Text
+Testo del modello|Template text|Texto de la plantilla|Texte du modèle|Vorlagentext
+Trasforma ogni riga non vuota in un’attività Markdown.|Turn each non-empty line into a Markdown task.|Convierte cada línea con texto en una tarea Markdown.|Transformez chaque ligne non vide en tâche Markdown.|Wandelt jede nicht leere Zeile in eine Markdown-Aufgabe um.
+Tutte le estensioni|All extensions|Todas las extensiones|Toutes les extensions|Alle Erweiterungen
+Usa testo semplice fino a 64 KiB.|Use up to 64 KiB of plain text.|Usa hasta 64 KiB de texto sin formato.|Utilisez jusqu’à 64 Kio de texte brut.|Verwende bis zu 64 KiB einfachen Text.
+Usa un file di testo UTF-8 leggibile.|Use a readable UTF-8 text file.|Usa un archivo de texto UTF-8 legible.|Utilisez un fichier texte UTF-8 lisible.|Verwende eine lesbare UTF-8-Textdatei.
+Usa una sola volta il segnaposto {{input}}.|Use the {{input}} placeholder only once.|Usa el marcador {{input}} una sola vez.|Utilisez le repère {{input}} une seule fois.|Verwende den Platzhalter {{input}} nur einmal.
+Verranno rimosse tutte le versioni da questo progetto. Le chat e i file originali resteranno intatti.|All versions will be removed from this project. Chats and original files stay intact.|Se eliminarán todas las versiones del proyecto. Los chats y los originales se conservarán.|Toutes les versions de ce projet seront supprimées. Les discussions et fichiers originaux seront conservés.|Alle Versionen werden aus diesem Projekt entfernt. Chats und Originaldateien bleiben erhalten.
+Versione minima|Minimum version|Versión mínima|Version minimale|Mindestversion
+Versione salvata. Attivala per usarla.|Version saved. Enable it to use it.|Versión guardada. Actívala para usarla.|Version enregistrée. Activez-la pour l’utiliser.|Version gespeichert. Aktiviere sie vor der Verwendung.
+Versioni precedenti|Previous versions|Versiones anteriores|Versions précédentes|Vorherige Versionen

@@ -1,0 +1,99 @@
+Nuovo montaggio|New edit|Nuevo montaje|Nouveau montage|Neuer Schnitt
+Taglia un video, estrai l’audio o modifica i sottotitoli. L’originale resta intatto sul tuo PC.|Trim a video, extract audio or edit subtitles. The original stays untouched on your PC.|Recorta un vídeo, extrae el audio o edita los subtítulos. El original permanece intacto en tu PC.|Coupez une vidéo, extrayez le son ou modifiez les sous-titres. L’original reste intact sur votre PC.|Schneide Videos, extrahiere Ton oder bearbeite Untertitel. Das Original bleibt auf deinem PC unverändert.
+Importa clip|Import clip|Importar clip|Importer un clip|Clip importieren
+Una clip locale da 0,2 s a 10 min. Massimo 16 GiB.|One local clip from 0.2 s to 10 min. Up to 16 GiB.|Un clip local de 0,2 s a 10 min. Hasta 16 GiB.|Un clip local de 0,2 s à 10 min. Maximum 16 Gio.|Ein lokaler Clip von 0,2 s bis 10 Min. Maximal 16 GiB.
+Montaggi del progetto|Project edits|Montajes del proyecto|Montages du projet|Schnitte im Projekt
+EDEN salva i tagli e i sottotitoli nel progetto. Per riprendere scegli di nuovo il file originale.|EDEN saves cuts and subtitles in this project. Select the original file again to resume.|EDEN guarda los cortes y los subtítulos en este proyecto. Para continuar, selecciona de nuevo el archivo original.|EDEN conserve les coupes et les sous-titres dans ce projet. Pour reprendre, sélectionnez à nouveau le fichier d’origine.|EDEN speichert Schnitte und Untertitel im Projekt. Wähle zum Fortfahren die Originaldatei erneut aus.
+Non ci sono ancora montaggi.|No edits yet.|Aún no hay montajes.|Aucun montage pour le moment.|Noch keine Schnitte.
+Ricollega|Relink|Volver a vincular|Relier|Neu verknüpfen
+Ricollega il file originale|Relink the original file|Vuelve a vincular el archivo original|Reliez le fichier d’origine|Verknüpfe die Originaldatei erneut
+Verifica di FFmpeg|Checking FFmpeg|Verificando FFmpeg|Vérification de FFmpeg|FFmpeg wird geprüft
+Installa FFmpeg|Install FFmpeg|Instalar FFmpeg|Installer FFmpeg|FFmpeg installieren
+Riattiva le attività per montare un file|Resume tasks to edit a file|Reanuda las tareas para editar un archivo|Réactivez les tâches pour monter un fichier|Setze die Aufgaben fort, um eine Datei zu bearbeiten
+Preparazione anteprima|Preparing preview|Preparando vista previa|Préparation de l’aperçu|Vorschau wird vorbereitet
+Salvataggio sottotitoli|Saving subtitles|Guardando subtítulos|Enregistrement des sous-titres|Untertitel werden gespeichert
+Interruzione in corso|Stopping|Deteniendo|Arrêt en cours|Wird angehalten
+Salvataggio…|Saving…|Guardando…|Enregistrement…|Speichern…
+Chiudi montaggio|Close edit|Cerrar montaje|Fermer le montage|Schnitt schließen
+File esportato|File exported|Archivo exportado|Fichier exporté|Datei exportiert
+Impostazioni di uscita|Output settings|Ajustes de salida|Paramètres de sortie|Ausgabeeinstellungen
+Ritaglio centrale|Centre crop|Recorte centrado|Recadrage centré|Mittig zuschneiden
+Lato corto|Short edge|Lado corto|Côté court|Kurze Seite
+Auto · fino a 1080p|Auto · up to 1080p|Auto · hasta 1080p|Auto · jusqu’à 1080p|Auto · bis 1080p
+Velocità|Speed|Velocidad|Vitesse|Geschwindigkeit
+Volume|Volume|Volumen|Volume|Lautstärke
+Audio escluso|Muted|Silenciado|Son coupé|Stumm
+Includi traccia audio|Include audio track|Incluir pista de audio|Inclure la piste audio|Tonspur einbeziehen
+Dissolvenza in entrata e uscita|Fade in and out|Fundido de entrada y salida|Fondu en entrée et en sortie|Ein- und Ausblenden
+Solo audio|Audio only|Solo audio|Audio uniquement|Nur Audio
+Ingrandimento digitale rispetto alla sorgente|Upscaled from the source|Ampliación digital del original|Agrandissement numérique de l’original|Digital vergrößert gegenüber dem Original
+L’esportazione usa l’originale e rimuove i metadati della sorgente.|Export uses the original file and strips source metadata.|Se exporta desde el original sin sus metadatos.|L’export utilise l’original et retire ses métadonnées.|Der Export verwendet das Original und entfernt dessen Metadaten.
+Sottotitoli|Subtitles|Subtítulos|Sous-titres|Untertitel
+Tempi riferiti alla sorgente. SRT e VTT seguono i tagli e la velocità e si salvano separatamente.|Times refer to the source. SRT and VTT follow the cuts and speed and are saved separately.|Los tiempos se refieren al original. SRT y VTT se ajustan a los cortes y a la velocidad y se guardan por separado.|Les temps se rapportent à l’original. Les fichiers SRT et VTT suivent les coupes et la vitesse et sont enregistrés séparément.|Zeitangaben beziehen sich auf das Original. SRT und VTT folgen den Schnitten und dem Tempo und werden separat gespeichert.
+Importa SRT o VTT|Import SRT or VTT|Importar SRT o VTT|Importer un SRT ou VTT|SRT oder VTT importieren
+Aggiungi battuta|Add cue|Añadir subtítulo|Ajouter un sous-titre|Untertitel hinzufügen
+Battuta|Cue|Subtítulo|Sous-titre|Untertitelzeile
+Inizio battuta (s)|Cue start (s)|Inicio del subtítulo (s)|Début du sous-titre (s)|Untertitelanfang (s)
+Fine battuta (s)|Cue end (s)|Fin del subtítulo (s)|Fin du sous-titre (s)|Untertitelende (s)
+Rimuovi battuta|Remove cue|Quitar subtítulo|Supprimer le sous-titre|Untertitel entfernen
+Testo dei sottotitoli|Subtitle text|Texto de subtítulos|Texte des sous-titres|Untertiteltext
+Sottotitoli esportati|Subtitles exported|Subtítulos exportados|Sous-titres exportés|Untertitel exportiert
+Anteprima di montaggio|Edit preview|Vista previa del montaje|Aperçu du montage|Schnittvorschau
+Anteprima non disponibile su questo PC|Preview unavailable on this PC|Vista previa no disponible en este PC|Aperçu indisponible sur ce PC|Vorschau auf diesem PC nicht verfügbar
+Segmento precedente|Previous segment|Segmento anterior|Segment précédent|Vorheriger Abschnitt
+Segmento successivo|Next segment|Segmento siguiente|Segment suivant|Nächster Abschnitt
+Riproduci montaggio|Play edit|Reproducir montaje|Lire le montage|Schnitt abspielen
+Silenzia audio|Mute audio|Silenciar audio|Couper le son|Ton stummschalten
+Dividi|Split|Dividir|Scinder|Teilen
+Rimuovi segmento|Remove segment|Quitar segmento|Supprimer le segment|Abschnitt entfernen
+Posizione nella sorgente|Source position|Posición en el original|Position dans l’original|Position im Original
+Inizio in secondi|Start in seconds|Inicio en segundos|Début en secondes|Beginn in Sekunden
+Fine in secondi|End in seconds|Fin en segundos|Fin en secondes|Ende in Sekunden
+Trascina inizio|Drag start|Arrastrar inicio|Déplacer le début|Anfang verschieben
+Trascina fine|Drag end|Arrastrar fin|Déplacer la fin|Ende verschieben
+Usa come inizio|Set start here|Fijar inicio aquí|Définir le début ici|Anfang hier setzen
+Usa come fine|Set end here|Fijar fin aquí|Définir la fin ici|Ende hier setzen
+Spazio per riprodurre, frecce per spostarti di 0,1 s.|Press Space to play and arrows to move by 0.1 s.|Espacio para reproducir y flechas para avanzar o retroceder 0,1 s.|Espace pour lire, flèches pour avancer ou reculer de 0,1 s.|Leertaste zum Abspielen, Pfeile für Schritte von 0,1 s.
+Anteprima non valida|Invalid preview|Vista previa no válida|Aperçu non valide|Ungültige Vorschau
+Anteprima troppo grande. Prova un file più breve|Preview too large. Try a shorter file|Vista previa demasiado grande. Prueba con un archivo más corto|Aperçu trop volumineux. Essayez un fichier plus court|Vorschau zu groß. Versuche eine kürzere Datei
+Attendi la fine dell’installazione|Wait for installation to finish|Espera a que termine la instalación|Attendez la fin de l’installation|Warte, bis die Installation abgeschlossen ist
+Conferma il montaggio|Confirm the edit|Confirma el montaje|Confirmez le montage|Bestätige den Schnitt
+Controlla il formato dei sottotitoli|Check the subtitle format|Comprueba el formato de los subtítulos|Vérifiez le format des sous-titres|Prüfe das Untertitelformat
+Controlla il formato del file e lo spazio disponibile|Check the file format and free space|Comprueba el formato del archivo y el espacio disponible|Vérifiez le format du fichier et l’espace disponible|Prüfe Dateiformat und freien Speicherplatz
+Dimensione di esportazione oltre il limite|Export exceeds the file size limit|La exportación supera el tamaño permitido|L’export dépasse la taille maximale|Export überschreitet die maximale Dateigröße
+Durata del file non supportata|Unsupported file duration|Duración de archivo no compatible|Durée du fichier non prise en charge|Dateidauer nicht unterstützt
+Durata diversa da quella prevista. Esportazione annullata|Unexpected duration. Export cancelled|Duración inesperada. Exportación cancelada|Durée inattendue. Export annulé|Unerwartete Dauer. Export abgebrochen
+Formato del file non supportato|Unsupported file format|Formato de archivo no compatible|Format de fichier non pris en charge|Dateiformat nicht unterstützt
+Frequenza video non supportata|Unsupported frame rate|Frecuencia de fotogramas no compatible|Fréquence d’images non prise en charge|Bildrate nicht unterstützt
+Il file deve essere tra 1 byte e 16 GiB|File size must be between 1 byte and 16 GiB|El archivo debe ocupar entre 1 byte y 16 GiB|Le fichier doit peser entre 1 octet et 16 Gio|Die Datei muss zwischen 1 Byte und 16 GiB groß sein
+Il file non contiene un video|The file has no video track|El archivo no contiene vídeo|Le fichier ne contient pas de vidéo|Die Datei enthält keine Videospur
+Il file originale è cambiato. Ricollega la copia corretta|The original has changed. Relink the correct copy|El original ha cambiado. Vuelve a vincular la copia correcta|L’original a changé. Reliez la bonne copie|Das Original wurde geändert. Verknüpfe die richtige Kopie erneut
+Il file scelto non corrisponde al montaggio|The selected file does not match this edit|El archivo elegido no corresponde al montaje|Le fichier choisi ne correspond pas au montage|Die gewählte Datei passt nicht zu diesem Schnitt
+Impossibile creare il gruppo di processi|Cannot create the process group|No se pudo crear el grupo de procesos|Impossible de créer le groupe de processus|Prozessgruppe konnte nicht erstellt werden
+Impostazioni del montaggio non valide|Invalid edit settings|Ajustes de montaje no válidos|Paramètres de montage incorrects|Ungültige Schnitteinstellungen
+Installa o verifica FFmpeg in Componenti|Install or verify FFmpeg in Components|Instala o verifica FFmpeg en Componentes|Installez ou vérifiez FFmpeg dans Composants|Installiere oder prüfe FFmpeg unter Komponenten
+Intervallo del montaggio non valido|Invalid edit range|Intervalo de montaje no válido|Plage de montage incorrecte|Ungültiger Schnittbereich
+Le tracce esportate non corrispondono al montaggio|Exported tracks do not match the edit|Las pistas exportadas no coinciden con el montaje|Les pistes exportées ne correspondent pas au montage|Exportierte Spuren stimmen nicht mit dem Schnitt überein
+Montaggio interrotto|Edit stopped|Montaje interrumpido|Montage interrompu|Schnitt gestoppt
+Montaggio non valido|Invalid edit|Montaje no válido|Montage incorrect|Ungültiger Schnitt
+Motore occupato|Engine busy|Motor ocupado|Moteur occupé|Engine belegt
+Nessun sottotitolo nei segmenti selezionati|No subtitles in the selected segments|No hay subtítulos en los segmentos seleccionados|Aucun sous-titre dans les segments sélectionnés|Keine Untertitel in den ausgewählten Abschnitten
+Nessuna battuta nel file selezionato|No cues in the selected file|No hay subtítulos en el archivo seleccionado|Aucun sous-titre dans le fichier sélectionné|Keine Untertitel in der ausgewählten Datei
+Nessuna traccia disponibile|No tracks available|No hay pistas disponibles|Aucune piste disponible|Keine Spuren verfügbar
+Operazione non disponibile|Operation unavailable|Operación no disponible|Opération indisponible|Vorgang nicht verfügbar
+Per una GIF seleziona al massimo 15 secondi|Select up to 15 seconds for a GIF|Selecciona hasta 15 segundos para un GIF|Sélectionnez 15 secondes maximum pour un GIF|Wähle für ein GIF höchstens 15 Sekunden
+Protezione del processo video non disponibile|Video process protection unavailable|Protección del proceso de vídeo no disponible|Protection du processus vidéo indisponible|Schutz des Videoprozesses nicht verfügbar
+Riduci la dissolvenza|Shorten the fade|Acorta el fundido|Raccourcissez le fondu|Verkürze die Blende
+Risoluzione non supportata|Unsupported resolution|Resolución no compatible|Résolution non prise en charge|Auflösung nicht unterstützt
+Scegli da 1 a 16 segmenti|Select 1 to 16 segments|Elige entre 1 y 16 segmentos|Sélectionnez 1 à 16 segments|Wähle 1 bis 16 Abschnitte
+Scegli un file SRT o VTT fino a 2 MB|Choose an SRT or VTT file up to 2 MB|Elige un archivo SRT o VTT de hasta 2 MB|Choisissez un fichier SRT ou VTT de 2 Mo maximum|Wähle eine SRT- oder VTT-Datei bis 2 MB
+Scegli un file su un disco locale senza collegamenti|Choose a file on a local drive without links|Elige un archivo en un disco local sin enlaces|Choisissez un fichier sur un disque local sans liens|Wähle eine Datei auf einem lokalen Laufwerk ohne Verknüpfungen
+Scegli un file tra 0,2 secondi e 10 minuti|Choose a file between 0.2 seconds and 10 minutes|Elige un archivo de entre 0,2 segundos y 10 minutos|Choisissez un fichier de 0,2 seconde à 10 minutes|Wähle eine Datei von 0,2 Sekunden bis 10 Minuten
+Scegli un nome di file nuovo|Choose a new file name|Elige un nombre de archivo nuevo|Choisissez un nouveau nom de fichier|Wähle einen neuen Dateinamen
+Scegli una traccia audio attiva|Select an active audio track|Elige una pista de audio activa|Sélectionnez une piste audio active|Wähle eine aktive Tonspur
+Seleziona di nuovo il progetto del montaggio|Select this edit’s project again|Vuelve a elegir el proyecto del montaje|Sélectionnez à nouveau le projet du montage|Wähle das Projekt des Schnitts erneut aus
+Tempo di conversione scaduto|Conversion timed out|Se agotó el tiempo de conversión|Délai de conversion dépassé|Zeit für Konvertierung überschritten
+Traccia mancante nell’anteprima|Missing track in preview|Falta una pista en la vista previa|Piste absente de l’aperçu|Spur fehlt in der Vorschau
+Troppe tracce nel file|Too many tracks in the file|Demasiadas pistas en el archivo|Trop de pistes dans le fichier|Zu viele Spuren in der Datei
+Un altro montaggio è in corso|Another edit is in progress|Hay otro montaje en curso|Un autre montage est en cours|Ein anderer Schnitt läuft bereits
+Windows non disponibile|Windows unavailable|Windows no disponible|Windows indisponible|Windows nicht verfügbar

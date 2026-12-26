@@ -1,0 +1,159 @@
+/* Native zoom changes CSS viewport size. Use the original window width for the base type size. */
+:root{--native-zoom:1;font-size:clamp(15px,calc(1vw * var(--native-zoom)),18px)}
+:root[data-theme=dark]{--dim:#b7b7ba;--line:#39393a;--subline:#303032}
+:root[data-theme=light]{--dim:#505058;--line:#cdced3;--subline:#d9dadf}
+.shell .topbar{grid-template-columns:minmax(max-content,1fr) minmax(15rem,31vw) minmax(max-content,1fr);gap:1.15rem;position:relative;z-index:8}
+.shell .topbar .tools{gap:.65rem;min-width:0}
+.shell .topbar .brand{gap:.8rem}
+.shell .topbar .button.profile{max-width:11.5rem;width:auto;padding:.45rem .7rem;gap:.65rem;background:var(--bg);height:2.86rem}
+.shell .topbar .profile>svg{color:var(--dim)}
+.topbar .palettebar{border:1px solid var(--subline);font-size:1.025rem;height:2.86rem}
+.topbar .palettebar:hover{border-color:var(--quiet)}
+.topbar .palettebar kbd,.window-actions kbd{font-size:.82rem;line-height:1.35;letter-spacing:0;border:1px solid var(--line);border-radius:.32rem;background:var(--panel);padding:.12rem .38rem;color:var(--dim);margin-left:auto}
+.topbar .tools .local{font-size:.96rem}
+.shell .transport{border-left:1px solid var(--line);padding-left:.36rem}
+.shell .transport .button{color:var(--ink)}
+.shell .view-controls{position:relative;flex:none}
+.zoom-display{display:flex;align-items:center;border:1px solid var(--line);border-radius:.68rem;gap:.08rem;padding:.1rem}
+.topbar .zoom-display>.button{height:2.12rem;min-height:0;min-width:1.68rem;padding:.23rem;border-radius:.5rem}
+.topbar .zoom-display>.button.icon svg{width:1rem;height:1rem}
+.zoom-display .zoom-toggle{font-size:.94rem;gap:.15rem;justify-content:center;letter-spacing:.015em;font-variant-numeric:tabular-nums}
+.zoom-toggle svg:last-child{display:none}
+.zoom-display .zoom-toggle[aria-expanded=true]{background:var(--hover)}
+.popup.view-menu{right:0;min-width:0;width:min(20rem,calc(100vw - 1.6rem));padding:1.05rem;gap:1rem;overflow:auto;max-height:calc(100dvh - 5.2rem)}
+.view-menu h3{margin:0;font-size:1.06rem}
+.zoom-row{display:flex;align-items:center;gap:.65rem}.zoom-row .button:not(.icon){flex:1}
+.zoom-row .button.icon{background:var(--soft);min-height:2.7rem;color:var(--ink)}
+.window-actions{border-top:1px solid var(--line);display:grid;gap:.25rem;padding-top:.7rem}
+.window-actions .button.plain{padding:.65rem;justify-content:flex-start;gap:.75rem;line-height:1.3;text-align:left}
+.shell .nav .popup.nav-popup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-width:0;width:min(49rem,calc(100vw - 2*var(--edge) - 1rem));gap:1rem;padding:1.1rem;max-height:calc(100dvh - 10.65rem);overflow:auto}
+.nav-popup>section{display:flex;flex-direction:column;align-items:stretch}
+.nav-popup h3{font-size:.88rem;color:var(--dim);font-weight:550;margin:.45rem .85rem .65rem}
+.nav-popup .button.navitem{font-size:1rem;min-height:2.8rem;gap:.7rem;padding:.5rem .85rem;white-space:normal;text-align:left}
+.nav-popup .button.navitem span{white-space:normal;overflow-wrap:anywhere}
+.nav-popup .button.navitem svg{width:1.25rem;height:1.25rem}
+.nav-popup .nav-popup-end{grid-column:1/-1;border-top:1px solid var(--line);padding-top:.55rem}
+.nav-popup .nav-popup-end .button.navitem{min-height:2.2rem}
+.shell .pagehead{flex-wrap:wrap}
+.shell .pagehead h1{max-width:100%;line-height:1.18}
+.shell .pagehead>.actions{max-width:100%;flex-wrap:wrap;row-gap:.55rem}
+.shell .pagehead>.actions>.button{min-width:0;overflow-wrap:anywhere}
+.shell .pagehead>.actions>.button.icon{min-width:2.45rem}
+.summarybar .button.plain{color:var(--dim)}
+.summarybar .button.plain:hover{color:var(--ink)}
+.shell .gauge>div{align-items:center}
+.shell .gauge i{align-self:center}
+.shell .tabs{max-width:100%;flex-wrap:wrap}
+.shell .content,.shell .content>*,.pagehead>.actions,.panel,.kv,.inline,.column{min-width:0}
+.shell .quickgrid>.button{overflow-wrap:anywhere}
+.shell .kv .button{white-space:normal}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@media(min-width:1500px){.shell .topbar .button.profile{padding-inline:.6rem 1rem;min-width:8rem}.topbar .profile strong{flex:1;text-align:left}}
+@media(max-width:1499px){
+ .shell .topbar{grid-template-columns:minmax(max-content,1fr) minmax(13rem,30vw) minmax(max-content,1fr);gap:.8rem}
+ .shell .topbar .tools{gap:.48rem}
+ .shell .topbar .button.profile{max-width:10.4rem}
+ .topbar .palettebar{font-size:.98rem;gap:.55rem;padding-inline:.82rem}
+ .nav>.navstrip .button.navitem,.nav>.more>.button.navitem{font-size:1.05rem;gap:.55rem;padding-inline:.72rem}
+}
+@media(max-width:1270px){
+ .shell .topbar{grid-template-columns:auto minmax(7rem,1fr) auto;gap:1.6rem}
+ .shell .topbar .button.profile{background:transparent;padding:.14rem}.topbar .profile strong,.topbar .profile>svg{display:none}
+ .nav>.navstrip .button.navitem,.nav>.more>.button.navitem{font-size:1rem;gap:.43rem;padding-inline:.5rem}
+ .nav>.navstrip .button.navitem svg,.nav>.more>.button.navitem svg{width:1.23rem;height:1.23rem}
+}
+@media(max-width:1060px){
+ .shell .topbar .tools .local{display:none}
+ .shell .topbar{gap:1.15rem}
+ .topbar .palettebar kbd{display:none}
+ .shell .nav .popup.nav-popup{max-height:calc(100dvh - 9.5rem)}
+}
+@media(max-width:900px){
+ .shell .topbar{grid-template-columns:minmax(0,1fr) auto auto;gap:.65rem}
+ .topbar .button.palettebar{background:transparent;border:none;height:2.5rem;width:2.5rem;padding:0;justify-content:center}
+ .topbar .palettebar span,.topbar .palettebar kbd{display:none}
+ .shell .topbar .tools{gap:.33rem}
+ .shell .nav .popup.nav-popup{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.6rem;padding:.65rem;row-gap:.6rem}
+ .shell .pagehead{row-gap:.8rem}
+ .shell .nav .navstrip .navitem{justify-content:center}
+ .shell .summarybar{align-items:stretch}
+}
+@media(max-width:740px){
+ .topbar .zoom-display>.button.icon{display:none}
+ .zoom-display{border:none}
+ .topbar .zoom-display>.zoom-toggle{min-width:2.3rem;min-height:2.35rem}
+ .zoom-toggle span,.zoom-toggle svg:first-of-type{display:none}.zoom-toggle svg:last-child{display:block}
+ .shell .popup.view-menu{position:fixed;top:4.15rem;right:.8rem}
+ .shell .navstrip{gap:.15rem}
+ .shell .pagehead>.actions{gap:.52rem}
+ .shell .nav .navstrip .button.navitem,.shell .nav .more>.button.navitem{font-size:.98rem;padding-inline:.45rem}
+ .shell .pagehead h1{font-size:1.72rem}
+ .shell .topbar .button.brand{max-width:100%;overflow:hidden}
+ .shell .summarybar .plain{font-size:.92rem}
+}
+@media(max-width:590px){
+ .shell .nav .popup.nav-popup{grid-template-columns:1fr;padding:.6rem;gap:.4rem;max-height:calc(100dvh - 8.8rem)}
+ .nav-popup h3{margin:.65rem .82rem .3rem}
+ .shell .topbar{gap:.22rem}
+ .shell .topbar .button.brand{font-size:1.17rem;gap:.5rem}
+ .shell .topbar .tools{gap:.18rem}
+ .shell .topbar .transport{padding-left:.15rem}
+ .shell .summarybar{flex-wrap:wrap;gap:.2rem;margin:-.2rem 0 0}
+ .shell .summarybar>.button.plain:first-child,.shell .summarybar>.button.plain:last-child{max-width:100%;justify-content:flex-start;min-height:2.05rem}
+ .shell .summarybar>.button.plain:last-child{color:var(--ink)}
+ .shell .summarybar>.plain span{max-width:calc(100vw - 5.8rem)}
+ .shell .navstrip .navitem svg,.shell .more>.navitem svg{display:none}
+ .shell .nav .navstrip .button.navitem,.shell .nav .more>.button.navitem{font-size:.95rem;min-height:2.55rem}
+ .shell .gauge span{font-size:.94rem}
+ .shell .pagehead>.actions .button:not(.icon){font-size:.96rem;padding:.52rem .7rem}
+ .shell .quickgrid .button{white-space:normal;padding:.85rem .65rem;line-height:1.3}
+ .shell .statusfooter{flex-wrap:wrap;padding-block:.3rem}
+}
+@media(max-width:440px){
+ .shell .topbar .button.brand{font-size:1.03rem}
+ .shell .topbar .button.palettebar,.shell .topbar .button.icon,.topbar .zoom-display>.zoom-toggle{min-width:1.77rem;width:1.9rem;min-height:2.15rem;padding:.18rem}
+ .shell .topbar .tools{gap:.05rem}
+ .shell .topbar .transport .button.icon{min-width:1.6rem;width:1.7rem}
+ .shell .topbar .profile .avatar{width:1.95rem;height:1.95rem}
+ .shell .nav .navstrip .button.navitem,.shell .nav .more>.button.navitem{padding-inline:.38rem}
+ .shell .nav .navstrip .button.navitem span{white-space:normal;line-height:1.15}
+ .shell .navstrip>.button.navitem{flex:1 1 auto}
+ .shell .pagehead h1{font-size:1.56rem}
+ .shell .gauge>div{gap:.45rem}.shell .gauge i{width:32%;gap:.13rem}
+ .shell .gauge strong{font-size:1.24rem}
+ .shell .summarybar .plain{font-size:.93rem}
+}
+@media(max-width:365px){.shell .topbar .button.brand{font-size:.95rem}.shell .quickgrid .button{font-size:.94rem}.shell .topbar:has(.transport) .brand{font-size:0}.shell .topbar:has(.transport) .brand svg{display:block;width:1.6rem;height:1.6rem}.shell .gauge i{display:none}}
+@media(max-height:500px){
+ .shell .topbar{height:3.4rem;min-height:3.4rem}
+ .shell .nav{min-height:3.6rem}
+ .shell .popup.view-menu{top:3.6rem;max-height:calc(100dvh - 4.1rem)}
+ .shell .nav .popup.nav-popup{max-height:calc(100dvh - 7.8rem)}
+}
+
+.meter-heading{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
+.meter-heading h2{flex-wrap:wrap;min-width:0;gap:.78rem;overflow-wrap:anywhere;line-height:1.28}
+.meter-time{font-size:.87rem;font-variant-numeric:tabular-nums;color:var(--dim)}
+@media(min-width:1200px) and (max-height:940px){
+ .shell.view-home .content,.shell.view-system .content{padding-block:1.2rem 1.4rem}
+ .shell .homegrid{margin-top:.18rem}
+ .shell .homegrid .panel{gap:1.18rem;padding-bottom:1.64rem}
+ .shell .homegrid .kv{min-height:3.43rem}
+ .shell .homegrid .quickgrid>.button{min-height:4.08rem}
+ .shell .homegrid .recents{padding-top:.28rem}
+}
+@media(min-width:920px) and (max-height:820px){
+ .shell .homegrid .panel{gap:1rem;padding:1.12rem 1.32rem}
+ .shell .homegrid .kv{min-height:2.86rem;padding-block:.55rem}
+ .shell .homegrid .quickgrid>.button{min-height:3.4rem;padding:.74rem .9rem}
+ .shell .homegrid .meter .chartwrap{min-height:5rem}
+ .shell .homegrid .quickgrid{gap:.7rem}
+}
+@media(max-width:1180px) and (min-width:821px){.shell .homegrid .quickgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1179px) and (min-width:920px){.shell .homegrid .quickgrid .button{min-height:3.5rem;font-size:1.03rem;padding:.78rem}}
+@media(min-width:1271px) and (max-width:1499px){.shell .tools:has(.transport) .button.profile strong,.shell .tools:has(.transport) .profile>svg{display:none}.shell .tools:has(.transport) .button.profile{background:transparent;padding:.1rem}}
+@media(max-width:900px){.shell .homegrid .meter,.shell .homegrid .quick{padding-bottom:1.2rem}}
+
+.updates{overflow-wrap:anywhere}.updates .kv{white-space:normal;flex-wrap:wrap}
+.updates .release-text{white-space:pre-wrap;max-height:34vh;overflow:auto;line-height:1.55}
+.update-notice{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}

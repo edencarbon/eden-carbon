@@ -1,0 +1,66 @@
+.studioNodes dialog .flow-receipt {
+  container: flow-receipt / inline-size;
+  min-width: 0;
+  gap: .95rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.48;
+}
+.flow-receipt :is(p,h3,h4,dl,dd,ul) { margin: 0 }
+.flow-receipt > h3 { font-size: 1.3rem; line-height: 1.28 }
+.flow-receipt h4 { font-size: .99rem; font-weight: 600 }
+.flow-receipt-top,
+.flow-receipt-top strong {
+  display: flex;
+  align-items: center;
+  gap: .52rem;
+  flex-wrap: wrap;
+}
+.flow-receipt-top { justify-content: space-between }
+.flow-receipt :is(small,dt) { color: var(--dim); font-size: .91rem }
+.flow-receipt > section { display: grid; gap: .42rem; grid-template-columns: minmax(0,1fr) }
+.flow-receipt-facts {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: .86rem 1.2rem;
+  background: var(--tile);
+  padding: .85rem 1.05rem;
+  border-radius: .72rem;
+}
+.flow-receipt-facts dd { font-weight: 580; margin-top: .16rem }
+.flow-receipt-text {
+  min-width: 0;
+  padding: .76rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .62rem;
+  max-height: min(14rem,30vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+  user-select: text;
+}
+.flow-receipt-text:focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
+.flow-receipt-sources { padding: 0; list-style: none }
+.flow-receipt-sources li {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  padding-block: .4rem;
+  gap: .28rem .68rem;
+}
+.flow-receipt-sources li+li { border-top: 1px solid var(--line) }
+.flow-receipt bdi { user-select: text; overflow-wrap: anywhere }
+.studioNodes dialog:has(.nodesRun) footer fieldset { min-width: 0 }
+.studioNodes dialog:has(.nodesRun) footer .button { min-width: 0; max-width: 100%; line-height: 1.35 }
+@container flow-receipt (max-width: 36rem) {
+  .flow-receipt-facts { grid-template-columns: minmax(0,1fr); gap: .62rem; padding: .76rem .86rem }
+  .flow-receipt-facts > div { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,3fr); gap: .54rem }
+  .flow-receipt-facts dd { text-align: end; margin: 0 }
+  .flow-receipt-sources li { grid-template-columns: auto minmax(0,1fr) }
+  .flow-receipt-sources small { grid-column: 2 }
+}
+@media (max-width: 560px) {
+  .studioNodes dialog:has(.nodesRun) footer fieldset { width: 100%; gap: .5rem }
+  .studioNodes dialog:has(.nodesRun) footer .button { flex: 1 1 8rem }
+}

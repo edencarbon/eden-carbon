@@ -1,0 +1,30 @@
+.prep-return {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem 1rem;
+  padding: .72rem var(--edge);
+  background: var(--panel);
+  border-block-end: 1px solid var(--line);
+}
+
+.prep-return small {
+  flex: 1 1 16rem;
+  min-width: 0;
+  color: var(--dim);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.prep-return .button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 2.45rem;
+  padding-block: .4rem;
+}
+
+@media (max-width: 42rem) {
+  .prep-return { justify-content: space-between; }
+  .prep-return small { order: -1; flex-basis: 100%; }
+}

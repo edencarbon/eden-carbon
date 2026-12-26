@@ -1,0 +1,85 @@
+# Inert reference. Keep this file under docs/ci with the .example suffix.
+# A maintainer must first inspect the exact PR head, including dependencies,
+# npm configuration and test code. These checks execute code from that commit.
+# Use a fresh GitHub-hosted runner and a trusted default-branch definition.
+name: Review a Windows source change
+
+"on":
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number
+        type: string
+        required: true
+      reviewed_sha:
+        description: Full 40-character PR head commit already reviewed
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Validate the requested revision
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+        run: |
+          if ($env:PR_NUMBER -cnotmatch '\A[1-9][0-9]{0,9}\z') { throw 'Invalid PR number' }
+          if ($env:REVIEWED_SHA -notmatch '\A[0-9a-f]{40}\z') { throw 'Invalid commit' }
+
+      - name: Read the PR head without retaining credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/head
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify the head and the npm lock before installing
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+        run: |
+          $head = git rev-parse --verify HEAD
+          if ($LASTEXITCODE -ne 0 -or $head -ne $env:REVIEWED_SHA) {
+            throw 'The PR head changed. Review the new commit first.'
+          }
+          Write-Host "Checking $head"
+          if ((Test-Path -LiteralPath .npmrc) -or (Test-Path -LiteralPath npm-shrinkwrap.json)) {
+            throw 'Review the changed npm configuration separately.'
+          }
+          $lock = Get-Content -LiteralPath package-lock.json -Raw | ConvertFrom-Json -AsHashtable
+          if ($lock.lockfileVersion -ne 3 -or $lock.packages.Count -lt 2) {
+            throw 'Expected an npm v3 lockfile with packages.'
+          }
+          foreach ($item in $lock.packages.GetEnumerator()) {
+            if ($item.Key -eq '') { continue }
+            if ($item.Value.resolved -cnotmatch '\Ahttps://registry\.npmjs\.org/' -or
+                $item.Value.integrity -cnotmatch '\Asha512-[A-Za-z0-9+/]{86}==\z') {
+              throw 'A dependency needs separate review.'
+            }
+          }
+
+      - name: Install only locked dependencies using the runner's Node and npm
+        run: |
+          $version = node --print "process.versions.node"
+          if ($LASTEXITCODE -ne 0 -or [version]$version -lt [version]'22.19.0') {
+            throw 'A preinstalled compatible Node.js version is required.'
+          }
+          Write-Host "Node $version"
+          npm.cmd ci --ignore-scripts --no-audit --no-fund --include=dev
+
+      - name: Check types and synthetic fixtures
+        run: |
+          .\node_modules\.bin\tsc.cmd --noEmit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/offline.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tests/release_files.py

@@ -1,0 +1,67 @@
+A favore|Supports|A favor|À l’appui|Dafür
+In contrasto|Contradicts|En contra|En désaccord|Dagegen
+Scartata|Excluded|Descartada|Écartée|Ausgeschlossen
+Trova la fonte primaria.|Find the primary source.|Busca la fuente primaria.|Trouve la source primaire.|Finde die Primärquelle.
+Cerca una conferma indipendente.|Look for independent confirmation.|Busca una confirmación independiente.|Cherche une confirmation indépendante.|Suche eine unabhängige Bestätigung.
+Cerca prove contrarie e limiti.|Look for counterevidence and limitations.|Busca pruebas en contra y limitaciones.|Cherche des contre-exemples et des limites.|Suche Gegenbelege und Einschränkungen.
+Nota da rivedere|Note needs review|Nota pendiente de revisión|Note à revoir|Notiz erneut prüfen
+Punto di riferimento|Source location|Ubicación en la fuente|Emplacement dans la source|Fundstelle
+Bozza non valida per questo progetto.|This draft is invalid for this project.|Este borrador no es válido para este proyecto.|Ce brouillon est incompatible avec ce projet.|Dieser Entwurf ist für dieses Projekt ungültig.
+Scrivi la domanda prima di preparare il report.|Write your question before preparing the report.|Escribe la pregunta antes de preparar el informe.|Rédige ta question avant de préparer le rapport.|Formuliere deine Frage, bevor du den Bericht erstellst.
+Completa le osservazioni e gli eventuali motivi di esclusione.|Complete your observations and explain any exclusions.|Completa tus observaciones y explica las exclusiones.|Complète tes observations et justifie chaque exclusion.|Vervollständige deine Beobachtungen und begründe Ausschlüsse.
+Esamina almeno una fonte e annota che cosa hai trovato.|Review at least one source and record what you found.|Revisa al menos una fuente y anota tus hallazgos.|Examine au moins une source et note tes observations.|Prüfe mindestens eine Quelle und halte deine Ergebnisse fest.
+Una nota è cambiata o non è disponibile. Rimuovi il riferimento e scegli di nuovo la fonte.|A note changed or is unavailable. Remove the reference and select the source again.|Una nota cambió o no está disponible. Quita la referencia y vuelve a elegir la fuente.|Une note a changé ou est indisponible. Retire la référence et choisis de nouveau la source.|Eine Notiz wurde geändert oder ist nicht verfügbar. Entferne den Verweis und wähle die Quelle erneut aus.
+La mia conclusione|My conclusion|Mi conclusión|Ma conclusion|Mein Fazit
+Cita [{n}]|Cite [{n}]|Citar [{n}]|Citer [{n}]|[{n}] zitieren
+Cita almeno una fonte nella conclusione e controlla che i numeri rimandino a fonti incluse.|Cite at least one source in your conclusion and check that all numbers refer to included sources.|Cita al menos una fuente en la conclusión y comprueba que todos los números correspondan a fuentes incluidas.|Cite au moins une source dans ta conclusion et vérifie que tous les numéros renvoient à des sources incluses.|Zitiere im Fazit mindestens eine Quelle und prüfe, ob alle Nummern auf enthaltene Quellen verweisen.
+Limiti e dubbi|Limitations and uncertainties|Limitaciones y dudas|Limites et incertitudes|Grenzen und offene Fragen
+Nessuna fonte contraria inclusa.|No opposing sources included.|No se han incluido fuentes contrarias.|Aucune source contradictoire incluse.|Keine Gegenquellen enthalten.
+Fonti da verificare · {pending}. Fonti scartate · {omitted}.|Pending review · {pending}. Excluded · {omitted}.|Por verificar · {pending}. Descartadas · {omitted}.|À vérifier · {pending}. Écartées · {omitted}.|Noch zu prüfen · {pending}. Ausgeschlossen · {omitted}.
+Ambito della verifica|Scope of review|Alcance de la revisión|Portée de l’examen|Umfang der Prüfung
+Il report è troppo lungo. Riduci il testo o dividi la ricerca.|The report is too long. Shorten it or split the research.|El informe es demasiado largo. Acorta el texto o divide la investigación.|Le rapport est trop long. Abrège le texte ou divise la recherche.|Der Bericht ist zu lang. Kürze den Text oder teile die Recherche auf.
+Righe {a}–{b}|Lines {a}–{b}|Líneas {a}–{b}|Lignes {a}–{b}|Zeilen {a}–{b}
+Usa i numeri di riga|Use line numbers|Usar números de línea|Utiliser les numéros de ligne|Zeilennummern verwenden
+Seleziona un passaggio per indicare le righe senza copiare il testo.|Select a passage to cite its line numbers without copying the text.|Selecciona un pasaje para citar sus líneas sin copiar el texto.|Sélectionne un passage pour indiquer les numéros de ligne sans copier le texte.|Markiere eine Passage, um die Zeilennummern zu übernehmen, ohne den Text zu kopieren.
+Apertura della nota…|Opening note…|Abriendo nota…|Ouverture de la note…|Notiz wird geöffnet…
+Verranno rimossi anche i tuoi appunti per questa fonte.|Your observations on this source will also be removed.|También se eliminarán tus observaciones sobre esta fuente.|Tes observations sur cette source seront aussi supprimées.|Deine Anmerkungen zu dieser Quelle werden ebenfalls entfernt.
+Leggi e indica le righe|Read and cite lines|Leer y citar líneas|Lire et citer des lignes|Lesen und Zeilen angeben
+Come incide sulla risposta?|How does it affect your answer?|¿Cómo afecta a tu respuesta?|Quel effet sur ta réponse ?|Wie beeinflusst sie deine Antwort?
+Pagina, sezione o righe|Page, section or lines|Página, sección o líneas|Page, section ou lignes|Seite, Abschnitt oder Zeilen
+Motivo di esclusione|Reason for exclusion|Motivo de exclusión|Motif d’exclusion|Grund für den Ausschluss
+La mia osservazione|My observation|Mi observación|Mon observation|Meine Beobachtung
+Scegli una nota del progetto o aggiungi le fonti raccolte.|Choose a project note or add collected sources.|Elige una nota del proyecto o añade fuentes recopiladas.|Choisis une note du projet ou ajoute les sources recueillies.|Wähle eine Projektnotiz oder füge gesammelte Quellen hinzu.
+Fonte da confrontare · {n}|Source to compare · {n}|Fuente para comparar · {n}|Source à comparer · {n}|Vergleichsquelle · {n}
+Piano di ricerca|Research plan|Plan de investigación|Plan de recherche|Rechercheplan
+La bozza è cambiata. Riaprila o crea una copia.|The draft changed. Reopen it or create a copy.|El borrador cambió. Vuelve a abrirlo o crea una copia.|Le brouillon a changé. Rouvre-le ou crée une copie.|Der Entwurf hat sich geändert. Öffne ihn erneut oder erstelle eine Kopie.
+La bozza è troppo grande. Dividi la ricerca.|The draft is too large. Split your research.|El borrador es demasiado grande. Divide la investigación.|Le brouillon est trop volumineux. Divise la recherche.|Der Entwurf ist zu groß. Teile die Recherche auf.
+Bozza di ricerca salvata|Research draft saved|Borrador de investigación guardado|Brouillon de recherche enregistré|Rechercheentwurf gespeichert
+Uscendo perderai le modifiche alla bozza.|Leaving will discard your draft changes.|Al salir perderás los cambios del borrador.|Si tu quittes cette vue, tu perdras les modifications du brouillon.|Beim Verlassen gehen deine Änderungen am Entwurf verloren.
+Scarta modifiche|Discard changes|Descartar cambios|Ignorer les modifications|Änderungen verwerfen
+Riprendi la ricerca|Resume research|Reanudar investigación|Reprendre la recherche|Recherche fortsetzen
+Bozza di ricerca|Research draft|Borrador de investigación|Brouillon de recherche|Rechercheentwurf
+Nuova bozza|New draft|Nuevo borrador|Nouveau brouillon|Neuer Entwurf
+Elimina bozza|Delete draft|Eliminar borrador|Supprimer le brouillon|Entwurf löschen
+Saranno eliminate tutte le revisioni e le modifiche in corso. Le note e i report resteranno nel progetto.|All revisions and current edits will be deleted. Notes and reports will stay in the project.|Se eliminarán todas las revisiones y los cambios actuales. Las notas y los informes quedarán en el proyecto.|Toutes les versions et modifications en cours seront supprimées. Les notes et rapports resteront dans le projet.|Alle Versionen und aktuellen Änderungen werden gelöscht. Notizen und Berichte bleiben im Projekt.
+Scegli una ricerca salvata|Choose a saved research draft|Elige un borrador de investigación guardado|Choisis une recherche enregistrée|Gespeicherten Entwurf auswählen
+Salva la bozza prima di cambiare sezione o progetto.|Save your draft before changing sections or projects.|Guarda el borrador antes de cambiar de sección o proyecto.|Enregistre ton brouillon avant de changer de section ou de projet.|Speichere den Entwurf vor einem Bereichs- oder Projektwechsel.
+Organizza le fonti e scrivi la tua analisi. Il confronto funziona anche offline.|Organize your sources and write your analysis. Comparison also works offline.|Organiza tus fuentes y escribe tu análisis. También puedes compararlas sin conexión.|Organise tes sources et rédige ton analyse. La comparaison fonctionne aussi hors ligne.|Ordne deine Quellen und schreibe deine Analyse. Der Vergleich funktioniert auch offline.
+Fonti esaminate · {done} su {all}|Sources reviewed · {done} of {all}|Fuentes revisadas · {done} de {all}|Sources examinées · {done} sur {all}|Geprüfte Quellen · {done} von {all}
+Aggiungi dai risultati · {n}|Add from results · {n}|Añadir de los resultados · {n}|Ajouter des résultats · {n}|Aus Ergebnissen hinzufügen · {n}
+Scegli una nota|Choose a note|Elige una nota|Choisis une note|Notiz auswählen
+Nessun’altra nota disponibile|No other notes available|No hay más notas disponibles|Aucune autre note disponible|Keine weiteren Notizen verfügbar
+Aggiungi nota|Add note|Añadir nota|Ajouter une note|Notiz hinzufügen
+Le note escluse o archiviate restano fuori. I risultati web mostrano solo estratti o dati bibliografici.|Excluded and archived notes stay out. Web results contain only snippets or bibliographic records.|Se omiten las notas excluidas o archivadas. Los resultados web solo muestran fragmentos o fichas bibliográficas.|Les notes exclues ou archivées restent à part. Les résultats web se limitent aux extraits ou notices bibliographiques.|Ausgeschlossene und archivierte Notizen bleiben außen vor. Webtreffer enthalten nur Auszüge oder bibliografische Angaben.
+Rimuovi passaggio|Remove step|Quitar paso|Retirer l’étape|Schritt entfernen
+Che cosa vuoi verificare?|What do you want to check?|¿Qué quieres comprobar?|Que souhaites-tu vérifier ?|Was möchtest du überprüfen?
+Aggiungi passaggio|Add step|Añadir paso|Ajouter une étape|Schritt hinzufügen
+Usa solo termini pubblici. Puoi copiarli nel campo di ricerca web prima di confermare ogni invio.|Use public terms only. You can put them in the web search field before confirming each request.|Usa solo términos públicos. Puedes copiarlos al buscador web antes de confirmar cada solicitud.|Utilise seulement des termes publics. Tu peux les copier dans la recherche web avant de confirmer chaque envoi.|Nutze nur öffentliche Begriffe. Du kannst sie ins Suchfeld übernehmen, bevor du jede Anfrage bestätigst.
+Passaggio completato · {n}|Step completed · {n}|Paso completado · {n}|Étape terminée · {n}|Schritt erledigt · {n}
+Obiettivo del passaggio · {n}|Step objective · {n}|Objetivo del paso · {n}|Objectif de l’étape · {n}|Ziel des Schritts · {n}
+Prepara ricerca|Prepare search|Preparar búsqueda|Préparer la recherche|Suche vorbereiten
+Le fonti sono cambiate. Riapri il report.|The sources changed. Reopen the report.|Las fuentes cambiaron. Vuelve a abrir el informe.|Les sources ont changé. Rouvre le rapport.|Die Quellen haben sich geändert. Öffne den Bericht erneut.
+Collega le affermazioni ai numeri delle fonti.|Reference source numbers for your claims.|Relaciona tus afirmaciones con los números de las fuentes.|Indique les numéros des sources pour étayer tes affirmations.|Verweise bei deinen Aussagen auf die Quellennummern.
+Che cosa resta da controllare?|What still needs checking?|¿Qué queda por comprobar?|Que reste-t-il à vérifier ?|Was bleibt noch zu prüfen?
+Il report usa i tuoi appunti e i riferimenti scelti. Restano nella bozza i termini di ricerca e le fonti scartate o da verificare.|The report uses your observations and selected references. Search terms and excluded or pending sources stay in the draft.|El informe usa tus observaciones y referencias elegidas. Los términos de búsqueda y las fuentes descartadas o pendientes quedan en el borrador.|Le rapport reprend tes observations et les références choisies. Les termes de recherche et les sources écartées ou en attente restent dans le brouillon.|Der Bericht enthält deine Anmerkungen und ausgewählten Quellen. Suchbegriffe und ausgeschlossene oder ungeprüfte Quellen bleiben im Entwurf.
+Copia Markdown|Copy Markdown|Copiar Markdown|Copier le Markdown|Markdown kopieren
+Verrà creata una nuova nota. Salva la bozza a parte per riprendere la ricerca.|This creates a new note. Save the draft separately to resume your research.|Se creará una nota nueva. Guarda el borrador por separado para retomar la investigación.|Une nouvelle note sera créée. Enregistre le brouillon à part pour reprendre la recherche.|Eine neue Notiz wird erstellt. Speichere den Entwurf separat, um die Recherche fortzusetzen.
+Confronta fonti e note del progetto e scrivi un report con riferimenti.|Compare sources and project notes, then write a report with references.|Compara fuentes y notas del proyecto y redacta un informe con referencias.|Compare les sources et les notes du projet, puis rédige un rapport avec références.|Vergleiche Quellen und Projektnotizen und verfasse einen Bericht mit Quellenangaben.

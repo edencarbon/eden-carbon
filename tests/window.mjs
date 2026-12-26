@@ -1,0 +1,53 @@
+import {exercise} from './app.mjs'
+import assert from 'node:assert/strict'
+import {setTimeout as delay} from 'node:timers/promises'
+assert.ok(process.argv.includes('--fresh'))
+async function scale(page,n){
+ await page.locator('html[data-zoom="'+n+'"]').waitFor()
+ await delay(240)
+ const {width,body,button}=await page.evaluate(()=>({width:innerWidth,body:document.documentElement.scrollWidth,button:document.querySelector('.zoom-toggle').textContent}))
+ console.log(n+'%',width,body,button)
+ assert.ok(body<=width+1,'Page clips at '+n+'%')
+}
+await exercise(async({page,btn,click,tab,shot})=>{
+ await click('Salta per ora')
+ await scale(page,100);await shot('layout-dark')
+ await click('Ingrandisci interfaccia');await scale(page,110)
+ await page.keyboard.press('Control+=');await scale(page,125)
+ await shot('layout-125')
+ await page.keyboard.press('Control+-');await scale(page,110)
+ await page.keyboard.press('Control+0');await scale(page,100)
+ await click('Vista e zoom')
+ await shot('layout-view')
+ const popup=page.locator('.view-menu')
+ await click('Ingrandisci finestra',popup)
+ await delay(300)
+ await click('Vista e zoom')
+ await click('Ripristina finestra',popup)
+ await delay(300)
+ await page.keyboard.press('F11')
+ await page.locator('html.window-fullscreen').waitFor()
+ await page.keyboard.press('F11')
+ await page.locator('html.window-fullscreen').waitFor({state:'detached'})
+ await click('Altro');await shot('layout-more');await page.keyboard.press('Escape')
+ for(const n of [110,125,140,150,175,200]){
+   await page.keyboard.press('Control+=');await scale(page,n)
+ }
+ await shot('layout-200')
+ await page.keyboard.press('Control+0');await scale(page,100)
+ await tab('chat')
+ await page.keyboard.press('F11');await page.locator('html.window-fullscreen').waitFor()
+ await page.keyboard.press('Escape');await page.locator('html.window-fullscreen').waitFor({state:'detached'})
+ await click('Vista e zoom')
+ await click('Riduci interfaccia',popup);await scale(page,90)
+ await page.keyboard.press('Escape')
+ await page.keyboard.press('Control+0');await scale(page,100)
+ await page.keyboard.press('Control+=');await scale(page,110)
+ await shot('layout-chat')
+ console.log('Zoom, maximize/restore, full screen and Escape passed')
+})
+await exercise(async({page})=>{
+ await scale(page,110)
+ await page.keyboard.press('Control+0');await scale(page,100)
+ console.log('Zoom preference restored after restart')
+})

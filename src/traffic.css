@@ -1,0 +1,18 @@
+.traffic-chart{display:grid;min-width:0;gap:1.1rem;container-type:inline-size;font-variant-numeric:tabular-nums}
+.traffic-chart .trafficlabels,.traffic-stats{display:grid;align-items:center;gap:.65rem 1rem}
+.traffic-chart .trafficlabels{grid-template-columns:1fr 1fr 1fr}
+.trafficlabels strong{font-weight:550;white-space:nowrap}
+.traffic-stats{grid-template-columns:repeat(4,1fr);font-size:.95rem;color:var(--dim)}
+.traffic-chart .trafficlabels small,.traffic-stats span:last-child{text-align:right}
+.traffic-plot{display:grid;grid-template-columns:4.7rem minmax(0,1fr);position:relative}
+.traffic-chart .netgraph{padding:0;height:clamp(11rem,19vh,23rem);border:0;outline:1px solid var(--line);overflow:clip;display:block}
+.traffic-chart .netgraph svg,.traffic-hits{position:absolute;inset:0;width:100%;height:100%}
+.traffic-hits{display:flex}
+.traffic-hits>div{flex:1}
+.traffic-hits>div:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.traffic-axis{position:relative;color:var(--dim);font-size:.82rem}
+.traffic-axis span{position:absolute;right:.85rem;transform:translateY(-50%)}
+.traffic-axis span:last-child{top:0;transform:none}
+@container(max-width:68rem){.traffic-stats{grid-template-columns:1fr 1fr}.traffic-stats span:nth-child(even){text-align:right}}
+@container(max-width:52rem){.traffic-chart .trafficlabels{grid-template-columns:1fr 1fr}.trafficlabels small{grid-column:2;grid-row:1/3}.traffic-axis{font-size:.75rem}}
+@container(max-width:35rem){.traffic-chart .trafficlabels,.traffic-stats{grid-template-columns:1fr}.traffic-chart .trafficlabels small,.traffic-stats span:nth-child(even){grid-column:auto;grid-row:auto;margin:0;text-align:left}.traffic-plot{grid-template-columns:3.85rem minmax(0,1fr)}}

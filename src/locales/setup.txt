@@ -1,0 +1,40 @@
+// Source (it) | English | Español | Français | Deutsch
+Scegli la lingua|Choose your language|Elige tu idioma|Choisissez votre langue|Sprache auswählen
+Puoi cambiarla in Impostazioni.|You can change this in Settings.|Puedes cambiarlo en Ajustes.|Vous pouvez la modifier dans les paramètres.|Du kannst sie in den Einstellungen ändern.
+Continua|Continue|Continuar|Continuer|Weiter
+Indietro|Back|Atrás|Retour|Zurück
+Configurazione|Setup|Configuración|Configuration|Einrichtung
+Salta per ora|Skip for now|Omitir por ahora|Ignorer pour le moment|Vorerst überspringen
+Importa GGUF|Import GGUF|Importar GGUF|Importer un GGUF|GGUF importieren
+Scegli modello|Choose a model|Elegir un modelo|Choisir un modèle|Modell auswählen
+Come vuoi iniziare?|How would you like to start?|¿Cómo quieres empezar?|Comment souhaitez-vous commencer ?|Wie möchtest du starten?
+Locale sul PC|On this PC|En este PC|Sur ce PC|Auf diesem PC
+Scarica un modello dal catalogo o scegli un file GGUF. Poi potrai chattare anche senza Internet.|Download a model from the catalog or choose a GGUF file. You can then chat offline.|Descarga un modelo del catálogo o elige un archivo GGUF. Después podrás chatear sin conexión.|Téléchargez un modèle du catalogue ou choisissez un fichier GGUF. Vous pourrez ensuite discuter hors ligne.|Lade ein Modell aus dem Katalog oder wähle eine GGUF-Datei. Danach kannst du offline chatten.
+Con una chiave API|With an API key|Con una clave API|Avec une clé API|Mit einem API-Schlüssel
+Collega un servizio e scegli il modello. Prima di ogni invio vedrai i dati che usciranno dal PC.|Connect a service and choose a model. Preview the data that will leave your PC before every request.|Conecta un servicio y elige un modelo. Revisa los datos que saldrán del PC antes de cada envío.|Connectez un service et choisissez un modèle. Vérifiez les données envoyées avant chaque requête.|Verbinde einen Dienst und wähle ein Modell. Prüfe vor jeder Anfrage, welche Daten den PC verlassen.
+Nome visualizzato (facoltativo)|Display name (optional)|Nombre visible (opcional)|Nom affiché (facultatif)|Anzeigename (optional)
+Utente|User|Usuario|Utilisateur|Benutzer
+Bentornato|Welcome back|Te damos la bienvenida|Bon retour|Willkommen zurück
+Generale|General|General|Général|Allgemein
+Lingua|Language|Idioma|Langue|Sprache
+Tema|Theme|Tema|Thème|Design
+Scuro|Dark|Oscuro|Sombre|Dunkel
+Chiaro|Light|Claro|Clair|Hell
+Come Windows|Use Windows setting|Según Windows|Suivre Windows|Wie Windows
+Profilo energetico|Power profile|Perfil de energía|Profil énergétique|Energieprofil
+Eco|Eco|Ahorro|Éco|Sparsam
+Bilanciato|Balanced|Equilibrado|Équilibré|Ausgewogen
+Prestazioni|Performance|Rendimiento|Performances|Leistung
+Thread CPU per la prossima richiesta|CPU threads for the next request|Hilos de CPU para la próxima solicitud|Threads du processeur pour la prochaine demande|CPU-Threads für die nächste Anfrage
+{used} su {total} disponibili|{used} of {total} available|{used} de {total} disponibles|{used} sur {total} disponibles|{used} von {total} verfügbar
+I thread sono le unità di lavoro della CPU. Il profilo si adatta al PC e lascia invariate le impostazioni di Windows.|Threads are units of work for the CPU. The profile adapts to your PC and leaves Windows settings unchanged.|Los hilos son unidades de trabajo de la CPU. El perfil se adapta al PC y conserva los ajustes de Windows.|Le nombre de threads détermine le travail parallèle du processeur. Le profil s’adapte à votre PC sans modifier Windows.|Threads sind Arbeitseinheiten der CPU. Das Profil passt sich deinem PC an und lässt die Windows-Einstellungen unverändert.
+Studio e compiti|School and study|Estudios y tareas|Études et devoirs|Schule und Studium
+Coding e app|Coding and apps|Programación y apps|Code et applications|Code und Apps
+Ricerca e AI|Research and AI|Investigación e IA|Recherche et IA|Forschung und KI
+Creatività|Creative work|Creatividad|Création|Kreativität
+Gaming e PC|Gaming and PC|Juegos y PC|Jeux et PC|Gaming und PC
+Personale|Personal|Personal|Personnel|Persönlich
+Lavoro e progetti|Work and projects|Trabajo y proyectos|Travail et projets|Arbeit und Projekte
+Nessun download automatico|No automatic downloads|Sin descargas automáticas|Aucun téléchargement automatique|Keine automatischen Downloads
+Dati e cronologia su questo PC|Data and history on this PC|Datos e historial en este PC|Données et historique sur ce PC|Daten und Verlauf auf diesem PC
+Collega API|Connect API|Conectar API|Connecter une API|API verbinden

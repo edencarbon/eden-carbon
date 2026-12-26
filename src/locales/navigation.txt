@@ -1,0 +1,81 @@
+Home|Home|Inicio|Accueil|Start
+Chat|Chat|Chat|Discussion|Chat
+Spazi|Spaces|Espacios|Espaces|Bereiche
+Agenti|Agents|Agentes|Agents|Agenten
+Download|Downloads|Descargas|Téléchargements|Downloads
+Componenti|Components|Componentes|Composants|Komponenten
+Sistema|System|Sistema|Système|System
+Altro|More|Más|Plus|Mehr
+Biblioteca|Library|Biblioteca|Bibliothèque|Bibliothek
+Ricerca|Search|Buscar|Recherche|Suche
+Grafo note|Note graph|Grafo de notas|Graphe de notes|Notizgraph
+Studio nodi|Node studio|Editor de nodos|Éditeur de nœuds|Knoteneditor
+Mappa llama.cpp|llama.cpp map|Mapa de llama.cpp|Carte de llama.cpp|llama.cpp-Karte
+Motori e GPU|Engines and GPU|Motores y GPU|Moteurs et GPU|Engines und GPU
+Connessioni|Connections|Conexiones|Connexions|Verbindungen
+Report|Reports|Informes|Rapports|Berichte
+Impostazioni|Settings|Ajustes|Paramètres|Einstellungen
+Guida offline|Offline guide|Guía sin conexión|Guide hors ligne|Offline-Hilfe
+Cerca comandi, chat e progetti|Search commands, chats and projects|Buscar comandos, chats y proyectos|Rechercher commandes, discussions et projets|Befehle, Chats und Projekte suchen
+Profilo|Profile|Perfil|Profil|Profil
+Profilo locale|Local profile|Perfil local|Profil local|Lokales Profil
+Locale|Local|Local|Local|Lokal
+Solo locale|Local only|Solo local|Local uniquement|Nur lokal
+Inferenza locale|Local inference|Inferencia local|Inférence locale|Lokale Inferenz
+Nessun download attivo|No active downloads|Sin descargas activas|Aucun téléchargement en cours|Keine aktiven Downloads
+Sezioni|Sections|Secciones|Sections|Bereiche
+Arresta tutto|Stop all|Detener todo|Tout arrêter|Alles stoppen
+Pausa globale|Pause all|Pausar todo|Tout suspendre|Alles pausieren
+Riattiva coda|Resume queue|Reanudar cola|Reprendre la file|Warteschlange fortsetzen
+Chiudi|Close|Cerrar|Fermer|Schließen
+Annulla|Cancel|Cancelar|Annuler|Abbrechen
+Ripristina|Reset|Restablecer|Réinitialiser|Zurücksetzen
+Salva|Save|Guardar|Enregistrer|Speichern
+Modifica|Edit|Editar|Modifier|Bearbeiten
+Applica|Apply|Aplicar|Appliquer|Anwenden
+Rimuovi|Remove|Quitar|Retirer|Entfernen
+Apri|Open|Abrir|Ouvrir|Öffnen
+Ho capito|Got it|Entendido|Compris|Verstanden
+Conferma|Confirm|Confirmar|Confirmer|Bestätigen
+Copia|Copy|Copiar|Copier|Kopieren
+Riprova|Retry|Reintentar|Réessayer|Erneut versuchen
+Generali|General|General|Général|Allgemein
+Chat e risposte|Chat and responses|Chat y respuestas|Discussion et réponses|Chat und Antworten
+Motori e componenti|Engines and components|Motores y componentes|Moteurs et composants|Engines und Komponenten
+Dati e privacy|Data and privacy|Datos y privacidad|Données et confidentialité|Daten und Datenschutz
+Informazioni e licenze|About and licenses|Información y licencias|À propos et licences|Info und Lizenzen
+Aspetto|Appearance|Apariencia|Apparence|Darstellung
+Ripristina aspetto|Reset appearance|Restablecer apariencia|Réinitialiser l’apparence|Darstellung zurücksetzen
+Dimensione testo|Text size|Tamaño del texto|Taille du texte|Textgröße
+Densità|Density|Densidad|Densité|Dichte
+Normale|Normal|Normal|Normale|Normal
+Compatta|Compact|Compacta|Compacte|Kompakt
+Area iniziale|Start page|Página inicial|Page de démarrage|Startseite
+Interfaccia|Interface|Interfaz|Interface|Oberfläche
+Semplice|Simple|Sencilla|Simple|Einfach
+Avanzata|Advanced|Avanzada|Avancée|Erweitert
+Animazioni|Animations|Animaciones|Animations|Animationen
+Le modifiche si salvano automaticamente.|Changes are saved automatically.|Los cambios se guardan automáticamente.|Les modifications sont enregistrées automatiquement.|Änderungen werden automatisch gespeichert.
+Confronta CPU, Vulkan e CUDA sul tuo PC.|Compare CPU, Vulkan and CUDA performance on your PC.|Compara CPU, Vulkan y CUDA en tu PC.|Comparez les performances du processeur, de Vulkan et de CUDA.|Vergleiche CPU, Vulkan und CUDA auf deinem PC.
+Controlla i requisiti e scegli quali pacchetti scaricare.|Check requirements and choose which packages to download.|Consulta requisitos y elige qué paquetes descargar.|Vérifiez les prérequis et choisissez les paquets à télécharger.|Prüfe die Voraussetzungen und wähle Pakete zum Download.
+Controlla avanzamento, priorità e limiti di rete.|Manage progress, priorities and bandwidth limits.|Controla el progreso, las prioridades y los límites de red.|Gérez la progression, les priorités et les limites de débit.|Verwalte Fortschritt, Prioritäten und Bandbreitenlimits.
+Disattiva le connessioni e sospendi i download. La chat con i modelli installati resta disponibile.|Disconnect services and pause downloads. Installed models remain available for chat.|Desconecta los servicios y pausa las descargas. Los modelos instalados siguen disponibles.|Déconnectez les services et suspendez les téléchargements. Les modèles installés restent disponibles.|Trenne Dienste und pausiere Downloads. Installierte Modelle bleiben verfügbar.
+Attivo|On|Activado|Activé|Ein
+Disattivato|Off|Desactivado|Désactivé|Aus
+Chiavi API|API keys|Claves API|Clés API|API-Schlüssel
+Scegli servizio e modello per la chat.|Choose a service and model for chat.|Elige servicio y modelo para el chat.|Choisissez un service et un modèle pour la discussion.|Wähle Dienst und Modell für den Chat.
+Servizi locali|Local services|Servicios locales|Services locaux|Lokale Dienste
+Collega Basalt, Strata, Ollama o un altro servizio sul PC.|Connect Basalt, Strata, Ollama or another service on this PC.|Conecta Basalt, Strata, Ollama u otro servicio del PC.|Connectez Basalt, Strata, Ollama ou un autre service local.|Verbinde Basalt, Strata, Ollama oder andere lokale Dienste.
+Dati locali|Local data|Datos locales|Données locales|Lokale Daten
+Chat, note e impostazioni vengono salvate in questo account Windows. Non sono cifrate da EDEN.|Chats, notes and settings are saved in this Windows account. EDEN does not encrypt them.|Los chats, las notas y los ajustes se guardan en esta cuenta de Windows. EDEN no los cifra.|Les discussions, les notes et les réglages sont enregistrés dans ce compte Windows. EDEN ne les chiffre pas.|Chats, Notizen und Einstellungen werden in diesem Windows-Konto gespeichert. EDEN verschlüsselt sie nicht.
+Trasparenza|Transparency|Transparencia|Transparence|Transparenz
+Nessuna telemetria di EDEN. Le connessioni esterne richiedono una tua azione.|EDEN collects no telemetry. External connections require your action.|EDEN no recopila telemetría. Las conexiones externas requieren tu intervención.|EDEN ne collecte aucune télémétrie. Les connexions externes nécessitent votre intervention.|EDEN sammelt keine Telemetrie. Externe Verbindungen erfordern deine Aktion.
+Versione di prova non firmata|Unsigned test build|Versión de prueba sin firmar|Version de test non signée|Unsignierte Testversion
+EDEN Carbon è distribuito con licenza MIT. I componenti e i modelli hanno licenze proprie.|EDEN Carbon uses the MIT License. Components and models have their own licenses.|EDEN Carbon usa la licencia MIT. Los componentes y modelos tienen licencias propias.|EDEN Carbon est sous licence MIT. Les composants et modèles ont leurs propres licences.|EDEN Carbon steht unter der MIT-Lizenz. Für Komponenten und Modelle gelten eigene Lizenzen.
+Premi F1 su un controllo per saperne di più.|Press F1 on a control to learn more.|Pulsa F1 en un control para saber más.|Appuyez sur F1 sur un contrôle pour en savoir plus.|Drücke auf einem Steuerelement F1 für weitere Informationen.
+Nome visualizzato|Display name|Nombre visible|Nom affiché|Anzeigename
+Saluto|Greeting|Saludo|Message d’accueil|Begrüßung
+Iniziali|Initials|Iniciales|Initiales|Initialen
+Avatar locale|Local avatar|Avatar local|Avatar local|Lokaler Avatar
+Rimuovi avatar|Remove avatar|Quitar avatar|Retirer l’avatar|Avatar entfernen
+Profilo salvato|Profile saved|Perfil guardado|Profil enregistré|Profil gespeichert

@@ -1,0 +1,570 @@
+use crate::{Service, util::*};
+use anyhow::{Context, Result, bail, ensure};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+
+mod recovery;
+
+const DEFAULTS: [(&str, &str); 7] = [
+    ("Studio e compiti", "book"),
+    ("Coding e app", "code"),
+    ("Ricerca e AI", "search"),
+    ("Creatività", "eye"),
+    ("Gaming e PC", "monitor"),
+    ("Personale", "message"),
+    ("Lavoro e progetti", "folder"),
+];
+pub fn init(root: &Path) -> Result<Connection> {
+    let mut db = Connection::open(root.join("carbon.sqlite"))?;
+    let version = crate::storage::relocate::check_store(&db)?;
+    db.execute_batch(include_str!("schema.sql"))?;
+    let tx = db.transaction()?;
+    // Active secondary locations stay at v2 until the user returns.
+    if version == 0 {
+        tx.pragma_update(None, "user_version", 1_i64)?;
+    }
+    for name in [
+        "00 Home",
+        "01 Inbox",
+        "02 Agenti",
+        "03 Lavori",
+        "04 Conoscenza",
+        "05 Ricerca",
+        "06 Report",
+        "07 Sistema",
+        "08 Modelli note",
+        "09 Allegati",
+        "10 Spazi",
+        "99 Archivio",
+    ] {
+        directory(root, Path::new("Biblioteca").join(name))?;
+    }
+    directory(root, "Modelli")?;
+    if !tx.has_row("SELECT 1 FROM spaces", [])? {
+        for (name, icon) in DEFAULTS {
+            let sid = new_id();
+            let pid = new_id();
+            tx.execute(
+                "INSERT INTO spaces VALUES(?,?,?,?)",
+                params![sid, name, icon, name == "Personale"],
+            )?;
+            project(root, &tx, &sid, &pid, "Generale")?;
+            if name == DEFAULTS[0].0 {
+                set(&tx, "project", &json!(pid))?;
+            }
+        }
+        set(
+            &tx,
+            "profile",
+            &json!({"id":new_id(),"name":"Utente","greeting":"Bentornato","locale":"en","theme":"dark","start":"home","zoom":100,"density":"normal","mode":"simple","energy":"balanced","timezone":"Europe/Rome","offline":false}),
+        )?;
+    }
+    tx.execute(
+        "UPDATE messages SET status='interrupted' WHERE status IN ('queued','streaming')",
+        [],
+    )?;
+    tx.execute("UPDATE jobs SET status='interrupted', modified=? WHERE status IN ('running','queued','starting')",[now()])?;
+    tx.execute("UPDATE transfers SET state='paused', reason='Interrotto alla chiusura' WHERE state IN ('running','queued','checking')",[])?;
+    tx.execute("UPDATE jobs SET status='interrupted',result=json_set(coalesce(result,'{}'),'$.error','Salvataggio interrotto. Verifica la destinazione prima di ripetere.') WHERE status='writing'",[])?;
+    tx.commit()?;
+    Ok(db)
+}
+pub(crate) fn project(root: &Path, c: &Connection, space: &str, p: &str, name: &str) -> Result<()> {
+    ensure!(
+        c.has_row(
+            "SELECT 1 FROM spaces WHERE id=? AND id NOT IN (SELECT space FROM space_bin)",
+            [space]
+        )?,
+        "Spazio assente"
+    );
+    ensure!(
+        !c.has_row(
+            "SELECT 1 FROM projects WHERE space=? AND name=? AND archived=2",
+            [space, name]
+        )?,
+        "Nome già nel cestino. Ripristina il progetto o scegli un altro nome"
+    );
+    ensure!(
+        !c.has_row(
+            "SELECT 1 FROM projects WHERE space=? AND name=?",
+            [space, name]
+        )?,
+        "Nome già in uso in questo spazio"
+    );
+    c.execute(
+        "INSERT INTO projects(id,space,name,created,modified) VALUES(?,?,?,?,?)",
+        params![p, space, name, now(), now()],
+    )?;
+    let d = project_path(root, c, p)?;
+    for item in PROJECT_DIRS {
+        directory(&d, item)?;
+    }
+    atomic(
+        &d.join("Home").join("Indice.md"),
+        index_md(p, space, name).as_bytes(),
+    )?;
+    new_chat(c, p)?;
+    Ok(())
+}
+pub const PROJECT_DIRS: [&str; 8] = [
+    "Home", "Chat", "Lavori", "Memoria", "Fonti", "Allegati", "Report", "Archivio",
+];
+pub fn index_md(p: &str, space: &str, name: &str) -> String {
+    format!(
+        "---\nprogetto_id: {p}\nspazio_id: {space}\n---\n\n# {name}\n\n[Memoria](../Memoria/) · [Report](../Report/) · [Fonti](../Fonti/)\n"
+    )
+}
+pub fn project_path(root: &Path, c: &Connection, p: &str) -> Result<PathBuf> {
+    directory(root, project_relative(c, p)?)
+}
+pub fn project_relative(c: &Connection, p: &str) -> Result<PathBuf> {
+    let (space, name): (String, String) =
+        c.query_row("SELECT space,name FROM projects WHERE id=?", [p], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?;
+    Ok(space_relative(c, &space)?.join(format!("{}-{}", safe_dir(&name), cut(p, 8))))
+}
+fn safe_dir(s: &str) -> String {
+    cut(s, 30)
+        .replace(['<', '>', ':', '"', '/', '\\', '|', '?', '*'], "_")
+        .trim_end_matches(['.', ' '])
+        .to_owned()
+}
+pub fn space_relative(c: &Connection, space: &str) -> Result<PathBuf> {
+    let name: String = c.query_row("SELECT name FROM spaces WHERE id=?", [space], |r| r.get(0))?;
+    Ok(Path::new("Biblioteca").join("10 Spazi").join(format!(
+        "{}-{}",
+        safe_dir(&name),
+        cut(space, 8)
+    )))
+}
+pub fn new_chat(db: &Connection, p: &str) -> Result<String> {
+    ensure_project(db, p)?;
+    let ch = new_id();
+    db.execute(
+        "INSERT INTO chats(id,project,title,created,modified) VALUES(?,?,'Nuova chat',?,?)",
+        params![ch, p, now(), now()],
+    )?;
+    set(db, &format!("chat:{p}"), &json!(ch))?;
+    Ok(ch)
+}
+pub fn options(db: &Connection, p: &str) -> Value {
+    let v = setting(db, &format!("options:{p}"));
+    let mut cfg = if v.is_object() {
+        v
+    } else {
+        json!({"model":setting(db,"defaultModel").as_str().unwrap_or(""),"preset":"Bilanciato","task":"Chat","context":4096,"limit":512,"budget":80000,"temperature":0.55,"mode":"Diretta","instructions":""})
+    };
+    cfg["locale"] = setting(db, "profile")["locale"].clone();
+    cfg
+}
+pub fn validate_options(v: &Value) -> Result<()> {
+    ensure!(
+        crate::devices::is_local_backend(string(v, "backend")),
+        "Backend non riconosciuto"
+    );
+    let ctx = v["context"].as_u64().unwrap_or(0);
+    let limit = v["limit"].as_u64().unwrap_or(0);
+    ensure!(
+        (512..=100000).contains(&ctx) && (1..=16384).contains(&limit) && limit + 128 <= ctx,
+        "La risposta deve lasciare spazio alle istruzioni e al messaggio"
+    );
+    ensure!(
+        (0.0..=2.0).contains(&v["temperature"].as_f64().unwrap_or(-1.0)),
+        "Temperatura fuori intervallo"
+    );
+    ensure!(
+        (1..=100_000_000).contains(&v["budget"].as_u64().unwrap_or(0)),
+        "Budget non valido"
+    );
+    ensure!(v.to_string().len() < 20000, "Configurazione troppo lunga");
+    Ok(())
+}
+impl Service {
+    pub fn snapshot(&self) -> Result<Value> {
+        let c = self.conn()?;
+        let p = setting(&c, "project")
+            .as_str()
+            .context("Progetto attivo assente")?
+            .to_owned();
+        ensure_project(&c, &p)?;
+        let ch = setting(&c, &format!("chat:{p}"))
+            .as_str()
+            .context("Chat assente")?
+            .to_owned();
+        ensure_chat(&c, &p, &ch)?;
+        let mut result = json!({
+            "restored":setting(&c,"restored"),"profile":setting(&c,"profile"),"update":crate::updates::snapshot(&c),"intro":setting(&c,"intro"),"project":p,"chat":ch,
+            "downloads":self.downloads.view(),"hubFavorites":setting(&c,"hubFavorites"),"connection":self.connection_info(&p),"settings":options(&c,&p),"favorites":setting(&c,"favorites"),"recent":setting(&c,"recent"),
+            "spaces":rows(&c,"SELECT id,name,icon,private FROM spaces WHERE id NOT IN(SELECT space FROM space_bin) ORDER BY rowid",[])?,
+            "removedSpaces":c.query_row("SELECT count(*) FROM space_bin",[],|r|r.get::<_,i64>(0))?,
+            "projects":rows(&c,"SELECT id,space,name,modified,archived,favorite,CASE WHEN id=? THEN data ELSE '{}' END AS data_json FROM projects WHERE archived IN (0,1) ORDER BY favorite DESC,modified DESC,rowid",[&p])?,
+            "chats":rows(&c,"SELECT id,title,modified,CASE WHEN id=? THEN draft ELSE '' END draft, CASE WHEN id=? THEN refs ELSE '[]' END refs_json FROM chats WHERE project=? ORDER BY modified DESC,rowid DESC",params![ch,ch,p])?,
+            "models":rows(&c,"SELECT * FROM models ORDER BY installed DESC",[])?,
+            "messages":rows(&c,"SELECT * FROM (SELECT seq,id,role,text,status,created,meta meta_json FROM messages WHERE chat=? ORDER BY seq DESC LIMIT 200) ORDER BY seq",[&ch])?,
+            "transfers":rows(&c,"SELECT id,state,size,done,updated,reason,meta meta_json FROM transfers ORDER BY updated DESC",[])?,
+            "notes":rows(&c,"SELECT id,title,kind,modified,rev,excluded,favorite,archived,substr(content,1,145) excerpt FROM notes WHERE project=? ORDER BY favorite DESC,modified DESC",[&p])?,
+            "objects":rows(&c,"SELECT id,name,kind,modified,rev,CASE WHEN kind IN ('preset','agent','delegation','flow','bookmark','canvas','arena','benchmark','schedule') THEN data WHEN kind='studio' THEN json_object('type',substr(json_extract(data,'$.type'),1,16),'version',cast(json_extract(data,'$.version') as integer)) ELSE '{}' END AS data_json FROM objects WHERE project=? ORDER BY modified DESC",[&p])?,
+            "assets":rows(&c,"SELECT id,name,kind,bytes,created FROM assets WHERE project=? ORDER BY created DESC",[&p])?,
+            "jobs":rows(&c,"SELECT id,kind,title,status,priority,created,modified,CASE WHEN kind='routine' THEN json_remove(spec,'$.frozen','$.prompt','$.settings.instructions','$.chainKey','$.identity') ELSE spec END spec_json,result result_json,attempt,parent FROM jobs WHERE project=? ORDER BY created DESC LIMIT 150",[&p])?,
+            "stopped":self.emergency.load(std::sync::atomic::Ordering::Acquire),"paused":self.paused.load(std::sync::atomic::Ordering::Acquire),
+            "portable":self.portable,
+            "catalog":crate::models::catalog(),
+        });
+        let (used, estimated) = crate::connectors::chat_usage(&c, &ch)?;
+        result["usage"] = json!(used);
+        result["usageEstimated"] = json!(estimated);
+        let context = crate::context::snapshot(&c, &p, &ch, &result)?;
+        result["contextSummary"] = context;
+        Ok(result)
+    }
+
+    pub fn store(&self, method: &str, a: &Value) -> Result<Value> {
+        let mut db = self.conn()?;
+        let tx = db.transaction()?;
+        let p = string(a, "project");
+        let switching = matches!(method, "space.create" | "project.create")
+            || (method == "project.select" && setting(&tx, "project") != p);
+        if !matches!(
+            method,
+            "space.create" | "project.create" | "project.select" | "profile" | "preferences"
+        ) {
+            id(a, "project")?;
+            ensure_project(&tx, p)?;
+        }
+        let mut out = json!({});
+        match method {
+            "profile" => {
+                let mut v = a["value"].clone();
+                required(&v, "name", 100)?;
+                ensure!(v.to_string().len() < 300_000, "Profilo troppo grande");
+                v["id"] = setting(&tx, "profile")["id"].clone();
+                ensure!(
+                    v["zoom"]
+                        .as_i64()
+                        .is_some_and(|pct| (75..=200).contains(&pct)),
+                    "Dimensione testo non valida"
+                );
+                ensure!(
+                    matches!(string(&v, "locale"), "" | "en" | "it" | "es" | "de" | "fr"),
+                    "Lingua non disponibile"
+                );
+                ensure!(
+                    matches!(string(&v, "mode"), "" | "simple" | "advanced"),
+                    "Modalità interfaccia non valida"
+                );
+                ensure!(
+                    matches!(string(&v, "theme"), "" | "system" | "light" | "dark"),
+                    "Tema non disponibile"
+                );
+                ensure!(
+                    matches!(string(&v, "energy"), "" | "eco" | "balanced" | "fast"),
+                    "Profilo energetico non valido"
+                );
+                ensure!(
+                    v.get("gpuMonitor").is_none_or(Value::is_boolean),
+                    "Impostazione monitoraggio GPU non valida"
+                );
+                if v["offline"] == true {
+                    self.offline
+                        .store(true, std::sync::atomic::Ordering::Release);
+                }
+                set(&tx, "profile", &v)?;
+            }
+            "preferences" => {
+                let k = required(a, "key", 30)?;
+                ensure!(
+                    matches!(
+                        k,
+                        "intro"
+                            | "favorites"
+                            | "recent"
+                            | "view"
+                            | "downloadSettings"
+                            | "hubFavorites"
+                    ),
+                    "Preferenza non ammessa"
+                );
+                ensure!(a["value"].to_string().len() <= 30000, "Troppi elementi");
+                if k == "downloadSettings" {
+                    crate::downloads::validate(&a["value"])?;
+                }
+                set(&tx, k, &a["value"])?;
+            }
+            "space.create" => {
+                let s = new_id();
+                let p = new_id();
+                let n = title(a, "name")?;
+                ensure!(!tx.has_row("SELECT 1 FROM spaces JOIN space_bin ON space_bin.space=spaces.id WHERE spaces.name=?",[&n])?,"Nome già nel cestino degli spazi. Ripristina lo spazio o scegli un altro nome");
+                ensure!(
+                    !tx.has_row("SELECT 1 FROM spaces WHERE name=?", [&n])?,
+                    "Spazio già presente"
+                );
+                tx.execute(
+                    "INSERT INTO spaces VALUES(?,?,?,?)",
+                    params![s, n, cut(string(a, "icon"), 20), a["private"] == true],
+                )?;
+                project(&self.root, &tx, &s, &p, "Generale")?;
+                set(&tx, "project", &json!(p))?;
+                out = json!({"id":p});
+            }
+            "project.create" => {
+                let s = id(a, "space")?;
+                let p = new_id();
+                project(&self.root, &tx, s, &p, &title(a, "name")?)?;
+                set(&tx, "project", &json!(p))?;
+                out = json!({"id":p});
+            }
+            "project.select" => {
+                id(a, "project")?;
+                ensure_project(&tx, p)?;
+                set(&tx, "project", &json!(p))?;
+                tx.execute(
+                    "UPDATE projects SET modified=? WHERE id=?",
+                    params![now(), p],
+                )?;
+            }
+            "project.update" => {
+                ensure!(
+                    a["data"].is_object() && a["data"].to_string().len() < 15000,
+                    "Dati progetto non validi"
+                );
+                tx.execute(
+                    "UPDATE projects SET data=?,favorite=?,modified=? WHERE id=?",
+                    params![a["data"].to_string(), a["favorite"] == true, now(), p],
+                )?;
+            }
+            "chat.new" => {
+                if let Some(source) = a.get("contextSource") {
+                    self.authorize_context_draft(&tx, a, source)?;
+                }
+                let draft = a.get("draft");
+                if let Some(text) = draft {
+                    ensure!(setting(&tx, "project") == p, "Progetto non disponibile");
+                    ensure!(
+                        text.as_str()
+                            .is_some_and(|s| s.len() <= 256_000 && !s.contains('\0')),
+                        "Bozza troppo lunga"
+                    );
+                }
+                let chat = new_chat(&tx, p)?;
+                if let Some(text) = draft {
+                    tx.execute(
+                        "UPDATE chats SET draft=? WHERE id=? AND project=?",
+                        params![text.as_str(), chat, p],
+                    )?;
+                }
+                out = json!({"id":chat});
+            }
+            "chat.select" | "chat.title" | "draft" => {
+                let ch = id(a, "chat")?;
+                ensure_chat(&tx, p, ch)?;
+                match method {
+                    "chat.select" => set(&tx, &format!("chat:{p}"), &json!(ch))?,
+                    "chat.title" => {
+                        tx.execute(
+                            "UPDATE chats SET title=? WHERE id=?",
+                            params![required(a, "title", 200)?, ch],
+                        )?;
+                    }
+                    _ => {
+                        ensure!(
+                            string(a, "text").len() <= 256000
+                                && a["refs"].is_array()
+                                && a["refs"].to_string().len() <= 20000,
+                            "Bozza troppo lunga"
+                        );
+                        if let Some(recovery) = a.get("expectedRecovery") {
+                            self.validate_recovery(&tx, p, ch, a, recovery)?;
+                        }
+                        if let Some(expected) = a.get("expectedMcpDraft") {
+                            // The user approved appending to exactly one draft. Abort on
+                            // edits, a project switch or a privacy change during review.
+                            use std::sync::atomic::Ordering::Acquire;
+                            ensure!(
+                                !self.closing.load(Acquire)
+                                    && !self.emergency.load(Acquire)
+                                    && !self.paused.load(Acquire)
+                                    && !self.offline.load(Acquire)
+                                    && setting(&tx,"profile")["offline"] != true
+                                    && setting(&tx,"project") == p
+                                    && setting(&tx,&format!("chat:{p}")) == ch
+                                    && expected.is_string()
+                                    && tx.has_row(
+                                        "SELECT 1 FROM chats WHERE id=? AND project=? AND draft=? AND refs=?",
+                                        params![ch, p, expected.as_str().unwrap_or_default(), a["refs"].to_string()]
+                                    )?,
+                                "La chat attiva è cambiata. Riapri la bozza."
+                            );
+                        }
+                        tx.execute(
+                            "UPDATE chats SET draft=?,refs=? WHERE id=?",
+                            params![string(a, "text"), a["refs"].to_string(), ch],
+                        )?;
+                    }
+                }
+            }
+            "options" => {
+                let v = &a["value"];
+                validate_options(v)?;
+                let m = string(v, "model");
+                ensure!(
+                    m.is_empty()
+                        || tx.has_row(
+                            "SELECT 1 FROM models WHERE id=? AND context>=?",
+                            params![m, v["context"].as_i64()]
+                        )?,
+                    "Modello mancante o contesto superiore al limite dichiarato"
+                );
+                set(&tx, &format!("options:{p}"), v)?;
+                if a["default"] == true {
+                    set(&tx, "defaultModel", &json!(m))?
+                }
+            }
+            "object.save" => {
+                let kind = required(a, "kind", 20)?;
+                ensure!(
+                    matches!(
+                        kind,
+                        "flow"
+                            | "preset"
+                            | "agent"
+                            | "delegation"
+                            | "routineTemplate"
+                            | "bookmark"
+                            | "canvas"
+                            | "benchmark"
+                            | "schedule"
+                            | "studio"
+                            | "layout"
+                            | "research"
+                    ),
+                    "Tipo non ammesso"
+                );
+                let name = required(a, "name", 200)?;
+                let oid = if string(a, "id").is_empty() {
+                    new_id()
+                } else {
+                    id(a, "id")?.into()
+                };
+                let data = a["data"].to_string();
+                ensure!(data.len() < 8_000_000, "Documento troppo grande");
+                let old = tx
+                    .query_row(
+                        "SELECT rev,data FROM objects WHERE id=? AND project=? AND kind=?",
+                        params![oid, p, kind],
+                        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+                    )
+                    .optional()?;
+                let rev = old.as_ref().map(|x| x.0).unwrap_or_default();
+                if kind == "routineTemplate" {
+                    ensure!(setting(&tx, "project") == p, "Progetto non disponibile");
+                    crate::routines::validate_template(name, &a["data"])?;
+                }
+                if kind == "delegation" {
+                    crate::delegation::check_save(&tx, p, &oid, &a["data"])?;
+                }
+                ensure!(
+                    !tx.has_row("SELECT 1 FROM notes WHERE id=?", [&oid])?,
+                    "Identificatore già in uso"
+                );
+                if old.is_none()
+                    && matches!(kind, "canvas" | "studio" | "delegation" | "routineTemplate")
+                {
+                    ensure!(
+                        a["rev"].as_i64().unwrap_or_default() == 0,
+                        match kind {
+                            "studio" | "routineTemplate" =>
+                                "Documento non trovato. Salva una copia.",
+                            "delegation" => "Il piano è cambiato. Riapri la squadra",
+                            _ => "Canvas non trovato. Salva una copia.",
+                        }
+                    );
+                }
+                if let Some((_, old)) = old {
+                    ensure!(
+                        a["rev"].as_i64() == Some(rev),
+                        "Esiste già una versione più recente. Riapri prima di salvare"
+                    );
+                    tx.execute(
+                        "INSERT INTO versions VALUES(?,?,?,?)",
+                        params![oid, rev, now(), old],
+                    )?;
+                    tx.execute("UPDATE objects SET name=?,data=?,rev=rev+1,modified=? WHERE id=? AND project=?",params![name,data,now(),oid,p])?;
+                } else {
+                    tx.execute(
+                        "INSERT INTO objects VALUES(?,?,?,?,?,1,?)",
+                        params![oid, p, kind, name, data, now()],
+                    )?;
+                }
+                out = json!({"id":oid,"rev":rev+1});
+            }
+            "object.read" => {
+                out = rows(
+                    &tx,
+                    "SELECT id,name,kind,data data_json,rev FROM objects WHERE id=? AND project=?",
+                    params![id(a, "id")?, p],
+                )?
+                .pop()
+                .context("Elemento non trovato")?;
+            }
+            "object.delete" => {
+                let oid = id(a, "id")?;
+                if tx.has_row(
+                    "SELECT 1 FROM objects WHERE id=? AND project=? AND kind='routineTemplate'",
+                    [oid, p],
+                )? {
+                    ensure!(
+                        setting(&tx, "project") == p
+                            && a["kind"] == "routineTemplate"
+                            && a["rev"].is_i64(),
+                        "Elemento assente o aggiornato. Riapri e riprova."
+                    );
+                }
+                let affected=tx.execute(
+                    "DELETE FROM objects WHERE id=?1 AND project=?2 AND kind!='extension' AND (?3='' OR kind=?3) AND (?4 IS NULL OR rev=?4)",
+                    params![oid,p,string(a,"kind"),a["rev"].as_i64()],
+                )?;
+                ensure!(
+                    affected == 1,
+                    "Elemento assente o aggiornato. Riapri e riprova."
+                );
+                tx.execute("DELETE FROM versions WHERE id=?1 AND NOT EXISTS (SELECT 1 FROM notes WHERE id=?1)",[oid])?;
+            }
+            "versions" => {
+                let obj = id(a, "id")?;
+                ensure!(tx.has_row("SELECT 1 FROM objects WHERE id=?1 AND project=?2 UNION SELECT 1 FROM notes WHERE id=?1 AND project=?2",[obj,p])?,"Documento non trovato");
+                out = json!(rows(
+                    &tx,
+                    "SELECT rev,modified,data data_json FROM versions WHERE id=? ORDER BY rev DESC LIMIT 25",
+                    [obj]
+                )?);
+            }
+            _ => bail!("Operazione non disponibile"),
+        }
+        tx.commit()?;
+        if switching {
+            self.end_tool_sessions();
+        }
+        if method == "preferences" && a["key"] == "downloadSettings" {
+            self.downloads.configure(a["value"].clone());
+        }
+        if method == "profile" {
+            self.gpu_monitor.store(
+                a["value"]["gpuMonitor"] != false,
+                std::sync::atomic::Ordering::Release,
+            );
+            let offline = a["value"]["offline"] == true;
+            self.offline
+                .store(offline, std::sync::atomic::Ordering::Release);
+            if offline {
+                self.stop_network_tools();
+                let revoked = self.revoke_connections(&db, None);
+                self.stop_owned_noca();
+                revoked?;
+            }
+        }
+        Ok(out)
+    }
+}

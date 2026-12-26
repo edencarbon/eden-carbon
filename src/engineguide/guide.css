@@ -1,0 +1,13 @@
+.engine-guide,.engine-guide li>div,.engine-switch,.engine-hint{min-width:0;overflow-wrap:anywhere}
+.engine-guide{display:grid;gap:.65rem}
+.engine-guide ol{margin:0;padding:0;list-style:none;counter-reset:guide-step}
+.engine-guide li{display:flex;align-items:flex-start;gap:.75rem;padding-block:.84rem;border-top:1px solid var(--line);counter-increment:guide-step}
+.engine-guide li:last-child{padding-bottom:0}
+.engine-guide li::before{content:counter(guide-step);flex:none;display:grid;place-items:center;min-width:1.55rem;height:1.55rem;border-radius:50%;background:var(--soft);font-size:.875rem;font-weight:600;color:var(--ink)}
+.engine-guide li>div{display:grid;justify-items:start;gap:.45rem}
+.engine-guide small{color:var(--dim);line-height:1.45}
+.engine-guide .button,.engine-switch .button{white-space:normal;overflow-wrap:anywhere;max-width:100%;min-width:0}
+.engine-guide .inline{max-width:100%;min-width:0;gap:.45rem}
+.engine-hint{line-height:1.5}
+.engine-adapters .devicechoice .grow{min-width:0}
+@media(max-width:680px){.engine-adapters .adaptergrid{grid-template-columns:minmax(0,1fr)}}

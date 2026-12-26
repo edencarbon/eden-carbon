@@ -1,0 +1,45 @@
+.bubble.user .recover-request {
+  display: flex;
+  margin: .75rem 0 0 auto;
+  min-height: 2rem;
+  max-width: 100%;
+  gap: .45rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.recover-review {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.recover-review :is(h3,p,ul) {margin: 0}
+.recover-review h3 {font-size: 1.04rem; margin-bottom: .28rem}
+.recover-review ul {padding: 0; list-style: none; margin-top: .55rem}
+.recover-review li {
+  display: grid;
+  grid-template-columns: 4.7rem minmax(0,1fr);
+  gap: .5rem;
+  border-top: 1px solid var(--line);
+  padding-block: .52rem;
+}
+.recover-review small {color: var(--dim)}
+.recover-text {
+  padding: .8rem 1rem;
+  max-height: min(13rem,30vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: .6rem;
+  background: var(--soft);
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+.recover-review :is(.recover-text,bdi) {user-select: text}
+.recover-text:focus-visible {outline: 2px solid currentColor; outline-offset: 2px}
+dialog:has(.recover-review) footer fieldset {min-width: 0; max-width: 100%; flex-wrap: wrap}
+dialog:has(.recover-review) footer .button {min-width: 0; white-space: normal; overflow-wrap: anywhere}
+@media (max-width: 560px) {
+  dialog:has(.recover-review) footer fieldset {width: 100%; gap: .5rem}
+  dialog:has(.recover-review) footer .button {flex: 1 1 7rem; line-height: 1.35}
+}

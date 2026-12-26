@@ -1,0 +1,42 @@
+Utilizzo API|API usage|Uso de API|Utilisation des API|API-Nutzung
+Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.|Use the command on its own. Enter keys only in the key field.|Usa el comando solo. Introduce las claves únicamente en el campo para claves.|Utilisez la commande seule. Saisissez les clés uniquement dans le champ dédié.|Verwende den Befehl allein. Gib Schlüssel nur in das Schlüsselfeld ein.
+Blocca il servizio e il modello per questa bozza. Conferma sempre l’invio in anteprima.|Pin this service and model to the draft. Review the preview before sending.|Fija el servicio y el modelo a este borrador. Revisa la vista previa antes del envío.|Épinglez ce service et ce modèle au brouillon. Vérifiez l’aperçu avant l’envoi.|Hefte diesen Dienst und dieses Modell an den Entwurf. Prüfe vor dem Senden die Vorschau.
+Il servizio è cambiato. Rimuovi il riferimento per sceglierne un altro.|The service changed. Remove the reference to choose another one.|El servicio ha cambiado. Quita la referencia para elegir otro.|Le service a changé. Supprimez la référence pour en choisir un autre.|Der Dienst hat sich geändert. Entferne den Verweis, um einen anderen auszuwählen.
+Cronologia del progetto|Project history|Historial del proyecto|Historique du projet|Projektverlauf
+Ambito|Scope|Ámbito|Périmètre|Bereich
+Chat e Arena|Chat and Arena|Chat y Arena|Discussion et Arène|Chat und Arena
+Somma parziale · {count} su {total} richieste|Partial sum · {count} of {total} requests|Suma parcial · {count} de {total} solicitudes|Somme partielle · {count} sur {total} requêtes|Teilsumme · {count} von {total} Anfragen
+Nessuna richiesta API visibile per questa selezione.|No API requests are visible for this selection.|No hay solicitudes de API visibles para esta selección.|Aucune requête API visible pour cette sélection.|Für diese Auswahl sind keine API-Anfragen sichtbar.
+Nei confronti ciechi, i conteggi restano nascosti finché non riveli i modelli in Arena.|Token counts for blind comparisons stay hidden until you reveal the models in Arena.|En las comparaciones a ciegas, los recuentos de tokens se ocultan hasta que reveles los modelos en Arena.|Pour les comparaisons à l’aveugle, les décomptes de jetons restent masqués jusqu’à ce que vous révéliez les modèles dans l’Arène.|Bei Blindvergleichen bleiben die Tokenzahlen verborgen, bis du die Modelle in der Arena anzeigst.
+Periodo|Period|Período|Période|Zeitraum
+Ultimi 7 giorni|Last 7 days|Últimos 7 días|7 derniers jours|Letzte 7 Tage
+Ultimi 30 giorni|Last 30 days|Últimos 30 días|30 derniers jours|Letzte 30 Tage
+Tutto lo storico|All time|Todo el historial|Tout l’historique|Gesamter Verlauf
+Senza conteggio|No token count|Sin recuento|Sans décompte|Ohne Tokenanzahl
+Token comunicati|Reported tokens|Tokens declarados|Jetons déclarés|Gemeldete Token
+Token stimati|Estimated tokens|Tokens estimados|Jetons estimés|Geschätzte Token
+Token del budget locale|Local budget used (tokens)|Presupuesto local usado (tokens)|Budget local utilisé (jetons)|Lokaler Verbrauch (Token)
+Consumo registrato da EDEN|Recorded by EDEN|Registrado por EDEN|Enregistré par EDEN|Von EDEN erfasst
+Richieste interrotte già incluse nel totale · {count}|Interrupted requests included in the total · {count}|Solicitudes interrumpidas incluidas en el total · {count}|Requêtes interrompues comprises dans le total · {count}|Im Gesamtwert enthaltene unterbrochene Anfragen · {count}
+Con totale comunicato|Reported total|Con total declarado|Total déclaré|Mit gemeldeter Summe
+Con totale stimato|Estimated total|Con total estimado|Total estimé|Mit geschätzter Summe
+Richieste interrotte|Interrupted requests|Solicitudes interrumpidas|Requêtes interrompues|Unterbrochene Anfragen
+Token in ingresso|Input tokens|Tokens de entrada|Jetons d’entrée|Eingabetoken
+Token in uscita|Output tokens|Tokens de salida|Jetons de sortie|Ausgabetoken
+Letture cache|Cache reads|Lecturas de caché|Lectures du cache|Aus Cache gelesen
+Scritture cache|Cache writes|Escrituras en caché|Écritures dans le cache|In Cache geschrieben
+Di cui prompt in cache|Including cached prompts|De los cuales, prompts en caché|Dont instructions en cache|Davon Prompts im Cache
+Di cui ragionamento|Including reasoning|De los cuales, razonamiento|Dont raisonnement|Davon für Schlussfolgerungen
+Dettagli del servizio in token|Service details in tokens|Detalles del servicio en tokens|Détail du service en jetons|Angaben des Dienstes in Token
+Prompt in cache e ragionamento sono già inclusi nei conteggi del servizio.|The service counts already include cached prompts and reasoning.|Los recuentos del servicio ya incluyen los prompts en caché y el razonamiento.|Le décompte du service inclut déjà les instructions en cache et le raisonnement.|Die Zählung des Dienstes umfasst bereits zwischengespeicherte Prompts und Schlussfolgerungen.
+Nessun altro dettaglio registrato per i token.|No additional token details recorded.|No se registraron otros detalles de los tokens.|Aucun autre détail enregistré sur les jetons.|Keine weiteren Tokenangaben erfasst.
+Servizio e modello|Service and model|Servicio y modelo|Service et modèle|Dienst und Modell
+Apri una riga per vedere i dettagli.|Expand a row for details.|Despliega una fila para ver los detalles.|Dépliez une ligne pour voir le détail.|Für Details eine Zeile aufklappen.
+Deployment Azure|Azure deployment|Implementación de Azure|Déploiement Azure|Azure-Bereitstellung
+Altri modelli o nome non disponibile|Other or unidentified models|Otros modelos o nombre no disponible|Autres modèles ou nom indisponible|Weitere Modelle oder Name unbekannt
+Mostra altre righe|Show more rows|Mostrar más filas|Afficher plus de lignes|Weitere Zeilen anzeigen
+Riepilogo parziale. Alcune richieste potrebbero mancare o essere raggruppate.|Partial summary. Some requests may be missing or grouped.|Resumen parcial. Algunas solicitudes podrían faltar o aparecer agrupadas.|Récapitulatif partiel. Certaines requêtes peuvent être absentes ou regroupées.|Unvollständige Übersicht. Einige Anfragen können fehlen oder zusammengefasst sein.
+Nessuna richiesta API registrata per questa selezione.|No API requests recorded for this selection.|No hay solicitudes de API registradas para esta selección.|Aucune requête API enregistrée pour cette sélection.|Für diese Auswahl sind keine API-Anfragen erfasst.
+Collega un servizio e scegli un modello di chat.|Connect a service and choose a chat model.|Conecta un servicio y elige un modelo de chat.|Connectez un service et choisissez un modèle de discussion.|Verbinde einen Dienst und wähle ein Chatmodell aus.
+Controlla i token delle chat del progetto per servizio e modello.|Review this project’s chat tokens by service and model.|Consulta los tokens de los chats del proyecto por servicio y modelo.|Consultez les jetons des discussions du projet par service et modèle.|Prüfe die Chat-Token dieses Projekts nach Dienst und Modell.
+Controlla i token di Chat e Arena per servizio e modello.|Review Chat and Arena tokens by service and model.|Consulta los tokens de Chat y Arena por servicio y modelo.|Consultez les jetons de Discussion et de l’Arène par service et modèle.|Prüfe die Token aus Chat und Arena nach Dienst und Modell.

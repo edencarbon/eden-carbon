@@ -1,0 +1,137 @@
+:root {
+  color-scheme: light dark;
+  --bg: #080808;
+  --surface: #151515;
+  --field: #090909;
+  --raised: #272727;
+  --line: #353535;
+  --text: #f5f5f5;
+  --quiet: #b7b7b7;
+  --action: #f0f0f0;
+  --on-action: #101010;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 100%/1.48 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f5f5f7;
+    --surface: white;
+    --field: #f9f9fa;
+    --raised: #ececee;
+    --line: #d7d7da;
+    --text: #141416;
+    --quiet: #58585d;
+    --action: #202023;
+    --on-action: #fff;
+  }
+}
+* { box-sizing: border-box; min-width: 0 }
+[hidden], body.covered main { display: none !important }
+body, h1, h2, p, dl, dt, dd, fieldset, legend { margin: 0; padding: 0; border: 0 }
+body { overflow-wrap: anywhere }
+button, select, input, textarea { font: inherit; color: inherit; accent-color: var(--text) }
+input:not([type=checkbox]), textarea, select {
+  display: block;
+  background: var(--field);
+  border: 1px solid var(--line);
+  padding: 0.75rem;
+  border-radius: 0.7rem;
+  width: 100%;
+}
+input, textarea { line-height: 1.53 }
+textarea { min-height: 7rem; max-height: 24rem; resize: vertical }
+input[type=checkbox] { width: 1.22rem; height: 1.22rem; margin: 0.16rem 0 0; flex-shrink: 0 }
+button {
+  background: var(--raised);
+  padding: 0.8rem 1rem;
+  border: 0;
+  font-weight: 570;
+  border-radius: 0.72rem;
+  cursor: pointer;
+  min-height: 2.85rem;
+  width: 100%;
+  line-height: 1.35;
+}
+button:active { opacity: 0.8 }
+button:disabled, input:disabled { opacity: 0.5; cursor: default }
+button.primary { background: var(--action); color: var(--on-action); margin-top: 1.1rem }
+button.compact, select { font-size: 0.94rem; padding: 0.6rem 0.8rem; width: auto; min-height: 2.75rem }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 3px }
+h1:focus { outline: none }
+svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0 }
+.wrap {
+  width: min(91%, 37rem);
+  margin: 0 auto;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+header { background: var(--surface); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top) }
+.bar, .split, .row, .brand, .eyebrow, .choice, .buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.bar { min-height: 4.55rem; padding-block: 0.65rem; flex-wrap: wrap }
+.brand { font-size: 1.2rem; font-weight: 720; letter-spacing: -0.035em }
+.brand b { color: var(--quiet); font-weight: 460 }
+main.wrap { padding-block: clamp(1.25rem, 3.75vh, 3rem) 2rem }
+.eyebrow { justify-content: flex-start; font-size: 0.87rem; font-weight: 520; color: var(--quiet); gap: 0.42rem }
+.eyebrow svg { width: 1.06rem; height: 1.06rem }
+.dot { height: 0.55rem; width: 0.55rem; border-radius: 50%; background: currentColor; flex-shrink: 0 }
+h1 { margin-block: 0.65rem; font-size: clamp(1.85rem, 6vw, 2.42rem); letter-spacing: -0.043em; line-height: 1.12; font-weight: 685 }
+h2 { font-size: 1.2rem; font-weight: 630; line-height: 1.28; letter-spacing: -0.02em; margin-bottom: 0.65rem }
+p, small, footer, dt { color: var(--quiet) }
+.lead { margin-bottom: 1.2rem }
+small, footer { display: block; font-size: 0.88rem; line-height: 1.5 }
+.panel, dl, #warning, #notice {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: clamp(1rem, 4vw, 1.45rem);
+  border-radius: 1rem;
+}
+#warning, #notice { margin-bottom: 1rem; border-left: 3px solid var(--quiet); color: var(--text) }
+#notice { margin-top: 1rem }
+label, legend { display: block; font-weight: 570; font-size: 0.96rem; margin-bottom: 0.38rem }
+label[for=code], .row, fieldset { margin-top: 1.1rem }
+input + small { margin-top: 0.32rem }
+.choice { gap: 0.8rem; align-items: flex-start; justify-content: flex-start; font-weight: 420; margin: 0; padding-block: 0.86rem; cursor: pointer }
+.choice + .choice { border-top: 1px solid var(--line) }
+.choice strong { font-weight: 560 }
+.choice small { margin-top: 0.09rem }
+#access > section { margin-top: 1.35rem }
+#match { margin-top: 1.15rem }
+#fingerprint {
+  display: block;
+  padding: 1.3rem 0;
+  margin-block: 0.8rem;
+  border-radius: 0.7rem;
+  background: var(--field);
+  font: 600 clamp(1.18rem, 5.3vw, 1.9rem)/1.22 ui-monospace, Consolas, monospace;
+  text-align: center;
+  letter-spacing: 0.045em;
+}
+dl { display: flex; padding: 1rem 0 }
+dl div { flex: 1 1 0; padding-inline: clamp(0.5rem, 2.8vw, 1.1rem) }
+dl div + div { border-left: 1px solid var(--line) }
+dt { font-size: 0.84rem }
+dd { font-size: 1.32rem; font-weight: 635; margin-top: 0.25rem }
+#activity { font-size: 1rem; line-height: 1.85 }
+.buttons { margin-top: 1rem; align-items: stretch }
+#messages article { padding-block: 1rem; border-top: 1px solid var(--line) }
+#messages article > div { background: var(--raised); border-radius: 1rem 1rem 0 1rem; width: fit-content; max-width: 92%; margin-left: auto; padding: 0.85rem 1rem }
+#messages article > small { text-align: right; margin-top: 0.36rem }
+#messages p { white-space: pre-wrap; color: var(--text) }
+#messages strong { display: block; margin-block: 0.9rem 0.45rem; font-size: 0.92rem }
+footer.wrap { padding-bottom: max(env(safe-area-inset-bottom), 1.75rem) }
+@media (max-width: 340px) {
+  .bar, .split, .buttons { flex-wrap: wrap }
+  .brand { font-size: 1.05rem }
+  .wrap { width: 94% }
+}
+@media (forced-colors: active) {
+  button, .choice, #messages article > div { border: 1px solid ButtonText }
+}

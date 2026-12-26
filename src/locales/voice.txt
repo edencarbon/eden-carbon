@@ -1,0 +1,84 @@
+Voce locale|Local voice|Voz local|Voix locale|Lokale Sprache
+Aggiorna voci|Refresh voices|Actualizar voces|Actualiser les voix|Stimmen aktualisieren
+Revoca sessione|Revoke session|Revocar sesión|Révoquer la session|Sitzung widerrufen
+Arresto globale attivo. Riabilita le richieste|Global stop is on. Re-enable requests|Parada global activa. Reactiva las solicitudes|Arrêt global actif. Réactivez les requêtes|Globaler Stopp aktiv. Anfragen wieder zulassen
+Sessione non attiva|No active session|Sesión inactiva|Session inactive|Keine aktive Sitzung
+Ferma tutto|Stop all|Detener todo|Tout arrêter|Alles stoppen
+Parla o ascolta sul tuo PC|Speak or listen on your PC|Habla o escucha en tu PC|Parlez ou écoutez sur votre PC|Sprechen und zuhören am PC
+Scegli cosa autorizzare per 20 minuti. Il microfono parte solo quando premi un pulsante di registrazione.|Choose what to allow for 20 minutes. The microphone only starts when you press a recording button.|Elige qué autorizar durante 20 minutos. El micrófono solo se activa al pulsar un botón de grabación.|Choisissez les autorisations pour 20 minutes. Le micro ne démarre que si vous appuyez sur un bouton d’enregistrement.|Wähle die Berechtigungen für 20 Minuten. Das Mikrofon startet erst, wenn du eine Aufnahmetaste drückst.
+Riconoscimento audio locale|Local speech recognition|Reconocimiento de voz local|Reconnaissance vocale locale|Lokale Spracherkennung
+Trascrivi la voce e correggi il testo prima di inviarlo.|Transcribe speech and edit the text before sending.|Transcribe la voz y corrige el texto antes de enviarlo.|Transcrivez vos paroles et corrigez le texte avant l’envoi.|Wandle Sprache in Text um und korrigiere ihn vor dem Senden.
+Lettura a voce alta|Read aloud|Lectura en voz alta|Lecture à voix haute|Vorlesen
+Ascolta solo il testo o la risposta che scegli.|Listen only to the text or reply you choose.|Escucha solo el texto o la respuesta que elijas.|Écoutez uniquement le texte ou la réponse de votre choix.|Höre nur den Text oder die Antwort, die du auswählst.
+Autorizza sessione|Allow session|Autorizar sesión|Autoriser la session|Sitzung erlauben
+La sessione termina se lasci o nascondi questa schermata. EDEN non salva l’audio.|Leaving or hiding this screen ends the session. EDEN does not save audio.|La sesión finaliza al salir de esta pantalla u ocultarla. EDEN no guarda el audio.|Quitter ou masquer cet écran termine la session. EDEN n’enregistre pas l’audio.|Beim Verlassen oder Ausblenden dieser Ansicht endet die Sitzung. EDEN speichert kein Audio.
+Autorizza una nuova sessione vocale|Allow a new voice session|Autoriza una nueva sesión de voz|Autorisez une nouvelle session vocale|Erlaube eine neue Sprachsitzung
+Microfono spento|Microphone off|Micrófono apagado|Micro désactivé|Mikrofon aus
+In attesa del microfono|Waiting for microphone|Esperando el micrófono|En attente du micro|Warte auf Mikrofon
+Microfono attivo|Microphone on|Micrófono activo|Micro activé|Mikrofon an
+Trascrizione sul PC|Transcribing on this PC|Transcribiendo en este PC|Transcription sur ce PC|Transkription auf diesem PC
+Preparazione della voce|Preparing speech|Preparando voz|Préparation de la voix|Sprache wird vorbereitet
+Lettura in corso|Reading aloud|Leyendo en voz alta|Lecture en cours|Wird vorgelesen
+Prova audio in memoria|Testing audio in memory|Probando audio en memoria|Test audio en mémoire|Audiotest im Speicher
+Risposta locale in corso|Generating a local reply|Generando respuesta local|Génération d’une réponse locale|Lokale Antwort wird erstellt
+Avvia dettatura|Start dictation|Iniciar dictado|Démarrer la dictée|Diktat starten
+Termina e trascrivi|Finish and transcribe|Finalizar y transcribir|Terminer et transcrire|Beenden und transkribieren
+Tieni premuto per parlare|Hold to talk|Mantén pulsado para hablar|Maintenez pour parler|Zum Sprechen gedrückt halten
+Livello microfono|Microphone level|Nivel del micrófono|Niveau du micro|Mikrofonpegel
+Testo da rivedere|Text to review|Texto para revisar|Texte à vérifier|Text prüfen
+Svuota testo vocale|Clear speech text|Borrar texto de voz|Effacer le texte vocal|Sprachtext löschen
+Scrivi qui o detta un messaggio…|Type or dictate a message…|Escribe o dicta un mensaje…|Écrivez ou dictez un message…|Nachricht schreiben oder diktieren…
+Leggi testo|Read text|Leer texto|Lire le texte|Text vorlesen
+Invia alla chat locale|Send to local chat|Enviar al chat local|Envoyer au chat local|An lokalen Chat senden
+Disconnetti il servizio collegato per usare la chat locale.|Disconnect the linked service to use local chat.|Desconecta el servicio vinculado para usar el chat local.|Déconnectez le service associé pour utiliser le chat local.|Trenne den verbundenen Dienst, um den lokalen Chat zu verwenden.
+Scegli un modello locale per inviare il testo.|Choose a local model to send the text.|Elige un modelo local para enviar el texto.|Choisissez un modèle local pour envoyer le texte.|Wähle zum Senden ein lokales Modell.
+Completa prima la bozza esistente nella chat.|Finish your existing chat draft first.|Completa primero el borrador que tienes en el chat.|Terminez d’abord votre brouillon dans le chat.|Schließe zuerst deinen Entwurf im Chat ab.
+Riprendi le attività per inviare il testo.|Resume tasks to send the text.|Reanuda las tareas para enviar el texto.|Reprenez les tâches pour envoyer le texte.|Setze die Aufgaben fort, um den Text zu senden.
+Risposta locale|Local reply|Respuesta local|Réponse locale|Lokale Antwort
+Nessuna risposta disponibile|No reply available|Sin respuesta disponible|Aucune réponse disponible|Keine Antwort verfügbar
+Leggi risposta|Read reply|Leer respuesta|Lire la réponse|Antwort vorlesen
+Le bozze rimangono in memoria fino alla revoca. I messaggi inviati restano nella chat.|Drafts stay in memory until you revoke access. Sent messages remain in the chat.|Los borradores quedan en memoria hasta revocar el acceso. Los mensajes enviados permanecen en el chat.|Les brouillons restent en mémoire jusqu’à révocation. Les messages envoyés restent dans le chat.|Entwürfe bleiben bis zum Widerruf im Speicher. Gesendete Nachrichten bleiben im Chat.
+Inviare alla chat locale?|Send to local chat?|¿Enviar al chat local?|Envoyer au chat local ?|An den lokalen Chat senden?
+Solo il testo verrà salvato nella chat {chat} e inviato a {model} su questo PC.|Only the text will be saved in {chat} and sent to {model} on this PC.|Solo el texto se guardará en el chat {chat} y se enviará a {model} en este PC.|Seul le texte sera conservé dans {chat} et envoyé à {model} sur ce PC.|Nur der Text wird in {chat} gespeichert und auf diesem PC an {model} gesendet.
+Le impostazioni della chat sono cambiate. Verifica e conferma di nuovo.|Chat settings changed. Review and confirm again.|Han cambiado los ajustes del chat. Revisa y confirma de nuevo.|Les paramètres du chat ont changé. Vérifiez et confirmez à nouveau.|Die Chat-Einstellungen haben sich geändert. Prüfe und bestätige erneut.
+Dispositivi e lingua|Devices and language|Dispositivos e idioma|Appareils et langue|Geräte und Sprache
+Dettatura offline|Offline dictation|Dictado sin conexión|Dictée hors ligne|Offline-Diktat
+Motore di dettatura|Dictation engine|Motor de dictado|Moteur de dictée|Diktiermodul
+Nessun riconoscitore compatibile. Puoi scrivere e usare la lettura locale.|No compatible recognizer. You can type and use local read-aloud.|No hay un reconocedor compatible. Puedes escribir y usar la lectura local.|Aucun moteur compatible. Vous pouvez écrire et utiliser la lecture locale.|Keine kompatible Spracherkennung. Du kannst tippen und lokal vorlesen lassen.
+Lingua della dettatura|Dictation language|Idioma del dictado|Langue de dictée|Diktiersprache
+Configura Whisper|Set up Whisper|Configurar Whisper|Configurer Whisper|Whisper einrichten
+Microfono|Microphone|Micrófono|Microphone|Mikrofon
+Termina dopo una pausa di 1,3 s|End after a 1.3 s pause|Finalizar tras una pausa de 1,3 s|Arrêter après une pause de 1,3 s|Nach 1,3 s Pause beenden
+Lettura di Windows|Windows speech|Lectura de Windows|Lecture Windows|Windows-Sprachausgabe
+Voce di lettura|Reading voice|Voz de lectura|Voix de lecture|Vorlesestimme
+Nessuna voce locale. Aggiungi una voce dalle impostazioni vocali di Windows.|No local voice. Add one in Windows speech settings.|No hay voces locales. Añade una en la configuración de voz de Windows.|Aucune voix locale. Ajoutez-en une dans les paramètres vocaux de Windows.|Keine lokale Stimme. Füge eine in den Windows-Spracheinstellungen hinzu.
+Uscita audio|Audio output|Salida de audio|Sortie audio|Audioausgabe
+Velocità di lettura|Reading speed|Velocidad de lectura|Vitesse de lecture|Lesetempo
+Volume di lettura|Reading volume|Volumen de lectura|Volume de lecture|Vorleselautstärke
+I nomi dei dispositivi possono comparire dopo il consenso di Windows.|Device names may appear after Windows grants access.|Los nombres de los dispositivos pueden aparecer cuando Windows autorice el acceso.|Les noms des appareils peuvent apparaître une fois l’accès autorisé par Windows.|Gerätenamen erscheinen möglicherweise erst nach der Freigabe durch Windows.
+Prova senza microfono|Test without microphone|Probar sin micrófono|Tester sans micro|Ohne Mikrofon testen
+Scegli la stessa lingua per voce e dettatura.|Choose the same language for voice and dictation.|Elige el mismo idioma para la voz y el dictado.|Choisissez la même langue pour la voix et la dictée.|Wähle für Stimme und Diktat dieselbe Sprache.
+Confronta sintesi e trascrizione in memoria. Nessuna riproduzione.|Compare speech and transcription in memory. No playback.|Compara la síntesis y la transcripción en memoria. Sin reproducción.|Comparez synthèse et transcription en mémoire. Aucun son diffusé.|Vergleiche Sprachausgabe und Transkription im Speicher. Keine Wiedergabe.
+Frase originale|Original sentence|Frase original|Phrase d’origine|Originalsatz
+Trascrizione locale|Local transcription|Transcripción local|Transcription locale|Lokale Transkription
+Sintesi locale|Local synthesis|Síntesis local|Synthèse locale|Lokale Sprachsynthese
+Acquisizione audio non disponibile su questo PC|Audio capture is unavailable on this PC|Captura de audio no disponible en este PC|Capture audio indisponible sur ce PC|Audioaufnahme auf diesem PC nicht verfügbar
+Attività vocale interrotta|Voice activity stopped|Actividad de voz detenida|Activité vocale interrompue|Sprachvorgang gestoppt
+Audio non valido per la dettatura|Invalid dictation audio|Audio no válido para dictado|Audio non valide pour la dictée|Ungültiges Diktataudio
+Dettatura locale non disponibile per questa lingua|Local dictation unavailable for this language|Dictado local no disponible para este idioma|Dictée locale indisponible dans cette langue|Lokales Diktat für diese Sprache nicht verfügbar
+Lettura non disponibile con questa voce|This voice cannot read the text|Esta voz no puede leer el texto|Cette voix ne peut pas lire le texte|Diese Stimme kann den Text nicht vorlesen
+Microfono negato. Verifica la privacy di Windows e i permessi di EDEN.|Microphone access denied. Check Windows privacy and EDEN permissions.|Acceso al micrófono denegado. Revisa la privacidad de Windows y los permisos de EDEN.|Accès au micro refusé. Vérifiez la confidentialité de Windows et les autorisations d’EDEN.|Mikrofonzugriff verweigert. Prüfe Windows-Datenschutz und EDEN-Berechtigungen.
+Microfono non trovato. Scegli un altro dispositivo.|Microphone not found. Choose another device.|Micrófono no encontrado. Elige otro dispositivo.|Micro introuvable. Choisissez un autre appareil.|Mikrofon nicht gefunden. Wähle ein anderes Gerät.
+Microfono occupato o disconnesso|Microphone busy or disconnected|Micrófono ocupado o desconectado|Micro occupé ou déconnecté|Mikrofon belegt oder getrennt
+Motore vocale non disponibile|Speech engine unavailable|Motor de voz no disponible|Moteur vocal indisponible|Sprachmodul nicht verfügbar
+Non ho riconosciuto una frase|No phrase recognized|No se reconoció ninguna frase|Aucune phrase reconnue|Kein Satz erkannt
+Non ho rilevato la voce|No speech detected|No se detectó voz|Aucune voix détectée|Keine Sprache erkannt
+Scarica o verifica Whisper e il modello Tiny in Componenti|Download or verify Whisper and the Tiny model in Components|Descarga o verifica Whisper y el modelo Tiny en Componentes|Téléchargez ou vérifiez Whisper et le modèle Tiny dans Composants|Lade oder prüfe Whisper und das Tiny-Modell unter Komponenten
+Scegli l’uscita audio predefinita|Select the default audio output|Elige la salida de audio predeterminada|Choisissez la sortie audio par défaut|Wähle die Standard-Audioausgabe
+Scegli un testo più breve per la lettura|Choose a shorter text to read|Elige un texto más corto para leer|Choisissez un texte plus court à lire|Wähle einen kürzeren Text zum Vorlesen
+Scegli una lingua per la dettatura|Choose a dictation language|Elige un idioma para el dictado|Choisissez une langue de dictée|Wähle eine Diktiersprache
+Tempo vocale scaduto|Speech operation timed out|Se agotó el tiempo de la operación de voz|Délai de l’opération vocale dépassé|Zeit für Sprachvorgang überschritten
+Trascrizione Whisper non riuscita|Whisper transcription failed|Error de transcripción de Whisper|Échec de la transcription Whisper|Whisper-Transkription fehlgeschlagen
+Un’attività vocale è già in corso|A speech task is already running|Ya hay una tarea de voz en curso|Une tâche vocale est déjà en cours|Ein Sprachvorgang läuft bereits
+Uscita audio non disponibile|Audio output unavailable|Salida de audio no disponible|Sortie audio indisponible|Audioausgabe nicht verfügbar
+Velocità vocale non valida|Invalid speech rate|Velocidad de voz no válida|Débit vocal incorrect|Ungültiges Sprechtempo

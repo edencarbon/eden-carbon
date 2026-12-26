@@ -1,0 +1,80 @@
+Accesso pubblico senza chiavi. Nessun invio automatico o accesso alle pagine dei risultati.|Public access without keys. No automatic searches or visits to result pages.|Acceso público sin claves. No se realizan búsquedas automáticas ni se abren las páginas de los resultados.|Accès public sans clé. Aucune recherche automatique ni visite des pages de résultats.|Öffentlicher Zugriff ohne Schlüssel. Keine automatischen Suchen oder Aufrufe der Ergebnisseiten.
+Aggiungi|Add|Añadir|Ajouter|Hinzufügen
+Aggiungi fonte|Add source|Añadir fuente|Ajouter la source|Quelle hinzufügen
+Aggiungi i risultati da citare e controlla la nota prima di salvarla.|Add the results you want to cite and review the note before saving.|Añade los resultados que quieras citar y revisa la nota antes de guardarla.|Ajoutez les résultats à citer et relisez la note avant de l’enregistrer.|Füge die gewünschten Quellen hinzu und prüfe die Notiz vor dem Speichern.
+Aggiunta|Added|Añadida|Ajoutée|Hinzugefügt
+Al|To|Hasta|À|Bis
+Annulla ricerca|Cancel search|Cancelar búsqueda|Annuler la recherche|Suche abbrechen
+Anteprima invio|Preview request|Revisar envío|Aperçu de la requête|Anfrage prüfen
+Anteprima scaduta. Controlla di nuovo i termini.|Preview expired. Review the search terms again.|La vista previa ha caducado. Vuelve a revisar los términos.|Aperçu expiré. Vérifiez à nouveau les termes.|Vorschau abgelaufen. Suchbegriffe erneut prüfen.
+Appunti non accessibili. Seleziona il testo e copialo manualmente.|Clipboard unavailable. Select the text and copy it manually.|Portapapeles no disponible. Selecciona y copia el texto manualmente.|Presse-papiers inaccessible. Sélectionnez le texte et copiez-le manuellement.|Zwischenablage nicht verfügbar. Markiere und kopiere den Text manuell.
+Apri nota salvata|Open saved note|Abrir nota guardada|Ouvrir la note enregistrée|Gespeicherte Notiz öffnen
+Attendi almeno {n} secondi.|Wait at least {n} seconds.|Espera al menos {n} segundos.|Attendez au moins {n} secondes.|Warte mindestens {n} Sekunden.
+Autore non indicato|Author unavailable|Autor sin especificar|Auteur non indiqué|Autor nicht angegeben
+Autori di Wikipedia|Wikipedia contributors|Colaboradores de Wikipedia|Contributeurs de Wikipédia|Mitwirkende der Wikipedia
+Cancella termini|Clear search terms|Borrar términos|Effacer les termes|Suchbegriffe löschen
+Cerca nel progetto|Search project|Buscar en el proyecto|Chercher dans le projet|Projekt durchsuchen
+Cerca un argomento o una pubblicazione…|Search for a topic or publication…|Busca un tema o una publicación…|Rechercher un sujet ou une publication…|Thema oder Veröffentlichung suchen…
+Conferma i termini mostrati nell’anteprima.|Confirm the terms shown in the preview.|Confirma los términos que aparecen en la vista previa.|Confirmez les termes affichés dans l’aperçu.|Bestätige die angezeigten Suchbegriffe.
+Contenuto Markdown|Markdown content|Contenido Markdown|Contenu Markdown|Markdown-Inhalt
+Controlla gli anni di pubblicazione.|Check the publication years.|Comprueba los años de publicación.|Vérifiez les années de publication.|Erscheinungsjahre prüfen.
+Controlla la fonte, la lingua e il numero di risultati.|Check the source, language and number of results.|Comprueba la fuente, el idioma y el número de resultados.|Vérifiez la source, la langue et le nombre de résultats.|Quelle, Sprache und Anzahl der Ergebnisse prüfen.
+Controlla la richiesta web|Review web request|Revisar solicitud web|Vérifier la requête web|Webanfrage prüfen
+Copia URL della fonte|Copy source URL|Copiar URL de la fuente|Copier l’URL de la source|Quellen-URL kopieren
+Copia riferimenti|Copy references|Copiar referencias|Copier les références|Quellenangaben kopieren
+Copiato|Copied|Copiado|Copié|Kopiert
+Dal|From|Desde|De|Von
+Data non indicata|Date unavailable|Fecha sin especificar|Date non indiquée|Datum nicht angegeben
+Dati bibliografici|Bibliographic metadata|Datos bibliográficos|Données bibliographiques|Bibliografische Daten
+Digita solo termini pubblici. Verifica gli indirizzi in anteprima e conferma ogni ricerca. Puoi unire i risultati di più ricerche in una nota. Consulta le fonti integrali per verificare gli estratti.|Enter only public terms. Check the addresses in the preview and confirm each search. Combine results across searches in a note. Read the full sources to verify snippets.|Escribe solo términos públicos. Revisa las direcciones en la vista previa y confirma cada búsqueda. Combina resultados de varias búsquedas en una nota. Consulta los textos completos para verificar los extractos.|Saisissez uniquement des termes publics. Vérifiez les adresses dans l’aperçu et confirmez chaque recherche. Regroupez plusieurs recherches dans une note. Consultez les sources complètes pour vérifier les extraits.|Verwende nur öffentliche Suchbegriffe. Prüfe die Zieladressen und bestätige jede Suche. Du kannst Ergebnisse mehrerer Suchen in einer Notiz sammeln. Lies die vollständigen Quellen, um Auszüge zu prüfen.
+Duplicati o voci non valide · {n}|Duplicate or invalid records · {n}|Entradas duplicadas o no válidas · {n}|Doublons ou entrées invalides · {n}|Doppelte oder ungültige Einträge · {n}
+Estratti degli articoli nell’edizione scelta. La data indica l’ultima modifica.|Article snippets in the selected edition. The date shows the last edit.|Extractos de la edición elegida. La fecha corresponde a la última modificación.|Extraits des articles de l’édition choisie. La date indique la dernière modification.|Artikelauszüge aus der gewählten Sprachversion. Das Datum zeigt die letzte Änderung.
+Estratto di ricerca|Search snippet|Extracto de búsqueda|Extrait de recherche|Suchauszug
+Filtra i risultati sul PC|Filter results locally|Filtrar resultados en el PC|Filtrer les résultats sur le PC|Ergebnisse lokal filtern
+Filtra per servizio|Filter by service|Filtrar por servicio|Filtrer par service|Nach Dienst filtern
+Fino a {n} risultati|Up to {n} results|Hasta {n} resultados|Jusqu’à {n} résultats|Bis zu {n} Ergebnisse
+Fonti|Sources|Fuentes|Sources|Quellen
+Fonti raccolte|Collected sources|Fuentes recopiladas|Sources collectées|Gesammelte Quellen
+Il progetto attivo è cambiato.|The active project changed.|El proyecto activo ha cambiado.|Le projet actif a changé.|Das aktive Projekt hat sich geändert.
+Il servizio ha restituito dati inattesi.|The service returned unexpected data.|El servicio devolvió datos inesperados.|Le service a renvoyé des données inattendues.|Der Dienst hat unerwartete Daten zurückgegeben.
+Il servizio ha rifiutato la ricerca.|The service declined the search request.|El servicio rechazó la búsqueda.|Le service a refusé la recherche.|Der Dienst hat die Suche abgelehnt.
+Il filtro per anno si applica a Crossref.|The year filter applies to Crossref.|El filtro por año se aplica a Crossref.|Le filtre par année s’applique à Crossref.|Der Jahresfilter gilt für Crossref.
+Indirizzo del servizio non disponibile.|Service address unavailable.|Dirección del servicio no disponible.|Adresse du service indisponible.|Dienstadresse nicht verfügbar.
+Invia e cerca|Send and search|Enviar y buscar|Envoyer et rechercher|Senden und suchen
+Limite temporaneo del servizio. Riprova più tardi.|Temporary service limit. Try again later.|Límite temporal del servicio. Inténtalo más tarde.|Limite temporaire du service. Réessayez plus tard.|Vorübergehendes Dienstlimit. Versuche es später erneut.
+Lingua Wikipedia|Wikipedia language|Idioma de Wikipedia|Langue de Wikipédia|Wikipedia-Sprache
+Nessuna fonte trovata. Modifica i termini o i filtri.|No sources found. Change your search terms or filters.|No se han encontrado fuentes. Cambia los términos o los filtros.|Aucune source trouvée. Modifiez les termes ou les filtres.|Keine Quellen gefunden. Suchbegriffe oder Filter ändern.
+Nota con fonti salvata|Source note saved|Nota con fuentes guardada|Note avec sources enregistrée|Quellennotiz gespeichert
+Ordina i risultati|Sort results|Ordenar resultados|Trier les résultats|Ergebnisse sortieren
+Ordine del servizio|Provider ranking|Orden del servicio|Ordre du service|Reihenfolge des Dienstes
+Più recenti|Newest first|Más recientes|Plus récents|Neueste zuerst
+Pubblicazione|Published|Publicación|Publication|Veröffentlichung
+Reindirizzamento del servizio rifiutato.|Service redirect blocked.|Redirección del servicio bloqueada.|Redirection du service bloquée.|Weiterleitung des Dienstes blockiert.
+Ricerca annullata|Search cancelled|Búsqueda cancelada|Recherche annulée|Suche abgebrochen
+Ricerca disattivata in modalità locale, in pausa o dopo lo stop.|Search is disabled in local-only mode, while paused or after Stop.|La búsqueda se desactiva en modo local, en pausa o después de detener la actividad.|La recherche est désactivée en mode local, en pause ou après l’arrêt.|Die Suche ist im lokalen Modus, während einer Pause und nach einem Stopp deaktiviert.
+Ricerca in corso…|Searching…|Buscando…|Recherche en cours…|Suche läuft…
+Ricerca non disponibile|Search unavailable|Búsqueda no disponible|Recherche indisponible|Suche nicht verfügbar
+Ricerca web|Web search|Búsqueda web|Recherche web|Websuche
+Riferimenti raccolti da risultati di ricerca. I testi integrali non sono stati consultati.|References collected from search results. Full texts were not read.|Referencias obtenidas de resultados de búsqueda. No se consultaron los textos completos.|Références issues des résultats de recherche. Les textes intégraux n’ont pas été consultés.|Quellen aus Suchergebnissen. Die Volltexte wurden nicht gelesen.
+Rilevato il|Retrieved|Consultado el|Consulté le|Abgerufen am
+Rimuovi fonte|Remove source|Quitar fuente|Retirer la source|Quelle entfernen
+Risposta oltre il limite di 2 MiB.|Response exceeds the 2 MiB limit.|La respuesta supera el límite de 2 MiB.|La réponse dépasse la limite de 2 Mio.|Die Antwort übersteigt 2 MiB.
+Risultati|Results|Resultados|Résultats|Ergebnisse
+Rivedi la nota con le fonti|Review source note|Revisar nota con fuentes|Vérifier la note avec sources|Quellennotiz prüfen
+Rivedi nota|Review note|Revisar nota|Vérifier la note|Notiz prüfen
+Salva la raccolta prima di lasciare questa pagina.|Save your collection before leaving this page.|Guarda la colección antes de salir de la página.|Enregistrez la collection avant de quitter cette page.|Speichere deine Sammlung vor dem Verlassen dieser Seite.
+Salva nella biblioteca|Save to library|Guardar en la biblioteca|Enregistrer dans la bibliothèque|In Bibliothek speichern
+Scegli una o entrambe le fonti|Choose one or both sources|Elige una fuente o ambas|Choisissez une source ou les deux|Wähle eine oder beide Quellen
+Servizi di ricerca|Search services|Servicios de búsqueda|Services de recherche|Suchdienste
+Servizi pubblici senza chiave. Controlla i termini prima di inviarli.|Public services without keys. Review your terms before sending.|Servicios públicos sin clave. Revisa los términos antes de enviarlos.|Services publics sans clé. Vérifiez les termes avant l’envoi.|Öffentliche Dienste ohne Schlüssel. Prüfe die Suchbegriffe vor dem Senden.
+Servizio di ricerca non raggiungibile.|Search service unavailable.|Servicio de búsqueda no disponible.|Service de recherche indisponible.|Suchdienst nicht erreichbar.
+Sono inclusi i riferimenti bibliografici e gli URL. Verifica le fonti prima di usare la nota.|Bibliographic references and URLs are included. Check the sources before using this note.|Incluye referencias bibliográficas y URL. Comprueba las fuentes antes de usar la nota.|Les références bibliographiques et les URL sont incluses. Vérifiez les sources avant d’utiliser la note.|Enthält bibliografische Angaben und URLs. Prüfe die Quellen, bevor du die Notiz verwendest.
+Termini di ricerca pubblici|Public search terms|Términos de búsqueda públicos|Termes de recherche publics|Öffentliche Suchbegriffe
+Termini inviati|Terms to send|Términos que se enviarán|Termes à envoyer|Zu sendende Suchbegriffe
+Titoli, autori, riviste e DOI delle pubblicazioni. Gli articoli completi possono richiedere un abbonamento.|Publication titles, authors, journals and DOIs. Full articles may require a subscription.|Títulos, autores, revistas y DOI. Los artículos completos pueden requerir una suscripción.|Titres, auteurs, revues et DOI des publications. Les articles complets peuvent nécessiter un abonnement.|Titel, Autoren, Zeitschriften und DOIs. Für vollständige Artikel kann ein Abonnement nötig sein.
+Tutti i servizi|All services|Todos los servicios|Tous les services|Alle Dienste
+Ultima modifica|Last edit|Última edición|Dernière modification|Letzte Änderung
+Una richiesta per servizio. I servizi vedranno i termini, i filtri e il tuo indirizzo IP. Le chat e le note restano sul PC.|One request per service. Services receive the search terms, filters and your IP address. Chats and notes stay on your PC.|Una petición por servicio. Cada servicio verá los términos, los filtros y tu dirección IP. Los chats y las notas se quedan en tu PC.|Une requête par service. Les services verront les termes, les filtres et votre adresse IP. Les discussions et notes restent sur votre PC.|Eine Anfrage pro Dienst. Die Dienste erhalten Suchbegriffe, Filter und deine IP-Adresse. Chats und Notizen bleiben auf deinem PC.
+Usa da 2 a 180 caratteri di ricerca pubblica, senza URL, percorsi o credenziali.|Enter 2–180 characters of public search terms. Omit URLs, paths and credentials.|Escribe de 2 a 180 caracteres de búsqueda pública sin URL, rutas ni credenciales.|Saisissez 2 à 180 caractères publics, sans URL, chemins ni identifiants.|Gib öffentliche Suchbegriffe mit 2 bis 180 Zeichen ein. Lass URLs, Pfade und Zugangsdaten weg.
+Voci per servizio|Results per service|Resultados por servicio|Résultats par service|Treffer pro Dienst
+È già in corso una ricerca.|A search is already running.|Ya hay una búsqueda en curso.|Une recherche est déjà en cours.|Eine Suche läuft bereits.

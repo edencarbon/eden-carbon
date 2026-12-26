@@ -1,0 +1,106 @@
+Nuova chat|New chat|Nuevo chat|Nouvelle discussion|Neuer Chat
+Nuovo lavoro|New task|Nueva tarea|Nouvelle tâche|Neue Aufgabe
+Azioni rapide|Quick actions|Acciones rápidas|Actions rapides|Schnellaktionen
+Cerca nelle note|Search notes|Buscar notas|Rechercher des notes|Notizen suchen
+Analizza file|Analyze file|Analizar archivo|Analyser un fichier|Datei analysieren
+Progetto attivo|Active project|Proyecto activo|Projet actif|Aktives Projekt
+Modello locale|Local model|Modelo local|Modèle local|Lokales Modell
+Scegli un modello|Choose a model|Elige un modelo|Choisir un modèle|Modell auswählen
+Nessun modello|No model|Sin modelo|Aucun modèle|Kein Modell
+note|notes|notas|notes|Notizen
+Contesto|Context|Contexto|Contexte|Kontext
+Modello|Model|Modelo|Modèle|Modell
+Compito|Task|Tarea|Tâche|Aufgabe
+Compito attivo|Current task|Tarea activa|Tâche actuelle|Aktive Aufgabe
+Preset|Preset|Preajuste|Préréglage|Voreinstellung
+Modalità|Mode|Modo|Mode|Modus
+Diretta|Direct|Directo|Direct|Direkt
+Codice|Code|Código|Code|Code
+Analisi file|File analysis|Análisis de archivos|Analyse de fichier|Dateianalyse
+Studio|Study|Estudio|Études|Lernen
+Sintesi|Summarize|Resumen|Synthèse|Zusammenfassung
+Traduzione|Translation|Traducción|Traduction|Übersetzung
+Scrittura|Writing|Redacción|Rédaction|Schreiben
+Rapido|Quick|Rápido|Rapide|Schnell
+Ricerca con fonti|Research with sources|Investigación con fuentes|Recherche avec sources|Recherche mit Quellen
+Codice esteso|Extended code|Código extenso|Code étendu|Erweiterter Code
+Verifica UI|UI review|Revisión de interfaz|Vérification d’interface|Oberfläche prüfen
+Personalizza…|Customize…|Personalizar…|Personnaliser…|Anpassen…
+Gestisci preset…|Manage presets…|Gestionar preajustes…|Gérer les préréglages…|Voreinstellungen verwalten…
+Delega a un agente…|Delegate to an agent…|Delegar a un agente…|Déléguer à un agent…|An Agenten delegieren…
+Apri Model Hub…|Open Model Hub…|Abrir Model Hub…|Ouvrir Model Hub…|Model Hub öffnen…
+Basalt, Strata e altri…|Basalt, Strata and more…|Basalt, Strata y otros…|Basalt, Strata et autres…|Basalt, Strata und mehr…
+Limite risposta|Response limit|Límite de respuesta|Limite de réponse|Antwortlimit
+Temperatura|Temperature|Temperatura|Température|Temperatur
+Istruzioni|Instructions|Instrucciones|Instructions|Anweisungen
+Istruzioni personalizzate|Custom instructions|Instrucciones personalizadas|Instructions personnalisées|Eigene Anweisungen
+Per esempio, spiega ogni passaggio con un esempio.|For instance, explain each step with an example.|Por ejemplo, explica cada paso con un ejemplo.|Par exemple, expliquez chaque étape avec un exemple.|Erkläre z. B. jeden Schritt anhand eines Beispiels.
+Valori per|Settings for|Valores para|Réglages pour|Einstellungen für
+. I lavori già in corso mantengono le impostazioni iniziali.|. Running tasks keep their original settings.|. Las tareas en curso conservan los ajustes iniciales.|. Les tâches en cours conservent leurs réglages initiaux.|. Laufende Aufgaben behalten ihre ursprünglichen Einstellungen.
+Scegli spazio e progetto|Choose space and project|Elegir espacio y proyecto|Choisir espace et projet|Bereich und Projekt wählen
+Mostra modello, compito, preset, contesto e modalità|Show model, task, preset, context and mode|Mostrar modelo, tarea, preajuste, contexto y modo|Afficher modèle, tâche, préréglage, contexte et mode|Modell, Aufgabe, Voreinstellung, Kontext und Modus anzeigen
+Riduci parametri|Collapse settings|Ocultar parámetros|Réduire les paramètres|Parameter ausblenden
+Nascondi dettagli|Hide details|Ocultar detalles|Masquer les détails|Details ausblenden
+Mostra dettagli|Show details|Mostrar detalles|Afficher les détails|Details anzeigen
+Ridimensiona dettagli|Resize details|Redimensionar detalles|Redimensionner les détails|Detailbereich anpassen
+Come posso aiutarti?|How can I help?|¿Cómo puedo ayudarte?|Comment puis-je vous aider ?|Wie kann ich helfen?
+Scegli il modello per la chat|Choose a model for your chat|Elige un modelo para el chat|Choisissez un modèle pour discuter|Wähle ein Chatmodell
+Apri Model Hub|Open Model Hub|Abrir Model Hub|Ouvrir Model Hub|Model Hub öffnen
+Controlla il testo prima di confermare l’invio al servizio collegato.|Review the text before sending it to the connected service.|Revisa el texto antes de enviarlo al servicio conectado.|Vérifiez le texte avant l’envoi au service connecté.|Prüfe den Text vor dem Senden an den verbundenen Dienst.
+Scrivi un messaggio, allega un file o digita @ per usare una nota del progetto.|Write a message, attach a file or type @ to use a project note.|Escribe un mensaje, adjunta un archivo o usa @ para incluir una nota del proyecto.|Écrivez un message, joignez un fichier ou tapez @ pour utiliser une note du projet.|Schreibe eine Nachricht, hänge eine Datei an oder nutze @ für eine Projektnotiz.
+Importa un GGUF o scarica un modello leggero. Le risposte verranno generate sul tuo PC.|Import a GGUF file or download a small model to generate responses on your PC.|Importa un GGUF o descarga un modelo ligero para generar respuestas en tu PC.|Importez un GGUF ou téléchargez un petit modèle pour produire des réponses sur votre PC.|Importiere eine GGUF-Datei oder lade ein kleines Modell für lokale Antworten herunter.
+Rinomina chat|Rename chat|Renombrar chat|Renommer la discussion|Chat umbenennen
+Cronologia|History|Historial|Historique|Verlauf
+Conversazione|Conversation|Conversación|Conversation|Unterhaltung
+Utilizzo chat|Chat usage|Uso del chat|Utilisation|Chatnutzung
+Esporta chat|Export chat|Exportar chat|Exporter la discussion|Chat exportieren
+Token consumati nella chat|Tokens used in chat|Tokens usados en el chat|Jetons utilisés|Verbrauchte Chat-Tokens
+token consumati|tokens used|tokens usados|jetons utilisés|Tokens verwendet
+Cambia spazio|Switch space|Cambiar espacio|Changer d’espace|Bereich wechseln
+Cerca per titolo|Search by title|Buscar por título|Rechercher par titre|Nach Titel suchen
+Nessun titolo corrispondente.|No matching titles.|Ningún título coincide.|Aucun titre correspondant.|Keine passenden Titel.
+Cerca anche nei messaggi|Search messages too|Buscar también en mensajes|Rechercher aussi les messages|Auch Nachrichten durchsuchen
+Messaggio|Message|Mensaje|Message|Nachricht
+Scrivi un messaggio…|Write a message…|Escribe un mensaje…|Écrivez un message…|Nachricht schreiben…
+Invia|Send|Enviar|Envoyer|Senden
+Interrompi|Stop|Detener|Arrêter|Stoppen
+Riprendi|Resume|Reanudar|Reprendre|Fortsetzen
+Pausa|Pause|Pausar|Pause|Pause
+Anteprima|Preview|Vista previa|Aperçu|Vorschau
+Allega file|Attach file|Adjuntar archivo|Joindre un fichier|Datei anhängen
+Comandi|Commands|Comandos|Commandes|Befehle
+Riferimenti|References|Referencias|Références|Referenzen
+Scegli un file di testo|Choose a text file|Elegir archivo de texto|Choisir un fichier texte|Textdatei auswählen
+Chiudi allegato|Close attachment|Cerrar adjunto|Fermer la pièce jointe|Anhang schließen
+Invio per inviare|Press Enter to send|Intro para enviar|Entrée pour envoyer|Eingabetaste zum Senden
+Scegli il modello prima di inviare|Choose a model before sending|Elige un modelo antes de enviar|Choisissez un modèle avant l’envoi|Wähle vor dem Senden ein Modell
+Riabilita le richieste dalla barra in alto|Resume requests in the top bar|Reanuda las solicitudes en la barra superior|Reprenez les requêtes dans la barre du haut|Aktiviere Anfragen in der oberen Leiste
+Preparazione…|Preparing…|Preparando…|Préparation…|Vorbereitung…
+Generazione…|Generating…|Generando…|Génération…|Wird generiert…
+Salva nota|Save note|Guardar nota|Enregistrer la note|Notiz speichern
+Delega|Delegate|Delegar|Déléguer|Delegieren
+Rigenera risposta|Regenerate response|Regenerar respuesta|Régénérer la réponse|Antwort erneut generieren
+Raggiunto il limite della risposta. Puoi aumentarlo da Limiti.|Response limit reached. You can raise it in Settings.|Límite alcanzado. Puedes ampliarlo en Ajustes.|Limite atteinte. Vous pouvez l’augmenter dans les paramètres.|Antwortlimit erreicht. Du kannst es in den Einstellungen erhöhen.
+Digita per cercare comandi|Type to search commands|Escribe para buscar comandos|Tapez pour chercher une commande|Befehle suchen
+Digita per cercare plugin e file|Type to search files and tools|Busca archivos y herramientas|Cherchez des fichiers et des outils|Dateien und Werkzeuge suchen
+Nessun risultato. Prova con un altro nome.|No results. Try a different name.|Sin resultados. Prueba otro nombre.|Aucun résultat. Essayez un autre nom.|Keine Ergebnisse. Versuche einen anderen Namen.
+Spazio|Space|Espacio|Espace|Bereich
+Progetto|Project|Proyecto|Projet|Projekt
+Memoria|Memory|Memoria|Mémoire|Speicher
+Solo progetto|Project only|Solo proyecto|Projet uniquement|Nur Projekt
+Solo sessione|Session only|Solo sesión|Session uniquement|Nur Sitzung
+Limiti|Limits|Límites|Limites|Grenzen
+Parametri del progetto|Project settings|Ajustes del proyecto|Paramètres du projet|Projekteinstellungen
+Bozza|Draft|Borrador|Brouillon|Entwurf
+Bozze|Drafts|Borradores|Brouillons|Entwürfe
+In corso|Running|En curso|En cours|Läuft
+In coda|Queued|En cola|En attente|In Warteschlange
+In pausa|Paused|En pausa|En pause|Pausiert
+Completato|Completed|Completado|Terminé|Abgeschlossen
+Interrotto|Stopped|Detenido|Arrêté|Gestoppt
+Errore|Error|Error|Erreur|Fehler
+Scarica|Download|Descargar|Télécharger|Herunterladen
+Installa|Install|Instalar|Installer|Installieren
+Verifica|Verify|Verificar|Vérifier|Prüfen
+Cerca…|Search…|Buscar…|Rechercher…|Suchen…
+di testo · Massimo|of text · Up to|de texto · Máximo|de texte · Maximum|Text · Maximal

@@ -1,0 +1,135 @@
+Copertina|Cover|Portada|Couverture|Titelbild
+Curva tonale|Tone curve|Curva tonal|Courbe des tons|Tonwertkurve
+Mezzitoni|Midtones|Medios tonos|Tons moyens|Mitteltöne
+Mostra pannelli|Show panels|Mostrar paneles|Afficher les panneaux|Bedienfelder anzeigen
+Nascondi pannelli|Hide panels|Ocultar paneles|Masquer les panneaux|Bedienfelder ausblenden
+Storia|Story|Historia|Story|Story
+Abbassa livello|Move layer down|Bajar capa|Descendre le calque|Ebene nach unten
+Adatta alla finestra|Fit to window|Ajustar a la ventana|Adapter à la fenêtre|An Fenster anpassen
+Adatta livelli|Fit layers|Ajustar capas|Adapter les calques|Ebenen anpassen
+Aggiungi ellisse|Add ellipse|Añadir elipse|Ajouter une ellipse|Ellipse hinzufügen
+Aggiungi rettangolo|Add rectangle|Añadir rectángulo|Ajouter un rectangle|Rechteck hinzufügen
+Aggiungi testo|Add text|Añadir texto|Ajouter du texte|Text hinzufügen
+Aggiungi una foto, una forma o del testo.|Add a photo, shape or text.|Añade una foto, una forma o texto.|Ajoutez une photo, une forme ou du texte.|Füge ein Foto, eine Form oder Text hinzu.
+Altezza in pixel|Height in pixels|Alto en píxeles|Hauteur en pixels|Höhe in Pixeln
+Alza livello|Move layer up|Subir capa|Monter le calque|Ebene nach oben
+Angoli arrotondati|Rounded corners|Esquinas redondeadas|Coins arrondis|Abgerundete Ecken
+Anteprima immagine|Image preview|Vista previa de imagen|Aperçu de l’image|Bildvorschau
+Anteprima non disponibile. Riduci la risoluzione.|Preview unavailable. Reduce the resolution.|Vista previa no disponible. Reduce la resolución.|Aperçu indisponible. Réduisez la résolution.|Keine Vorschau verfügbar. Reduziere die Auflösung.
+Apertura foto|Opening photos|Abriendo fotos|Ouverture des photos|Fotos werden geöffnet
+Applica formato|Apply size|Aplicar tamaño|Appliquer les dimensions|Größe anwenden
+Applica ritaglio|Apply crop|Recortar|Appliquer le recadrage|Zuschnitt anwenden
+Area di disegno|Drawing area|Área de dibujo|Zone de dessin|Zeichenbereich
+Azzera regolazioni|Reset adjustments|Restablecer ajustes|Réinitialiser les réglages|Anpassungen zurücksetzen
+Blocca livello|Lock layer|Bloquear capa|Verrouiller le calque|Ebene sperren
+Bozza immagine disponibile|Image draft available|Borrador de imagen disponible|Brouillon d’image disponible|Bildentwurf verfügbar
+Bozza salvata sul PC|Draft saved on this PC|Borrador guardado en este PC|Brouillon enregistré sur ce PC|Entwurf auf diesem PC gespeichert
+Carattere|Font|Fuente|Police|Schriftart
+Centra orizzontalmente|Center horizontally|Centrar horizontalmente|Centrer horizontalement|Horizontal zentrieren
+Centra verticalmente|Center vertically|Centrar verticalmente|Centrer verticalement|Vertikal zentrieren
+Composizione|Composition|Composición|Composition|Komposition
+Composizioni del progetto|Project compositions|Composiciones del proyecto|Compositions du projet|Projektkompositionen
+Confronta originale|Compare to original|Comparar con el original|Comparer à l’original|Mit Original vergleichen
+Contieni|Fit inside|Encajar|Ajuster à l’intérieur|Einpassen
+Contrasto|Contrast|Contraste|Contraste|Kontrast
+Copie esportate · {n}|Copies exported · {n}|Copias exportadas · {n}|Copies exportées · {n}|Exportierte Kopien · {n}
+Crea tela|Create canvas|Crear lienzo|Créer le canevas|Leinwand erstellen
+Differenza|Difference|Diferencia|Différence|Differenz
+Documento immagine non valido|Invalid image document|Documento de imagen no válido|Document image non valide|Ungültiges Bilddokument
+Duplica livello|Duplicate layer|Duplicar capa|Dupliquer le calque|Ebene duplizieren
+Editor immagini|Image editor|Editor de imágenes|Éditeur d’images|Bildeditor
+Elimina composizione|Delete composition|Eliminar composición|Supprimer la composition|Komposition löschen
+Eliminare la composizione?|Delete this composition?|¿Eliminar esta composición?|Supprimer cette composition ?|Diese Komposition löschen?
+Ellisse|Ellipse|Elipse|Ellipse|Ellipse
+Esporta immagine|Export image|Exportar imagen|Exporter l’image|Bild exportieren
+Esportazione in sRGB senza metadati originali. I file sorgente restano invariati.|Exports use sRGB and omit original metadata. Source files stay unchanged.|La exportación usa sRGB y omite los metadatos originales. Los archivos de origen no cambian.|L’exportation utilise sRGB et omet les métadonnées d’origine. Les fichiers sources restent inchangés.|Der Export verwendet sRGB ohne ursprüngliche Metadaten. Quelldateien bleiben unverändert.
+Esposizione|Exposure|Exposición|Exposition|Belichtung
+Estendi|Stretch|Estirar|Étirer|Strecken
+Filigrana e copie ridotte|Watermark and smaller copies|Marca de agua y copias reducidas|Filigrane et copies réduites|Wasserzeichen und kleinere Kopien
+Formato file|File format|Formato de archivo|Format de fichier|Dateiformat
+Formato tela|Canvas size|Tamaño del lienzo|Dimensions du canevas|Leinwandgröße
+Foto|Photo|Foto|Photo|Foto
+Fusione|Blend mode|Modo de fusión|Mode de fusion|Mischmodus
+Gomma|Eraser|Borrador|Gomme|Radierer
+Il tuo testo|Your text|Tu texto|Votre texte|Dein Text
+Importa foto|Import photos|Importar fotos|Importer des photos|Fotos importieren
+Impossibile esportare. Riduci le dimensioni o cambia formato.|Export failed. Reduce the size or select a different format.|Error al exportar. Reduce el tamaño o cambia el formato.|Échec de l’exportation. Réduisez les dimensions ou changez de format.|Export fehlgeschlagen. Reduziere die Größe oder ändere das Format.
+Ingrandisci anteprima|Zoom in on preview|Ampliar vista previa|Agrandir l’aperçu|Vorschau vergrößern
+Inserisci un nome|Enter a name|Introduce un nombre|Saisissez un nom|Namen eingeben
+La gomma rende trasparenti i livelli sotto la traccia. Rimuovi la traccia per annullare.|The eraser clears the layers beneath its stroke. Remove the stroke to undo it.|El borrador hace transparentes las capas bajo el trazo. Elimina el trazo para deshacerlo.|La gomme efface les calques sous son trait. Supprimez le trait pour annuler.|Der Radierer macht die Ebenen unter dem Strich transparent. Entferne den Strich, um dies rückgängig zu machen.
+La versione scelta diventa una bozza modificabile. Puoi annullare il ripristino.|The selected version opens as an editable draft. You can undo the restore.|La versión seleccionada se abre como borrador editable. Puedes deshacer la restauración.|La version choisie devient un brouillon modifiable. Vous pouvez annuler la restauration.|Die gewählte Version wird zum bearbeitbaren Entwurf. Die Wiederherstellung ist umkehrbar.
+Larghezza in pixel|Width in pixels|Ancho en píxeles|Largeur en pixels|Breite in Pixeln
+Le aree trasparenti saranno bianche nel file JPEG.|Transparent areas become white in JPEG files.|Las áreas transparentes serán blancas en el archivo JPEG.|Les zones transparentes deviennent blanches dans le fichier JPEG.|Transparente Bereiche erscheinen in JPEG-Dateien weiß.
+Le foto della composizione saranno convertite in WebP ed eventualmente ridotte. Puoi annullare la modifica. I file originali restano invariati.|This converts photos in the composition to WebP and may reduce their resolution. You can undo this. Original files stay unchanged.|Las fotos de la composición se convertirán a WebP y su resolución podría reducirse. Puedes deshacerlo. Los archivos originales se conservan.|Les images de la composition seront converties en WebP et éventuellement réduites. Vous pouvez annuler cette modification. Les originaux restent inchangés.|Fotos in der Komposition werden in WebP umgewandelt und bei Bedarf verkleinert. Dies lässt sich rückgängig machen. Originale bleiben unverändert.
+Limite per immagine di 32 MB, 8192 px per lato e 16,7 MP.|Each image can be up to 32 MB, 8192 px per side and 16.7 MP.|Cada imagen admite hasta 32 MB, 8192 px por lado y 16,7 MP.|Chaque image est limitée à 32 Mo, 8192 px par côté et 16,7 Mpx.|Pro Bild bis zu 32 MB, 8192 px je Seite und 16,7 MP.
+Livelli|Layers|Capas|Calques|Ebenen
+Luci|Highlights|Iluminaciones|Hautes lumières|Lichter
+Mantieni proporzioni|Keep aspect ratio|Mantener proporciones|Conserver les proportions|Seitenverhältnis beibehalten
+Maschera|Mask|Máscara|Masque|Maske
+Maschera e fusione|Mask and blend|Máscara y fusión|Masque et fusion|Maske und Mischmodus
+Modifiche in corso|Editing|Editando|Modification en cours|Wird bearbeitet
+Moltiplica|Multiply|Multiplicar|Produit|Multiplizieren
+Mostra griglia|Show grid|Mostrar cuadrícula|Afficher la grille|Raster anzeigen
+Mostra livello|Show layer|Mostrar capa|Afficher le calque|Ebene anzeigen
+Muovi con il livello sotto|Move with layer below|Mover con la capa inferior|Déplacer avec le calque inférieur|Mit der Ebene darunter bewegen
+Nascondi livello|Hide layer|Ocultar capa|Masquer le calque|Ebene ausblenden
+Nessuna|None|Ninguna|Aucun|Keine
+Nome composizione|Composition name|Nombre de la composición|Nom de la composition|Name der Komposition
+Nuova composizione|New composition|Nueva composición|Nouvelle composition|Neue Komposition
+Ombre|Shadows|Sombras|Ombres|Tiefen
+Ottimizza sorgenti|Optimize sources|Optimizar originales|Optimiser les sources|Quelldaten optimieren
+Pennello|Brush|Pincel|Pinceau|Pinsel
+Progetto oltre 8 MB. Riduci le sorgenti o esporta una copia.|Project over 8 MB. Reduce source sizes or export a copy.|El proyecto supera los 8 MB. Reduce los originales o exporta una copia.|Le projet dépasse 8 Mo. Réduisez les sources ou exportez une copie.|Projekt über 8 MB. Quelldaten verkleinern oder eine Kopie exportieren.
+Proprietà|Properties|Propiedades|Propriétés|Eigenschaften
+Questa composizione ha raggiunto il limite di livelli o di memoria.|This composition has reached its layer or memory limit.|Esta composición ha alcanzado el límite de capas o de memoria.|Cette composition a atteint la limite de calques ou de mémoire.|Das Ebenen- oder Speicherlimit wurde erreicht.
+Rettangolo|Rectangle|Rectángulo|Rectangle|Rechteck
+Ridimensiona livello|Resize layer|Cambiar tamaño de capa|Redimensionner le calque|Ebenengröße ändern
+Riduci anteprima|Zoom out of preview|Reducir vista previa|Réduire l’aperçu|Vorschau verkleinern
+Riempi e ritaglia|Fill and crop|Rellenar y recortar|Remplir et recadrer|Füllen und zuschneiden
+Rifletti in orizzontale|Flip horizontally|Voltear horizontalmente|Retourner horizontalement|Horizontal spiegeln
+Rifletti in verticale|Flip vertically|Voltear verticalmente|Retourner verticalement|Vertikal spiegeln
+Rimuovi livello|Remove layer|Eliminar capa|Supprimer le calque|Ebene löschen
+Ripristina bozza|Restore draft|Restaurar borrador|Restaurer le brouillon|Entwurf wiederherstellen
+Ritaglio|Crop|Recortar|Recadrer|Zuschneiden
+Ruota di 90°|Rotate by 90°|Girar 90°|Pivoter de 90°|Um 90° drehen
+Ruota livello|Rotate layer|Girar capa|Faire pivoter le calque|Ebene drehen
+Salva come copia|Save as a copy|Guardar como copia|Enregistrer une copie|Als Kopie speichern
+Salva file|Save file|Guardar archivo|Enregistrer le fichier|Datei speichern
+Salva una versione per ritrovarla qui.|Save a version to see it here.|Guarda una versión para verla aquí.|Enregistrez une version pour la retrouver ici.|Gespeicherte Versionen erscheinen hier.
+Salva versione|Save version|Guardar versión|Enregistrer une version|Version speichern
+Saranno rimosse anche le versioni salvate. I file esportati restano sul PC.|Saved versions will also be deleted. Exported files remain on this PC.|También se eliminarán las versiones guardadas. Se conservarán los archivos exportados en el PC.|Les versions enregistrées seront aussi supprimées. Les fichiers exportés resteront sur le PC.|Gespeicherte Versionen werden ebenfalls gelöscht. Exportierte Dateien bleiben auf diesem PC.
+Saturazione|Saturation|Saturación|Saturation|Sättigung
+Sblocca il livello dal pannello Livelli per modificarlo.|Unlock the layer in the Layers panel to edit it.|Desbloquea la capa en el panel Capas para editarla.|Déverrouillez le calque dans le panneau Calques pour le modifier.|Entsperre die Ebene im Ebenenbedienfeld, um sie zu bearbeiten.
+Sblocca livello|Unlock layer|Desbloquear capa|Déverrouiller le calque|Ebene entsperren
+Scarta bozza|Discard draft|Descartar borrador|Abandonner le brouillon|Entwurf verwerfen
+Scegli se riprendere la modifica o aprire l’ultima versione salvata. Scartare la bozza è definitivo.|Resume editing or open the last saved version. Discarding the draft is permanent.|Continúa editando o abre la última versión guardada. Si descartas el borrador, se perderá definitivamente.|Reprenez la modification ou ouvrez la dernière version enregistrée. L’abandon du brouillon est définitif.|Bearbeitung fortsetzen oder die letzte gespeicherte Version öffnen. Ein verworfener Entwurf kann nicht wiederhergestellt werden.
+Scollega movimento|Unlink movement|Desvincular movimiento|Dissocier les déplacements|Bewegung entkoppeln
+Scolora|Screen|Trama|Superposition|Negativ multiplizieren
+Seleziona un livello per modificarlo.|Select a layer to edit it.|Selecciona una capa para editarla.|Sélectionnez un calque à modifier.|Wähle eine Ebene zum Bearbeiten aus.
+Sfondo trasparente|Transparent background|Fondo transparente|Arrière-plan transparent|Transparenter Hintergrund
+Solo tela|Canvas only|Solo lienzo|Zone de travail uniquement|Nur Arbeitsfläche
+Somma|Add|Añadir|Addition|Addieren
+Sostituisci la bozza corrente senza salvarla come versione.|Replace the current draft without saving it as a version.|Sustituir el borrador actual sin guardarlo como versión.|Remplacer le brouillon actuel sans en enregistrer de version.|Den aktuellen Entwurf ersetzen, ohne ihn als Version zu speichern.
+Sovrapponi|Overlay|Superponer|Incrustation|Ineinanderkopieren
+Sposta livello|Move layer|Mover capa|Déplacer le calque|Ebene verschieben
+Testo del livello|Layer text|Texto de capa|Texte du calque|Ebenentext
+Testo filigrana|Watermark text|Texto de marca de agua|Texte du filigrane|Wasserzeichentext
+Trascina per spostare. Usa gli angoli per ruotare o ridimensionare. Le frecce spostano il livello. Ctrl+Z annulla e Ctrl+S salva una versione.|Drag to move. Use the corners to rotate or resize. The arrow keys move the layer. Ctrl+Z undoes and Ctrl+S saves a version.|Arrastra para mover. Usa las esquinas para girar o cambiar el tamaño. Las flechas mueven la capa. Ctrl+Z deshace y Ctrl+S guarda una versión.|Faites glisser pour déplacer. Utilisez les coins pour pivoter ou redimensionner. Les flèches déplacent le calque. Ctrl+Z annule et Ctrl+S enregistre une version.|Zum Verschieben ziehen. An den Ecken drehen oder skalieren. Die Pfeiltasten verschieben die Ebene. Strg+Z macht eine Änderung rückgängig, Strg+S speichert eine Version.
+Trascina qui una foto PNG, JPEG o WebP oppure aggiungi un livello.|Drop a PNG, JPEG or WebP photo here, or add a layer.|Arrastra aquí una foto PNG, JPEG o WebP o añade una capa.|Déposez ici une photo PNG, JPEG ou WebP ou ajoutez un calque.|Ziehe ein PNG-, JPEG- oder WebP-Bild hierher oder füge eine Ebene hinzu.
+Trascina un riquadro sulla tela e conferma il ritaglio.|Drag a box on the canvas and confirm the crop.|Traza un recuadro en el lienzo y confirma el recorte.|Tracez un cadre sur la zone de travail et confirmez le recadrage.|Ziehe einen Rahmen auf der Arbeitsfläche und bestätige den Zuschnitt.
+Trasformazione|Transform|Transformar|Transformation|Transformieren
+Usa un file PNG, JPEG o WebP statico valido.|Use a valid static PNG, JPEG or WebP file.|Usa un archivo PNG, JPEG o WebP estático válido.|Utilisez un fichier PNG, JPEG ou WebP statique valide.|Verwende eine gültige statische PNG-, JPEG- oder WebP-Datei.
+Verrà richiesta una destinazione per ogni dimensione.|You will choose a destination for each size.|Se solicitará un destino para cada tamaño.|Choisissez une destination pour chaque taille.|Für jede Größe wird ein Speicherort abgefragt.
+Versione|Version|Versión|Version|Version
+Versione immagine salvata|Image version saved|Versión de imagen guardada|Version de l’image enregistrée|Bildversion gespeichert
+Versioni immagine|Image versions|Versiones de imagen|Versions de l’image|Bildversionen
+Dimensione tratto|Stroke size|Grosor del trazo|Épaisseur du trait|Strichstärke
+Colore tratto|Stroke color|Color del trazo|Couleur du trait|Strichfarbe
+Colore livello|Layer color|Color de capa|Couleur du calque|Ebenenfarbe
+Opacità|Opacity|Opacidad|Opacité|Deckkraft
+Larghezza livello|Layer width|Ancho de capa|Largeur du calque|Ebenenbreite
+Altezza livello|Layer height|Alto de capa|Hauteur du calque|Ebenenhöhe
+Angolo|Angle|Ángulo|Angle|Winkel
+Colore sfondo|Background color|Color de fondo|Couleur de fond|Hintergrundfarbe
+Qualità|Quality|Calidad|Qualité|Qualität
+Originale e modifica|Original and edit|Original y edición|Original et modification|Original und Bearbeitung

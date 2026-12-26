@@ -1,0 +1,20 @@
+Studio creativo|Creative studio|Estudio creativo|Studio créatif|Kreativstudio
+Lavora su file locali con anteprima ed esportazione.|Preview, edit and export local files.|Previsualiza, edita y exporta archivos locales.|Prévisualisez, modifiez et exportez les fichiers locaux.|Lokale Dateien ansehen, bearbeiten und exportieren.
+Area di lavoro creativa|Creative workspace|Espacio de trabajo creativo|Espace de création|Kreativer Arbeitsbereich
+Immagini|Images|Imágenes|Images|Bilder
+Video e audio|Video and audio|Vídeo y audio|Vidéo et audio|Video und Audio
+Componi ed esporta immagini e livelli.|Compose and export layered images.|Crea y exporta imágenes con capas.|Créez et exportez des images avec des calques.|Bilder mit Ebenen erstellen und exportieren.
+Modifica una clip locale ed esporta una copia.|Edit a local clip and export a copy.|Edita un clip local y exporta una copia.|Modifiez un clip local et exportez une copie.|Einen lokalen Clip bearbeiten und als Kopie exportieren.
+Componi una scena 3D ed esporta il risultato.|Build a 3D scene and export it.|Crea una escena 3D y expórtala.|Créez une scène 3D et exportez-la.|Eine 3D-Szene erstellen und exportieren.
+Esportazione oltre il limite di 64 MiB|Exports are limited to 64 MiB|El límite de exportación es de 64 MiB|Les exportations sont limitées à 64 Mio|Exporte sind auf 64 MiB begrenzt
+Il contenuto non corrisponde al formato scelto|File contents do not match the selected format|El contenido no coincide con el formato elegido|Le contenu ne correspond pas au format sélectionné|Der Inhalt entspricht nicht dem gewählten Format
+Il file esiste già. Scegli un altro nome|The file already exists. Choose another name|El archivo ya existe. Elige otro nombre|Le fichier existe déjà. Choisissez un autre nom|Die Datei existiert bereits. Wähle einen anderen Namen
+Salvataggio non riuscito. Scegli un altro nome|Could not save. Choose a different name|No se pudo guardar. Elige otro nombre|Échec de l’enregistrement. Choisissez un autre nom|Speichern fehlgeschlagen. Wähle einen anderen Namen
+Documento non trovato. Salva una copia.|Document not found. Save a copy.|Documento no encontrado. Guarda una copia.|Document introuvable. Enregistrez une copie.|Dokument nicht gefunden. Speichere eine Kopie.
+Documento troppo grande|Document too large|Documento demasiado grande|Document trop volumineux|Dokument zu groß
+Estensione non valida|Invalid extension|Extensión no válida|Extension non valide|Ungültige Dateierweiterung
+Formato non disponibile|Format unavailable|Formato no disponible|Format indisponible|Format nicht verfügbar
+Nome file non valido|Invalid file name|Nombre de archivo no válido|Nom de fichier non valide|Ungültiger Dateiname
+Esportazione non valida|Invalid export|Exportación no válida|Exportation incorrecte|Ungültiger Export
+Tipo di bozza non valido|Invalid draft type|Tipo de borrador no válido|Type de brouillon non valide|Ungültiger Entwurfstyp
+Bozza non valida|Invalid draft|Borrador no válido|Brouillon non valide|Ungültiger Entwurf

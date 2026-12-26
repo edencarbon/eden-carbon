@@ -1,0 +1,101 @@
+.copies-panel,
+.copies-review,
+.copies-layout > div,
+.copies-path,
+.copies-flow {
+  display: grid;
+  min-width: 0;
+  gap: .75rem;
+  grid-template-columns: minmax(0,1fr);
+}
+.copies-panel {
+  container: model-copies / inline-size;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.48;
+}
+.copies-panel h2 {
+  display: flex;
+  gap: .65rem;
+  align-items: center;
+  font-size: 1.32rem;
+}
+.copies-panel h2 svg { flex: none }
+.copies-panel .copies-state {
+  background: var(--tile);
+  border: 1px solid var(--line);
+  padding: .25rem .74rem;
+  font-size: .9rem;
+  font-weight: 550;
+  border-radius: 2rem;
+}
+.copies-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) fit-content(40%);
+  align-items: center;
+  gap: 1.25rem;
+}
+.copies-layout > div { gap: .4rem }
+.copies-panel .copies-actions { justify-self: end; align-content: center }
+.copies-panel .button:not(.icon) { white-space: normal; min-width: 0; min-height: 2.5rem; max-width: 100% }
+.copies-panel p { margin: 0; max-width: 86ch; line-height: 1.5 }
+.copies-panel small,
+.copies-space dt { display: block; color: var(--dim); line-height: 1.5 }
+.copies-panel summary {
+  cursor: pointer;
+  padding: .66rem 0;
+  width: fit-content;
+  max-width: 100%;
+  font-weight: 550;
+}
+.copies-panel summary:hover { text-decoration: underline; text-underline-offset: .24rem }
+.copies-panel summary:focus-visible,
+.copies-panel .copies-files:focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
+.copies-details { border-top: 1px solid var(--line) }
+.copies-path,
+.copies-space {
+  padding: .82rem 1rem;
+  background: var(--tile);
+  border-radius: .65rem;
+  gap: .3rem;
+}
+.copies-panel bdi,
+.copies-files small {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+  user-select: text;
+}
+.copies-path bdi { font: .94rem/1.5 Consolas, monospace }
+.copies-space { display: flex; flex-wrap: wrap; gap: .8rem 1rem; margin: 0 }
+.copies-space div { flex: 1 1 12rem; min-width: 0 }
+.copies-space dd { font-weight: 620; font-size: 1.22rem; margin: .25rem 0 0 }
+.copies-review { gap: 1rem }
+.copies-agree { display: flex; align-items: flex-start; gap: .74rem; padding: 1rem 0 .4rem; border-top: 1px solid var(--line); cursor: pointer }
+.copies-agree input[type=checkbox] { flex: none; margin-block-start: .2rem; width: 1.15rem; height: 1.15rem }
+.copies-files {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 .6rem;
+  max-height: min(16rem,35vh);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.copies-files li { padding: .58rem 0; border-top: 1px solid var(--line) }
+.copies-files small { font-size: .84rem; font-family: Consolas, monospace }
+.copies-flow progress { width: 100%; max-width: none }
+.copies-flow small { flex: 1 1 22rem }
+.copies-panel dialog { line-height: 1.45 }
+.copies-panel dialog footer fieldset { flex-wrap: wrap; min-width: 0; max-width: 100% }
+@container model-copies (max-width: 40rem) {
+  .copies-layout { grid-template-columns: minmax(0,1fr); gap: .85rem }
+  .copies-panel .copies-actions { justify-self: stretch }
+  .copies-flow .button { flex: 1 1 100% }
+}
+@media (max-width: 530px) {
+  .copies-panel dialog footer fieldset { width: 100%; gap: .4rem }
+  .copies-panel dialog footer .button { flex: 1 1 8rem }
+}
+@media (forced-colors: active) {
+  .copies-path,.copies-space { border: 1px solid CanvasText }
+}

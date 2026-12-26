@@ -1,0 +1,228 @@
+//! Synthetic PNGs and a fixture on an ephemeral IPv4 loopback port. No
+//! weights, real ComfyUI service, user files, or encoder are involved.
+use super::*;
+use std::{
+    io::{BufRead, BufReader, Write},
+    net::TcpListener,
+    thread::{self, JoinHandle},
+};
+
+fn png_with_metadata() -> Vec<u8> {
+    let mut bytes = vec![];
+    let mut encoder = png::Encoder::new(&mut bytes, 1, 1);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder
+        .add_text_chunk("prompt".into(), "never-export".into())
+        .unwrap();
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&[11, 22, 33]).unwrap();
+    writer.finish().unwrap();
+    bytes
+}
+
+#[test]
+fn metadata_is_removed_and_pixels_are_retained() {
+    let original = png_with_metadata();
+    let clean = normalize(&original, 1, 1).unwrap();
+    assert!(!clean.windows(12).any(|s| s == b"never-export"));
+    let mut decoder = png::Decoder::new(Cursor::new(clean)).read_info().unwrap();
+    let mut rgb = [0; 3];
+    decoder.next_frame(&mut rgb).unwrap();
+    assert_eq!(rgb, [11, 22, 33]);
+    assert!(normalize(&original, 2, 1).is_err());
+    assert!(normalize(&original[..16], 1, 1).is_err());
+    assert!(normalize(b"not png", 1, 1).is_err());
+    assert!(normalize(&original, 833, 1).is_err());
+}
+
+struct Reply {
+    status: &'static str,
+    headers: &'static str,
+    bytes: Vec<u8>,
+}
+
+fn reply(data: Value) -> Reply {
+    Reply {
+        status: "200 OK",
+        headers: "Content-Type: application/json",
+        bytes: serde_json::to_vec(&data).unwrap(),
+    }
+}
+
+type Traffic = Vec<(String, Value)>;
+
+fn fixture(replies: Vec<Reply>) -> (Http, JoinHandle<Traffic>) {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = thread::spawn(move || {
+        let mut traffic = vec![];
+        for reply in replies {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let (mut client, _) = loop {
+                match listener.accept() {
+                    Ok(pair) => break pair,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(Instant::now() < deadline, "Missing local request");
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(e) => panic!("{e}"),
+                }
+            };
+            client.set_nonblocking(false).unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            client
+                .set_write_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut reader = BufReader::new(&client);
+            let mut request = String::new();
+            reader.read_line(&mut request).unwrap();
+            let mut length = 0usize;
+            loop {
+                let mut line = String::new();
+                assert!(reader.read_line(&mut line).unwrap() > 0);
+                if line == "\r\n" {
+                    break;
+                }
+                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = value.trim().parse().unwrap();
+                    assert!(length <= 64 * 1024);
+                }
+            }
+            let mut data = vec![0; length];
+            reader.read_exact(&mut data).unwrap();
+            drop(reader);
+            let value = if length == 0 {
+                Value::Null
+            } else {
+                serde_json::from_slice(&data).unwrap()
+            };
+            traffic.push((request.trim_end().to_owned(), value));
+            let header = format!(
+                "HTTP/1.1 {}\r\n{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                reply.status,
+                reply.headers,
+                reply.bytes.len()
+            );
+            client.write_all(header.as_bytes()).unwrap();
+            client.write_all(&reply.bytes).unwrap();
+        }
+        traffic
+    });
+    (Http::new(port).unwrap(), server)
+}
+
+fn ack(job: &Job) -> Reply {
+    reply(json!({"prompt_id":job.id,"number":1,"node_errors":{}}))
+}
+
+fn history(job: &Job, filename: &str) -> Reply {
+    let mut response = json!({});
+    response[&job.id] = json!({
+        "status":{"completed":true,"status_str":"success"},
+        "outputs":{"9":{"images":[{"filename":filename,"subfolder":"","type":"output"}]}}
+    });
+    reply(response)
+}
+
+#[test]
+fn transport_does_not_follow_redirects_or_decode_other_content() {
+    let job = Job::new("x", "y");
+    let (api, server) = fixture(vec![
+        Reply {
+            status: "307 Temporary Redirect",
+            headers: "Content-Type: application/json\r\nLocation: /wrong",
+            bytes: b"{}".to_vec(),
+        },
+        Reply {
+            status: "200 OK",
+            headers: "Content-Type: application/json\r\nContent-Encoding: gzip",
+            bytes: b"{}".to_vec(),
+        },
+    ]);
+    assert_eq!(
+        api.url("/prompt"),
+        format!("http://127.0.0.1:{}/prompt", api.port)
+    );
+    assert!(api.get(&job, "/system_stats").is_err());
+    assert!(api.get(&job, "/prompt").is_err());
+    let seen = server.join().unwrap();
+    assert_eq!(seen[0].0, "GET /system_stats HTTP/1.1");
+    assert_eq!(seen[1].0, "GET /prompt HTTP/1.1");
+}
+
+#[test]
+fn exactly_one_submission_and_a_normalized_download() {
+    let job = Job::new("x", "y");
+    let filename = format!("{}_00001_.png", recipes::prefix(&job.id));
+    let (api, server) = fixture(vec![
+        ack(&job),
+        history(&job, &filename),
+        Reply {
+            status: "200 OK",
+            headers: "Content-Type: image/png",
+            bytes: png_with_metadata(),
+        },
+    ]);
+    let mut sample = Recipe::Image.sample();
+    // Transport-only fixture. The IPC layer separately rejects 1x1 recipes.
+    sample.prompt = "a paper boat".into();
+    sample.width = 1;
+    sample.height = 1;
+    let frames = api
+        .generate(&job, Recipe::Image, &sample, || Ok(()))
+        .unwrap();
+    assert_eq!(frames.pngs.len(), 1);
+    assert_eq!(
+        frames.pngs[0],
+        normalize(&png_with_metadata(), 1, 1).unwrap()
+    );
+    let seen = server.join().unwrap();
+    assert_eq!(seen[0].0, "POST /prompt HTTP/1.1");
+    assert_eq!(seen[0].1["prompt_id"], job.id);
+    assert_eq!(seen[0].1["prompt"]["5"]["inputs"]["text"], sample.prompt);
+    assert_eq!(seen[1].0, format!("GET /history/{} HTTP/1.1", job.id));
+    assert_eq!(
+        seen[2].0,
+        format!("GET /view?filename={filename}&type=output&subfolder= HTTP/1.1")
+    );
+}
+
+#[test]
+fn path_from_history_is_never_followed() {
+    let job = Job::new("x", "y");
+    let (api, server) = fixture(vec![ack(&job), history(&job, "../other.png")]);
+    let error = api
+        .generate(&job, Recipe::Image, &Recipe::Image.sample(), || Ok(()))
+        .err()
+        .unwrap();
+    assert_eq!(error.to_string(), BAD);
+    assert_eq!(server.join().unwrap().len(), 2);
+}
+
+#[test]
+fn pressure_or_mismatched_response_can_only_cancel_the_native_job() {
+    for wrong_id in [false, true] {
+        let job = Job::new("x", "y");
+        let first = if wrong_id {
+            reply(json!({"prompt_id":"other","number":1,"node_errors":{}}))
+        } else {
+            ack(&job)
+        };
+        let (api, server) = fixture(vec![first, reply(json!({"cancelled":true}))]);
+        let res = api.generate(&job, Recipe::Image, &Recipe::Image.sample(), || {
+            bail!("pressure")
+        });
+        assert!(res.is_err());
+        let seen = server.join().unwrap();
+        assert_eq!(seen[0].0, "POST /prompt HTTP/1.1");
+        assert_eq!(
+            seen[1].0,
+            format!("POST /api/jobs/{}/cancel HTTP/1.1", job.id)
+        );
+        assert_eq!(seen[1].1, json!({}));
+    }
+}

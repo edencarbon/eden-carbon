@@ -1,0 +1,6 @@
+Intervalli di {s} s|{s} s intervals|Intervalos de {s} s|Intervalles de {s} s|Intervalle von {s} s
+Media su {range}|{range} average|Media en {range}|Moyenne sur {range}|Mittelwert über {range}
+Picco|Peak|Pico|Pic|Spitze
+Rete|Network|Red|Réseau|Netzwerk
+Ricevuti|Received|Recibidos|Reçus|Empfangen
+Le barre indicano i dati ricevuti e la linea le scritture confermate. La velocità è in tempo reale. Il grafico aggiunge solo intervalli completi e mantiene una scala non lineare stabile anche durante i picchi.|The bars show received data and the line shows confirmed writes. Speed is live. The chart adds only completed intervals and keeps a stable nonlinear scale, even during spikes.|Las barras indican los datos recibidos y la línea las escrituras confirmadas. La velocidad se muestra en tiempo real. El gráfico añade solo intervalos completos y mantiene una escala no lineal estable incluso durante los picos.|Les barres indiquent les données reçues et la ligne les écritures confirmées. La vitesse est en temps réel. Le graphique ajoute uniquement les intervalles terminés et conserve une échelle non linéaire stable même lors des pics.|Balken zeigen empfangene Daten und die Linie bestätigte Schreibvorgänge. Die Geschwindigkeit wird live angezeigt. Das Diagramm ergänzt nur abgeschlossene Intervalle und behält auch bei Spitzen eine stabile nichtlineare Skala bei.

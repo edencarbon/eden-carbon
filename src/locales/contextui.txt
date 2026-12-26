@@ -1,0 +1,12 @@
+Riepilogo locale|Local summary|Resumen local|Résumé local|Lokale Zusammenfassung
+Riepilogo non disponibile.|Summary unavailable.|Resumen no disponible.|Résumé indisponible.|Zusammenfassung nicht verfügbar.
+{used} di {capacity} token|{used} of {capacity} tokens|{used} de {capacity} tokens|{used} jetons sur {capacity}|{used} von {capacity} Tokens
+Estratto|Excerpt|Extracto|Extrait|Auszug
+Estratti della chat|Chat excerpts|Extractos del chat|Extraits de la discussion|Chat-Auszüge
+Messaggio senza testo|Message with no text|Mensaje sin texto|Message sans texte|Nachricht ohne Text
+Apri originale|Open original|Abrir original|Ouvrir l’original|Original öffnen
+Torna all’estratto|Back to excerpt|Volver al extracto|Revenir à l’extrait|Zurück zum Auszug
+Messaggio originale|Original message|Mensaje original|Message d’origine|Originalnachricht
+Il messaggio originale non corrisponde all’estratto.|The original message does not match the excerpt.|El mensaje original no coincide con el extracto.|Le message d’origine ne correspond pas à l’extrait.|Die Originalnachricht stimmt nicht mit dem Auszug überein.
+Disattiva per questa chat|Turn off for this chat|Desactivar para este chat|Désactiver pour cette discussion|Für diesen Chat deaktivieren
+Riattiva il riepilogo locale|Re-enable local summary|Reactivar el resumen local|Réactiver le résumé local|Lokale Zusammenfassung reaktivieren

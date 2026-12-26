@@ -1,0 +1,65 @@
+Adatta Canvas|Fit canvas|Ajustar lienzo|Ajuster le canevas|Leinwand einpassen
+Altezza|Height|Altura|Hauteur|Höhe
+Annulla modifica|Undo edit|Deshacer cambio|Annuler la modification|Änderung rückgängig machen
+Canvas del progetto|Project canvases|Lienzos del proyecto|Canevas du projet|Projektleinwände
+Collega a…|Connect to…|Conectar con…|Relier à…|Verbinden mit…
+Collega schede|Connect cards|Conectar tarjetas|Relier les cartes|Karten verbinden
+Collegamenti|Connections|Conexiones|Connexions|Verbindungen
+Collegamento|Connection|Conexión|Connexion|Verbindung
+Colore|Color|Color|Couleur|Farbe
+Colore predefinito|Default color|Color predeterminado|Couleur par défaut|Standardfarbe
+Contenuto|Content|Contenido|Contenu|Inhalt
+Direzione|Direction|Dirección|Direction|Richtung
+Disponi testi, note e gruppi. Trascina un punto da una scheda all’altra per collegarle.|Arrange text, notes and groups. Drag a dot from one card to another to connect them.|Organiza textos, notas y grupos. Arrastra un punto de una tarjeta a otra para conectarlas.|Disposez vos textes, notes et groupes. Faites glisser un point d’une carte à l’autre pour les relier.|Ordne Texte, Notizen und Gruppen an. Ziehe einen Punkt auf eine andere Karte, um beide zu verbinden.
+Duplica|Duplicate|Duplicar|Dupliquer|Duplizieren
+Elimina|Delete|Eliminar|Supprimer|Löschen
+Elimina Canvas|Delete canvas|Eliminar lienzo|Supprimer le canevas|Leinwand löschen
+Eliminare il Canvas?|Delete this canvas?|¿Eliminar el lienzo?|Supprimer ce canevas ?|Diese Leinwand löschen?
+Esporta Canvas|Export canvas|Exportar lienzo|Exporter le canevas|Leinwand exportieren
+Etichetta|Label|Etiqueta|Libellé|Beschriftung
+Gruppo|Group|Grupo|Groupe|Gruppe
+I file contengono il testo delle schede e i riferimenti alle note. Gli allegati restano nel progetto.|Exports include card text and note references. Attachments stay in the project.|Los archivos contienen el texto de las tarjetas y referencias a las notas. Los adjuntos quedan en el proyecto.|Les fichiers contiennent le texte des cartes et les références aux notes. Les pièces jointes restent dans le projet.|Der Export enthält Kartentexte und Verweise auf Notizen. Anhänge bleiben im Projekt.
+Il gruppo sposta con sé le schede completamente incluse.|Moving the group also moves the cards fully inside it.|Al mover el grupo se mueven las tarjetas que contiene por completo.|Quand vous déplacez le groupe, les cartes entièrement incluses suivent.|Beim Verschieben der Gruppe bewegen sich vollständig enthaltene Karten mit.
+Il tuo spazio di idee|A space for your ideas|Un espacio para tus ideas|Un espace pour vos idées|Raum für deine Ideen
+Indice|Index|Índice|Index|Übersicht
+Indirizzo|Address|Dirección|Adresse|Adresse
+Ingrandisci Canvas|Zoom in on canvas|Acercar lienzo|Agrandir le canevas|Leinwand vergrößern
+La mappa e le sue versioni verranno eliminate. Le note originali resteranno nella Biblioteca.|The canvas and its versions will be deleted. Original notes will stay in the library.|Se eliminarán el lienzo y sus versiones. Las notas originales quedarán en la biblioteca.|Le canevas et ses versions seront supprimés. Les notes d’origine resteront dans la bibliothèque.|Die Leinwand und ihre Versionen werden gelöscht. Die ursprünglichen Notizen bleiben in der Bibliothek.
+Larghezza|Width|Anchura|Largeur|Breite
+Mappa del progetto|Project map|Mapa del proyecto|Carte du projet|Projektübersicht
+Modifiche non salvate|Unsaved changes|Cambios sin guardar|Modifications non enregistrées|Nicht gespeicherte Änderungen
+Mostra indice|Show index|Mostrar índice|Afficher l’index|Übersicht anzeigen
+Nessuna versione precedente|No previous versions|No hay versiones anteriores|Aucune version précédente|Keine früheren Versionen
+Nome del Canvas|Canvas name|Nombre del lienzo|Nom du canevas|Name der Leinwand
+Nome gruppo|Group name|Nombre del grupo|Nom du groupe|Gruppenname
+Note del progetto|Project notes|Notas del proyecto|Notes du projet|Projektnotizen
+Nuovo Canvas|New canvas|Nuevo lienzo|Nouveau canevas|Neue Leinwand
+Ogni Canvas appartiene al progetto aperto. Le note originali restano nella Biblioteca.|Each canvas belongs to the open project. Original notes stay in the library.|Cada lienzo pertenece al proyecto abierto. Las notas originales quedan en la biblioteca.|Chaque canevas appartient au projet ouvert. Les notes d’origine restent dans la bibliothèque.|Jede Leinwand gehört zum offenen Projekt. Die Originalnotizen bleiben in der Bibliothek.
+Percorso nel documento|Path in document|Ruta en el documento|Chemin du document|Pfad im Dokument
+Prima scheda|Add first card|Primera tarjeta|Première carte|Erste Karte
+Riduci Canvas|Zoom out of canvas|Alejar lienzo|Réduire le canevas|Leinwand verkleinern
+Riferimento in sola lettura. Nessun file o sito viene aperto.|Reference only. Files and websites stay closed.|Solo una referencia. No se abren archivos ni sitios web.|Référence uniquement. Aucun fichier ni site web ne sera ouvert.|Nur ein Verweis. Dateien und Websites bleiben geschlossen.
+Ripeti modifica|Redo edit|Rehacer cambio|Rétablir la modification|Änderung wiederholen
+Ripristinare una versione crea una nuova revisione della mappa.|Restoring a version creates a new revision of the canvas.|Restaurar una versión crea una revisión nueva del lienzo.|La restauration crée une nouvelle révision du canevas.|Beim Wiederherstellen wird eine neue Version der Leinwand erstellt.
+Risultato|Result|Resultado|Résultat|Ergebnis
+Salva una copia|Save a copy|Guardar una copia|Enregistrer une copie|Kopie speichern
+Salvataggio automatico|Autosave on|Guardado automático|Enregistrement automatique|Automatisches Speichern
+Salvataggio in corso|Saving|Guardando|Enregistrement|Wird gespeichert
+Salvato|Saved|Guardado|Enregistré|Gespeichert
+Schede|Cards|Tarjetas|Cartes|Karten
+Scrivi nella scheda…|Write in this card…|Escribe en la tarjeta…|Écrivez dans cette carte…|Text der Karte…
+Seleziona una scheda per modificarla o usa la rotella per ingrandire la tela.|Select a card to edit it or use the mouse wheel to zoom.|Selecciona una tarjeta para editarla o usa la rueda para acercar el lienzo.|Sélectionnez une carte pour la modifier ou utilisez la molette pour zoomer.|Wähle eine Karte zum Bearbeiten aus oder zoome mit dem Mausrad.
+Testo|Text|Texto|Texte|Text
+URL|URL|URL|URL|URL
+Rosso|Red|Rojo|Rouge|Rot
+Arancione|Orange|Naranja|Orange|Orange
+Giallo|Yellow|Amarillo|Jaune|Gelb
+Verde|Green|Verde|Vert|Grün
+Blu|Blue|Azul|Bleu|Blau
+Viola|Purple|Morado|Violet|Violett
+Salva le modifiche prima di continuare.|Save your changes before continuing.|Guarda los cambios antes de continuar.|Enregistrez vos modifications avant de continuer.|Speichere deine Änderungen, bevor du fortfährst.
+Scegli un nome più breve per il Canvas.|Enter a short canvas name.|Escribe un nombre corto para el lienzo.|Saisissez un nom court pour le canevas.|Gib der Leinwand einen kurzen Namen.
+File Canvas non valido o troppo grande.|Invalid or oversized canvas file.|El archivo del lienzo no es válido o es demasiado grande.|Fichier de canevas non valide ou trop volumineux.|Ungültige oder zu große Leinwanddatei.
+Canvas non trovato. Salva una copia.|Canvas not found. Save a copy.|Lienzo no encontrado. Guarda una copia.|Canevas introuvable. Enregistrez une copie.|Leinwand nicht gefunden. Speichere eine Kopie.
+Elemento assente o aggiornato. Riapri e riprova.|The item was deleted or updated. Reopen it and try again.|El elemento se ha eliminado o actualizado. Vuelve a abrirlo e inténtalo de nuevo.|Cet élément a été supprimé ou mis à jour. Rouvrez-le et réessayez.|Das Element wurde gelöscht oder geändert. Öffne es erneut und versuche es noch einmal.
+Disponi schede e collegamenti manuali su una tela indipendente dalle note.|Arrange and connect cards on a separate canvas.|Organiza y conecta tarjetas en un lienzo independiente.|Disposez et reliez les cartes sur un canevas distinct.|Ordne und verbinde Karten auf einer separaten Leinwand.

@@ -1,0 +1,477 @@
+.ex-panel {
+  container-type: inline-size;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  --ex-edge: 1px solid var(--line);
+  --ex-inset: clamp(1rem, 1.65vw, 1.7rem);
+  --ex-split: clamp(0.8rem, 1.38vw, 1.3rem);
+}
+.ex-panel :where(h2, h3, p, strong, span, div, small, aside, article, section, summary),
+.ex-plan,
+.ex-plan :where(div, strong, p, small, summary) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ex-panel h2,
+.ex-panel h3 {
+  margin: 0;
+  line-height: 1.28;
+  font-weight: 625;
+  letter-spacing: -0.02em;
+}
+.ex-panel h2 {
+  font-size: 1.4rem;
+}
+.ex-panel :where(p, small),
+.ex-plan :where(p, small) {
+  color: var(--dim);
+  line-height: 1.5;
+  margin: 0;
+}
+.ex-panel small,
+.ex-plan small {
+  font-size: 0.92rem;
+}
+.ex-panel svg,
+.ex-plan svg {
+  flex: none;
+}
+.ex-panel .button,
+.ex-plan .button {
+  white-space: normal;
+  gap: 0.55rem;
+}
+.ex-panel .button.icon,
+.ex-plan .button.icon {
+  height: 2.28rem;
+  min-height: 2.28rem;
+  width: 2.28rem;
+  min-width: 2.28rem;
+  padding: 0.35rem;
+  flex: none;
+}
+.ex-tools,
+.ex-row,
+.ex-search,
+.ex-warning,
+.ex-bottom,
+.ex-plan-title,
+.ex-checksum,
+.ex-detail header,
+.ex-shelf header,
+.ex-item small {
+  display: flex;
+  align-items: center;
+  gap: 0.62rem;
+  flex-wrap: wrap;
+}
+.ex-search {
+  flex: 1 1 17rem;
+  min-width: 0;
+  flex-wrap: nowrap;
+  min-height: 2.68rem;
+  padding: 0.1rem 0.86rem;
+  background: var(--panel);
+  border: var(--ex-edge);
+  border-radius: 0.72rem;
+  color: var(--dim);
+}
+.ex-search:focus-within {
+  border-color: var(--emphasis);
+}
+.ex-search input,
+.ex-search input:focus {
+  width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0;
+  min-height: 2.37rem;
+  background: transparent;
+  outline: 0;
+  border: 0;
+}
+.ex-search .button.icon {
+  margin-right: -0.44rem;
+}
+.ex-tools {
+  gap: 0.82rem;
+}
+.ex-tools .select {
+  width: auto;
+  max-width: 100%;
+}
+.ex-tools .select select {
+  background: var(--panel);
+  min-height: 2.68rem;
+  padding-block: 0.42rem;
+  font-size: 0.97rem;
+}
+.ex-tools .button.small {
+  min-height: 2.68rem;
+}
+.ex-tools .ex-row {
+  gap: 0.64rem;
+  justify-content: flex-end;
+}
+.ex-tools .question {
+  margin-right: 0.48rem;
+}
+.ex-warning {
+  background: var(--soft);
+  padding: 0.72rem 1rem;
+  border: var(--ex-edge);
+  justify-content: space-between;
+  border-radius: 0.72rem;
+  line-height: 1.48;
+}
+.ex-grid {
+  display: grid;
+  grid-template-columns: clamp(20rem, 31%, 33rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ex-split);
+}
+.ex-grid .panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  border-radius: 0.86rem;
+  padding: var(--ex-inset);
+  gap: var(--ex-split);
+}
+.ex-shelf {
+  position: sticky;
+  top: 0.95rem;
+}
+.ex-shelf header,
+.ex-detail header,
+.ex-bottom,
+.ex-plan-title,
+.ex-checksum {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.ex-shelf header {
+  padding-bottom: 0.9rem;
+  border-bottom: var(--ex-edge);
+}
+.ex-shelf header h2 {
+  font-size: 1.22rem;
+  margin-bottom: 0.3rem;
+}
+.ex-shelf header span {
+  font-size: 0.91rem;
+  line-height: 1.6;
+  color: var(--dim);
+}
+.ex-shelf .ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.39rem;
+  max-height: clamp(14rem, 58dvh, 39rem);
+  overflow: auto;
+  padding: 0.18rem;
+  margin-inline: -0.34rem;
+}
+.ex-list .button.ex-item {
+  display: flex;
+  width: 100%;
+  min-height: 4.15rem;
+  flex: none;
+  justify-content: flex-start;
+  padding: 0.72rem 0.8rem;
+  gap: 0.74rem;
+  text-align: left;
+  border-radius: 0.68rem;
+  color: var(--ink);
+  border: 1px solid transparent;
+}
+.ex-item > span {
+  display: grid;
+  gap: 0.26rem;
+  flex: 1;
+}
+.ex-item strong {
+  display: block;
+  font-weight: 570;
+  line-height: 1.28;
+  font-size: 0.99rem;
+}
+.ex-item small {
+  font-size: 0.87rem;
+  gap: 0.27rem;
+}
+.ex-item > svg {
+  color: var(--dim);
+}
+.ex-list .button.ex-item:hover {
+  background: var(--soft);
+}
+.ex-list .button.ex-item[aria-pressed='true'] {
+  background: var(--silver);
+  color: var(--inverse);
+}
+.ex-list .button.ex-item[aria-pressed='true'] :is(svg, small) {
+  color: inherit;
+}
+.ex-shelf > small {
+  border-top: var(--ex-edge);
+  padding-top: 0.91rem;
+}
+.ex-detail header {
+  gap: 0.89rem;
+}
+.ex-detail header > div:first-child {
+  flex: 1 1 19rem;
+}
+.ex-detail header h2 {
+  margin: 0.41rem 0 0.53rem;
+  font-size: clamp(1.37rem, 1.6vw, 1.68rem);
+}
+.ex-permissions {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.9rem 1.05rem;
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: 0.73rem;
+}
+.ex-permissions svg {
+  margin-top: 0.11rem;
+  color: var(--dim);
+}
+.ex-permissions strong {
+  font-size: 0.97rem;
+  line-height: 1.45;
+  font-weight: 575;
+}
+.ex-permissions small {
+  display: block;
+  margin-top: 0.24rem;
+}
+.ex-instructions,
+.ex-info,
+.ex-history,
+.ex-run,
+.ex-out,
+.ex-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.91rem;
+}
+.ex-instructions strong,
+.ex-out strong {
+  font-weight: 560;
+}
+.ex-instructions pre,
+.ex-out pre {
+  margin: 0;
+  max-height: clamp(9rem, 25dvh, 20rem);
+  padding: 0.95rem 1.04rem;
+  border-radius: 0.71rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  user-select: text;
+  color: var(--ink);
+  background: var(--darker);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.ex-details {
+  border-top: var(--ex-edge);
+  padding-top: 1.12rem;
+}
+.ex-details summary {
+  cursor: pointer;
+  line-height: 1.45;
+  color: var(--ink);
+  font-weight: 560;
+}
+.ex-details[open] summary {
+  margin-bottom: 1rem;
+}
+.ex-info dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.72rem;
+}
+.ex-info dl > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) minmax(0, 1.5fr);
+  gap: 0.7rem;
+  align-items: start;
+}
+.ex-info dt,
+.ex-info dd {
+  font-size: 0.97rem;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+.ex-info dt {
+  color: var(--dim);
+}
+.ex-info dd {
+  margin: 0;
+  text-align: right;
+}
+.ex-info code {
+  font-size: 0.87rem;
+  line-height: 1.47;
+  user-select: text;
+  display: block;
+  margin-top: 0.34rem;
+}
+.ex-checksum {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding: 0.71rem 0.83rem;
+  background: var(--darker);
+  border-radius: 0.68rem;
+}
+.ex-history .button.small {
+  justify-content: flex-start;
+}
+.ex-history .button span {
+  flex: 1;
+  text-align: left;
+}
+.ex-history .button b {
+  font-size: 0.91rem;
+  font-weight: 550;
+}
+.ex-bottom {
+  border-top: var(--ex-edge);
+  padding-top: 0.72rem;
+  margin-bottom: -0.41rem;
+}
+.ex-bottom .button {
+  font-size: 0.94rem;
+  color: var(--dim);
+}
+.ex-bottom .button:hover {
+  color: var(--ink);
+}
+.ex-plan-title {
+  gap: 0.45rem;
+  align-items: center;
+}
+.ex-plan-title strong {
+  font-size: 1.27rem;
+  font-weight: 625;
+}
+.ex-plan-title small {
+  font-size: 0.94rem;
+}
+.ex-plan textarea,
+.ex-run textarea {
+  resize: vertical;
+  padding: 0.85rem 1rem;
+  font-size: 1rem;
+  line-height: 1.48;
+  font-family: inherit;
+}
+.ex-run,
+.ex-out {
+  border-top: var(--ex-edge);
+  padding-top: 1rem;
+}
+.ex-run > .ex-row > small {
+  margin-left: auto;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.ex-run [role='alert'],
+.ex-plan [role='alert'] {
+  color: var(--ink);
+  border-inline-start: 2px solid var(--edge-strong);
+  padding-inline-start: 0.76rem;
+}
+@container (max-width:69rem) {
+  .ex-grid {
+    grid-template-columns: minmax(17rem, 34%) minmax(0, 1fr);
+  }
+  .ex-grid .panel {
+    padding: 1.07rem;
+  }
+  .ex-tools .ex-row {
+    margin-left: auto;
+  }
+  .ex-detail header > div:first-child {
+    flex-basis: 100%;
+  }
+  .ex-permissions {
+    gap: 0.58rem;
+    padding: 0.76rem;
+  }
+  .ex-bottom .button {
+    padding-inline: 0.5rem;
+  }
+}
+@container (max-width:48rem) {
+  .ex-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ex-shelf {
+    position: static;
+  }
+  .ex-shelf .ex-list {
+    max-height: 13rem;
+  }
+  .ex-tools .ex-row {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+  .ex-tools .ex-row .button.small {
+    flex: auto;
+  }
+  .ex-tools .ex-search {
+    flex: 1 1 12rem;
+  }
+  .ex-tools .select {
+    flex: 1;
+  }
+  .ex-tools .select select {
+    width: 100%;
+  }
+  .ex-shelf > small {
+    font-size: 0.86rem;
+  }
+  .ex-list .button.ex-item {
+    min-height: 3.72rem;
+  }
+}
+@container (max-width:32rem) {
+  .ex-grid .panel {
+    padding: 1rem;
+  }
+  .ex-panel .button.small {
+    font-size: 0.93rem;
+    padding: 0.5rem 0.68rem;
+  }
+  .ex-panel .ex-tools .button.small {
+    font-size: 0.91rem;
+  }
+  .ex-panel .ex-tools .ex-row {
+    gap: 0.35rem;
+  }
+  .ex-tools .ex-search,
+  .ex-tools .select {
+    flex: 1 1 100%;
+  }
+  .ex-detail header .button {
+    flex: auto;
+  }
+  .ex-permissions {
+    gap: 0.5rem;
+  }
+  .ex-permissions svg {
+    width: 1rem;
+  }
+  .ex-run > .ex-row > small {
+    margin-left: 0;
+  }
+}

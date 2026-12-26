@@ -1,0 +1,1145 @@
+.view-nodes > .topbar,
+.view-nodes > .nav,
+.view-nodes > .statusfooter {
+  display: none;
+}
+.view-nodes {
+  height: 100dvh;
+  max-width: none;
+}
+.view-nodes > .content {
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+}
+.studioNodes {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.studioNodes .button:not(.primary, .icon, .plain, .listrow, .question) {
+  background: var(--soft);
+}
+.studioNodes .button:not(.primary, .icon, .plain, .listrow, .question):hover {
+  background: var(--track-on);
+}
+.studioNodes .button {
+  font-size: 1rem;
+  border-radius: 0.58rem;
+  min-height: 2.63rem;
+}
+.nodebar,
+.templateTabs,
+.nodebar > .actions,
+.flowfoot,
+.flowtitle,
+.flowtools {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.nodebar {
+  min-height: 4.85rem;
+  background: var(--panel);
+  justify-content: space-between;
+  padding: 0.8rem 1.8rem;
+  border-bottom: 1px solid var(--bg);
+}
+.nodebar .brand {
+  font-size: 1.28rem;
+  gap: 0.9rem;
+}
+.nodebar .brand span {
+  color: var(--dim);
+  font-weight: 420;
+  margin-left: 1rem;
+}
+.templateTabs {
+  flex: 1;
+  max-width: 40rem;
+}
+.templateTabs .button {
+  flex: 1;
+}
+.nodebar > .actions .primary {
+  min-width: 10rem;
+}
+.nodegrid {
+  display: grid;
+  grid-template-columns: clamp(12.8rem, 13.9%, 21rem) 1fr clamp(19rem, 23.3%, 30rem);
+  min-height: 0;
+  flex: 1;
+  position: relative;
+}
+.nodeLib,
+.nodeProps {
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 1.28rem;
+  padding: 1.4rem 0.86rem 1.25rem;
+  overflow: auto;
+  z-index: 3;
+}
+.nodeLib > *,
+.nodeProps > * {
+  flex-shrink: 0;
+}
+.nodeLib .inline {
+  padding-left: 0.5rem;
+}
+.nodeLib .searchbox {
+  background: transparent;
+  border: none;
+  margin: -1.35rem 0 -0.72rem;
+  padding: 0 0.5rem;
+}
+.nodeLib .searchbox:not(:focus-within) > svg {
+  display: none;
+}
+.nodeLib .searchbox input {
+  font-size: 0.94rem;
+}
+.nodeLib .searchbox:focus-within {
+  outline: 1px solid var(--quiet);
+}
+.nodeLib .listrow {
+  background: var(--tile);
+  height: 2.99rem;
+  padding: 0.45rem 0.46rem;
+  gap: 0.48rem;
+  cursor: grab;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+.nodeLib .listrow > svg:last-child {
+  margin-left: auto;
+  color: var(--dim);
+}
+.nodeLib .list {
+  gap: 0.56rem;
+}
+.nodeLib .legend {
+  padding: 0.35rem 0.5rem 0.3rem;
+  gap: 0.9rem;
+}
+.legend b,
+.choices > b {
+  text-transform: uppercase;
+  font-size: 0.81rem;
+  color: var(--dim);
+  margin-bottom: 0.4rem;
+}
+.nodeProps {
+  padding: 1.4rem 1.7rem 1.55rem;
+  gap: 1.45rem;
+}
+.nodeProps h2 {
+  font-size: 1.56rem;
+}
+.nodeProps .list h2 {
+  margin-block: 0.35rem 0.76rem;
+}
+.nodeProps .button.question {
+  background: var(--soft);
+  width: 2.9rem;
+  font-weight: 450;
+}
+.nodeProps .list {
+  gap: 0.65rem;
+}
+.nodeProps .actions {
+  gap: 0.45rem;
+}
+.nodeProps .actions .button {
+  padding: 0.55rem 0.65rem;
+}
+.nodeProps .rows {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+  margin-top: 0.62rem;
+}
+.studioNodes .nodeProps .kv.button {
+  background: transparent;
+}
+.nodeProps .kv {
+  border: none;
+  min-height: 3.4rem;
+  font-size: 1rem;
+}
+.flowstage {
+  position: relative;
+  overflow: hidden;
+  background: var(--inverse);
+}
+.flowtitle {
+  position: absolute;
+  z-index: 2;
+  top: 1.04rem;
+  left: 2.5rem;
+  right: 2.25rem;
+  pointer-events: none;
+}
+.flowtitle > .button {
+  pointer-events: all;
+}
+.flowtitle > .plain h1 {
+  font-size: 1.65rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+.flowtitle > span {
+  margin-left: auto;
+  font-size: 1rem;
+  color: var(--dim);
+  flex-shrink: 0;
+}
+.flowtools {
+  position: absolute;
+  bottom: 0.86rem;
+  left: 1.4rem;
+  background: var(--panel);
+  border-radius: 0.7rem;
+  z-index: 2;
+  gap: 0.15rem;
+}
+.flowtools .button.icon {
+  min-height: 2.2rem;
+  padding: 0.45rem;
+}
+.flowtools .button.icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.flowfoot {
+  border-top: 1px solid var(--subtle);
+  min-height: 3.85rem;
+  gap: 1.4rem;
+  padding: 0.55rem 1.5rem;
+  background: var(--darker);
+}
+.flowfoot .grow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flowfoot .button.plain {
+  color: var(--dim);
+}
+.flowstage .react-flow {
+  background: transparent;
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--silver);
+  --xy-connectionline-stroke: var(--slate);
+  --xy-connectionline-stroke-width: 2;
+}
+.flowstage .react-flow__node {
+  border: none;
+  box-shadow: none;
+  background: none;
+  outline-offset: 4px;
+}
+.block {
+  position: relative;
+  background: var(--tile);
+  border-radius: 15px;
+  box-shadow: inset 0 0 0 1.5px var(--track);
+  font-size: 16px;
+  width: 218px;
+  height: 121px;
+  color: var(--ink);
+  padding: 0 12px;
+  line-height: 1.38;
+}
+.block.active,
+.react-flow__node.selected .block {
+  box-shadow: inset 0 0 0 1.65px var(--ink);
+}
+.block.agent {
+  height: 268px;
+}
+.block:has(.pin:nth-child(4)):not(.agent) {
+  height: 185px;
+}
+.block header {
+  height: 47px;
+  border-bottom: 1px solid var(--track-on);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 1px 5px 0;
+}
+.block header small {
+  margin-left: auto;
+  font-size: 13px;
+}
+.block .blockText {
+  margin: 13px 4px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+}
+.block > small {
+  font-size: 14px;
+  display: block;
+  padding: 0 4px;
+}
+.block > strong {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  bottom: 14px;
+  text-align: center;
+  padding: 6px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 17px;
+  line-height: 24px;
+}
+.block .pin {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  display: flex;
+  align-items: center;
+  padding: 0 17px;
+  color: var(--dim);
+}
+.block .pin.out {
+  justify-content: flex-end;
+  color: var(--silver);
+  font-size: 14px;
+}
+.block .react-flow__handle {
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--inverse);
+  top: 50%;
+}
+.block .react-flow__handle-left {
+  left: 0;
+}
+.block .react-flow__handle-right {
+  right: 0;
+}
+.block .solid {
+  background: var(--ink);
+}
+.block .react-flow__handle:hover,
+.block .react-flow__handle.valid {
+  outline: 3px solid var(--edge-strong);
+  outline-offset: 3px;
+}
+.flowtitle .button.toggler {
+  display: none;
+}
+.fullscreen .nodegrid {
+  grid-template-columns: 1fr;
+}
+.fullscreen .nodeLib,
+.fullscreen .nodeProps {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(22rem, 84vw);
+  z-index: 4;
+  border: 1px solid var(--line);
+}
+.fullscreen .nodeProps {
+  left: auto;
+  right: 0;
+}
+.fullscreen .flowtitle .button.toggler {
+  display: flex;
+}
+.studioNodes.leftOpen .nodeLib,
+.studioNodes.rightOpen .nodeProps {
+  display: flex;
+}
+@media (max-height: 900px) {
+  .nodeLib,
+  .nodeProps {
+    gap: 0.96rem;
+    padding-block: 1.12rem;
+  }
+  .nodeLib .searchbox {
+    margin: -0.68rem 0 -0.56rem;
+  }
+  .nodeLib .listrow {
+    height: 2.75rem;
+  }
+  .nodeLib .legend {
+    gap: 0.48rem;
+  }
+  .nodeProps .list h2 {
+    margin: 0;
+  }
+  .nodeProps .rows {
+    margin: 0;
+  }
+  .nodeProps .kv {
+    min-height: 2.85rem;
+  }
+  .nodeProps .list {
+    gap: 0.48rem;
+  }
+  .nodeLib .list {
+    gap: 0.45rem;
+  }
+}
+@media (max-width: 1320px) {
+  .nodebar .brand span,
+  .nodebar > .actions span {
+    display: none;
+  }
+  .nodebar {
+    padding: 0.85rem 1rem;
+  }
+  .nodebar .button {
+    padding: 0.5rem 0.75rem;
+  }
+  .nodebar > .actions .primary {
+    min-width: 0;
+  }
+  .nodeProps {
+    padding-inline: 1.2rem;
+  }
+  .nodegrid {
+    grid-template-columns: 12rem 1fr 19rem;
+  }
+  .nodeLib {
+    padding-inline: 0.6rem;
+  }
+  .nodeLib .listrow {
+    gap: 0.55rem;
+  }
+  .flowtitle {
+    left: 1rem;
+    right: 1rem;
+    top: 0.7rem;
+  }
+}
+@media (max-width: 1050px) {
+  .templateTabs {
+    display: none;
+  }
+  .flowtitle > span {
+    display: none;
+  }
+  .flowtitle .plain {
+    margin-right: auto;
+  }
+  .flowfoot {
+    padding: 0.45rem 0.8rem;
+    gap: 0.52rem;
+  }
+  .flowtitle > .plain h1 {
+    font-size: 1.45rem;
+  }
+  .nodegrid {
+    grid-template-columns: 11.5rem 1fr 17.6rem;
+  }
+  .nodeProps {
+    padding-inline: 1rem;
+  }
+  .nodeProps .actions .button {
+    padding: 0.45rem;
+  }
+}
+@media (max-width: 1120px) {
+  .nodegrid {
+    grid-template-columns: 1fr;
+  }
+  .nodeLib,
+  .nodeProps {
+    display: none;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(22rem, 84vw);
+    z-index: 4;
+    border: 1px solid var(--line);
+  }
+  .nodeProps {
+    left: auto;
+    right: 0;
+  }
+  .flowtitle .button.toggler {
+    display: flex;
+  }
+  .flowtitle > span {
+    display: block;
+  }
+  .flowfoot .button {
+    padding: 0.4rem 0.55rem;
+  }
+}
+@media (max-width: 600px) {
+  .nodebar {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.42rem;
+  }
+  .nodebar > .actions {
+    gap: 0.45rem;
+  }
+  .flowtitle > span,
+  .flowfoot .grow {
+    display: none;
+  }
+  .flowfoot {
+    gap: 0.15rem;
+    justify-content: space-around;
+  }
+  .flowfoot .button {
+    font-size: 0.9rem;
+  }
+  .flowtools {
+    bottom: 0.45rem;
+    left: 0.75rem;
+  }
+  .flowtools .button.icon {
+    min-width: 2rem;
+  }
+}
+/* Reserve the actual window-control width at every zoom. The editor's own
+   expanded view keeps its controls. F11 is managed by window-frame.css. */
+.view-nodes > .content {
+  overflow: hidden;
+}
+.studioNodes > .nodebar {
+  position: relative;
+  flex: none;
+  z-index: 5;
+  user-select: none;
+  padding: 0.7rem calc(var(--caption-width) + clamp(12px, 1.3vw, 26px)) 0.7rem clamp(12px, 1.5vw, 28px);
+  gap: clamp(0.55rem, 1.15vw, 1.45rem);
+  min-height: clamp(58px, 4.35rem, 78px);
+}
+.studioNodes .nodebar > .brand {
+  white-space: nowrap;
+  padding-inline: 0;
+  gap: 0.68rem;
+}
+.nodebar .brand span {
+  margin-left: 0.4rem;
+}
+.studioNodes .nodebar > .actions {
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.nodebar > .actions .button {
+  padding-inline: 0.87rem;
+  white-space: nowrap;
+}
+.nodebar > .actions .button:first-child span {
+  display: none;
+}
+.nodebar > .actions .button span.nodeActionLabel {
+  display: inline;
+}
+.nodebar > .actions .primary {
+  min-width: 0;
+}
+.nodebar > .templateTabs {
+  gap: 0.52rem;
+  min-width: 0;
+  flex: 1 1 40rem;
+}
+.nodebar > .templateTabs .button {
+  flex: 1 1 auto;
+  padding: 0.38rem 0.55rem;
+  line-height: 1.16;
+  min-width: 0;
+  text-align: center;
+}
+.studioNodes .nodebar .button[aria-busy] > .spin {
+  display: none;
+}
+.studioNodes .button[aria-pressed='true']:not(.primary) {
+  background: var(--over);
+  color: var(--ink);
+}
+.studioNodes .button:focus-visible,
+.flowstage .react-flow__node:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.studioNodes .flowstage,
+.flowtitle > .plain,
+.studioNodes .nodeLib,
+.studioNodes .nodeProps {
+  min-width: 0;
+}
+.studioNodes .flowtitle > .plain {
+  text-align: left;
+  padding-inline: 0;
+}
+.nodeLib .listrow {
+  white-space: normal;
+  text-align: left;
+  height: auto;
+  min-height: 2.82rem;
+}
+.nodeLib .inline h2,
+.nodeProps h2,
+.nodeProps .muted,
+.block header b {
+  overflow-wrap: anywhere;
+}
+.studioNodes .nodeProps .actions.stretch {
+  flex-wrap: wrap;
+}
+.studioNodes .nodeProps .actions.stretch .button {
+  flex: 1 0 2.8rem;
+  padding-inline: 0.25rem;
+}
+.studioNodes .nodeProps .button,
+.studioNodes .nodeLib .button {
+  overflow-wrap: anywhere;
+}
+.studioNodes .nodeProps .list > .button {
+  line-height: 1.25;
+}
+.studioNodes .nodeProps .select,
+.studioNodes .nodeProps select {
+  max-width: 100%;
+  min-width: 0;
+}
+.block header small {
+  max-width: 3.7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.block header b {
+  line-height: 1.04;
+  flex-shrink: 0;
+  max-width: 151px;
+}
+.flowfoot {
+  flex: none;
+}
+.studioNodes .flowfoot > .button {
+  flex-shrink: 0;
+}
+.studioNodes .flowfoot > .grow {
+  min-width: 0;
+}
+.studioNodes .flowfoot > .button:last-child {
+  background: var(--ink);
+  color: var(--bg);
+}
+.studioNodes .flowfoot > .button:last-child:hover {
+  background: var(--accent);
+}
+.studioNodes .flowtools {
+  max-width: calc(100% - 1.5rem);
+}
+.studioNodes .flowtools .button.icon {
+  flex: 1 1 2.5rem;
+  min-width: 0;
+}
+@media (min-width: 1760px) {
+  .nodebar > .actions .button:first-child span {
+    display: inline;
+  }
+}
+@media (max-width: 1499px) {
+  .nodebar .brand span {
+    display: none;
+  }
+  .nodebar > .actions .button {
+    padding-inline: 0.66rem;
+  }
+}
+@media (max-width: 1260px) {
+  .nodebar > .templateTabs {
+    display: none;
+  }
+  .nodeLib .inline {
+    gap: 0.28rem;
+  }
+  .nodeLib .inline h2 {
+    font-size: 1.25rem;
+  }
+  .nodeLib .legend {
+    padding-inline: 0.12rem;
+  }
+}
+@media (max-width: 900px) {
+  .nodebar > .actions .button {
+    padding-inline: 0.6rem;
+  }
+  .nodebar > .actions .button:not(.primary) span.nodeActionLabel {
+    display: none;
+  }
+  .studioNodes .flowfoot > .button:not(:last-child) span {
+    display: none;
+  }
+  .studioNodes .flowfoot > .button {
+    padding-inline: 0.62rem;
+  }
+}
+@media (max-width: 765px) {
+  .nodebar > .actions .primary span.nodeActionLabel {
+    display: none;
+  }
+  .studioNodes > .nodebar {
+    min-height: 56px;
+    padding-block: 0.45rem;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  .studioNodes .nodebar > .actions {
+    gap: 0.3rem;
+  }
+  .studioNodes .nodebar > .brand {
+    font-size: 1.05rem;
+    gap: 0.42rem;
+  }
+  .nodebar > .actions .button {
+    padding-inline: 0.54rem;
+  }
+  .flowtitle > span {
+    display: none;
+  }
+}
+@media (max-width: 565px) {
+  .nodebar .brand b {
+    display: none;
+  }
+  .studioNodes > .nodebar {
+    padding-right: calc(var(--caption-width) + 0.58rem);
+    padding-left: 0.65rem;
+  }
+  .studioNodes .flowfoot {
+    flex-wrap: wrap;
+    gap: 0.22rem;
+    padding: 0.32rem 0.62rem;
+  }
+  .studioNodes .flowfoot > .grow {
+    display: block;
+    order: -1;
+    flex-basis: 100%;
+    text-align: center;
+    font-size: 0.88rem;
+    padding: 0.2rem;
+  }
+  .studioNodes .flowtitle {
+    gap: 0.4rem;
+    left: 0.6rem;
+    right: 0.6rem;
+  }
+  .studioNodes .flowtitle h1 {
+    font-size: 1.22rem;
+  }
+  .studioNodes .flowtools .button.icon {
+    padding-inline: 0.23rem;
+  }
+  .studioNodes .flowtools {
+    right: 0.75rem;
+  }
+}
+@media (max-width: 400px) {
+  .studioNodes .nodebar > .actions {
+    gap: 3px;
+  }
+  .studioNodes > .nodebar {
+    padding-inline: 0.4rem calc(var(--caption-width) + 0.4rem);
+    gap: 0.2rem;
+  }
+  .studioNodes .nodebar > .actions .button {
+    padding-inline: 0.3rem;
+    width: clamp(29px, 9vw, 36px);
+    min-height: 2.25rem;
+  }
+  .studioNodes .nodebar .brand > svg {
+    width: 21px;
+  }
+}
+/* Inspector, keyboard wiring and task previews share the shell's contrast
+   tokens. Each scroll area remains usable in both colour schemes. */
+.shell.view-nodes > .content {
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+}
+.studioNodes .button.nodesDismiss {
+  display: none;
+}
+.studioNodes:has(> dialog[open]) > .nodebar > .win-caption {
+  visibility: hidden;
+}
+@media (max-width: 1120px) {
+  .studioNodes .button.nodesDismiss {
+    display: flex;
+  }
+}
+.studioNodes.fullscreen .button.nodesDismiss {
+  display: flex;
+}
+.studioNodes .nodeLib .inline {
+  padding-left: 0;
+  gap: 0.3rem;
+}
+.nodeLib .select {
+  padding: 0.28rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.nodeLib .select select {
+  font-size: 0.9rem;
+}
+.nodeChoice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.nodeChoice .listrow {
+  width: 100%;
+  min-width: 0;
+  padding-right: 1.88rem;
+  line-height: 1.15;
+  gap: 0.5rem;
+}
+.nodeChoice .listrow > svg:last-child {
+  display: none;
+}
+.nodeChoice .button.nodePin {
+  position: absolute;
+  right: 0.14rem;
+  min-width: 1.62rem;
+  min-height: 2rem;
+  width: 1.62rem;
+  color: var(--dim);
+  padding: 0.25rem;
+}
+.nodeChoice .button.nodePin svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.nodeChoice .button.nodePin[aria-pressed='true'] {
+  color: var(--ink);
+  background: transparent;
+}
+.nodeChoice .button.nodePin:hover {
+  color: var(--ink);
+  background: var(--over);
+}
+.nodesInspector {
+  display: block;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding-block: 0.7rem;
+}
+.studioNodes details summary {
+  cursor: pointer;
+  padding-block: 0.38rem;
+  line-height: 1.23;
+  overflow-wrap: anywhere;
+}
+.studioNodes details summary svg {
+  vertical-align: middle;
+  margin-right: 0.45rem;
+}
+.studioNodes details[open] > summary {
+  margin-bottom: 0.65rem;
+}
+.studioNodes details summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 0.3rem;
+}
+.studioNodes .nodeProps .rows {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.studioNodes .button.nodesConnection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 2.1rem;
+  text-align: left;
+  font-size: 0.9rem;
+  padding: 0.4rem 0;
+  gap: 0.4rem;
+}
+.nodesConnection > span {
+  color: var(--dim);
+}
+.nodesConnection > b {
+  display: inline-flex;
+  gap: 0.2rem;
+  align-items: center;
+  text-align: right;
+  font-weight: 550;
+}
+.flowfoot .button.nodesIssue {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.12;
+  justify-content: flex-start;
+  padding: 0.25rem 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.studioNodes .flowstage .react-flow__minimap {
+  max-width: min(38%, 180px);
+  max-height: 26%;
+  overflow: hidden;
+  border-radius: 0.56rem;
+  bottom: 3.3rem;
+}
+.studioNodes .flowstage .react-flow__minimap svg {
+  width: 100%;
+  height: auto;
+}
+.studioNodes .flowstage .react-flow__edge:focus-visible path {
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+.studioNodes .nodeProps .list {
+  min-width: 0;
+}
+.studioNodes dialog.wide:has(.nodesRun) {
+  width: min(64rem, calc(100% - 2rem));
+}
+.studioNodes dialog h2,
+.studioNodes dialog h3 {
+  overflow-wrap: anywhere;
+}
+.studioNodes dialog .dialogbody {
+  overscroll-behavior: contain;
+}
+.studioNodes dialog footer fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.studioNodes dialog .button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.studioNodes dialog .nodesFiles,
+.studioNodes dialog .nodesFiles > section,
+.studioNodes dialog .nodesDiff,
+.studioNodes dialog .nodesRun,
+.studioNodes dialog .nodesReview > section,
+.studioNodes dialog .nodesRoute {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.studioNodes dialog .nodesFiles > section {
+  gap: 0.7rem;
+}
+.nodesTemplates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 0.55rem;
+}
+.nodesFileList {
+  display: grid;
+  gap: 0.42rem;
+  max-height: 16rem;
+  overflow: auto;
+  padding: 0.2rem;
+}
+.nodesFileList .button span {
+  flex: 1;
+  text-align: left;
+}
+.nodesFileList .button[aria-current='page'] {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.nodesFiles details,
+.nodesTrial,
+.nodesCable {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+.nodesFiles .nodesCable details {
+  border: none;
+  font-size: 0.92rem;
+  color: var(--dim);
+  padding: 0.22rem 0;
+}
+.nodesFiles .nodesCable .button.plain {
+  text-align: left;
+}
+.nodesFiles .nodesCable .inline {
+  flex-wrap: wrap;
+}
+.nodesFiles input[hidden] {
+  display: none;
+}
+.nodesDiff,
+.nodesRoute {
+  border: 1px solid var(--line);
+  background: var(--tile);
+  padding: 1rem;
+  border-radius: 0.8rem;
+}
+.nodesNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.95rem;
+  line-height: 1.5;
+}
+.nodesNotice svg {
+  margin-top: 0.12rem;
+}
+.nodesReview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.studioNodes dialog .nodesReview .kv {
+  font-size: 0.94rem;
+  min-height: 2.65rem;
+  gap: 0.65rem;
+}
+.nodesReview .kv b {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.nodesReview p,
+.nodesFiles p {
+  margin: 0;
+  line-height: 1.42;
+}
+.nodesReview small,
+.nodesFiles small {
+  line-height: 1.45;
+  color: var(--dim);
+}
+.nodesRoute nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-height: 9rem;
+  overflow: auto;
+  padding: 0.2rem;
+}
+.studioNodes dialog .nodesRoute nav .button {
+  padding: 0.4rem 0.55rem;
+  min-height: 2.05rem;
+  min-width: 2.12rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.studioNodes dialog .nodesRoute [role='status'] {
+  display: grid;
+  gap: 0.7rem;
+}
+.nodesPorts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.nodesPorts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 0.45rem;
+  font-size: 0.85rem;
+  background: var(--panel);
+  padding: 0.3rem 0.47rem;
+}
+.nodesSourceList {
+  max-height: 14rem;
+  overflow: auto;
+  padding: 0.2rem;
+}
+.nodesSourceList label.check {
+  border-bottom: 1px solid var(--line);
+  padding: 0.65rem 0.3rem;
+  font-size: 0.96rem;
+  display: flex;
+  align-items: center;
+  gap: 0.54rem;
+  cursor: pointer;
+}
+.nodesSourceList .check:hover {
+  background: var(--tile);
+}
+.studioNodes dialog .nodesReview textarea {
+  display: block;
+  width: 100%;
+  min-height: 6.7rem;
+}
+.studioNodes dialog .nodesReview .callout {
+  padding: 0.72rem 0.9rem;
+  font-size: 0.93rem;
+}
+.studioNodes dialog .nodesReview ol {
+  max-height: 15rem;
+  overflow: auto;
+  padding-left: 1.6rem;
+}
+@media (max-width: 1190px) {
+  .nodeLib .listrow {
+    font-size: 0.91rem;
+    gap: 0.24rem;
+  }
+  .nodeChoice svg {
+    width: 16px;
+  }
+}
+@media (max-width: 900px) {
+  .studioNodes .button.nodesDismiss {
+    display: flex;
+  }
+  .nodesReview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studioNodes .nodeLib .inline h2 {
+    font-size: 1.15rem;
+  }
+}
+@media (max-width: 560px) {
+  .studioNodes dialog header,
+  .studioNodes dialog footer,
+  .studioNodes dialog .dialogbody {
+    padding: 0.8rem;
+  }
+  .studioNodes dialog footer .button {
+    padding: 0.5rem 0.7rem;
+    font-size: 0.9rem;
+  }
+  .studioNodes dialog .nodesRoute {
+    padding: 0.75rem;
+  }
+  .studioNodes .flowfoot .button.nodesIssue {
+    justify-content: center;
+    font-size: 0.88rem;
+    min-height: 1.3rem;
+  }
+  .studioNodes .nodeLib {
+    padding: 0.8rem;
+  }
+  .studioNodes .nodeProps {
+    padding: 0.8rem;
+  }
+}

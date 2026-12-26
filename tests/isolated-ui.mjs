@@ -1,0 +1,507 @@
+// Explicit, serial test entry point. No Playwright Test runner, webServer or workers.
+// Start only under a supervised, resource-limited Windows job from the repository root.
+import { mkdir, realpath, stat } from 'node:fs/promises'
+import { extname, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { strict as assert } from 'node:assert'
+import { isolatedBridge } from './isolated-bridge.mjs'
+import { contextBridge } from './context-bridge.mjs'
+import { contextScenario, fixture } from './context-scenario.mjs'
+import { notesScenario } from './notes-scenario.mjs'
+import { secondaryScenario } from './secondary-scenario.mjs'
+import { dailyScenario } from './daily-scenario.mjs'
+import { desktopBridge } from './desktop-bridge.mjs'
+import { desktopScenario } from './desktop-scenario.mjs'
+import { flowBridge } from './flow-bridge.mjs'
+import { flowScenario } from './flow-scenario.mjs'
+import { recoveryBridge } from './recovery-bridge.mjs'
+import { recoveryScenario } from './recovery-scenario.mjs'
+import { shortcutsBridge } from './shortcuts-bridge.mjs'
+import { shortcutsScenario } from './shortcuts-scenario.mjs'
+import { engineguideBridge } from './engineguide-bridge.mjs'
+import { engineguideFixture, engineguideScenario } from './engineguide-scenario.mjs'
+import { libraryTagsBridge } from './librarytags-bridge.mjs'
+import { libraryTagsScenario } from './librarytags-scenario.mjs'
+import { activityBridge } from './activity-bridge.mjs'
+import { activityFixture, activityScenario } from './activity-scenario.mjs'
+import { vaultBridge } from './vault-bridge.mjs'
+import { vaultFixture, vaultScenario } from './vault-scenario.mjs'
+import { cloudBridge } from './cloud-bridge.mjs'
+import { cloudFixture, cloudScenario } from './cloud-scenario.mjs'
+import { pressureBridge } from './pressure-bridge.mjs'
+import { pressureScenario } from './pressure-scenario.mjs'
+
+const origin = 'http://127.0.0.1:45454'
+const ids = Object.fromEntries([
+  'project','chat','newChat','alpha','beta','oldRun','oldJob','lastJob','newRun','newJob','agentJob',
+].map((key,i) => [key,(i+1).toString(16).padStart(32,'0')]))
+const words = {
+  api:'Fixture API',chat:'Una bozza di chat locale senza invio.',
+  oldTitle:'Verifica precedente',oldGoal:'Archivio precedente',oldOutput:'Evidenza del primo passo precedente',
+  newGoal:'Esecuzione recente separata',newOutput:'Evidenza recente',
+  agentTitle:'Appunti della squadra',agentOutput:'Due appunti sintetici\nVerificare il titolo.',
+}
+const mime = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml',
+  '.woff2':'font/woff2','.woff':'font/woff','.png':'image/png','.webp':'image/webp'}
+const policy = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:", "img-src 'self' data: blob:", "connect-src 'none'",
+  "frame-src 'none'", "worker-src 'none'", "form-action 'none'", "base-uri 'none'",
+].join('; ')
+
+async function intercept(context,dist,problems) {
+  // Synthetic origin only. Never continue, proxy, fetch or listen on a local port.
+  await context.route('**/*',async route=>{
+    const req = route.request()
+    const {origin:host,pathname,search} = new URL(req.url())
+    try {
+      if (host !== origin || req.method() !== 'GET' || search) throw Error()
+      if (pathname === '/favicon.ico') return await route.fulfill({status:204})
+      const doc = pathname === '/'
+      if (!doc && !/^\/assets\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(js|css|woff2?|svg|png|webp)$/.test(pathname)) throw Error()
+      if (doc !== (req.resourceType() === 'document')) throw Error()
+      const target = resolve(dist,doc ? 'index.html' : pathname.slice(1))
+      const disk = await realpath(target)
+      if (disk !== target || !disk.startsWith(dist + sep)) throw Error()
+      const entry = await stat(disk)
+      if (!entry.isFile() || entry.size > 12*1024*1024) throw Error()
+      await route.fulfill({path:disk,contentType:mime[extname(disk)],headers:{
+        'Content-Security-Policy':policy,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+      }})
+    } catch {
+      problems.push('Blocked resource ' + req.resourceType())
+      await route.abort('blockedbyclient').catch(()=>{})
+    }
+  })
+  await context.routeWebSocket(/.*/,socket=>{
+    problems.push('Blocked WebSocket')
+    return socket.close()
+  })
+  await context.setOffline(true)
+}
+
+async function capture(page,name) {
+  if(process.env.EDEN_CAPTURE_FIXTURES!=='1')return
+  const root=resolve('.local','qa','ui-fixtures')
+  await mkdir(root,{recursive:true})
+  if ((await realpath(root))!==root || !/^[a-z0-9-]+$/.test(name)) throw Error('Expected local fixture storage')
+  await page.screenshot({path:resolve(root,name+'.png'),animations:'disabled',timeout:8500})
+}
+async function checkFit(page,expect,width,height,first) {
+  await page.setViewportSize({width,height})
+  await page.evaluate(async()=>{ await document.fonts.ready; await new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f))) })
+  const info=await page.evaluate(()=>{
+    const shell=document.querySelector('.shell')?.getBoundingClientRect()
+    const active=document.querySelector('dialog[open]')
+    const root=document.documentElement
+    const box=active?.getBoundingClientRect()
+    const top=document.querySelector('.topbar')?.getBoundingClientRect()
+    return {extra:root.scrollWidth-root.clientWidth, gap:root.clientWidth-(shell?.width||0),left:shell?.x,
+      dialogLeft:box?.x,dialogRight:box?.right,top:top?.width,client:root.clientWidth}
+  })
+  const why=width+' px '+JSON.stringify(info)
+  assert.ok(info.extra<=1,why)
+  if(first)assert.ok(info.dialogLeft>=-1 && info.dialogRight<=width+1,why)
+  else {
+    assert.ok(Math.abs(info.gap)<=1 && Math.abs(info.left)<=1 && Math.abs(info.top-info.client)<=1,why)
+    await expect(page.locator('.goal')).toBeVisible()
+  }
+  console.log('PASS Fit',why)
+}
+async function welcome(page,expect,problems) {
+  const panel=page.locator('.intro-shell dialog[open]')
+  await expect(panel).toBeVisible()
+  const choices=panel.locator('.languagegrid button')
+  await expect(choices).toHaveCount(5)
+  await expect(panel.locator('.languagegrid [lang=en]')).toHaveAttribute('aria-pressed','true')
+  await expect(panel.locator('.languagegrid button svg:first-child')).toHaveCount(5)
+  await checkFit(page,expect,1200,820,true)
+  await capture(page,'language')
+  await panel.locator('.languagegrid [lang=it]').click()
+  await expect(panel.locator('.languagegrid [lang=it]')).toHaveAttribute('aria-pressed','true')
+  await panel.getByRole('button',{name:'Chiaro',exact:true}).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light')
+  await panel.getByRole('button',{name:'Continua',exact:true}).click()
+  await expect(panel.locator('.startchoice')).toHaveCount(3)
+  await capture(page,'welcome')
+  await checkFit(page,expect,520,680,true)
+  await panel.getByRole('button',{name:'Descrivi il tuo obiettivo',exact:true}).click()
+  await expect(page.locator('.easy-home .goal textarea')).toBeFocused()
+  await expect(page.locator('.intro-shell')).toHaveCount(0)
+  for(const [w,h] of [[520,680],[950,670],[1440,900],[3200,1720]]){
+    await checkFit(page,expect,w,h,false)
+    if(w!==3200)await capture(page,'ready-'+w)
+  }
+  await page.setViewportSize({width:1440,height:900})
+  await page.locator('.topbar .mode-switch').getByRole('button',{name:'Avanzata',exact:true}).click()
+  await expect(page.locator('.shell')).toHaveAttribute('data-mode','hard')
+  for(const [w,h] of [[3200,1720],[1440,900],[720,670]]){
+    await checkFit(page,expect,w,h,false)
+    if(w!==3200)await capture(page,'advanced-'+w)
+  }
+  const report=await page.evaluate(()=>window.__isolatedReport())
+  assert.deepEqual([...report.faults,...problems],[])
+  assert.equal(report.calls.filter(x=>x.method==='preferences').length,1)
+  assert.equal(report.api,false)
+  console.log('PASS English first launch, flags, Italian, light mode, goal and resize with no model or external calls')
+}
+
+async function scenario(page,expect,problems) {
+  const button = (root,name) => root.getByRole('button',{name,exact:true})
+  const combo = (root,name) => root.getByRole('combobox',{name,exact:true})
+  const view = name => page.locator('.shell.view-' + name)
+  const report = () => page.evaluate(()=>window.__isolatedReport())
+  const goal = page.locator('.goal')
+  const history = page.locator('.rt-history')
+  const modeSwitch = page.locator('.topbar .mode-switch')
+  const api = page.locator('.topbar .tools .local')
+  async function check(label) {
+    const data = await report()
+    assert.deepEqual([...problems,...data.faults],[])
+    assert.equal(data.api,true)
+    await expect(api).toHaveText(words.api)
+    console.log('PASS ' + label)
+    return data.calls
+  }
+  async function nav(name,{discard=false}={}) {
+    const item = page.locator('nav.nav button[data-view="' + name + '"]')
+    if (!await item.isVisible()) {
+      await button(page.locator('nav.nav'),'Altro').click()
+      if (!await item.isVisible()) await page.locator('.advanced-nav summary').click()
+    }
+    await item.click()
+    if (discard) {
+      const confirm = page.getByRole('dialog',{name:'Modifiche non salvate',exact:true})
+      await button(confirm,'Scarta modifiche').click()
+    }
+    await expect(view(name)).toBeVisible()
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+  }
+  async function mode(label) {
+    const choice = button(modeSwitch,label)
+    await choice.click()
+    await expect(choice).toHaveAttribute('aria-pressed','true')
+    await expect(page.locator('.shell')).toHaveAttribute('data-mode',label === 'Avanzata' ? 'hard' : 'easy')
+    await expect(choice).toHaveAttribute('aria-disabled','false')
+  }
+  async function homeChoice(label,cta,value) {
+    await expect(view('home')).toBeVisible()
+    const choice = button(goal.locator('.goal-modes'),label)
+    await choice.click()
+    await goal.getByLabel('Obiettivo o richiesta',{exact:true}).fill(value)
+    await expect(choice).toHaveAttribute('aria-pressed','true')
+    await button(goal,cta).click()
+  }
+  async function verifyComfy(nested, port='8188') {
+    const pack = page.locator('.cpk-overlay dialog[open]')
+    await expect(pack).toHaveAccessibleName('Prepara ComfyUI')
+    await expect(page.locator('dialog[open]')).toHaveCount(nested ? 2 : 1)
+    await expect(page.locator('.win-caption:visible')).toHaveCount(1)
+    await expect(pack.locator('.win-caption')).toBeVisible()
+    await expect(pack.locator('.cpk-layout')).toBeVisible()
+    await expect(pack.locator('.cpk-approve input')).not.toBeChecked()
+    await expect(button(pack,'Conferma download')).toBeDisabled()
+    await button(pack,'Guida di avvio').click()
+    await expect(button(pack,'Guida di avvio')).toHaveAttribute('aria-pressed','true')
+    await expect(pack.locator('.cpk-guide pre')).toContainText('--listen 127.0.0.1 --port '+port+' ')
+    await page.keyboard.press('Escape')
+    await expect(pack).toHaveCount(0)
+    await expect(page.locator('dialog[open]')).toHaveCount(nested ? 1 : 0)
+    await expect(page.locator('.win-caption:visible')).toHaveCount(1)
+    if(nested) await expect(page.locator('dialog[open] > .win-caption')).toBeVisible()
+  }
+  async function jobs(title) {
+    await nav('agents')
+    await button(view('agents').locator('.tabs'),'Lavori').click()
+    await view('agents').locator('button.listrow').filter({hasText:title}).click()
+    const detail = view('agents').locator('aside.detail')
+    await expect(detail.locator('strong').first()).toHaveText(title)
+    return detail
+  }
+
+  await expect(view('home')).toHaveAttribute('data-mode','easy')
+  await expect(button(modeSwitch,'Essenziale')).toHaveAttribute('aria-pressed','true')
+  await expect(page.locator('.easy-home .goal')).toBeVisible()
+  await expect(button(goal,'Automatizza')).toHaveAttribute('aria-pressed','true')
+  await expect(page.locator('.config.panel')).toHaveCount(0)
+  await capture(page,'essential')
+  await button(page.locator('.easy-links'),'Apri chat').click()
+  await expect(view('chat')).toBeVisible()
+  await expect(page.locator('textarea[aria-label="Messaggio"]')).toHaveValue('')
+  await expect(page.locator('.connection-tag')).toContainText(words.api)
+  assert.ok(!(await check('Home opens the existing chat without creating a conversation'))
+    .some(c=>c.method==='chat.new'))
+  await nav('home')
+  const objective = 'Ordina gli appunti della riunione.'
+  await homeChoice('Automatizza','Prepara il piano',objective)
+  await expect(view('automations')).toBeVisible()
+  await expect(page.locator('.rt-fields textarea:not([data-task])')).toHaveValue(objective)
+  await expect(page.locator('.rt-local select')).toHaveValue(ids.alpha)
+  await expect(history.locator('.rt-goal')).toHaveText(words.newGoal)
+  await expect(history.locator('.rt-text')).toHaveText(words.newOutput)
+  await check('Home in Essential mode opens an editable, unsent plan')
+  await mode('Avanzata')
+  await expect(page.locator('.rt-local')).toHaveCount(0)
+  await capture(page,'routine')
+  const pick = combo(page.locator('.config.panel'),'Modello locale')
+  await expect(pick).toHaveValue(ids.alpha)
+  await pick.selectOption(ids.beta)
+  await expect(pick).toHaveValue(ids.beta)
+  await expect(pick).toBeEnabled()
+  await expect(page.locator('.rt-fields textarea:not([data-task])')).toHaveValue(objective)
+  const changes = (await check('Advanced mode keeps the goal and changes the routine model only'))
+    .filter(c=>c.method==='model.use').map(({project,id,scope})=>({project,id,scope}))
+  assert.deepEqual(changes,[{project:ids.project,id:ids.beta,scope:'routine'}])
+
+  await nav('home',{discard:true})
+  await expect(page.locator('.goal-compact')).toBeVisible()
+  await expect(combo(page.locator('.config.panel'),'Modello')).toHaveValue(ids.beta)
+  await homeChoice('Chat','Continua in chat',words.chat)
+  await expect(view('chat')).toBeVisible()
+  await expect(page.locator('.api-choice')).toHaveText(words.api)
+  await expect(combo(page.locator('.config.panel'),'Modello')).toHaveValue('linked')
+  await expect(page.locator('textarea[aria-label="Messaggio"]')).toHaveValue(words.chat)
+  await capture(page,'chat')
+  await check('Chat still shows the cloud service and a draft with no send')
+
+  for (const [command,label,text] of [
+    ['Una barca al vento /video','Video','Una barca al vento'],
+    ['/image Una lanterna rossa','Immagine','Una lanterna rossa'],
+  ]) {
+    const field = page.locator('textarea[aria-label="Messaggio"]')
+    await field.fill(command)
+    if(command.endsWith('/video')) await expect(page.locator('#suggest-0')).toContainText('Genera video')
+    await field.press('Enter')
+    await expect(view('studio')).toBeVisible()
+    await expect(button(page.locator('.gen-switch'),label)).toHaveAttribute('aria-pressed','true')
+    await expect(page.locator('.gen-prompt textarea').first()).toHaveValue(text)
+    await check('Chat shortcut towards '+label+' preserves the prompt without using the provider')
+    await nav('chat')
+  }
+  for (const key of ['plugins','mcp']) {
+    const field=page.locator('textarea[aria-label="Messaggio"]')
+    await field.fill('Testo facoltativo per '+key)
+    await page.locator('[data-chat-tool="open"]').click()
+    await page.locator('[data-chat-tool="'+key+'"]').click()
+    const review=page.getByRole('dialog',{name:'Apri come bozza',exact:true})
+    const accept=button(review,'Apri bozza')
+    await expect(accept).toBeDisabled()
+    await expect(review.locator('textarea')).toHaveValue('Testo facoltativo per '+key)
+    await review.getByRole('checkbox').check()
+    await accept.click()
+    await expect(page.locator('[data-agent-draft]')).toBeVisible()
+    await expect(page.locator('[data-ext-tab="'+key+'"]')).toHaveAttribute('aria-pressed','true')
+    await check('Chat prepares a draft for '+key+' without calling a tool')
+    await nav('chat')
+  }
+
+  const detail = await jobs(words.oldTitle)
+  await button(detail,'Automazioni').click()
+  await expect(view('automations')).toBeVisible()
+  await expect(pick).toHaveValue(ids.beta)
+  await expect(combo(history,'Esecuzioni recenti')).toHaveValue(ids.oldRun)
+  await expect(history.locator('.rt-goal')).toHaveText(words.oldGoal)
+  await expect(history.locator('.rt-result')).toHaveCount(2)
+  await expect(history.locator('.rt-result').first()).toHaveAttribute('aria-pressed','true')
+  await expect(history.locator('.rt-text')).toHaveText(words.oldOutput)
+  const requests = await check('A historical job retrieves its own run and first step outside the summary page')
+  assert.ok(requests.some(c=>c.method==='routine.list' && c.id===ids.oldRun))
+  await combo(history,'Esecuzioni recenti').selectOption(ids.newRun)
+  await expect(history.locator('.rt-text')).toHaveText(words.newOutput)
+
+  await nav('components')
+  await page.locator('.pkg-shortcuts .cpk-shortcut').click()
+  await verifyComfy(false)
+  await expect(view('components')).toBeVisible()
+  await check('Components opens the offline ComfyUI package and guide')
+
+  await nav('studio')
+  await expect(button(page.locator('.studio-views'),'Genera')).toHaveAttribute('aria-pressed','true')
+  await expect(page.locator('.gen-prompt textarea').first()).toHaveValue('')
+  await check('The Studio tab defaults to Genera without copying a previous draft')
+
+  for (const [label,cta,text] of [
+    ['Immagine','Genera immagine','Una serra nel bosco.'],
+    ['Video','Genera video','Una barca di carta sul lago.'],
+  ]) {
+    await nav('home')
+    await homeChoice(label,cta,text)
+    await expect(view('studio')).toBeVisible()
+    await expect(button(page.locator('.studio-views'),'Genera')).toHaveAttribute('aria-pressed','true')
+    await expect(button(page.locator('.gen-switch'),label)).toHaveAttribute('aria-pressed','true')
+    await expect(page.locator('.gen-prompt textarea').first()).toHaveValue(text)
+    if(label==='Video')await capture(page,'generate')
+    if (label === 'Immagine') {
+      await button(page.locator('.gen-submit'),'Verifica ComfyUI').click()
+      const setup = page.getByRole('dialog',{name:'Verifica ComfyUI',exact:true})
+      const trust = setup.locator('.gen-consent input')
+      await expect(trust).not.toBeChecked()
+      await trust.check()
+      await expect(button(setup,'Scegli models e verifica')).toBeEnabled()
+      await setup.locator('.gen-port input').fill('8193')
+      await expect(trust).not.toBeChecked()
+      await trust.check()
+      await button(setup,'Prepara ComfyUI').click()
+      await verifyComfy(true,'8193')
+      await expect(setup).toBeVisible()
+      await expect(trust).not.toBeChecked()
+      await expect(button(setup,'Scegli models e verifica')).toBeDisabled()
+      await button(setup,'Annulla').click()
+      await expect(page.locator('dialog[open]')).toHaveCount(0)
+      await button(page.locator('.gen-resources'),'Prepara ComfyUI').click()
+      await verifyComfy(false,'8193')
+      await nav('components')
+      await page.locator('.pkg-shortcuts .cpk-shortcut').click()
+      await verifyComfy(false,'8193')
+      await button(page.locator('[data-setup-return="image"]'),'Torna all’immagine').click()
+      await expect(view('studio')).toBeVisible()
+      await button(page.locator('.gen-submit'),'Verifica ComfyUI').click()
+      await expect(setup.locator('.gen-port input')).toHaveValue('8193')
+      await expect(trust).not.toBeChecked()
+      await button(setup,'Annulla').click()
+      await expect(page.locator('dialog[open]')).toHaveCount(0)
+      await expect(page.locator('.gen-prompt textarea').first()).toHaveValue(text)
+    }
+    await check('Home to Genera / ' + label + (label==='Immagine' ? ' with nested Escape and cleared consent' : ''))
+  }
+
+  const titles = {skills:'Skill',plugins:'Plugin',mcp:'MCP'}
+  for (const [tab,title] of Object.entries(titles)) {
+    const panel = await jobs(words.agentTitle)
+    await panel.locator('[data-toolbridge="agent"]').click()
+    const review = page.getByRole('dialog',{name:'Apri come bozza',exact:true})
+    await button(review,title).click()
+    const forward = button(review,'Apri bozza')
+    const approve = review.getByRole('checkbox')
+    const draft = review.locator('.rt-share textarea')
+    await expect(draft).toHaveValue(words.agentOutput)
+    await expect(forward).toBeDisabled()
+    await approve.check()
+    await expect(forward).toBeEnabled()
+    const revised = words.agentOutput + '\n' + title
+    await draft.fill(revised)
+    await expect(approve).not.toBeChecked()
+    await expect(forward).toBeDisabled()
+    await approve.check()
+    await forward.click()
+    await expect(view('extensions')).toBeVisible()
+    await expect(page.locator('[data-ext-tab="' + tab + '"]')).toHaveAttribute('aria-pressed','true')
+    const offer = page.locator('[data-agent-draft]')
+    await expect(offer).toBeVisible()
+    const insert = page.locator('[data-agent-insert]')
+    const recipient = tab==='mcp' ? page.locator('.mcp-fields [aria-label="message"]') : page.locator('.ex-run textarea')
+    await expect(recipient).toHaveValue('')
+    if (tab==='mcp') {
+      await expect(insert).toBeDisabled()
+      const picker = page.locator('.ab-field select')
+      await expect(picker.locator('option')).toHaveCount(2)
+      await picker.selectOption('message')
+      await page.locator('.mcp-fields [aria-label="count"]').fill('7')
+    }
+    await recipient.fill('Testo esistente')
+    await expect(insert).toBeDisabled()
+    await recipient.fill('')
+    await expect(insert).toBeEnabled()
+    await insert.click()
+    await expect(recipient).toHaveValue(revised)
+    await expect(offer).toHaveCount(0)
+    await expect(insert).toHaveCount(0)
+    if (tab==='mcp') {
+      await expect(page.locator('.mcp-fields [aria-label="count"]')).toHaveValue('7')
+      await expect(page.locator('[data-mcp-review]')).toBeEnabled()
+    }
+    await check('Reviewed agent draft to ' + title + ' without overwriting or invoking the tool')
+  }
+  await nav('home')
+  await mode('Essenziale')
+  await expect(page.locator('.easy-home .goal')).toBeVisible()
+  await expect(page.locator('.config.panel')).toHaveCount(0)
+  const calls = await check('Back to Essential mode without any external action')
+  assert.equal(calls.filter(c=>c.method==='comfypack.info').length,4)
+  assert.deepEqual(calls.filter(c=>/^(generation|comfypack|weightkit)\./.test(c.method)
+    && c.method!=='generation.catalog' && c.method!=='comfypack.info'),[])
+  assert.equal(calls.filter(c=>c.method==='chat.new').length,1)
+  assert.equal(calls.filter(c=>c.method==='profile').length,2)
+  assert.equal(calls.filter(c=>c.method==='model.use').length,1)
+  assert.equal((await report()).model,ids.beta)
+}
+
+async function main() {
+  const cases={'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario}
+  const suites=Object.keys(cases)
+  const switches=process.argv.slice(2).filter(arg=>suites.includes(arg))
+  if(switches.length>1)throw Error('Use one explicit scenario per process.')
+  const run=cases[switches[0]]??scenario
+  const args = process.argv.slice(2).filter(arg=>!suites.includes(arg))
+  if (args[0] !== '--headless' || args.length > 2 || (args[1] && args[1] !== '--chromium')) {
+    throw Error('Explicit --headless required. Optional --chromium selects a preinstalled Playwright browser.')
+  }
+  const dist = await realpath(resolve('dist'))
+  if (dist !== resolve('dist')) throw Error('Run in the canonical repository root with a local dist directory.')
+  // Import only the static TypeScript catalogue, using the same native stripping as tests/comfypack.mjs.
+  const {pins} = await import(pathToFileURL(resolve('src/studio/comfypack/archive.ts')).href)
+  const {chromium,expect} = await import('@playwright/test')
+  const problems = []
+  const browser = await chromium.launch({
+    ...(args.includes('--chromium') ? {executablePath:process.env.EDEN_TEST_HEADLESS_SHELL || undefined} : {channel:'msedge'}),
+    headless:true,chromiumSandbox:true,timeout:18000,
+    args:['--disable-gpu','--disable-software-rasterizer','--disable-background-networking',
+      '--disable-component-update','--disable-extensions','--disable-default-apps','--disable-sync',
+      '--no-first-run','--disable-breakpad','--disable-quic','--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND','--renderer-process-limit=1','--js-flags=--max-old-space-size=128'],
+  })
+  const watchdog = setTimeout(()=>{problems.push('Time limit');void browser.close().catch(()=>{})},70000)
+  try {
+    const context = await browser.newContext({
+      acceptDownloads:false,serviceWorkers:'block',reducedMotion:'reduce',locale:'it-IT',
+      viewport:{width:1440,height:900},deviceScaleFactor:1,
+    })
+    context.setDefaultTimeout(5000)
+    await intercept(context,dist,problems)
+    let opened = 0
+    context.on('page',p=>{
+      if (++opened > 1) { problems.push('Popup');void p.close().catch(()=>{}) }
+    })
+    const page = await context.newPage()
+    page.on('pageerror',error=>problems.push('Page error ' + error.name))
+    page.on('crash',()=>problems.push('Page crash'))
+    page.on('dialog',dialog=>{problems.push('JS dialog');void dialog.dismiss().catch(()=>{})})
+    page.on('download',download=>{problems.push('Download');void download.cancel().catch(()=>{})})
+    page.on('filechooser',()=>problems.push('File chooser'))
+    if(run===contextScenario)await page.addInitScript(contextBridge,{origin,fixture})
+    else if(run===desktopScenario)await page.addInitScript(desktopBridge,{origin})
+    else if(run===flowScenario)await page.addInitScript(flowBridge,{origin})
+    else if(run===recoveryScenario)await page.addInitScript(recoveryBridge,{origin})
+    else if(run===shortcutsScenario)await page.addInitScript(shortcutsBridge,{origin})
+    else if(run===engineguideScenario)await page.addInitScript(engineguideBridge,{origin,fixture:engineguideFixture})
+    else if(run===libraryTagsScenario)await page.addInitScript(libraryTagsBridge,{origin})
+    else if(run===activityScenario)await page.addInitScript(activityBridge,{origin,fixture:activityFixture})
+    else if(run===vaultScenario)await page.addInitScript(vaultBridge,{origin,fixture:vaultFixture})
+    else if(run===cloudScenario)await page.addInitScript(cloudBridge,{origin,fixture:cloudFixture})
+    else if(run===pressureScenario)await page.addInitScript(pressureBridge,{origin})
+    else await page.addInitScript(isolatedBridge,{origin,pins,ids,words,
+      firstRun:run===welcome,notesTest:run===notesScenario,secondaryTest:run===secondaryScenario,dailyTest:run===dailyScenario})
+    try {
+      await page.goto(origin + '/', {waitUntil:'domcontentloaded',timeout:8500})
+      await run(page,expect.configure({timeout:5000}),problems,capture)
+      assert.equal(opened,1)
+      assert.equal(context.pages().length,1)
+      assert.equal(page.url(),origin+'/')
+      assert.deepEqual(problems,[])
+    } catch (error) {
+      const faults = await page.evaluate(()=>window.__isolatedReport?.().faults).catch(()=>[])
+      if (problems.length || faults?.length) console.error('Isolation checks', [...problems,...(faults||[])])
+      throw error
+    }
+    await context.close()
+    assert.deepEqual(problems,[])
+  } finally {
+    clearTimeout(watchdog)
+    await browser.close()
+  }
+  console.log('PASS isolated UI suite')
+}
+
+// A broad tests/*.mjs command must never start a browser without explicit opt-in.
+if (process.argv.length > 2) await main()
+else console.log('SKIP isolated UI suite (explicit --headless required)')

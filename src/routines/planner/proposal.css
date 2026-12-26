@@ -1,0 +1,16 @@
+.rt-ask {
+  display: grid;
+  gap: .58rem;
+  padding: .8rem;
+  border: 1px solid var(--line);
+  background: var(--tile);
+  border-radius: .72rem;
+}
+.rt-ask .button.small {
+  font-size: .96rem;
+  padding: .55rem .85rem;
+  min-height: 2.45rem;
+  line-height: 1.4;
+}
+.rt-ask strong { font-weight: 580; }
+.rt-review .rt-inspect details + small { line-height: 1.4; }

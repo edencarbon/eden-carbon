@@ -1,0 +1,54 @@
+Live View|Live View|Vista en directo|Vue en direct|Live-Ansicht
+Arena|Arena|Arena|Arène|Arena
+Output|Output|Salida|Sortie|Ausgabe
+Coda del progetto|Project queue|Cola del proyecto|File du projet|Projektwarteschlange
+Mostra lavoro attivo|Show active job|Ver tarea activa|Afficher la tâche en cours|Aktiven Auftrag anzeigen
+Da gestire|Needs attention|Por atender|À traiter|Zu prüfen
+Storico|History|Historial|Historique|Verlauf
+Filtra per stato|Filter by status|Filtrar por estado|Filtrer par état|Nach Status filtern
+Azzera filtri|Clear filters|Borrar filtros|Réinitialiser les filtres|Filter löschen
+Mostra selezione e azzera filtri|Show selection and clear filters|Ver selección y borrar filtros|Afficher la sélection et réinitialiser les filtres|Auswahl anzeigen und Filter löschen
+↑ e ↓ selezionano. Invio apre i dettagli.|Use ↑ and ↓ to select. Press Enter for details.|Selecciona con ↑ y ↓. Pulsa Intro para ver los detalles.|Sélectionnez avec ↑ et ↓. Appuyez sur Entrée pour les détails.|Mit ↑ und ↓ auswählen. Eingabetaste für Details.
+Sono visibili solo gli ultimi 150 lavori del progetto.|Only the 150 most recent jobs in this project are shown.|Solo se muestran las 150 tareas más recientes del proyecto.|Seules les 150 dernières tâches du projet sont affichées.|Nur die letzten 150 Aufträge des Projekts werden angezeigt.
+Dettagli lavoro|Job details|Detalles de la tarea|Détails de la tâche|Auftragsdetails
+Torna alla coda|Back to queue|Volver a la cola|Revenir à la file|Zurück zur Warteschlange
+Seleziona un lavoro|Select a job|Selecciona una tarea|Sélectionnez une tâche|Auftrag auswählen
+Il lavoro precedente non è più in elenco.|The previous job is no longer listed.|La tarea anterior ya no aparece en la lista.|La tâche précédente ne figure plus dans la liste.|Der vorherige Auftrag ist nicht mehr aufgelistet.
+Il lavoro è cambiato. Controlla lo stato.|The job has changed. Check its status.|La tarea ha cambiado. Comprueba su estado.|La tâche a changé. Vérifiez son état.|Der Auftrag hat sich geändert. Prüfe den Status.
+Ultimo tentativo. Dopo una pausa dovrai creare un nuovo lavoro.|Final attempt. If you pause now, you’ll need to create a new job.|Último intento. Si pausas ahora, tendrás que crear otra tarea.|Dernier essai. Après une pause, vous devrez créer une nouvelle tâche.|Letzter Versuch. Nach einer Pause musst du einen neuen Auftrag erstellen.
+La ripresa ripete la richiesta salvata.|Resuming repeats the saved request.|Al reanudar se repite la solicitud guardada.|La reprise relance la requête enregistrée.|Beim Fortsetzen wird die gespeicherte Anfrage wiederholt.
+Il servizio può continuare anche se interrompi la ricezione.|The service may keep running after you stop receiving the response.|El servicio puede seguir funcionando aunque detengas la recepción.|Le service peut continuer après l’arrêt de la réception.|Der Dienst kann weiterlaufen, wenn du den Empfang beendest.
+Esamina anteprima|Review preview|Revisar vista previa|Examiner l’aperçu|Vorschau prüfen
+Tramite connettore|Via connector|Mediante conector|Via un connecteur|Über Konnektor
+Durata misurata|Measured duration|Duración medida|Durée mesurée|Gemessene Dauer
+Nessun testo ricevuto in questa vista.|No text received in this view yet.|Aún no se ha recibido texto en esta vista.|Aucun texte reçu dans cette vue pour le moment.|In dieser Ansicht wurde noch kein Text empfangen.
+Per i nuovi tentativi il testo compare solo a lavoro concluso.|On retries, text appears only after the job finishes.|En los reintentos, el texto aparece al finalizar la tarea.|Lors d’un nouvel essai, le texte s’affiche à la fin de la tâche.|Bei weiteren Versuchen erscheint der Text erst nach Abschluss des Auftrags.
+Testo in arrivo|Incoming text|Texto entrante|Texte en cours de réception|Eingehender Text
+Estratto del risultato|Result excerpt|Extracto del resultado|Extrait du résultat|Ergebnisauszug
+Parte finale|Last part|Parte final|Fin du texte|Letzter Teil
+Fasi del lavoro|Job stages|Fases de la tarea|Étapes de la tâche|Auftragsphasen
+Creato|Created|Creación|Création|Erstellt
+Tempo dell’ultimo tentativo|Last attempt duration|Duración del último intento|Durée du dernier essai|Dauer des letzten Versuchs
+Ultimo aggiornamento|Last update|Última actualización|Dernière mise à jour|Letzte Aktualisierung
+Crea una nota con tutti gli eventi del lavoro.|Create a note with all events for this job.|Crea una nota con todos los eventos de la tarea.|Créez une note avec tous les événements de la tâche.|Erstelle eine Notiz mit allen Ereignissen dieses Auftrags.
+Salva registro completo|Save full log|Guardar registro completo|Enregistrer le journal complet|Gesamtes Protokoll speichern
+Filtra|Filter|Filtrar|Filtrer|Filtern
+Cerca nel registro…|Search the log…|Buscar en el registro…|Rechercher dans le journal…|Protokoll durchsuchen…
+Stato degli eventi|Event status|Estado de los eventos|État des événements|Ereignisstatus
+Tutti gli stati|All statuses|Todos los estados|Tous les états|Alle Status
+Registro non disponibile.|Log unavailable.|Registro no disponible.|Journal indisponible.|Protokoll nicht verfügbar.
+Nessun evento registrato.|No events recorded.|No hay eventos registrados.|Aucun événement enregistré.|Keine Ereignisse aufgezeichnet.
+Eventi dal più recente|Events, newest first|Eventos más recientes primero|Événements du plus récent au plus ancien|Neueste Ereignisse zuerst
+Richiesta registrata|Request recorded|Solicitud registrada|Requête enregistrée|Anfrage erfasst
+Avvio autorizzato|Start authorized|Inicio autorizado|Démarrage autorisé|Start freigegeben
+Avvio inferenza locale|Starting local inference|Iniciando inferencia local|Démarrage de l’inférence locale|Lokale Inferenz startet
+Avvio richiesta al servizio|Starting service request|Iniciando solicitud al servicio|Envoi de la requête au service|Anfrage an den Dienst startet
+{engine} · prova {index} di {count}|{engine} · trial {index} of {count}|{engine} · prueba {index} de {count}|{engine} · essai {index} sur {count}|{engine} · Test {index} von {count}
+{engine} · riscaldamento|{engine} · warm-up|{engine} · calentamiento|{engine} · préchauffage|{engine} · Aufwärmphase
+Modifica manuale|Manual change|Cambio manual|Modification manuelle|Manuelle Änderung
+Interrotto su richiesta|Stopped on request|Interrumpido a petición del usuario|Arrêt sur demande|Auf Wunsch beendet
+In pausa. La ripresa rigenera la risposta|Paused. Resuming regenerates the response|En pausa. Al reanudar se vuelve a generar la respuesta|En pause. La reprise génère une nouvelle réponse|Pausiert. Beim Fortsetzen wird die Antwort neu erzeugt
+Ricezione sospesa. Per ripetere la richiesta conferma un nuovo invio.|Receiving stopped. Confirm a new submission to repeat the request.|Recepción detenida. Confirma un nuevo envío para repetir la solicitud.|Réception interrompue. Confirmez un nouvel envoi pour relancer la requête.|Empfang angehalten. Bestätige das erneute Senden der Anfrage.
+Risposta completata|Response complete|Respuesta completa|Réponse terminée|Antwort abgeschlossen
+Anteprima pronta. Conferma la destinazione|Preview ready. Confirm the destination|Vista previa lista. Confirma el destino|Aperçu prêt. Confirmez la destination|Vorschau bereit. Ziel bestätigen
+Destinazione confermata|Destination confirmed|Destino confirmado|Destination confirmée|Ziel bestätigt

@@ -1,0 +1,160 @@
+.lv {
+  display: grid;
+  gap: var(--gap);
+  container: live / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lv, .lv .lv-detail, .lv .lv-queue, .lv-head, .lv-journal, .lv-phase, .lv-controls, .lv-option {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lv :where(h2,h3,p,dl,dd,ol) { margin: 0; }
+.lv :where(ol) { list-style: none; padding: 0; }
+.lv :where(section,header,div,span,strong,li,h2,h3,small) { min-width: 0; }
+.lv :is(.lv-list,.lv-detail,.lv-events,.lv-preview pre,summary):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.lv .button.small { padding: .48rem .72rem; min-height: 2.35rem; }
+.lv-top, .lv-actions, .lv-project, .lv-between, .lv-groups, .lv-times, .lv-track,
+.lv-meta, .lv-log-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.lv-between { justify-content: space-between; gap: .72rem; }
+.lv-project { gap: .7rem; flex: 1 1 23rem; }
+.lv-project small { flex: 1 1 18rem; }
+.lv .lv-global { background: transparent; border: 1px solid var(--edge-strong); }
+.lv .lv-global:hover { background: var(--hover); }
+.lv-board {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(19rem, .8fr) minmax(0, 1.65fr);
+  gap: var(--gap);
+}
+.lv .lv-queue, .lv .lv-detail {
+  display: grid;
+  padding: clamp(1rem, 1.7cqi, 1.7rem);
+  gap: 1rem;
+}
+.lv-groups { gap: .38rem; }
+.lv-groups .button.small {
+  font-size: .88rem;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  padding: .4rem .62rem;
+}
+.lv-groups .button:hover { color: var(--ink); background: var(--hover); }
+.lv-groups .button[aria-pressed=true] {
+  background: var(--silver);
+  border-color: var(--silver);
+  color: var(--inverse);
+}
+.lv-groups .button span, .lv-number, .lv-events small, .lv-times dd { font-variant-numeric: tabular-nums; }
+.lv-list, .lv-events, .lv-preview pre { overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.lv-list {
+  display: grid;
+  gap: .46rem;
+  align-content: start;
+  padding: .12rem;
+  max-height: clamp(17rem, 51dvh, 39rem);
+  border-radius: .65rem;
+}
+.lv-option {
+  cursor: pointer;
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: .68rem;
+  padding: .85rem;
+  display: grid;
+  gap: .52rem;
+}
+.lv-option:hover { background: var(--hover); }
+.lv-option .lv-between { gap: .44rem; color: var(--dim); font-size: .88rem; }
+.lv-option strong, .lv-state { display: inline-flex; gap: .4rem; align-items: center; font-weight: 580; }
+.lv-title {
+  font-size: 1.03rem;
+  line-height: 1.42;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lv-option[aria-selected=true] { background: var(--accent); color: var(--inverse); border-color: var(--accent); }
+.lv-option[aria-selected=true] .lv-between { color: inherit; }
+.lv-list:focus-visible .lv-option[aria-selected=true] {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+.lv-head, .lv-phase, .lv-journal, .lv-controls { display: grid; gap: .94rem; }
+.lv-head h2 { font-size: clamp(1.25rem, 1.65cqi, 1.65rem); line-height: 1.3; }
+.lv-state { font-size: .94rem; padding: .35rem .65rem; border-radius: .42rem; background: var(--soft); }
+.lv-meta { gap: .48rem 1rem; color: var(--dim); font-size: .92rem; }
+.lv-controls { gap: .56rem; }
+.lv-error { padding: .8rem; border-left: .2rem solid var(--silver); background: var(--tile); }
+.lv-preview { background: var(--darker); border: 1px solid var(--line); padding: .8rem; border-radius: .68rem; }
+.lv-preview summary { cursor: pointer; font-size: .96rem; }
+.lv-preview pre { margin: .8rem 0 0; max-height: 12rem; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; }
+.lv-phase {
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  padding: 1rem;
+}
+.lv-track { gap: .55rem; }
+.lv-track li { display: inline-flex; align-items: center; gap: .55rem; font-size: .93rem; color: var(--dim); }
+.lv-track [aria-current=step] { color: var(--ink); font-weight: 620; }
+.lv-marker { font-weight: 540; }
+.lv-times { gap: 1rem; align-items: flex-start; }
+.lv-times > div { flex: 1 1 10rem; }
+.lv-times dt { font-size: .88rem; color: var(--dim); }
+.lv-times dd { font-size: .98rem; line-height: 1.45; margin-top: .3rem; }
+.lv-journal h3 { font-weight: 620; font-size: 1.12rem; }
+.lv-journal h3 small { font-weight: 450; }
+.lv-journal [hidden] { display: none; }
+.lv-log-filters .searchbox { flex: 2 1 14rem; }
+.lv-log-filters .select { flex: 1 1 10rem; min-width: 0; }
+.lv-events { max-height: min(45dvh, 25rem); }
+.lv-events li {
+  position: relative;
+  padding: 0 .45rem 1.05rem 1.35rem;
+  font-size: .96rem;
+}
+.lv-events li::before {
+  content: '';
+  position: absolute;
+  left: .26rem;
+  top: .44rem;
+  bottom: -.44rem;
+  border-left: 1px solid var(--line);
+}
+.lv-events li:last-child { padding-bottom: 0; }
+.lv-events li:last-child::before { display: none; }
+.lv-events li::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: .35rem;
+  width: .56rem;
+  height: .56rem;
+  border-radius: 50%;
+  border: 1px solid var(--dim);
+  background: var(--panel);
+}
+.lv-events li:first-child::after { background: var(--silver); border-color: var(--silver); }
+.lv-events li p { white-space: pre-wrap; margin-top: .35rem; color: var(--dim); line-height: 1.45; }
+.lv-events strong { font-weight: 560; }
+.lv .lv-return { justify-self: start; }
+@container live (max-width: 55rem) {
+  .lv-board { grid-template-columns: minmax(0,1fr); }
+  .lv-list { grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); max-height: 14rem; }
+  .lv .lv-queue, .lv .lv-detail { gap: .85rem; }
+}
+@container live (max-width: 34rem) {
+  .lv .lv-queue, .lv .lv-detail { padding: .88rem; }
+  .lv-project small { flex: 1 1 100%; }
+  .lv .lv-actions .button { flex: 1 1 auto; }
+  .lv-list { grid-template-columns: minmax(0,1fr); }
+  .lv-top > .lv-actions { width: 100%; }
+}
+@media (forced-colors: active) {
+  .lv-option[aria-selected=true], .lv-groups .button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
+}

@@ -1,0 +1,46 @@
+Cartelle|Folders|Carpetas|Dossiers|Ordner
+Scambio cartelle|Import and export folders|Importar y exportar carpetas|Importer et exporter des dossiers|Ordner importieren und exportieren
+Annulla importazione|Undo import|Deshacer importación|Annuler l’importation|Import rückgängig machen
+Annullare l’importazione?|Undo this import?|¿Deshacer la importación?|Annuler cette importation ?|Import rückgängig machen?
+Anteprima della copia|Preview the copy|Vista previa de la copia|Aperçu de la copie|Vorschau der Kopie
+Apri Biblioteca|Open library|Abrir biblioteca|Ouvrir la bibliothèque|Bibliothek öffnen
+Apri Canvas|Open canvas|Abrir lienzo|Ouvrir le canevas|Leinwand öffnen
+Cartella esportata|Folder exported|Carpeta exportada|Dossier exporté|Ordner exportiert
+Chat, versioni precedenti e impostazioni si salvano con Backup.|Use Backup to save chats, older versions and settings.|Usa la copia de seguridad para guardar chats, versiones anteriores y ajustes.|Utilisez la sauvegarde pour les discussions, les anciennes versions et les paramètres.|Sichere Chats, frühere Versionen und Einstellungen mit der Sicherungsfunktion.
+Collegamenti da controllare|Links to review|Enlaces por revisar|Liens à vérifier|Zu prüfende Links
+Configurazione o codice|Configuration or code|Configuración o código|Configuration ou code|Konfiguration oder Code
+Contenuto non valido|Invalid content|Contenido no válido|Contenu non valide|Ungültiger Inhalt
+Controlla nomi, allegati e file esclusi prima di copiare.|Review names, attachments and excluded files before copying.|Revisa los nombres, adjuntos y archivos excluidos antes de copiar.|Vérifiez les noms, les pièces jointes et les fichiers exclus avant la copie.|Prüfe vor dem Kopieren Namen, Anhänge und ausgeschlossene Dateien.
+Crea copia|Create copy|Crear copia|Créer une copie|Kopie erstellen
+Elementi esclusi|Excluded items|Elementos excluidos|Éléments exclus|Ausgeschlossene Einträge
+Esclusi|Excluded|Excluidos|Exclus|Ausgeschlossen
+Esporta cartella|Export folder|Exportar carpeta|Exporter le dossier|Ordner exportieren
+File inaccessibile|Inaccessible file|Archivo inaccesible|Fichier inaccessible|Datei nicht zugänglich
+Fine|Done|Listo|Terminé|Fertig
+Formati e limiti|Formats and limits|Formatos y límites|Formats et limites|Formate und Grenzen
+I nomi duplicati vengono distinti nella copia. I collegamenti ambigui restano da verificare.|Duplicate names are disambiguated in the copy. Review any ambiguous links.|La copia diferencia los nombres repetidos. Revisa los enlaces ambiguos.|La copie distingue les noms identiques. Vérifiez les liens ambigus.|Die Kopie unterscheidet gleiche Namen. Prüfe mehrdeutige Links.
+Importa una cartella Markdown o un vault Obsidian in un progetto separato. La cartella originale resta invariata.|Copy a Markdown folder or Obsidian vault into a separate project. The original folder stays unchanged.|Copia una carpeta Markdown o una bóveda de Obsidian en un proyecto independiente. La carpeta original no se modifica.|Copiez un dossier Markdown ou un coffre Obsidian dans un projet distinct. Le dossier d’origine reste intact.|Kopiere einen Markdown-Ordner oder ein Obsidian-Vault in ein separates Projekt. Der Quellordner bleibt unverändert.
+La copia del progetto verrà spostata nel cestino. Potrai recuperarla da Spazi.|The copied project will move to the trash. You can restore it in Spaces.|La copia del proyecto se moverá a la papelera. Puedes recuperarla en Espacios.|La copie du projet sera déplacée dans la corbeille. Vous pourrez la restaurer dans Espaces.|Die Projektkopie landet im Papierkorb. Du kannst sie in Bereiche wiederherstellen.
+Markdown, JSON Canvas, TXT, CSV, PDF, PNG, GIF, JPEG e WebP. Fino a 3.000 file compatibili e 64 MB per cartella. I file nascosti, i collegamenti di sistema e i plugin vengono esclusi.|Markdown, JSON Canvas, TXT, CSV, PDF, PNG, GIF, JPEG and WebP. Up to 3,000 supported files and 64 MB per folder. Hidden files, system links and plugins are excluded.|Markdown, JSON Canvas, TXT, CSV, PDF, PNG, GIF, JPEG y WebP. Hasta 3000 archivos compatibles y 64 MB por carpeta. Se excluyen archivos ocultos, enlaces del sistema y complementos.|Markdown, JSON Canvas, TXT, CSV, PDF, PNG, GIF, JPEG et WebP. Jusqu’à 3 000 fichiers compatibles et 64 Mo par dossier. Les fichiers cachés, les liens système et les extensions sont exclus.|Markdown, JSON Canvas, TXT, CSV, PDF, PNG, GIF, JPEG und WebP. Bis zu 3.000 unterstützte Dateien und 64 MB pro Ordner. Versteckte Dateien, Systemlinks und Plug-ins sind ausgeschlossen.
+Nome del nuovo progetto|New project name|Nombre del nuevo proyecto|Nom du nouveau projet|Name des neuen Projekts
+Nomi adattati|Adjusted names|Nombres adaptados|Noms adaptés|Angepasste Namen
+Oltre i limiti|Exceeds limits|Supera los límites|Limites dépassées|Grenzen überschritten
+Percorso speciale|Special path|Ruta especial|Chemin spécial|Spezialpfad
+Resoconto importazione|Import report|Informe de importación|Rapport d’importation|Importbericht
+Salva le note attive, gli allegati e i Canvas del progetto.|Save active notes, attachments and project canvases.|Guarda notas activas, adjuntos y lienzos del proyecto.|Enregistrez les notes actives, les pièces jointes et les canevas du projet.|Speichere aktive Notizen, Anhänge und Projektleinwände.
+Scegli destinazione|Choose destination|Elegir destino|Choisir la destination|Ziel auswählen
+Sono mostrate le prime 200 voci per elenco.|Each list shows the first 200 items.|Se muestran las primeras 200 entradas de cada lista.|Les 200 premières entrées de chaque liste sont affichées.|Die ersten 200 Einträge jeder Liste werden angezeigt.
+Tipo non supportato|Unsupported type|Tipo no compatible|Type non pris en charge|Nicht unterstützter Typ
+Verrà creata una nuova cartella con le note attive in Markdown, i Canvas e tutti gli allegati del progetto. La copia è leggibile senza password.|A new folder will contain active Markdown notes, canvases and all project attachments. Anyone with access can read it without a password.|Una carpeta nueva contendrá las notas activas en Markdown, los lienzos y todos los adjuntos del proyecto. Se podrá leer sin contraseña.|Un nouveau dossier contiendra les notes Markdown actives, les canevas et toutes les pièces jointes du projet. Il sera lisible sans mot de passe.|Ein neuer Ordner enthält aktive Markdown-Notizen, Leinwände und alle Projektanhänge. Die Kopie ist ohne Passwort lesbar.
+Copia spostata nel cestino|Copy moved to trash|Copia movida a la papelera|Copie placée dans la corbeille|Kopie in den Papierkorb verschoben
+Controllo dei file|Checking files|Comprobando archivos|Vérification des fichiers|Dateien werden geprüft
+Creazione della copia|Creating copy|Creando copia|Création de la copie|Kopie wird erstellt
+Annullamento della copia|Undoing copy|Deshaciendo copia|Annulation de la copie|Kopie wird rückgängig gemacht
+Esportazione in corso|Exporting|Exportando|Exportation|Export läuft
+Importazione annullata|Import cancelled|Importación cancelada|Importation annulée|Import abgebrochen
+Nessun file compatibile|No supported files|No hay archivos compatibles|Aucun fichier compatible|Keine unterstützten Dateien
+Riapri l’anteprima|Reopen the preview|Vuelve a abrir la vista previa|Rouvrez l’aperçu|Öffne die Vorschau erneut
+Seleziona una cartella locale senza collegamenti|Choose a local folder without links|Selecciona una carpeta local sin enlaces|Sélectionnez un dossier local sans liens|Wähle einen lokalen Ordner ohne Verknüpfungen
+Scegli una cartella esterna ai dati di EDEN|Choose a folder outside EDEN data|Elige una carpeta fuera de los datos de EDEN|Choisissez un dossier en dehors des données EDEN|Wähle einen Ordner außerhalb der EDEN-Daten
+Cartella troppo grande. Scegli una sottocartella.|Folder too large. Choose a subfolder.|Carpeta demasiado grande. Elige una subcarpeta.|Dossier trop volumineux. Choisissez un sous-dossier.|Ordner zu groß. Wähle einen Unterordner.
+Un file è cambiato dopo l’anteprima. Nessuna copia creata.|A file changed after the preview. No copy was created.|Un archivo cambió tras la vista previa. No se creó la copia.|Un fichier a changé après l’aperçu. Aucune copie n’a été créée.|Eine Datei wurde seit der Vorschau geändert. Es wurde keine Kopie erstellt.

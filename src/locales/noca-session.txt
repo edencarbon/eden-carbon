@@ -1,0 +1,14 @@
+Sessione NOCA|NOCA session|Sesión de NOCA|Session NOCA|NOCA-Sitzung
+In esecuzione|Running|En ejecución|En cours|Läuft
+Ferma|Stopped|Detenida|Arrêtée|Angehalten
+Scegli una porta da 1024 a 65535. Le porte 8080 e 8090 sono riservate.|Choose a port from 1024 to 65535. Ports 8080 and 8090 are reserved.|Elige un puerto entre 1024 y 65535. Los puertos 8080 y 8090 están reservados.|Choisissez un port entre 1024 et 65535. Les ports 8080 et 8090 sont réservés.|Wähle einen Port von 1024 bis 65535. Die Ports 8080 und 8090 sind reserviert.
+Avvia prima NOCA|Start NOCA first|Inicia NOCA primero|Démarrez d’abord NOCA|Starte zuerst NOCA
+Salva prima la configurazione dei modelli|Save model settings first|Guarda primero los ajustes de los modelos|Enregistrez d’abord les paramètres des modèles|Speichere zuerst die Modelleinstellungen
+Sessione WSL non disponibile|WSL session unavailable|Sesión WSL no disponible|Session WSL indisponible|WSL-Sitzung nicht verfügbar
+Registro NOCA non valido|Invalid NOCA record|Registro de NOCA no válido|Registre NOCA non valide|Ungültiger NOCA-Eintrag
+
+Ambiente installato|Environment installed|Entorno instalado|Environnement installé|Umgebung installiert
+Pacchetti e riparazione|Packages and repair|Paquetes y reparación|Paquets et réparation|Pakete und Reparatur
+Pacchetti necessari|Required packages|Paquetes necesarios|Paquets requis|Erforderliche Pakete
+Agente installato. Avvia NOCA per riattivare lo spazio di lavoro.|Agent installed. Start NOCA to resume its workspace.|Agente instalado. Inicia NOCA para reanudar su espacio de trabajo.|Agent installé. Lancez NOCA pour reprendre son espace de travail.|Agent installiert. Starte NOCA, um seinen Arbeitsbereich wieder zu öffnen.
+Arresto agente non confermato|Agent shutdown unconfirmed|No se confirmó la detención del agente|Arrêt de l’agent non confirmé|Anhalten des Agenten nicht bestätigt

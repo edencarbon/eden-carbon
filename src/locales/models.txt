@@ -1,0 +1,61 @@
+Importa e usa|Import and use|Importar y usar|Importer et utiliser|Importieren und verwenden
+Sorgente|Source|Fuente|Source|Quelle
+File locale|Local file|Archivo local|Fichier local|Lokale Datei
+Spazio per la copia|Space for the copy|Espacio para la copia|Espace requis pour la copie|Platz für die Kopie
+Architettura|Architecture|Arquitectura|Architecture|Architektur
+Usa solo modelli di provenienza attendibile. EDEN Carbon controlla l’intestazione e calcola l’hash della copia, senza alterare l’originale. Compatibilità e qualità vanno provate alla prima risposta.|Use models from trusted sources. EDEN Carbon checks the header and calculates a hash of the copy. The original stays unchanged. Check compatibility and quality with the first reply.|Usa modelos de confianza. EDEN Carbon comprueba la cabecera y calcula el hash de la copia sin modificar el original. Evalúa la compatibilidad y la calidad en la primera respuesta.|Utilisez des modèles de confiance. EDEN Carbon vérifie l’en-tête et calcule l’empreinte de la copie sans modifier l’original. Vérifiez la compatibilité et la qualité dès la première réponse.|Nutze vertrauenswürdige Modelle. EDEN Carbon prüft den Dateikopf und berechnet die Prüfsumme der Kopie. Das Original bleibt unverändert. Prüfe Kompatibilität und Qualität anhand der ersten Antwort.
+Conferma download|Confirm download|Confirmar descarga|Confirmer le téléchargement|Download bestätigen
+Origine|Source|Origen|Origine|Herkunft
+RAM stimata|Estimated RAM|RAM estimada|RAM estimée|Geschätzter RAM
+Verifica i termini del repository e l’attendibilità dell’autore. EDEN scarica soltanto il file di dati selezionato. Nessun programma del repository viene eseguito.|Check the repository terms and the author’s reliability. EDEN downloads only the selected data file and runs no programs from the repository.|Comprueba las condiciones del repositorio y la fiabilidad del autor. EDEN solo descarga el archivo de datos seleccionado y no ejecuta programas del repositorio.|Vérifiez les conditions du dépôt et la fiabilité de l’auteur. EDEN télécharge uniquement le fichier de données choisi et n’exécute aucun programme du dépôt.|Prüfe die Bedingungen des Repositorys und die Zuverlässigkeit des Autors. EDEN lädt nur die gewählte Datendatei herunter und führt keine Programme aus dem Repository aus.
+SHA-256 atteso|Expected SHA-256|SHA-256 esperado|SHA-256 attendu|Erwarteter SHA-256
+Il download contatta Hugging Face e la sua rete di distribuzione. Al termine viene verificata l’integrità. Nessuna chat viene inviata.|This download contacts Hugging Face and its delivery network. EDEN checks the file after downloading it. No chats are sent.|La descarga contacta con Hugging Face y su red de distribución. EDEN verifica el archivo al finalizar. No se envían chats.|Le téléchargement contacte Hugging Face et son réseau de distribution. EDEN vérifie le fichier à la fin. Aucune discussion n’est envoyée.|Der Download kontaktiert Hugging Face und sein Verteilungsnetz. EDEN prüft anschließend die Datei. Chats werden nicht gesendet.
+Cerca modelli…|Search models…|Buscar modelos…|Rechercher des modèles…|Modelle suchen…
+Nessun modello corrispondente|No matching models|Sin modelos coincidentes|Aucun modèle correspondant|Keine passenden Modelle
+Nessun preferito|No favorites|Sin favoritos|Aucun favori|Keine Favoriten
+Vedi i consigliati|View recommendations|Ver recomendados|Voir les suggestions|Empfehlungen anzeigen
+I modelli restano sul tuo PC.|Models stay on your PC.|Los modelos permanecen en tu PC.|Les modèles restent sur votre PC.|Modelle bleiben auf deinem PC.
+Verifica alla fonte|Check at source|Verificar en origen|Vérifier à la source|Bei der Quelle prüfen
+Dimensione|File size|Tamaño|Taille|Größe
+Da misurare|Not measured yet|Sin medir|À mesurer|Noch nicht gemessen
+Compatibilità|Compatibility|Compatibilidad|Compatibilité|Kompatibilität
+Provata su questo PC|Tested on this PC|Probado en este PC|Testé sur ce PC|Auf diesem PC getestet
+Testo · CPU verificato|Text · CPU tested|Texto · CPU verificada|Texte · CPU testé|Text · CPU getestet
+Da provare|Not tested yet|Sin probar|À tester|Noch nicht getestet
+Verificato|Verified|Verificado|Vérifié|Geprüft
+Verifica file|Verify file|Verificar archivo|Vérifier le fichier|Datei prüfen
+Rimuovi copia gestita|Remove managed copy|Quitar copia gestionada|Retirer la copie gérée|Verwaltete Kopie entfernen
+Solo locale attivo · Profilo|Local only · Profile|Solo local · Perfil|Local uniquement · Profil|Nur lokal · Profil
+Scarica modello|Download model|Descargar modelo|Télécharger le modèle|Modell herunterladen
+File locali|Local files|Archivos locales|Fichiers locaux|Lokale Dateien
+Puoi importare un singolo GGUF compatibile. Le voci esterne non verificate non vengono eseguite.|You can import one compatible GGUF file. EDEN does not run unverified external entries.|Puedes importar un archivo GGUF compatible. EDEN no ejecuta elementos externos sin verificar.|Vous pouvez importer un fichier GGUF compatible. EDEN n’exécute pas de contenu externe non vérifié.|Du kannst eine kompatible GGUF-Datei importieren. EDEN führt keine ungeprüften externen Einträge aus.
+Pacchetti per altri motori|Packages for other engines|Paquetes para otros motores|Paquets pour d’autres moteurs|Pakete für andere Engines
+Cerca pacchetti scaricati|Search downloaded packages|Buscar paquetes descargados|Rechercher les paquets téléchargés|Heruntergeladene Pakete suchen
+Nessun pacchetto trovato|No packages found|No se encontraron paquetes|Aucun paquet trouvé|Keine Pakete gefunden
+Cerca online un file Basalt, Strata o un altro formato e scaricalo. I GGUF per la chat sono in Installati.|Find and download a Basalt, Strata or other package online. Chat GGUFs appear under Installed.|Busca en línea y descarga un paquete Basalt, Strata u otro. Los GGUF para el chat aparecen en Instalados.|Recherchez en ligne un paquet Basalt, Strata ou autre. Les GGUF pour les discussions figurent dans Installés.|Suche online nach Basalt, Strata oder einem anderen Paket. GGUF-Modelle für den Chat findest du unter Installiert.
+Componente|Component|Componente|Composant|Komponente
+Anticipa download|Move download up|Subir descarga|Avancer le téléchargement|Download vorziehen
+Posticipa download|Move download down|Bajar descarga|Reculer le téléchargement|Download zurückstellen
+Annulla download|Cancel download|Cancelar descarga|Annuler le téléchargement|Download abbrechen
+Apri moduli|Open modules|Abrir módulos|Ouvrir les modules|Module öffnen
+Impostazioni download|Download settings|Ajustes de descarga|Paramètres de téléchargement|Download-Einstellungen
+Ripristina valori|Reset values|Restablecer valores|Réinitialiser les valeurs|Werte zurücksetzen
+Salva limiti|Save limits|Guardar límites|Enregistrer les limites|Limits speichern
+Download simultanei|Simultaneous downloads|Descargas simultáneas|Téléchargements simultanés|Gleichzeitige Downloads
+Unità velocità|Speed unit|Unidad de velocidad|Unité de débit|Geschwindigkeitseinheit
+Limite totale in|Total limit in|Límite total en|Limite totale en|Gesamtlimit in
+Usa 0 per scaricare senza limite. La banda è ripartita tra i trasferimenti attivi. Riducendo il numero di download, quelli già partiti possono completarsi.|Set 0 for no limit. Active downloads share the bandwidth. Downloads already running can finish when you lower the number of transfers.|Usa 0 para no limitar. Las descargas activas comparten el ancho de banda. Las que ya están en curso pueden terminar aunque reduzcas su número.|Utilisez 0 pour ne pas limiter le débit. Les téléchargements actifs se partagent la bande passante. Réduire leur nombre laisse les transferts en cours se terminer.|0 bedeutet unbegrenzt. Aktive Downloads teilen sich die Bandbreite. Bereits laufende Downloads dürfen nach dem Verringern des Limits fertig werden.
+Sospendi i download durante la generazione|Pause downloads while generating replies|Pausar descargas durante la generación|Suspendre les téléchargements pendant la génération|Downloads beim Generieren pausieren
+Dopo un riavvio le copie parziali rimangono in pausa. Scegli Riprendi per riattivarle.|Partial downloads stay paused after a restart. Choose Resume to continue.|Las descargas parciales se pausan tras reiniciar. Elige Reanudar para continuar.|Les téléchargements partiels restent en pause après un redémarrage. Choisissez Reprendre pour continuer.|Angefangene Downloads bleiben nach einem Neustart pausiert. Wähle Fortsetzen, um sie wieder aufzunehmen.
+Scritture confermate|Confirmed writes|Escrituras confirmadas|Écritures confirmées|Bestätigte Schreibvorgänge
+Rete e scritture confermate nella finestra selezionata|Network and confirmed writes in the selected interval|Red y escrituras confirmadas en el intervalo seleccionado|Réseau et écritures confirmées sur la période choisie|Netzwerk und bestätigte Schreibvorgänge im gewählten Zeitraum
+Nessun trasferimento nell’intervallo|No transfers during this interval|Sin transferencias en este intervalo|Aucun transfert sur cette période|Keine Übertragungen in diesem Zeitraum
+Cartella|Folder|Carpeta|Dossier|Ordner
+Categoria download|Download category|Categoría de descarga|Catégorie de téléchargement|Download-Kategorie
+Trasferimenti sospesi. Verifica Solo locale nel Profilo o riattiva le richieste dalla barra.|Transfers paused. Check Local only in Profile or resume requests in the top bar.|Transferencias en pausa. Revisa Solo local en Perfil o reanuda las solicitudes desde la barra superior.|Transferts suspendus. Vérifiez le mode local dans le profil ou réactivez les requêtes depuis la barre supérieure.|Übertragungen pausiert. Prüfe den lokalen Modus im Profil oder aktiviere Anfragen oben erneut.
+Nessun download in questa vista|No downloads in this view|Sin descargas en esta vista|Aucun téléchargement dans cette vue|Keine Downloads in dieser Ansicht
+I file confermati nel Model Hub compaiono qui.|Downloads you confirm in Model Hub appear here.|Las descargas confirmadas en Model Hub aparecen aquí.|Les téléchargements confirmés dans Model Hub apparaissent ici.|In Model Hub bestätigte Downloads erscheinen hier.
+Pacchetti|Packages|Paquetes|Paquets|Pakete
+Tutti i tipi|All types|Todos los tipos|Tous les types|Alle Typen
+Modello importato e selezionato|Model imported and selected|Modelo importado y seleccionado|Modèle importé et sélectionné|Modell importiert und ausgewählt
+Integrità confermata|Integrity verified|Integridad verificada|Intégrité confirmée|Integrität bestätigt

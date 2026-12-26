@@ -1,0 +1,129 @@
+Acciaio|Steel|Acero|Acier|Stahl
+Aggancia|Snap|Ajustar|Aimantation|Einrasten
+Aggiungi una forma o importa un modello.|Add a shape or import a model.|Añade una forma o importa un modelo.|Ajoutez une forme ou importez un modèle.|Füge eine Form hinzu oder importiere ein Modell.
+Alto|Top|Arriba|Dessus|Oben
+Anello|Ring|Anillo|Anneau|Ring
+Animazione di 6 secondi|6-second animation|Animación de 6 segundos|Animation de 6 secondes|Animation von 6 Sekunden
+Basalto|Basalt|Basalto|Basalte|Basalt
+Base|Base|Base|Base|Basis
+Base superiore|Top plate|Base superior|Plateau supérieur|Deckplatte
+Bozza 3D disponibile|3D draft available|Borrador 3D disponible|Brouillon 3D disponible|3D-Entwurf verfügbar
+Bozza salvata|Draft saved|Borrador guardado|Brouillon enregistré|Entwurf gespeichert
+Cambia trama|Replace texture|Cambiar textura|Changer la texture|Textur wechseln
+Camera|Camera|Cámara|Caméra|Kamera
+Capsula|Capsule|Cápsula|Capsule|Kapsel
+Carica trama|Load texture|Cargar textura|Charger une texture|Textur laden
+Centro|Centre|Centro|Centre|Mitte
+Ceramica|Ceramic|Cerámica|Céramique|Keramik
+Cilindro|Cylinder|Cilindro|Cylindre|Zylinder
+Colore materiale|Material colour|Color del material|Couleur du matériau|Materialfarbe
+Cono|Cone|Cono|Cône|Kegel
+Controlli con la vista attiva|Shortcuts when the viewport has focus|Atajos con la vista activa|Raccourcis quand la vue est active|Tastenkürzel bei aktiver Ansicht
+Cristallo|Crystal|Cristal|Cristal|Kristall
+Cubo|Cube|Cubo|Cube|Würfel
+Destra|Right|Derecha|Droite|Rechts
+Dimensioni render|Render size|Tamaño del render|Dimensions du rendu|Ausgabegröße
+Direzione della luce|Light direction|Dirección de la luz|Direction de la lumière|Lichtrichtung
+Duplica oggetto|Duplicate object|Duplicar objeto|Dupliquer l’objet|Objekt duplizieren
+Editor 3D|3D editor|Editor 3D|Éditeur 3D|3D-Editor
+Equatore|Equator|Ecuador|Équateur|Äquator
+Esporta scena|Export scene|Exportar escena|Exporter la scène|Szene exportieren
+Esportazione 3D completata|3D export complete|Exportación 3D completada|Export 3D terminé|3D-Export abgeschlossen
+Esportazione oltre 64 MB|Export exceeds 64 MB|La exportación supera los 64 MB|L’export dépasse 64 Mo|Export überschreitet 64 MB
+Finitura|Finish|Acabado|Finition|Oberfläche
+Fino a 64 oggetti, 300.000 triangoli e circa 5 MB totali di sorgenti. I materiali OBJ usano solo fattori numerici. Formati compressi, estensioni glTF e morph target non sono supportati.|Up to 64 objects, 300,000 triangles and about 5 MB of total source data. OBJ materials use numeric values only. Compressed formats, glTF extensions and morph targets are unsupported.|Hasta 64 objetos, 300.000 triángulos y unos 5 MB de archivos de origen en total. Los materiales OBJ solo usan valores numéricos. No se admiten formatos comprimidos, extensiones glTF ni objetivos de deformación.|Jusqu’à 64 objets, 300 000 triangles et environ 5 Mo de fichiers sources au total. Les matériaux OBJ utilisent uniquement des valeurs numériques. Les formats compressés, extensions glTF et cibles de morphing ne sont pas pris en charge.|Bis zu 64 Objekte, 300.000 Dreiecke und insgesamt etwa 5 MB Quelldaten. OBJ-Materialien verwenden nur Zahlenwerte. Komprimierte Formate, glTF-Erweiterungen und Morph-Ziele werden nicht unterstützt.
+Formato 3D non supportato|Unsupported 3D format|Formato 3D no compatible|Format 3D non pris en charge|Nicht unterstütztes 3D-Format
+Forme|Shapes|Formas|Formes|Formen
+Fronte|Front|Frente|Face|Vorne
+Geometria, materiali e movimenti degli oggetti visibili in un singolo file. La luce e la camera restano nella scena EDEN.|Geometry, materials and animation of visible objects in one file. Lighting and camera stay in the EDEN scene.|Geometría, materiales y movimientos de los objetos visibles en un archivo. La luz y la cámara quedan en la escena de EDEN.|Géométrie, matériaux et mouvements des objets visibles dans un fichier. L’éclairage et la caméra restent dans la scène EDEN.|Geometrie, Materialien und Bewegungen sichtbarer Objekte in einer Datei. Licht und Kamera bleiben in der EDEN-Szene.
+Griglia e assi|Grid and axes|Cuadrícula y ejes|Grille et axes|Raster und Achsen
+Guida 3D|3D guide|Guía 3D|Guide 3D|3D-Hilfe
+Importa modello|Import model|Importar modelo|Importer un modèle|Modell importieren
+Importa un GLB o glTF autonomo, un OBJ con MTL facoltativo oppure uno STL. Sono accettate texture PNG e JPEG fino a 2048 px. Nessun collegamento esterno viene aperto.|Import a self-contained GLB or glTF, an OBJ with an optional MTL, or an STL. PNG and JPEG textures can be up to 2048 px. External links are never opened.|Importa un GLB o glTF autónomo, un OBJ con MTL opcional o un STL. Se admiten texturas PNG y JPEG de hasta 2048 px. No se abren enlaces externos.|Importez un GLB ou glTF autonome, un OBJ avec MTL facultatif ou un STL. Les textures PNG et JPEG peuvent atteindre 2048 px. Aucun lien externe n’est ouvert.|Importiere eine eigenständige GLB- oder glTF-Datei, eine OBJ-Datei mit optionaler MTL-Datei oder eine STL-Datei. PNG- und JPEG-Texturen bis 2048 px sind möglich. Externe Links bleiben geschlossen.
+Inquadra selezione|Frame selection|Encuadrar selección|Cadrer la sélection|Auswahl einpassen
+Inquadra tutto|Frame all|Encuadrar todo|Tout cadrer|Alles einpassen
+La scena e le risorse incorporate restano nel progetto corrente.|The scene and embedded assets stay in the current project.|La escena y los recursos integrados quedan en el proyecto actual.|La scène et les ressources intégrées restent dans le projet actuel.|Die Szene und die eingebetteten Dateien bleiben im aktuellen Projekt.
+La scena non contiene oggetti visibili.|There are no visible objects in this scene.|No hay objetos visibles en la escena.|La scène ne contient aucun objet visible.|In dieser Szene sind keine Objekte sichtbar.
+Le mie scene|My scenes|Mis escenas|Mes scènes|Meine Szenen
+Luce|Light|Luz|Lumière|Licht
+Luce ambiente|Ambient light|Luz ambiental|Lumière ambiante|Umgebungslicht
+Luce principale|Key light|Luz principal|Lumière principale|Hauptlicht
+L’anteprima riproduce anche la prima animazione incorporata nei modelli importati.|Preview also plays the first animation embedded in imported models.|La vista previa también reproduce la primera animación integrada en los modelos importados.|L’aperçu lit aussi la première animation intégrée aux modèles importés.|Die Vorschau spielt auch die erste eingebettete Animation importierter Modelle ab.
+Materiale|Material|Material|Matériau|Material
+Materiali mancanti|Missing materials|Materiales ausentes|Matériaux manquants|Fehlende Materialien
+Materiali originali|Original materials|Materiales originales|Matériaux d’origine|Originalmaterialien
+Memoria stimata|Estimated memory|Memoria estimada|Mémoire estimée|Speicherbedarf
+Mesh senza UV|Meshes without UVs|Mallas sin UV|Maillages sans UV|Meshes ohne UVs
+Metallicità|Metalness|Metalizado|Métallisation|Metallanteil
+Modello importato|Imported model|Modelo importado|Modèle importé|Importiertes Modell
+Mostra|Show|Mostrar|Afficher|Einblenden
+Mostra almeno un oggetto 3D|Show at least one 3D object|Muestra al menos un objeto 3D|Affichez au moins un objet 3D|Blende mindestens ein 3D-Objekt ein
+Movimento|Motion|Movimiento|Animation|Bewegung
+Nascondi|Hide|Ocultar|Masquer|Ausblenden
+Nodo torico|Torus knot|Nudo tórico|Nœud torique|Torusknoten
+Nome oggetto|Object name|Nombre del objeto|Nom de l’objet|Objektname
+Nome scena|Scene name|Nombre de la escena|Nom de la scène|Szenenname
+Normali rigenerate|Normals rebuilt|Normales regeneradas|Normales régénérées|Erneuerte Normalen
+Nucleo|Core|Núcleo|Noyau|Kern
+Nuova scena|New scene|Nueva escena|Nouvelle scène|Neue Szene
+Oggetto|Object|Objeto|Objet|Objekt
+Ombra sul piano|Ground shadow|Sombra en el suelo|Ombre au sol|Bodenschatten
+Orbita|Orbit|Órbita|Orbite|Umlaufbahn
+Perno|Pivot|Pivote|Pivot|Drehpunkt
+Personalizzata|Custom|Personalizado|Personnalisé|Eigene
+Piedistallo|Plinth|Pedestal|Socle|Sockel
+Posizione|Position|Posición|Position|Position
+Proprietà 3D|3D properties|Propiedades 3D|Propriétés 3D|3D-Eigenschaften
+Prospettiva|Perspective|Perspectiva|Perspective|Perspektive
+Questa estensione glTF non è supportata|This glTF extension is unsupported|Esta extensión glTF no es compatible|Cette extension glTF n’est pas prise en charge|Diese glTF-Erweiterung wird nicht unterstützt
+Rame|Copper|Cobre|Cuivre|Kupfer
+Recupera bozza|Recover draft|Recuperar borrador|Récupérer le brouillon|Entwurf wiederherstellen
+Registra posa finale|Set end pose|Fijar pose final|Définir la pose finale|Endpose festlegen
+Registra vista finale|Set end view|Fijar vista final|Définir la vue finale|Endansicht festlegen
+Registrazione WebM non disponibile|WebM recording unavailable|Grabación WebM no disponible|Enregistrement WebM indisponible|WebM-Aufnahme nicht verfügbar
+Render 3D|3D render|Render 3D|Rendu 3D|3D-Rendering
+Render interrotto|Render interrupted|Renderizado interrumpido|Rendu interrompu|Rendering unterbrochen
+Rimuovi oggetto|Remove object|Quitar objeto|Retirer l’objet|Objekt entfernen
+Rimuovi posa finale|Remove end pose|Quitar pose final|Retirer la pose finale|Endpose entfernen
+Rimuovi trama|Remove texture|Quitar textura|Retirer la texture|Textur entfernen
+Rimuovi vista finale|Remove end view|Quitar vista final|Retirer la vue finale|Endansicht entfernen
+Ripristina luce e sfondo|Reset lighting and background|Restablecer luz y fondo|Réinitialiser la lumière et le fond|Licht und Hintergrund zurücksetzen
+Ripristina rotazione e scala|Reset rotation and scale|Restablecer rotación y escala|Réinitialiser la rotation et l’échelle|Drehung und Skalierung zurücksetzen
+Rotazione|Rotation|Rotación|Rotation|Drehung
+Rugosità|Roughness|Rugosidad|Rugosité|Rauheit
+Salva come nuova scena|Save as new scene|Guardar como nueva escena|Enregistrer une nouvelle scène|Als neue Szene speichern
+Salva la scena prima di aprirne un’altra|Save this scene before opening another one|Guarda esta escena antes de abrir otra|Enregistrez cette scène avant d’en ouvrir une autre|Speichere diese Szene, bevor du eine andere öffnest
+Salva scena|Save scene|Guardar escena|Enregistrer la scène|Szene speichern
+Satellite|Satellite|Satélite|Satellite|Satellit
+Scala|Scale|Escala|Échelle|Skalierung
+Scegli Sposta, Ruota o Scala e trascina un asse. Aggancia usa passi di 10 cm, 15° o 0,1×. Puoi anche inserire valori numerici in Trasformazioni.|Choose Move, Rotate or Scale and drag an axis. Snap uses steps of 10 cm, 15° or 0.1×. You can also enter numbers under Transforms.|Elige Mover, Girar o Escala y arrastra un eje. El ajuste usa pasos de 10 cm, 15° o 0,1×. También puedes introducir valores en Transformaciones.|Choisissez Déplacer, Tourner ou Échelle et faites glisser un axe. L’aimantation utilise des pas de 10 cm, 15° ou 0,1×. Vous pouvez aussi saisir des valeurs dans Transformations.|Wähle Verschieben, Drehen oder Skalierung und ziehe eine Achse. Die Schritte beim Einrasten betragen 10 cm, 15° oder 0,1×. Unter Transformationen kannst du Werte eingeben.
+Scegli un nome breve per la scena|Choose a short scene name|Elige un nombre breve para la escena|Choisissez un nom de scène court|Wähle einen kurzen Szenennamen
+Scegli un oggetto nella scena.|Select an object in the scene.|Selecciona un objeto en la escena.|Sélectionnez un objet dans la scène.|Wähle ein Objekt in der Szene.
+Scegli un solo modello ed eventualmente il suo file MTL|Choose one model and optionally its MTL file|Elige un solo modelo y su archivo MTL opcional|Choisissez un seul modèle et son fichier MTL facultatif|Wähle ein Modell und bei Bedarf seine MTL-Datei
+Scena|Scene|Escena|Scène|Szene
+Scena 3D non valida o troppo complessa|Invalid or overly complex 3D scene|Escena 3D no válida o demasiado compleja|Scène 3D invalide ou trop complexe|Ungültige oder zu komplexe 3D-Szene
+Scena 3D salvata|3D scene saved|Escena 3D guardada|Scène 3D enregistrée|3D-Szene gespeichert
+Scena di esempio|Sample scene|Escena de ejemplo|Scène d’exemple|Beispielszene
+Senza fotogrammi chiave la camera ruota intorno alla scena. Per creare un movimento, registra la posa finale e poi imposta quella iniziale.|Without keyframes the camera orbits the scene. To create motion, set the end pose first, then adjust the starting pose.|Sin fotogramas clave, la cámara gira alrededor de la escena. Para crear movimiento, fija la pose final y luego ajusta la inicial.|Sans images clés, la caméra tourne autour de la scène. Pour créer un mouvement, définissez la pose finale avant d’ajuster la pose initiale.|Ohne Schlüsselbilder umkreist die Kamera die Szene. Lege für eine Bewegung zuerst die Endpose fest und passe dann die Startpose an.
+Sfera|Sphere|Esfera|Sphère|Kugel
+Sfondo scena|Scene background|Fondo de la escena|Fond de scène|Szenenhintergrund
+Solo geometria visibile in metri. I materiali e le animazioni andranno persi.|Visible geometry in metres only. Materials and animations will be lost.|Solo geometría visible en metros. Se perderán los materiales y las animaciones.|Géométrie visible en mètres uniquement. Les matériaux et animations seront perdus.|Nur sichtbare Geometrie in Metern. Materialien und Animationen gehen verloren.
+Sono ammessi solo file 3D autonomi con risorse incorporate|Only self-contained 3D files with embedded assets are allowed|Solo se admiten archivos 3D autónomos con recursos integrados|Seuls les fichiers 3D autonomes avec ressources intégrées sont acceptés|Nur eigenständige 3D-Dateien mit eingebetteten Ressourcen sind zulässig
+Strumenti 3D|3D tools|Herramientas 3D|Outils 3D|3D-Werkzeuge
+Trascina per orbitare · Rotellina per zoom|Drag to orbit · Scroll to zoom|Arrastra para orbitar · Rueda para acercar|Glisser pour tourner · Molette pour zoomer|Ziehen zum Drehen · Mausrad zum Zoomen
+Trascina per orbitare, usa la rotellina per lo zoom e il tasto destro per spostare la vista. Seleziona un oggetto nella scena o nell’elenco.|Drag to orbit, scroll to zoom and right-drag to pan. Select an object in the scene or the list.|Arrastra para orbitar, usa la rueda para el zoom y el botón derecho para desplazar la vista. Selecciona un objeto en la escena o la lista.|Faites glisser pour tourner, utilisez la molette pour zoomer et le bouton droit pour déplacer la vue. Sélectionnez un objet dans la scène ou la liste.|Ziehe zum Drehen, zoome mit dem Mausrad und verschiebe die Ansicht mit der rechten Maustaste. Wähle ein Objekt in der Szene oder der Liste.
+Trasformazioni|Transforms|Transformaciones|Transformations|Transformationen
+Unità|Units|Unidades|Unités|Einheiten
+Versioni della scena|Scene versions|Versiones de la escena|Versions de la scène|Szenenversionen
+Video senza audio di circa 6 secondi. Mantieni aperta e visibile questa finestra durante il render.|Silent video of about 6 seconds. Keep this window open and visible while rendering.|Vídeo sin sonido de unos 6 segundos. Mantén esta ventana abierta y visible durante el renderizado.|Vidéo muette d’environ 6 secondes. Gardez cette fenêtre ouverte et visible pendant le rendu.|Stummes Video von etwa 6 Sekunden. Halte dieses Fenster während des Renderns geöffnet und sichtbar.
+Vista a filo di ferro. Usa i valori numerici. PNG e WebM richiedono WebGL 2.|Wireframe view. Use numeric controls. PNG and WebM require WebGL 2.|Vista alámbrica. Usa valores numéricos. PNG y WebM requieren WebGL 2.|Vue filaire. Utilisez les valeurs numériques. PNG et WebM nécessitent WebGL 2.|Drahtmodell. Verwende Zahlenwerte. PNG und WebM benötigen WebGL 2.
+Vista della scena|Scene viewport|Vista de la escena|Vue de la scène|Szenenansicht
+WebGL 2 non disponibile|WebGL 2 unavailable|WebGL 2 no disponible|WebGL 2 indisponible|WebGL 2 nicht verfügbar
+triangoli|triangles|triángulos|triangles|Dreiecke
+Frequenza fotogrammi|Frame rate|Frecuencia de fotogramas|Cadence des images|Bildrate
+Sequenza di 6 secondi in un archivio ZIP. Riduci dimensioni o frequenza se superi 64 MB.|6-second sequence in a ZIP archive. Reduce size or frame rate if you exceed 64 MB.|Secuencia de 6 segundos en un archivo ZIP. Reduce el tamaño o la frecuencia si superas los 64 MB.|Séquence de 6 secondes dans une archive ZIP. Réduisez la taille ou la cadence si vous dépassez 64 Mo.|6 Sekunden Bildfolge in einem ZIP-Archiv. Verringere die Größe oder Bildrate bei mehr als 64 MB.
+Sposta|Move|Mover|Déplacer|Verschieben
+Ruota|Rotate|Girar|Tourner|Drehen
+Dimensioni locali|Local dimensions|Dimensiones locales|Dimensions locales|Lokale Abmessungen
+mesh|meshes|mallas|maillages|Meshes
+texture|textures|texturas|textures|Texturen

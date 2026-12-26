@@ -1,0 +1,112 @@
+![EDEN Carbon. Local AI for Windows.](docs/art/eden-carbon.svg)
+
+**[Build on Windows](docs/BUILD.md)** · [Italiano](README.it.md) · [Privacy](PRIVACY.md) · [License](LICENSE)
+
+[First steps](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+EDEN Carbon brings models, agents and project tools into one Windows x64 app. Give it a goal, review the steps and let local agents turn your notes into a plan. You can also chat offline with a GGUF model, connect an API or generate images and short clips through a separate local ComfyUI service.
+
+> **Development preview.** This repository contains source code and documentation. There is no public installer. Local test builds are unsigned. Choose and download model weights separately after reviewing their licenses.
+
+## Find your starting point
+
+- **[Automate a task](docs/AUTOMATIONS.md)** with a worked example. Extract deadlines, check assignments and save an action plan.
+- **[Start a conversation](#start-a-conversation)** with a model you already have or select one in Model Hub.
+- **[Choose a runtime](#choose-a-runtime)** by comparing the same workload on the devices available to you.
+- **[Compare models](#comparisons-and-backups)** with a blind test in Model Arena. Reveal the model names when you have a preference.
+- **[Bring your notes](#library-exchange)** into a separate project, review the imported copy and export a Markdown folder.
+- **[Plan a team](docs/TEAMS.md)** to hand research to one local agent and editing to another. Review exactly what each receives.
+- **[Open Creative studio](#creative-studio)** to turn a prompt into an image or short clip, edit a file or arrange a 3D scene.
+
+## How local chat works
+
+![The React interface runs in a Tauri window. The Rust service manages llama.cpp for the local GGUF model and SQLite for project data.](docs/art/local-path.svg)
+
+The [Rust service](src-tauri/src/jobs.rs) queues your prompt and passes it to a [local llama.cpp process](src-tauri/src/runtime.rs). The reply appears as it is generated. SQLite stores conversation history and project settings on your PC.
+
+EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY.md) before connecting an external service or sharing an export.
+
+## Start a conversation
+
+1. Launch **EDEN Carbon** from Start after building and installing the test package. The first screen defaults to English. Choose English, Italiano, Español, Français or Deutsch. Some diagnostics can appear in the system language.
+2. Open **Model Hub**. Import a compatible GGUF that you are allowed to use, or search the public catalog, review the exact file, license, size and compatibility, then confirm the download. Model weights are separate. Check the source and its terms before use.
+3. Pick the local model. Send a short message. Stop generation from Chat or use **Ctrl+Shift+X** to stop active work. A global stop can be resumed from the controls.
+4. Save a reply as a note. Open **Library** to edit Markdown, search and create links such as `[[Project outline]]`. Projects have separate conversations, notes and settings.
+
+**Ctrl+K** finds commands. **Ctrl+,** opens settings. **Ctrl++**, **Ctrl+−** and **Ctrl+0** adjust or reset zoom. You can also use Ctrl and the mouse wheel, drag the window edges or use the window controls. **F11** toggles full screen. **Esc** exits full screen when no other overlay is active. Light, dark and Windows themes are available.
+
+## Choose a runtime
+
+- The test package includes llama.cpp for CPU and the Vulkan backend. Available RAM, graphics memory, drivers and model support determine what will load. Start with a small text model and a short context.
+- **Engines and GPU** can compare supported devices with the same model. Keep the model, context and prompt fixed when comparing. The recommendation comes from local measurements. It is specific to the workload. CUDA is optional and requires compatible hardware and drivers. Never install a driver on the basis of a model name alone.
+- **Components** separates optional runtimes, tools and vendor downloads. Python, CPU PyTorch and FFmpeg can use an isolated installation. Review the transfer size, purpose and terms before installing. Some packages require the publisher's installer or external configuration.
+- **[Connections](docs/CONNECTIONS.md)** supports compatible local endpoints such as Basalt, Strata and Ollama. For optional hosted text chat, choose Anthropic, OpenAI, Google Gemini, OpenRouter or Azure OpenAI. Keep a key in the session or explicitly save it in Windows. Review each outgoing message. The provider may charge for use.
+- **[API usage](docs/CONNECTIONS.md#review-token-usage)** shows project totals by model and provider. Review reported tokens, estimates and gaps in the saved history while offline. Press **Ctrl+K** and type *API usage* to open it.
+- **[NVIDIA NOCA](docs/NOCA.md)** has a separate experimental setup. It requires WSL2, an isolated Linux distribution, Docker, OpenShell, additional downloads, and a suitable tools and vision endpoint. Setup, relaunch and sandbox routing have been tested on one Windows machine. EDEN does not attach a desktop or run screen tasks. The router probe checks connectivity without calling a model. Choose a service in Linux on a free loopback port other than 8080 and 8090, then enter its planning and vision model IDs. Use **Stop NOCA** to suspend the workspace before closing WSL.
+
+## From a first draft to a report
+
+| Goal | Open | What you control |
+| --- | --- | --- |
+| Dictate a question or listen to a reply | Local voice | Review a transcription before sending. Dictation uses the optional local Whisper package. Playback uses a Windows voice. |
+| Read text from a screenshot | [Desktop assistant](docs/DESKTOP.md) | Crop and redact the image before Windows OCR reads it. Review which lines go into the draft. |
+| Find a reference | Web search | Check the query before it leaves the PC. Pick a source and save it with a report. |
+| Repeat a sequence of steps | Node studio | Wire a note, model and output together. Validate the graph and review the proposed run. |
+| Split a task between local agents | [Agents → Team](docs/TEAMS.md) | Assign a local profile. Share just the finished results it needs. Review and start each assignment separately. |
+| Reuse instructions or connect a tool | [Plugins & skills](docs/EXTENSIONS.md) | Import a declarative package, write a skill or connect an MCP server. Review permissions per project and each tool request. |
+| Send a question from a phone | [EDEN Remote](docs/REMOTE.md) | This experimental feature starts off. It needs a private network and a trusted HTTPS certificate. Pair manually and approve the prompt and the response separately on the PC. |
+
+Try the [Unique lines example](docs/extensions/unique-lines.json) with a short list before importing other extensions. Local teams work independently of the optional NVIDIA NOCA environment.
+
+## Comparisons and backups
+
+Use **More → Model Arena** to compare local models, different settings of the same model or explicitly selected service endpoints. Review the shared text before sending. Responses run sequentially. Blind mode hides the names in the comparison view until you reveal them. Your ratings and results stay in the project. Exports include prompts, replies, model settings and available measurements. System memory readings are snapshots of the whole computer.
+
+**More → Backup** creates an unencrypted ZIP for selected projects. The model manifest is included. Each GGUF requires an explicit selection. EDEN checks the stored data, restores into a separate offline workspace and never replaces an existing project. Session keys and service connections are excluded. Review text and attachments for sensitive content. Keep independent copies of source files, downloaded packages and external environments.
+
+## Data and updates
+
+**More → Storage** shows local file sizes in this EDEN profile. Use **Check duplicates** to compare known attachments by SHA-256 without deleting them. Select cached installers, review verified sizes, then confirm removal. The launcher checks the files again and keeps installed components, incomplete downloads, models and working files. Repair may require a new download. External backups and WSL are outside this calculation.
+
+EDEN stores the default workspace in `%LOCALAPPDATA%\local.eden.carbon\Dati`. The database is **not encrypted by EDEN**. Read the [privacy and network guide](PRIVACY.md) before connecting services. For a manual backup, exit the application and copy the whole data folder to a secure location. Keep separate backups of referenced files and external environments.
+
+Use **Settings → Updates** for a manual check against this repository's public GitHub releases. Optional startup checks run at most once per day. Offline mode suppresses contact. A notice never runs an installer. A source change or Git commit does not update an installed copy.
+
+To repair the test installation, close EDEN and run the matching setup in the existing directory. To remove the application use Windows **Settings → Apps**. Removing the application keeps workspace data, models and separately managed components. It does not unregister a WSL distribution.
+
+## Build and verification
+
+Follow the [Windows build guide](docs/BUILD.md) and review [third-party notices](THIRD_PARTY_NOTICES.md). The project is in active development. Validation is incomplete on fresh Windows installations, optional external runtimes, live paid APIs and additional hardware. Report issues without keys, personal paths, chat content or model files.
+
+Original EDEN Carbon code is under the [MIT license](LICENSE). Third-party software, model licenses and service terms are independent. This is an independent project. No vendor sponsorship or endorsement is implied.
+
+## Interface and projects
+
+The window fills the available width at every zoom level. Under **Downloads** in Advanced mode, the live rate updates during a transfer. Bars and the line show only complete intervals. The vertical scale is nonlinear and stays fixed while past readings are visible.
+
+Right-click a space or use **Delete space** next to its name. **Deleted spaces** lets you restore the entire space with its active, archived and removed projects intact. Permanent deletion requires the exact name shown. Complete any active work first. EDEN keeps shared models, backups and manually changed files.
+
+Choose **Essential** for a guided home screen, a focused chat and simplified model selection. Choose **Advanced** for model parameters, resource graphs, per-reply measurements and agent tools. The switch in the top bar changes the interface without changing the model, project, conversation or access permissions. You can also choose a mode during initial setup and under Settings.
+
+Open **Spaces**, select a space and use the controls beside the project name. Archive hides a project from normal lists. Remove moves it to that space's trash. Select **Restore** to use it again. A separate permanent delete asks for the exact project name and removes its managed records, Markdown copies and attachments. Edited or unrelated files, shared models and existing backups remain. An interrupted or locked file removal can leave files on disk. A deletion does not securely erase the disk. Stop or finish active jobs before archiving or removing a project.
+
+To preserve work on another drive, choose **More → Backup**, check the projects and optionally include managed local models. The archive is unencrypted. Keep it private. EDEN verifies the archive and restores a separate offline copy. Your current workspace stays in place.
+
+## Library exchange
+
+Open **Library → Folders** to preview a local Markdown folder or Obsidian vault. EDEN creates a separate project after confirmation. It checks files again when copying and keeps the originals unchanged. The report shows renamed files, unresolved links and skipped items. Use **Undo import** immediately or move the copied project to the trash later. Check imported content before sharing it or including it in a request.
+
+**Export folder** creates a fresh directory with active Markdown notes, JSON Canvas files and all supported attachments. This is a readable, unencrypted copy. Names and relative links are adjusted. Plugins, scripts, hidden folders, old versions, chats and settings are outside this exchange. Use **Backup** for a separate offline restore. Review links manually for complex Markdown syntax.
+
+Open **Canvas** from the library to create groups, link cards and reference notes in the same project. Undo, redo and restore older revisions from the toolbar. A single Canvas export contains references, while the folder export includes the corresponding notes.
+
+## Creative studio
+
+Open **More → Creative studio** or search with Ctrl+K. Work on a copy and save a version before changing projects.
+
+- **Images** imports PNG, JPEG and WebP. Combine layers, text, drawing, masks and adjustments. Export at the original or another size. Files are converted to sRGB and original metadata is stripped.
+- **Video and audio** needs the verified FFmpeg component. Import one source, choose sections, adjust speed or sound and export a new MP4, WebM, GIF or WAV. You can export timed SRT or WebVTT subtitles separately. Keep the original file to relink when you reopen the project.
+- **3D** lets you arrange objects, edit materials, animate poses and import compatible self-contained models. Export GLB, OBJ, STL, PNG, a sequence of PNGs in ZIP or a silent WebM when available. Hardware 3D support depends on WebGL and the device. OBJ and STL retain geometry with limited material or animation support.
+- **Generate** is an experimental link to a [local ComfyUI installation](docs/GENERATION.md). Choose text to image or text to video. Verify existing weights or review and download missing files in EDEN, then approve each prompt. You can save the result or pass an image or short silent clip to the editor. The service and weights are separate. End-to-end generation is still under test.
+
+Drag the free area of the header to move the window. Window controls, including minimize and maximize, are part of the header. See **Settings → About and licenses** for the offline guide, privacy information and packaged attributions.

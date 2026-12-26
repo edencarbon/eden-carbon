@@ -1,0 +1,1206 @@
+use crate::generation::comfypack::{Intent, LocalCopy};
+use crate::{Service, generation::comfypack, gguf, store::options, util::*};
+use anyhow::{Context, Result, bail, ensure};
+use reqwest::{blocking::Client, header, redirect::Policy};
+use rusqlite::params;
+use serde_json::{Value, json};
+use std::{
+    fs::{self, OpenOptions},
+    io::{ErrorKind, Read, Seek, SeekFrom, Write},
+    os::windows::{
+        fs::{MetadataExt, OpenOptionsExt},
+        io::AsRawHandle,
+    },
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicU8, Ordering::SeqCst},
+    },
+    time::{Duration, Instant},
+};
+use windows_sys::Win32::Storage::FileSystem::{
+    BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
+    GetFileInformationByHandle,
+};
+
+// Only absence means zero bytes. A transient metadata error must not turn a
+// resumed transfer into a new full request that truncates its existing data.
+fn partial_length(path: &Path) -> Result<u64> {
+    let m = match path.symlink_metadata() {
+        Ok(m) => m,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(0),
+        Err(e) => return Err(e.into()),
+    };
+    ensure!(
+        m.is_file() && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0,
+        "Collegamenti e percorsi speciali non ammessi"
+    );
+    Ok(m.len())
+}
+
+fn partial_writer(path: &Path, requested: u64, offset: u64) -> Result<fs::File> {
+    // The local file can change while we wait for the response. Confirm its
+    // length on the open handle, including before restarting after HTTP 200.
+    let mut file = OpenOptions::new()
+        .create(requested == 0)
+        .read(true)
+        .write(true)
+        .share_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    let m = file.metadata()?;
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: this open file owns its handle and info is an initialized output buffer.
+    let known = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } != 0;
+    ensure!(
+        known
+            && info.nNumberOfLinks == 1
+            && m.is_file()
+            && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0,
+        "Collegamenti e percorsi speciali non ammessi"
+    );
+    ensure!(
+        m.len() == requested && (offset == 0 || offset == requested),
+        "Ripresa non valida. Annulla e ricomincia"
+    );
+    if offset == 0 && requested > 0 {
+        file.set_len(0)?;
+    }
+    file.seek(SeekFrom::Start(offset))?;
+    Ok(file)
+}
+
+pub fn catalog() -> Value {
+    parse(include_str!("../catalog.json"))
+}
+pub fn digest_id(id: &str) -> Result<&str> {
+    ensure!(
+        id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit()),
+        "Modello non valido"
+    );
+    Ok(id)
+}
+pub(crate) fn catalog_item(mid: &str) -> Result<Value> {
+    if let Some(item) = crate::components::pinned(mid) {
+        return Ok(item);
+    }
+    if let Some(item) = crate::devices::cuda_catalog()
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == mid)
+    {
+        return Ok(item.clone());
+    }
+    catalog()
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["id"] == mid)
+        .cloned()
+        .context("Il file non è nel catalogo controllato")
+}
+pub(crate) fn client(component: bool) -> Result<Client> {
+    Ok(Client::builder()
+        .https_only(true)
+        .user_agent("EDEN-Carbon/0.1")
+        .redirect(download_policy(component))
+        .connect_timeout(Duration::from_secs(12))
+        .timeout(Duration::from_secs(30))
+        .build()?)
+}
+fn download_policy(component: bool) -> Policy {
+    Policy::custom(move |a| {
+        let host = a.url().host_str().unwrap_or("");
+        if a.previous().len() < 6
+            && a.url().scheme() == "https"
+            && if component {
+                matches!(
+                    host,
+                    "github.com"
+                        | "release-assets.githubusercontent.com"
+                        | "objects.githubusercontent.com"
+                        | "files.pythonhosted.org"
+                        | "download.pytorch.org"
+                        | "download-r2.pytorch.org"
+                        | "www.python.org"
+                        | "releases.ubuntu.com"
+                )
+            } else {
+                host == "huggingface.co"
+                    || host.ends_with(".huggingface.co")
+                    || host.ends_with(".hf.co")
+            }
+        {
+            a.follow()
+        } else {
+            a.error("Destinazione non consentita")
+        }
+    })
+}
+pub struct Import {
+    pub file: PathBuf,
+    pub ticket: String,
+}
+impl Service {
+    pub(crate) fn download_path(&self, item: &Value) -> Result<PathBuf> {
+        let id = digest_id(string(item, "id"))?;
+        if item["component"] == "comfypack" {
+            return self.archive_path(item);
+        }
+        if item["external"] == true {
+            return self.external_file(item);
+        }
+        if item["component"] == "package" {
+            let pin = crate::components::pinned(id).context("Pacchetto sconosciuto")?;
+            Ok(directory(&self.packages()?, string(&pin, "code"))?.join(string(&pin, "file")))
+        } else if item["component"] == "cuda" {
+            Ok(self.packages()?.join(format!("{id}.zip")))
+        } else {
+            self.model_file(id)
+        }
+    }
+    fn partial_path(&self, item: &Value) -> Result<PathBuf> {
+        let target = self.download_path(item)?;
+        if item["external"] == true || item["component"] == "comfypack" {
+            return Ok(target.with_file_name(format!("{}.part", digest_id(string(item, "id"))?)));
+        }
+        Ok(target.with_extension("part"))
+    }
+    pub fn model_file(&self, mid: &str) -> Result<PathBuf> {
+        let id = digest_id(mid)?;
+        Ok(directory(&self.root, "Modelli")?.join(format!("{id}.gguf")))
+    }
+    pub fn model_action(self: &Arc<Self>, method: &str, a: &Value) -> Result<Value> {
+        let mid = string(a, "id");
+        match method {
+            "hub.search" | "hub.files" => self.hub(method, a),
+            "download.location" | "download.verify" | "download.remove" => {
+                let item = self.saved_download(mid)?;
+                let _guard = if method == "download.remove"
+                    && (item["component"] == "package" || item["component"] == "comfypack")
+                {
+                    Some(self.begin_installer("remove")?)
+                } else {
+                    None
+                };
+                ensure!(
+                    item["external"] == true
+                        || item["component"] == "package"
+                        || item["component"] == "comfypack",
+                    "Solo per pacchetti di dati"
+                );
+                let path = self.download_path(&item)?;
+                checked_file(&path)?;
+                match method {
+                    "download.location" => Ok(json!(path)),
+                    "download.verify" => {
+                        ensure!(
+                            file_hash(&path)? == mid,
+                            "Integrità non valida. Controlla la copia"
+                        );
+                        Ok(json!(true))
+                    }
+                    _ => {
+                        ensure!(
+                            a["consent"] == true
+                                && !self.transfers.lock().unwrap().contains_key(mid),
+                            "Conferma la rimozione e attendi il download"
+                        );
+                        ensure!(
+                            file_hash(&path)? == mid,
+                            "Il file è stato modificato. Rimozione automatica bloccata"
+                        );
+                        fs::remove_file(path)?;
+                        self.transfer_update(&item, 0, "removed", "Copia rimossa", 0.)?;
+                        Ok(Value::Null)
+                    }
+                }
+            }
+            "download.folder" => {
+                let item = self.saved_download(mid)?;
+                let held;
+                let _admission;
+                let path = if item["component"].is_null() && item["external"] != true {
+                    _admission = self.relocate.admit()?;
+                    held = self.registered_model(mid)?;
+                    held.path().to_owned()
+                } else {
+                    self.download_path(&item)?
+                };
+                checked_file(&path)?;
+                let exe = crate::hardware::system_dir()
+                    .and_then(|s| s.parent().map(|p| p.join("explorer.exe")))
+                    .context("Esplora file non disponibile")?;
+                std::process::Command::new(exe)
+                    .arg("/select,")
+                    .arg(path)
+                    .spawn()?;
+                Ok(Value::Null)
+            }
+            "model.pick" => {
+                let Some(path) = self
+                    .file_dialog()
+                    .set_title("Seleziona un GGUF di provenienza attendibile")
+                    .add_filter("Modello GGUF", &["gguf"])
+                    .pick_file()
+                else {
+                    return Ok(Value::Null);
+                };
+                self.inspect_import(path)
+            }
+            "model.import" => {
+                ensure!(a["consent"] == true, "Conferma prima di importare");
+                let mut guard = self.import.lock().unwrap();
+                ensure!(
+                    guard
+                        .as_ref()
+                        .is_some_and(|x| x.ticket == string(a, "ticket")),
+                    "Seleziona nuovamente il file"
+                );
+                let src = guard.take().unwrap().file;
+                drop(guard);
+                self.import_model(&src)
+            }
+            "model.verify" => {
+                let _admission = self.relocate.admit()?;
+                let target = self.registered_model(mid)?;
+                let path = target.path();
+                let info = gguf::inspect(path)?;
+                ensure!(
+                    file_hash(path)? == mid,
+                    "Integrità non valida. Reimporta il modello dalla fonte originale"
+                );
+                Ok(json!({"arch":info.arch,"bytes":info.bytes,"context":info.context}))
+            }
+            "model.use" => {
+                let _admission = self.relocate.admit()?;
+                let p = id(a, "project")?;
+                let target = self.registered_model(mid)?;
+                checked_file(target.path())?;
+                let mut c = self.conn()?;
+                let t = c.transaction()?;
+                ensure_project(&t, p)?;
+                let ctx = t
+                    .query_row("SELECT context FROM models WHERE id=?", [mid], |r| {
+                        r.get::<_, i64>(0)
+                    })
+                    .context("Importa prima il modello")? as u64;
+                let mut opts = options(&t, p);
+                opts["model"] = json!(mid);
+                opts["context"] = json!(opts["context"].as_u64().unwrap_or(4096).min(ctx));
+                opts["limit"] = json!(opts["limit"].as_u64().unwrap_or(512).min(ctx - 128));
+                set(&t, &format!("options:{p}"), &opts)?;
+                // The automation picker selects only the project's local model.
+                // Keep the active chat connection and the cross-project default.
+                let routine = a["scope"] == "routine";
+                if !routine {
+                    self.require_idle_connection(&t, p)?;
+                }
+                if !routine && (a["default"] == true || setting(&t, "defaultModel").is_null()) {
+                    set(&t, "defaultModel", &json!(mid))?;
+                }
+                t.commit()?;
+                if !routine {
+                    self.forget_connection(p);
+                }
+                Ok(opts)
+            }
+            "model.remove" => {
+                let _admission = self.relocate.admit()?;
+                ensure!(
+                    a["consent"] == true,
+                    "Conferma la rimozione della copia gestita"
+                );
+                let _backup = self
+                    .backup
+                    .busy
+                    .try_lock()
+                    .map_err(|_| anyhow::anyhow!("Operazione di backup già attiva"))?;
+                let _runtime = self
+                    .runtime
+                    .lane
+                    .try_lock()
+                    .map_err(|_| anyhow::anyhow!("Motore occupato"))?;
+                let file = self.model_file(mid)?;
+                ensure!(
+                    !self.runtime.is_loaded(mid),
+                    "Scarica prima il modello dalla RAM in Sistema"
+                );
+                let mut c = self.conn()?;
+                let t = c.transaction()?;
+                ensure!(
+                    t.has_row("SELECT 1 FROM models WHERE id=?", [mid])?,
+                    "Modello non registrato"
+                );
+                crate::storage::relocate::allow_removal(&t, mid)?;
+                ensure!(!t.has_row("SELECT 1 FROM jobs WHERE instr(spec,?) AND status IN ('queued','running','paused','starting','approval')",[mid])?,"Un lavoro utilizza ancora questo modello");
+                ensure!(!t.has_row("SELECT 1 FROM objects WHERE kind IN ('flow','preset','agent') AND instr(data,?)",[mid])?,"Rimuovi prima il riferimento nei flussi, agenti o preset");
+                t.execute("DELETE FROM models WHERE id=?", [mid])?;
+                t.execute(
+                    "UPDATE transfers SET state='removed',done=0,reason='Copia rimossa' WHERE id=?",
+                    [mid],
+                )?;
+                t.execute("UPDATE settings SET value=json_set(value,'$.model','') WHERE key LIKE 'options:%' AND json_extract(value,'$.model')=?",[mid])?;
+                if setting(&t, "defaultModel") == mid {
+                    set(&t, "defaultModel", &json!(""))?;
+                }
+                if file.try_exists()? {
+                    crate::storage::relocate::check_removal(&file)?;
+                    let tmp = file.with_extension("removing");
+                    ensure!(!tmp.try_exists()?, "Rimozione precedente da verificare");
+                    ensure!(
+                        file_hash(&file)? == mid,
+                        "Il file è stato modificato. Rimozione automatica bloccata"
+                    );
+                    fs::rename(&file, &tmp)?;
+                    if let Err(e) = t.commit() {
+                        fs::rename(&tmp, &file)?;
+                        return Err(e.into());
+                    }
+                    fs::remove_file(tmp)?;
+                } else {
+                    t.commit()?
+                }
+                Ok(Value::Null)
+            }
+            "download.start" | "download.resume" | "download.recheck" => {
+                let intent = match method {
+                    "download.resume" => Intent::Resume,
+                    "download.recheck" => {
+                        ensure!(
+                            a.as_object().is_some_and(|o| o.keys().all(|k| {
+                                matches!(k.as_str(), "id" | "project" | "chat" | "consent")
+                            })),
+                            "Download non coerente"
+                        );
+                        Intent::Recheck
+                    }
+                    _ => Intent::Fresh,
+                };
+                ensure!(
+                    a["consent"] == true,
+                    "Conferma origine e dimensione del download"
+                );
+                let item = if intent != Intent::Fresh {
+                    self.saved_download(mid)?
+                } else if a["ticket"].is_string() {
+                    self.resolve_ticket(mid, string(a, "ticket"))?
+                } else {
+                    catalog_item(mid)?
+                };
+                ensure!(item["id"] == mid, "Download non coerente");
+                if item["component"] == "comfypack" {
+                    ensure!(intent != Intent::Fresh, comfypack::RESTART);
+                } else {
+                    ensure!(!comfypack::reserved(mid), "Download non coerente");
+                    ensure!(
+                        intent != Intent::Fresh || item["weightkit"] != true,
+                        "Download non coerente"
+                    );
+                }
+                self.enqueue_file(item, intent, || Ok(()))
+            }
+            "download.pause" | "download.cancel" => {
+                let mid = digest_id(mid)?;
+                let cancel = method == "download.cancel";
+                {
+                    let mut running = self.transfers.lock().unwrap();
+                    if let Some(flag) = running.get(mid) {
+                        if cancel {
+                            flag.store(2, SeqCst);
+                        } else {
+                            let _ = flag.compare_exchange(0, 1, SeqCst, SeqCst);
+                        }
+                        return Ok(Value::Null);
+                    }
+                    if !cancel {
+                        return Ok(Value::Null);
+                    }
+                    // Prevent a simultaneous resume while a paused row is
+                    // being discarded. No filesystem operation holds this lock.
+                    running.insert(mid.into(), Arc::new(AtomicU8::new(2)));
+                }
+                let result = self.cancel_pending(mid);
+                self.transfers.lock().unwrap().remove(mid);
+                result
+            }
+            _ => bail!("Operazione modello sconosciuta"),
+        }
+    }
+
+    fn cancel_pending(&self, mid: &str) -> Result<Value> {
+        let item = self.saved_download(mid)?;
+        ensure!(
+            self.conn()?.has_row(
+                "SELECT 1 FROM transfers WHERE id=? AND state IN ('error','paused','queued')",
+                [mid],
+            )?,
+            "Download già terminato"
+        );
+        let path = self.partial_path(&item)?;
+        if comfypack::managed(&item) {
+            self.discard_comfy_partial(&item, &path)?;
+        } else if path.try_exists()? {
+            checked_file(&path)?;
+            fs::remove_file(&path)?;
+        }
+        self.transfer_update(&item, 0, "cancelled", "Annullato", 0.)?;
+        Ok(Value::Null)
+    }
+
+    fn discard_comfy_partial(&self, item: &Value, path: &Path) -> Result<()> {
+        let result = comfypack::discard(item, path);
+        if let Err(e) = &result {
+            let size = item["bytes"].as_u64().unwrap_or_default();
+            let n = comfypack::observed_bytes(path, size)
+                .or_else(|| comfypack::observed_bytes(&self.download_path(item).ok()?, size))
+                .unwrap_or_else(|| {
+                    // An exclusive external handle may even deny metadata reads.
+                    // Retain the last recorded count instead of reporting deletion.
+                    self.conn()
+                        .ok()
+                        .and_then(|db| {
+                            db.query_row(
+                                "SELECT done FROM transfers WHERE id=? AND done BETWEEN 0 AND size",
+                                [string(item, "id")],
+                                |row| row.get::<_, i64>(0),
+                            )
+                            .ok()
+                            .and_then(|v| u64::try_from(v).ok())
+                        })
+                        .unwrap_or_default()
+                        .min(size)
+                });
+            self.transfer_update(item, n, "error", &cut(&e.to_string(), 220), 0.)?;
+        }
+        result
+    }
+
+    pub(crate) fn enqueue_file(
+        self: &Arc<Self>,
+        item: Value,
+        intent: Intent,
+        confirm: impl FnOnce() -> Result<()>,
+    ) -> Result<Value> {
+        // Keep admission until self.transfers owns the ID. The relocation
+        // gate checks that registry before any file operation.
+        let _admission = if item["component"].is_null() && item["external"] != true {
+            Some(self.relocate.admit()?)
+        } else {
+            None
+        };
+        let owned_id = digest_id(string(&item, "id"))?.to_owned();
+        let mid = owned_id.as_str();
+        let managed = comfypack::managed(&item);
+        ensure!(
+            intent != Intent::Recheck || managed,
+            "Download non coerente"
+        );
+        ensure!(
+            (intent == Intent::Recheck || !self.offline.load(SeqCst))
+                && !self.emergency.load(SeqCst)
+                && !self.closing.load(SeqCst),
+            "Trasferimenti sospesi. Controlla Solo locale e l’arresto globale"
+        );
+        ensure!(
+            !self
+                .conn()?
+                .has_row("SELECT 1 FROM models WHERE id=?", [mid])?,
+            "Modello già presente"
+        );
+        let dest = self.download_path(&item)?;
+        let _guard = if item["component"].is_string() {
+            Some(self.begin_installer("download")?)
+        } else {
+            None
+        };
+        if item["component"].is_string() && item["component"] != "comfypack" && dest.is_file() {
+            checked_file(&dest)?;
+            if file_hash(&dest)? == mid {
+                self.transfer_update(
+                    &item,
+                    item["bytes"].as_u64().unwrap(),
+                    "done",
+                    "Copia verificata",
+                    0.,
+                )?;
+                return Ok(json!({"id":mid}));
+            }
+            bail!("Copia modificata. Spostala dalla cartella prima di riprovare");
+        }
+        let flag = Arc::new(AtomicU8::new(0));
+        {
+            let mut running = self.transfers.lock().unwrap();
+            ensure!(
+                running.len() < 64,
+                "Coda piena. Attendi il termine di un download"
+            );
+            ensure!(!running.contains_key(mid), "Trasferimento già attivo");
+            running.insert(mid.into(), flag.clone());
+        }
+
+        let admitted = (|| -> Result<(u64, Option<LocalCopy>)> {
+            let partial = self.partial_path(&item)?;
+            let (done, local) = if managed {
+                self.prepare_comfy_transfer(&item, intent, &dest, &partial)?
+            } else {
+                (partial_length(&partial)?, None)
+            };
+            // Rechecking a file cannot silently turn into a network request.
+            ensure!(
+                intent != Intent::Recheck || local.is_some(),
+                "Download non coerente"
+            );
+            if local.is_none() {
+                space_ok(
+                    &self.root,
+                    item["bytes"].as_u64().unwrap_or(0).saturating_sub(done),
+                )?;
+            }
+            confirm()?;
+            ensure!(
+                !self.emergency.load(SeqCst)
+                    && !self.closing.load(SeqCst)
+                    && (!managed || !self.paused.load(SeqCst))
+                    && (local.is_some() || !self.offline.load(SeqCst)),
+                "Trasferimento fermato"
+            );
+            let reason = if local.is_some() {
+                "Verifica integrità"
+            } else {
+                ""
+            };
+            self.transfer_update(&item, done, "queued", reason, 0.)?;
+            Ok((done, local))
+        })();
+        let (done, local) = admitted.inspect_err(|_| {
+            self.transfers.lock().unwrap().remove(mid);
+        })?;
+
+        self.downloads.enqueue(mid);
+        let service = self.clone();
+        let task = item.clone();
+        let spawned = std::thread::Builder::new().spawn(move || {
+            let mid = string(&task, "id");
+            if let Err(e) = service.download_file(&task, &flag, local) {
+                let _ = service.record_transfer_failure(&task, flag.load(SeqCst), local, e);
+            }
+            service.transfers.lock().unwrap().remove(mid);
+            service.emit(json!({"kind":"refresh"}));
+        });
+        if spawned.is_err() {
+            self.downloads.withdraw(mid);
+            let failure = self.transfer_update(&item, done, "error", "Trasferimento fermato", 0.);
+            self.transfers.lock().unwrap().remove(mid);
+            failure?;
+            bail!("Trasferimento fermato");
+        }
+        Ok(json!({"id":mid}))
+    }
+
+    fn record_transfer_failure(
+        &self,
+        item: &Value,
+        state: u8,
+        local: Option<LocalCopy>,
+        error: anyhow::Error,
+    ) -> Result<()> {
+        let path = if local == Some(LocalCopy::Published) {
+            self.download_path(item)
+        } else {
+            self.partial_path(item)
+        };
+        let Ok(path) = path else {
+            return self.transfer_update(item, 0, "error", "Destinazione non raggiungibile", 0.);
+        };
+        // Stopping a local check preserves both final and partial bytes. A
+        // subsequent explicit cancellation of the paused row removes a .part.
+        let state = if local.is_some() && state == 2 {
+            1
+        } else {
+            state
+        };
+        if state == 2 {
+            if comfypack::managed(item) {
+                self.discard_comfy_partial(item, &path)?;
+            } else {
+                let _ = fs::remove_file(&path);
+            }
+        }
+        let n = if comfypack::managed(item) {
+            let size = item["bytes"].as_u64().unwrap_or_default();
+            comfypack::observed_bytes(&path, size).unwrap_or_default()
+        } else {
+            path.metadata().map(|m| m.len()).unwrap_or_default()
+        };
+        let (status, reason) = match state {
+            1 => ("paused", "In pausa".into()),
+            2 => ("cancelled", "Annullato".into()),
+            _ if error.to_string().contains("http") => (
+                "error",
+                "Trasferimento non completato. Verifica la rete".into(),
+            ),
+            _ => ("error", cut(&error.to_string(), 220)),
+        };
+        self.transfer_update(item, n, status, &reason, 0.)
+    }
+    pub fn inspect_import(&self, path: PathBuf) -> Result<Value> {
+        let info = gguf::inspect(&path)?;
+        let ticket = new_id();
+        let data = json!({"name":path.file_name().unwrap_or_default().to_string_lossy(),"bytes":info.bytes,"arch":info.arch,"context":info.context,"ticket":ticket});
+        *self.import.lock().unwrap() = Some(Import { file: path, ticket });
+        Ok(data)
+    }
+    pub fn import_model(&self, src: &Path) -> Result<Value> {
+        let _admission = self.relocate.admit()?;
+        let info = gguf::inspect(src)?;
+        let dir = directory(&self.root, "Modelli")?;
+        space_ok(&dir, info.bytes)?;
+        let mut file = tempfile::NamedTempFile::new_in(&dir)?;
+        let mut input = fs::File::open(src)?;
+        let mut buf = vec![0u8; 1024 * 1024];
+        let mut copied = 0u64;
+        let mut clock = Instant::now();
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        loop {
+            ensure!(!self.emergency.load(SeqCst), "Importazione interrotta");
+            let n = input.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            copied += n as u64;
+            ensure!(copied <= info.bytes, "Il file è cambiato durante la copia");
+            file.write_all(&buf[..n])?;
+            h.update(&buf[..n]);
+            if clock.elapsed().as_millis() > 150 {
+                self.emit(json!({"kind":"import","done":copied,"size":info.bytes}));
+                clock = Instant::now();
+            }
+        }
+        ensure!(copied == info.bytes, "File non completo");
+        file.as_file().sync_all()?;
+        let mid = format!("{:x}", h.finalize());
+        // Deduplicate against the active location, never publish an import
+        // to it or fall back silently if the secondary disk is unavailable.
+        let target = self.import_location(&mid)?;
+        let dest = target.path();
+        if target.existing() {
+            checked_file(dest)?;
+            ensure!(
+                file_hash(dest)? == mid,
+                "Una copia locale è danneggiata. Rimuovi prima la copia gestita"
+            );
+        } else {
+            file.persist_noclobber(dest).map_err(|e| e.error)?;
+        }
+        let cat = catalog_item(&mid).unwrap_or_default();
+        let name = cat["name"]
+            .as_str()
+            .unwrap_or_else(|| src.file_stem().and_then(|v| v.to_str()).unwrap_or("GGUF"));
+        self.register(&mid, &cut(name, 110), "Importazione locale", &info)
+    }
+    fn register(&self, mid: &str, name: &str, source: &str, info: &gguf::Info) -> Result<Value> {
+        self.conn()?.execute("INSERT OR IGNORE INTO models(id,name,bytes,source,installed,context,architecture) VALUES(?,?,?,?,?,?,?)",params![mid,name,info.bytes as i64,source,now(),info.context as i64,info.arch])?;
+        Ok(json!({"id":mid,"name":name,"context":info.context}))
+    }
+    pub(crate) fn transfer_update(
+        &self,
+        item: &Value,
+        n: u64,
+        state: &str,
+        reason: &str,
+        speed: f64,
+    ) -> Result<()> {
+        self.conn()?.execute(
+            "INSERT OR REPLACE INTO transfers VALUES(?,?,?,?,?,?,?)",
+            params![
+                string(item, "id"),
+                state,
+                item["bytes"].as_i64(),
+                n as i64,
+                now(),
+                reason,
+                item.to_string()
+            ],
+        )?;
+        self.emit(json!({"kind":"transfer","id":item["id"],"state":state,"done":n,"size":item["bytes"],"speed":speed,"reason":reason,"time":now()}));
+        Ok(())
+    }
+    fn download_file(&self, item: &Value, flag: &AtomicU8, local: Option<LocalCopy>) -> Result<()> {
+        let _slot = self.reserve_download(string(item, "id"), flag, local.is_some())?;
+        self.emit(json!({"kind":"refresh"}));
+        if let Some(source) = local {
+            let target = self.download_path(item)?;
+            let partial = self.partial_path(item)?;
+            return self.recover_comfy_file(item, source, flag, &target, &partial);
+        }
+        if item["component"] == "comfypack" {
+            let (http, url) = comfypack::client(item)?;
+            return self.transfer_from(item, flag, &http, &url);
+        }
+        let component = item["component"].is_string();
+        let url = if item["component"] == "package" {
+            let pin =
+                crate::components::pinned(string(item, "id")).context("Pacchetto non previsto")?;
+            string(&pin, "source").to_owned()
+        } else if component {
+            format!(
+                "https://github.com/ggml-org/llama.cpp/releases/download/b13665/{}",
+                string(item, "file")
+            )
+        } else {
+            crate::hub::file_url(item)?
+        };
+        // Only the pinned Tiny weight uses Hugging Face's CDN instead of the package hosts.
+        let speech_weight = item["component"] == "package"
+            && crate::components::pinned(string(item, "id"))
+                .is_some_and(|p| p["code"] == "whisper-tiny");
+        let http = reqwest::Client::builder()
+            .https_only(true)
+            .user_agent("EDEN-Carbon/0.1")
+            .redirect(download_policy(component && !speech_weight))
+            .connect_timeout(Duration::from_secs(12))
+            .read_timeout(Duration::from_secs(35))
+            .build()?;
+        self.transfer_from(item, flag, &http, &url)
+    }
+    fn transfer_from(
+        &self,
+        item: &Value,
+        flag: &AtomicU8,
+        client: &reqwest::Client,
+        url: &str,
+    ) -> Result<()> {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        rt.block_on(async{
+          tokio::select!{
+            result=self.receive(item,flag,client,url)=>result,
+            _=async{while !self.transfer_idle(flag){tokio::time::sleep(Duration::from_millis(80)).await;}}=>bail!("Trasferimento fermato")
+          }
+        })
+    }
+    async fn receive(
+        &self,
+        item: &Value,
+        flag: &AtomicU8,
+        client: &reqwest::Client,
+        url: &str,
+    ) -> Result<()> {
+        let mid = string(item, "id");
+        let expected = item["bytes"].as_u64().context("Dimensione file assente")?;
+        let final_path = self.download_path(item)?;
+        let partial = self.partial_path(item)?;
+        let managed = comfypack::managed(item);
+        let _asset_guards = if managed {
+            Some(comfypack::protect(item, &final_path, &partial)?)
+        } else {
+            None
+        };
+        let check = || -> Result<()> {
+            if self.offline.load(SeqCst) || self.emergency.load(SeqCst) || self.closing.load(SeqCst)
+            {
+                let _ = flag.compare_exchange(0, 1, SeqCst, SeqCst);
+            }
+            ensure!(flag.load(SeqCst) == 0, "Trasferimento fermato");
+            Ok(())
+        };
+
+        check()?;
+        let component = item["component"].is_string();
+
+        let mut failures = 0;
+        loop {
+            check()?;
+            let mut offset = if managed {
+                comfypack::partial_len(item, &partial)?
+            } else {
+                partial_length(&partial)?
+            };
+            if offset > expected {
+                ensure!(
+                    !managed,
+                    "Copia parziale di ComfyUI non riconosciuta. Controlla la cartella dei pacchetti."
+                );
+                fs::remove_file(&partial)?;
+                offset = 0
+            }
+            if offset == expected {
+                break;
+            }
+            space_ok(&self.root, expected - offset)?;
+            self.transfer_update(item, offset, "running", "", 0.)?;
+            let requested = offset;
+            let mut request = client.get(url);
+            if offset > 0 {
+                request = request.header(header::RANGE, format!("bytes={offset}-"));
+            }
+            let response = request.send().await.and_then(|r| r.error_for_status());
+            if response.is_err() && failures < 2 {
+                failures += 1;
+                tokio::time::sleep(Duration::from_secs(failures)).await;
+                continue;
+            }
+            let mut response = response.map_err(|_| {
+                anyhow::anyhow!("Download non raggiungibile. Controlla la rete e riprova")
+            })?;
+            if response.status() == 206 {
+                let range = response
+                    .headers()
+                    .get(header::CONTENT_RANGE)
+                    .and_then(|h| h.to_str().ok())
+                    .unwrap_or_default();
+                ensure!(
+                    range == format!("bytes {offset}-{}/{expected}", expected - 1),
+                    "Ripresa non valida. Annulla e ricomincia"
+                );
+            } else {
+                ensure!(response.status() == 200, "Risposta HTTP non valida");
+                offset = 0;
+            }
+            if let Some(n) = response.content_length() {
+                ensure!(n == expected - offset, "Dimensione pubblicata cambiata");
+            }
+            check()?;
+            let mut f = if managed {
+                // If the server ignores Range, verify the original length
+                // again before truncating and budget for the missing bytes.
+                comfypack::writer(item, &partial, requested, offset)?
+            } else {
+                partial_writer(&partial, requested, offset)?
+            };
+            if requested > 0 && offset == 0 {
+                self.transfer_update(
+                    item,
+                    0,
+                    "running",
+                    "Ripresa non disponibile, riavvio del file",
+                    0.,
+                )?;
+            }
+            let mut prev = offset;
+            let mut timer = Instant::now();
+            let mut flush_start = timer;
+            let mut flushed = offset;
+            let mut cap = self.downloads.per_slot_cap();
+            let mut defer = self.downloads.defer_inference();
+            loop {
+                check()?;
+                if defer && self.active.lock().unwrap().is_some() {
+                    self.transfer_update(
+                        item,
+                        offset,
+                        "running",
+                        "Attendo la fine della generazione",
+                        0.,
+                    )?;
+                    while self.downloads.defer_inference() && self.active.lock().unwrap().is_some()
+                    {
+                        check()?;
+                        tokio::time::sleep(Duration::from_millis(200)).await;
+                    }
+                    timer = Instant::now();
+                    self.transfer_metrics(mid, offset - prev, 0);
+                    prev = offset;
+                    self.transfer_update(item, offset, "running", "", 0.)?;
+                }
+                let block = match response.chunk().await {
+                    Ok(Some(v)) => v,
+                    _ => break,
+                };
+                let n = block.len() as u64;
+                ensure!(offset + n <= expected, "File più grande del previsto");
+                f.write_all(&block)?;
+                offset += n;
+                if cap > 0 {
+                    let wanted = Duration::from_secs_f64((offset - prev) as f64 / cap as f64);
+                    if let Some(d) = wanted.checked_sub(timer.elapsed()) {
+                        tokio::time::sleep(d).await;
+                    }
+                }
+                if timer.elapsed().as_millis() >= 350 {
+                    let bytes = offset - prev;
+                    let speed = bytes as f64 / timer.elapsed().as_secs_f64();
+                    let mut disk = 0;
+                    if flush_start.elapsed().as_secs() >= 1 {
+                        f.sync_data()?;
+                        disk = offset - flushed;
+                        flushed = offset;
+                        flush_start = Instant::now()
+                    }
+                    self.transfer_metrics(mid, bytes, disk);
+                    self.transfer_update(item, offset, "running", "", speed)?;
+                    cap = self.downloads.per_slot_cap();
+                    defer = self.downloads.defer_inference();
+                    timer = Instant::now();
+                    prev = offset;
+                }
+            }
+            check()?;
+            f.sync_all()?;
+            self.transfer_metrics(mid, offset - prev, offset - flushed);
+            drop(f);
+            if offset == expected {
+                break;
+            }
+            failures += 1;
+            ensure!(failures <= 2, "Rete interrotta. Riprendi per continuare");
+            tokio::time::sleep(Duration::from_secs(failures)).await;
+        }
+        self.transfer_update(item, expected, "checking", "", 0.)?;
+        check()?;
+        let verify = |file: &std::path::Path| {
+            if managed {
+                self.verify_comfy_file(item, file, flag, false)
+            } else {
+                Ok(file_hash(file)? == mid)
+            }
+        };
+        if !verify(&partial)? {
+            if managed {
+                comfypack::discard(item, &partial)?;
+            } else {
+                fs::remove_file(&partial)?;
+            }
+            bail!("SHA-256 non corrispondente. Copia temporanea eliminata");
+        }
+        let info = if component || item["external"] == true {
+            None
+        } else {
+            Some(gguf::inspect(&partial)?)
+        };
+        check()?;
+        if managed {
+            self.publish_comfy_file(item, &partial, &final_path, flag, false)?;
+        } else if final_path.try_exists()? {
+            checked_file(&final_path)?;
+            ensure!(
+                verify(&final_path)?,
+                "Destinazione occupata da una copia diversa"
+            );
+            fs::remove_file(partial)?;
+        } else {
+            fs::rename(partial, &final_path)?;
+        }
+        if let Some(info) = info {
+            self.register(mid, string(item, "name"), string(item, "repo"), &info)?;
+        }
+        self.transfer_update(item, expected, "done", "", 0.)?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader};
+    use std::net::TcpListener;
+    fn fixture(data: &[u8], id: String) -> Value {
+        json!({"origin":"hf","file":"folder/test.strata","repo":"lab/fixture","revision":"a".repeat(40),
+          "name":"Test","id":id,"external":true,"container":"Strata","license":"test","bytes":data.len(),"blocked":""})
+    }
+    fn request_offset(input: impl Read) -> Result<Option<usize>> {
+        let mut reader = BufReader::new(input.take(16 * 1024));
+        let mut line = String::new();
+        reader.read_line(&mut line)?;
+        ensure!(
+            line == "GET /fixture HTTP/1.1\r\n",
+            "Unexpected fixture request"
+        );
+        let mut offset = None;
+        loop {
+            line.clear();
+            // Never interpret EOF, WouldBlock or an incomplete message as an
+            // HTTP request without a Range header.
+            reader.read_line(&mut line)?;
+            let header = line
+                .strip_suffix("\r\n")
+                .context("Incomplete fixture headers")?;
+            if header.is_empty() {
+                return Ok(offset);
+            }
+            let (name, value) = header.split_once(':').context("Invalid fixture header")?;
+            if name.eq_ignore_ascii_case("range") {
+                ensure!(offset.is_none(), "Repeated Range header");
+                let start = value
+                    .trim()
+                    .strip_prefix("bytes=")
+                    .and_then(|v| v.strip_suffix('-'))
+                    .context("Invalid byte range")?;
+                offset = Some(start.parse::<usize>()?);
+            }
+        }
+    }
+
+    fn server(
+        data: Vec<u8>,
+        interrupt: bool,
+    ) -> (String, std::thread::JoinHandle<Result<Vec<u64>>>) {
+        let s = TcpListener::bind("127.0.0.1:0").unwrap();
+        s.set_nonblocking(true).unwrap();
+        let addr = s.local_addr().unwrap();
+        let handle = std::thread::spawn(move || -> Result<Vec<u64>> {
+            let mut offsets = vec![];
+            let started = Instant::now();
+            let target = if interrupt { 2 } else { 1 };
+            while offsets.len() < target {
+                ensure!(
+                    started.elapsed() < Duration::from_secs(8),
+                    "Fixture accept timed out"
+                );
+                let mut req = match s.accept() {
+                    Ok((socket, _)) => socket,
+                    Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(10));
+                        continue;
+                    }
+                    Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                    Err(e) => return Err(e.into()),
+                };
+                // On Windows a connection may inherit the listener's mode.
+                // Keep accept bounded but wait for the full request on this socket.
+                req.set_nonblocking(false)?;
+                req.set_read_timeout(Some(Duration::from_secs(4)))?;
+                req.set_write_timeout(Some(Duration::from_secs(4)))?;
+                let range = request_offset(&req)?;
+                let offset = range.unwrap_or(0);
+                ensure!(offset < data.len(), "Offset outside fixture");
+                offsets.push(offset as u64);
+                if range.is_some() {
+                    write!(
+                        req,
+                        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {offset}-{}/{}\r\n",
+                        data.len() - 1,
+                        data.len()
+                    )?;
+                } else {
+                    write!(req, "HTTP/1.1 200 OK\r\n")?;
+                }
+                write!(
+                    req,
+                    "Content-Length: {}\r\nConnection: close\r\n\r\n",
+                    data.len() - offset
+                )?;
+                let end = if interrupt && offsets.len() == 1 {
+                    data.len() / 2
+                } else {
+                    data.len()
+                };
+                ensure!(offset < end, "No fixture bytes to deliver");
+                req.write_all(&data[offset..end])?;
+                if end < data.len() {
+                    req.shutdown(std::net::Shutdown::Write)?;
+                }
+            }
+            Ok(offsets)
+        });
+        (format!("http://{addr}/fixture"), handle)
+    }
+
+    #[test]
+    fn fixture_requires_complete_headers_before_reporting_an_offset() -> Result<()> {
+        let start = b"GET /fixture HTTP/1.1\r\nHost: localhost\r\n";
+        let range = b"RaNgE: bytes=2345-\r\n\r\n";
+        assert_eq!(
+            request_offset(start.as_slice().chain(range.as_slice()))?,
+            Some(2345)
+        );
+        assert_eq!(request_offset(start.as_slice().chain(&b"\r\n"[..]))?, None);
+        assert!(request_offset(start.as_slice()).is_err());
+        assert!(request_offset(start.as_slice().chain(&range[..range.len() - 2])).is_err());
+        struct NotReady;
+        impl Read for NotReady {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                Err(ErrorKind::WouldBlock.into())
+            }
+        }
+        let err = request_offset(start.as_slice().chain(NotReady)).unwrap_err();
+        assert_eq!(
+            err.downcast_ref::<std::io::Error>().unwrap().kind(),
+            ErrorKind::WouldBlock
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn ordinary_resume_rechecks_the_file_before_append_or_restart() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("test.part");
+        assert_eq!(partial_length(&path)?, 0);
+        assert!(partial_length(dir.path()).is_err());
+        assert!(partial_writer(&path, 3, 3).is_err());
+        assert!(!path.exists());
+        fs::write(&path, b"saved")?;
+        assert!(partial_writer(&path, 3, 0).is_err());
+        assert!(partial_writer(&path, 3, 3).is_err());
+        assert_eq!(fs::read(&path)?, b"saved");
+        partial_writer(&path, 5, 5)?.write_all(b"!")?;
+        assert_eq!(fs::read(&path)?, b"saved!");
+        partial_writer(&path, 6, 0)?.write_all(b"new")?;
+        assert_eq!(fs::read(&path)?, b"new");
+        Ok(())
+    }
+    #[test]
+    fn linked_partial_cannot_modify_another_file() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let source = dir.path().join("source");
+        let alias = dir.path().join("download.part");
+        fs::write(&source, b"saved")?;
+        fs::hard_link(&source, &alias)?;
+        assert!(partial_writer(&alias, 5, 0).is_err());
+        assert!(partial_writer(&alias, 5, 5).is_err());
+        assert_eq!(fs::read(&source)?, b"saved");
+        Ok(())
+    }
+    #[test]
+    fn download_interrupt_resume_hash_and_remove() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path().join("Dati");
+        let s = Service::open(root, PathBuf::new(), false, Box::new(|_| {}))?;
+        // Distinct blocks expose misplaced chunks even when the size is correct.
+        let bytes: Vec<u8> = (0..125_000u32).flat_map(u32::to_le_bytes).collect();
+        let value = fixture(&bytes, hash(&bytes));
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(8))
+            .build()?;
+        let interrupted = AtomicU8::new(1);
+        let temp = s.partial_path(&value)?;
+        fs::write(&temp, &bytes[..2345])?;
+        let (url, server1) = server(bytes.clone(), true);
+        assert!(
+            s.transfer_from(&value, &interrupted, &client, &url)
+                .is_err()
+        );
+        assert_eq!(fs::metadata(&temp)?.len(), 2345);
+        assert_eq!(fs::read(&temp)?, &bytes[..2345]);
+        interrupted.store(0, SeqCst);
+        let completed = s.transfer_from(&value, &interrupted, &client, &url);
+        let offsets = server1.join().unwrap()?;
+        completed?;
+        assert_eq!(offsets.len(), 2);
+        assert_eq!(offsets[0], 2345);
+        assert!(offsets[1] > offsets[0] && offsets[1] < bytes.len() as u64);
+        assert!(!temp.exists());
+        let target = s.external_file(&value)?;
+        assert_eq!(fs::read(&target)?, bytes);
+        let a = json!({"id":value["id"]});
+        assert_eq!(s.dispatch("download.verify", &a)?, true);
+        assert!(s.dispatch("download.remove", &a).is_err());
+        s.dispatch("download.remove", &json!({"id":value["id"],"consent":true}))?;
+        assert!(!target.exists());
+        let wrong = fixture(&bytes, "0".repeat(64));
+        let (other, server2) = server(bytes, false);
+        let err = s
+            .transfer_from(&wrong, &interrupted, &client, &other)
+            .unwrap_err();
+        assert!(err.to_string().contains("SHA-256"));
+        assert!(!target.exists() && !s.partial_path(&wrong)?.exists());
+        assert_eq!(server2.join().unwrap()?, vec![0]);
+        s.close();
+        Ok(())
+    }
+}

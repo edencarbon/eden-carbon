@@ -1,0 +1,13 @@
+Guida del prodotto|User guide|Guía del producto|Guide du produit|Handbuch
+Privacy|Privacy|Privacidad|Confidentialité|Datenschutz
+Licenza EDEN|EDEN license|Licencia de EDEN|Licence EDEN|EDEN-Lizenz
+Licenze di terze parti|Third-party licenses|Licencias de terceros|Licences tierces|Lizenzen Dritter
+L’inventario completo è incluso nella versione installata.|The full inventory is included with the installed version.|El inventario completo se incluye en la versión instalada.|L’inventaire complet est inclus dans la version installée.|Das vollständige Verzeichnis ist in der installierten Version enthalten.
+Tutte le licenze|All licenses|Todas las licencias|Toutes les licences|Alle Lizenzen
+Copia indirizzo|Copy address|Copiar dirección|Copier l’adresse|Adresse kopieren
+Informazioni e attribuzioni|Notices and attributions|Avisos y atribuciones|Mentions et attributions|Hinweise und Quellen
+Cerca pacchetto, versione o licenza…|Search packages, versions or licenses…|Busca paquetes, versiones o licencias…|Rechercher un paquet, une version ou une licence…|Pakete, Versionen oder Lizenzen suchen…
+Testo di licenza non verificato|Could not verify the license text|No se pudo verificar el texto de licencia|Le texte de licence n’a pas pu être vérifié|Lizenztext konnte nicht geprüft werden
+Inventario di un’altra versione|Inventory from a different version|Inventario de otra versión|Inventaire d’une autre version|Verzeichnis einer anderen Version
+Inventario non disponibile|Inventory unavailable|Inventario no disponible|Inventaire indisponible|Verzeichnis nicht verfügbar
+Licenza assente|Missing license|Falta la licencia|Licence manquante|Lizenz fehlt

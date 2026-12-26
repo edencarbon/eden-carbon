@@ -1,0 +1,69 @@
+import {useEffect,useState} from 'react'
+import {Moon,Sun,Monitor,Check,ArrowRight,ArrowLeft,HardDrive,Plug,Download,FolderOpen,ShieldCheck} from 'lucide-react'
+import {api,change,fail,go,telemetry,useStateData} from './client'
+import {Button,Dialog,Select} from './ui'
+import {languages,tr,language} from './i18n'
+import type {Profile,View} from './types'
+import {ModeSwitch} from './ModeSwitch'
+import {pickModel} from './Hub'
+import './appearance.css'
+function Flag({code}:{code:string}){
+ const field=(color:string,x=0,y=0,width=36,height=24)=><rect x={x} y={y} width={width} height={height} fill={color}/>
+ return <svg width="36" height="24" className="langflag" viewBox="0 0 36 24" aria-hidden="true">
+ {code==='en'?<>{field('#12356d')}<path stroke="#fff" strokeWidth="5" d="M0 0L36 24M36 0L0 24"/><path stroke="#c8283d" strokeWidth="2" d="M0 0L36 24M36 0L0 24"/><path stroke="#fff" strokeWidth="8" d="M18 0v24M0 12h36"/><path stroke="#c8283d" strokeWidth="4.6" d="M18 0v24M0 12h36"/></>:code==='de'?<>{field('#191919')}{field('#ce1625',0,8,36,8)}{field('#ffce00',0,16,36,8)}</>:code==='es'?<>{field('#b31827')}{field('#ffce00',0,6,36,12)}<path fill="#ad2631" stroke="#f6efe4" strokeWidth=".5" d="M9 10h5v4l-2.5 1.5L9 14zM9 8h5v1H9z"/></>:<>{field('#fff')}{field(code==='it'?'#059354':'#153484',0,0,12)}{field(code==='it'?'#d43440':'#ed2939',24,0,12)}</>}
+ </svg>
+}
+export function LanguageList({select}:{select:(value:string)=>unknown}){
+ return <div className="languagegrid" role="group" aria-label={tr('Lingua')}>{languages.map(([code,label])=><Button lang={code} key={code} aria-pressed={language()===code} onClick={()=>select(code)}><Flag code={code}/><span>{label}</span>{language()===code&&<Check size={18}/>}</Button>)}</div>
+}
+export function ThemeList({value,onChange}:{value?:string;onChange:(name:string)=>unknown}){
+ return <div className="themegrid" role="group" aria-label={tr('Tema')}>{([['dark','Scuro',Moon],['light','Chiaro',Sun],['system','Come Windows',Monitor]] as const).map(([v,name,Icon])=><Button key={v} aria-pressed={v===(value||'dark')} onClick={()=>onChange(v)}><Icon size={18}/>{tr(name)}</Button>)}</div>
+}
+export function applyAppearance(p:Profile,systemLight=window.matchMedia('(prefers-color-scheme: light)').matches) {
+ const html=document.documentElement
+ html.style.setProperty('--scale','1')
+ html.dataset.theme=p.theme==='system'?(systemLight?'light':'dark'):p.theme||'dark'
+ html.classList.toggle('compact',p.density==='compact')
+ html.classList.toggle('reduce',p.motion===false)
+
+}
+export function useAppearance(p:Profile) {
+ useEffect(()=>{
+  const theme=window.matchMedia('(prefers-color-scheme: light)')
+  const apply=()=>applyAppearance(p,theme.matches)
+  apply();theme.addEventListener('change',apply)
+  return ()=>theme.removeEventListener('change',apply)
+ },[p.theme,p.density,p.zoom,p.motion])
+}
+export function Energy({profile,set}:{profile:Profile;set:(v:Partial<Profile>)=>unknown}){
+ const cpu=telemetry.use().at(-1)?.threadProfiles
+ return <div className="energypick"><label>{tr('Profilo energetico')}<Select label={tr('Profilo energetico')} items={[['eco',tr('Eco')],['balanced',tr('Bilanciato')],['fast',tr('Prestazioni')]]} value={profile.energy} onChange={energy=>set({energy})}/></label>
+ {cpu&&<div className="threadcount"><small>{tr('Thread CPU per la prossima richiesta')}</small><strong>{tr('{used} su {total} disponibili',{used:cpu[profile.energy]||cpu.balanced,total:cpu.available})}</strong></div>}
+ <small>{tr('I thread sono le unità di lavoro della CPU. Il profilo si adatta al PC e lascia invariate le impostazioni di Windows.')}</small></div>
+}
+export function Intro(){
+ const s=useStateData(),[next,show]=useState(false),[name,N]=useState(s.profile.name==='Utente'?'':s.profile.name)
+ const update=(patch:Partial<Profile>)=>change('profile',{value:{...s.profile,...patch}})
+ async function finish(v:View,target?:string){
+  await api('profile',{value:{...s.profile,name:name.trim()||'Utente'}})
+  await change('preferences',{key:'intro',value:true});go(v,target)
+ }
+ return <Dialog wide title="EDEN Carbon" onClose={()=>{void finish('home').catch(fail)}} footer={next?<><Button className="plain" onClick={()=>show(false)}><ArrowLeft size={17}/>{tr('Indietro')}</Button><Button onClick={()=>finish('home')}>{tr('Salta per ora')}</Button></>:<Button primary onClick={()=>show(true)}>{tr('Continua')}<ArrowRight size={17}/></Button>}>
+ <div className="setup column">
+ <div className="setupstep"><span>{tr('Configurazione')} · {next?2:1} / 2</span><progress max={2} value={next?2:1}/></div>
+ {!next?<><div><h1>{tr('Scegli la lingua')}</h1><p className="muted">{tr('Puoi cambiarla in Impostazioni.')}</p></div>
+ <LanguageList select={locale=>update({locale})}/>
+ <div className="list"><h3>{tr('Tema')}</h3><ThemeList value={s.profile.theme} onChange={theme=>update({theme})}/></div></>:<>
+ <h1>{tr('Come vuoi iniziare?')}</h1>
+ <div className="intro-mode"><h3>{tr('Modalità interfaccia')}</h3><ModeSwitch explain/></div>
+ <label>{tr('Nome visualizzato (facoltativo)')}<input maxLength={45} value={name} onChange={e=>N(e.target.value)} placeholder={tr('Utente')}/></label>
+ <div className="startchoice"><ArrowRight size={25}/><div className="list"><h3>{tr('Inizia da un obiettivo')}</h3>
+ <p className="muted">{tr('Scrivi cosa vuoi ottenere. Scegli se preparare un piano, aprire una chat o generare immagini e video.')}</p>
+ <Button primary onClick={()=>finish('home','goal')}>{tr('Descrivi il tuo obiettivo')}<ArrowRight size={17}/></Button></div></div>
+ <div className="startchoice"><HardDrive size={25}/><div className="list"><h3>{tr('Locale sul PC')}</h3><p className="muted">{tr('Scarica un modello dal catalogo o scegli un file GGUF. Poi potrai chattare anche senza Internet.')}</p>
+ <div className="actions wrap"><Button onClick={()=>finish('hub')}><Download size={18}/>{tr('Scegli modello')}</Button><Button onClick={async()=>{await finish('hub');await pickModel()}}><FolderOpen size={18}/>{tr('Importa GGUF')}</Button></div></div></div>
+ <div className="startchoice"><Plug size={25}/><div className="list"><h3>{tr('Con una chiave API')}</h3><p className="muted">{tr('Collega un servizio e scegli il modello. Prima di ogni invio vedrai i dati che usciranno dal PC.')}</p><Button onClick={()=>finish('connections','api')}>{tr('Collega API')}<ArrowRight size={17}/></Button></div></div>
+ <small className="inline"><ShieldCheck size={17}/>{tr('Nessun download automatico')} · {tr('Dati e cronologia su questo PC')}</small>
+ </>}
+ </div></Dialog>
+}

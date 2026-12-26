@@ -1,0 +1,32 @@
+[
+  {
+    "name": "CUDA 13.5 · Librerie di calcolo",
+    "component": "cuda",
+    "repo": "ggml-org/llama.cpp",
+    "revision": "b13665",
+    "file": "cudart-llama-bin-win-cuda-13.5-x64.zip",
+    "license": "NVIDIA CUDA Toolkit EULA",
+    "url": "https://docs.nvidia.com/cuda/eula/",
+    "id": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba",
+    "bytes": 426314199,
+    "files": {
+      "cublas64_13.dll": ["db5a1d5a0ed0ef126e005fc7449d3584353aaeb8739a18d716fe74be1254a3da",55212656],
+      "cublasLt64_13.dll": ["ca478e1ea932f883ef4fc284f8f33d910079df4e77f9a2ec38d9b4387795f96f",499102832],
+      "cudart64_13.dll": ["16ab35d8150b6105b7e49da264d360db4ece090157ad48d226c1dc7254136008",551024]
+    }
+  },
+  {
+    "name": "CUDA 13.5 · Backend llama.cpp",
+    "component": "cuda",
+    "repo": "ggml-org/llama.cpp",
+    "revision": "b13665",
+    "file": "llama-b13665-bin-win-cuda-13.5-x64.zip",
+    "license": "MIT · componenti NVIDIA",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13665",
+    "id": "41102be790b0ea5c574b076d26a7ae59d4277e9ea25c43042842c22e00178c00",
+    "bytes": 241011812,
+    "files": {
+      "ggml-cuda.dll": ["e733080ef8b5618468d8e10a020dd03ecb08678d0a5fcef90e2c19593c229681",229860352]
+    }
+  }
+]

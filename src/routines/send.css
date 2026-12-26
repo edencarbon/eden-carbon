@@ -1,0 +1,35 @@
+.rt-share {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  border: 0;
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+}
+.rt-share .rt-destinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  align-items: center;
+}
+.rt-share .rt-destinations small { margin-left: auto; font-variant-numeric: tabular-nums; }
+.rt-share .rt-destinations .button.small {
+  font-size: .94rem;
+  min-height: 2.45rem;
+  padding: .56rem .8rem;
+}
+.rt-share .button[aria-pressed=true] {
+  background: var(--silver);
+  color: var(--inverse);
+}
+.rt-share :is(small,.check) { line-height: 1.52; }
+.rt-share label { min-width: 0; }
+.rt-share .check { align-items: flex-start; gap: .65rem; }
+.rt-share .check input { flex-shrink: 0; margin-top: .18rem; }
+.rt-share textarea { line-height: 1.5; resize: vertical; width: 100%; }
+.rt-share textarea[aria-invalid=true] { border-style: dashed; border-color: var(--ink); }
+@media (forced-colors: active) {
+  .rt-share .button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
+}

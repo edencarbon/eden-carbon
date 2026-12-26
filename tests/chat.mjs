@@ -1,0 +1,67 @@
+import {exercise,data} from './app.mjs'
+import {existsSync} from 'node:fs'
+import {join} from 'node:path'
+import assert from 'node:assert/strict'
+import {setTimeout as delay} from 'node:timers/promises'
+const prompt='Spiega che cosa fa un dizionario in italiano, in due frasi.'
+const note='Glossario di prova'
+await exercise(async({size,shot,page,click,tab,pick,btn})=>{
+ await size(1600,1000)
+ if(await page.locator('.setup').isVisible()){
+   await shot('welcome')
+   await click('Importa GGUF')
+ }else{
+   await tab('hub')
+   await click('Importa GGUF')
+ }
+ console.log(pick())
+ const dialog=page.locator('dialog[open]').last()
+ await btn('Importa e usa').waitFor()
+ await shot('import')
+ await click('Importa e usa')
+ const box=page.getByLabel('Messaggio',{exact:true})
+ await box.waitFor({timeout:20000})
+ await box.fill(prompt)
+ await box.press('Enter')
+ await page.locator('.stream').last().waitFor({timeout:20000})
+ await btn('Salva nota').first().waitFor({timeout:35000})
+ const text=await page.locator('.bubble.assistant .markdown').first().innerText()
+ assert.ok(text.length>0)
+ console.log('Stream and persistent output:',text.length,'characters')
+ await shot('chat')
+ await click('Salva nota')
+ await dialog.locator('input').fill(note)
+ await click('Salva',dialog)
+ await page.getByText('Nota salvata',{exact:true}).waitFor()
+ await shot('saved')
+ await page.keyboard.press('Escape')
+ await box.fill('Scrivi una lista numerata di 300 nomi di animali con una spiegazione per ciascuno.')
+ await box.press('Enter')
+ await btn('Interrompi').first().waitFor({timeout:8000})
+ await delay(110)
+ await btn('Interrompi').first().click()
+ await page.getByText(/Interrotto su richiesta/).first().waitFor()
+ console.log('Cancel acknowledged')
+ await shot('cancel')
+ await click('Profilo')
+ await page.getByRole('checkbox',{name:'Solo locale'}).check()
+ await click('Salva',dialog)
+ await page.locator('.topbar .local').getByText('Solo locale').or(page.locator('.topbar .local').filter({hasText:'Solo locale'})).first().waitFor()
+ await tab('library')
+ await page.locator('.notelist').getByText(note,{exact:true}).waitFor()
+ await shot('library')
+ assert.ok(existsSync(join(data,'carbon.sqlite')))
+ console.log('Note and offline profile saved')
+})
+await exercise(async({page,tab,shot,size})=>{
+ await size(1600,1000)
+ await page.locator('.topbar .local').filter({hasText:'Solo locale'}).waitFor()
+ await tab('chat')
+ await page.locator('.bubble.user').getByText(prompt,{exact:true}).waitFor()
+ const box=page.getByLabel('Messaggio',{exact:true})
+ await box.fill('Scrivi soltanto la parola ciao.')
+ await box.press('Enter')
+ await page.locator('.bubble.assistant').nth(2).locator('.markdown').waitFor({timeout:20000})
+ await shot('reopened')
+ console.log('Offline restart and new answer OK')
+})

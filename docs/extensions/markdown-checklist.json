@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "plugin",
+  "id": "eden.markdown-checklist",
+  "name": "Markdown checklist",
+  "version": "1.0.0",
+  "minVersion": "0.3.1",
+  "description": "Convert non-empty lines to a Markdown task list.",
+  "license": "MIT",
+  "origin": "EDEN Carbon",
+  "permissions": [
+    "text.transform"
+  ],
+  "dependencies": [],
+  "operation": "checklist",
+  "sha256": "10721d98960afd35c237b90ee2d44017f0df252d4f94bd1cffe182915bfc9f50"
+}

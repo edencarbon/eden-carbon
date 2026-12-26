@@ -1,0 +1,452 @@
+//! Synthetic API checks. No transport is installed and no credentials are used.
+use super::*;
+use crate::jobs;
+use rusqlite::params;
+use std::sync::Arc;
+
+#[test]
+fn provider_pin_binds_a_single_session_and_never_becomes_an_attachment() -> Result<()> {
+    let info = json!({"active":true,"id":"session-a","model":"example"});
+    let pin = json!({"id":"session-a","type":"provider","model":"example","name":"private-label"});
+    let file = json!({"id":"note-id","type":"note","name":"draft"});
+    let refs = json!([pin, file]);
+    assert_eq!(message_refs(&refs, &info)?, json!([file]));
+    assert_eq!(message_refs(&json!([pin]), &info)?, json!([]));
+    for mismatch in [
+        Value::Null,
+        json!({"active":false,"id":"session-a","model":"example"}),
+        json!({"active":true,"id":"session-b","model":"example"}),
+        json!({"active":true,"id":"session-a","model":"different"}),
+    ] {
+        assert!(message_refs(&refs, &mismatch).is_err());
+    }
+    assert!(message_refs(&json!([pin, pin]), &info).is_err());
+    assert!(message_refs(&json!([{"type":"provider"}]), &json!({"active":true})).is_err());
+    assert!(message_refs(&Value::Array(vec![file; 13]), &info).is_err());
+    Ok(())
+}
+
+fn catalog() -> ConnectionInfo {
+    ConnectionInfo {
+        id: new_id(),
+        engine: "Anthropic".into(),
+        resource: String::new(),
+        model: String::new(),
+        port: 0,
+        auth: None,
+        active: false,
+        latency: 0,
+        tested: 1,
+        pending: false,
+        models: vec!["claude-example-a".into(), "claude-example-b".into()],
+    }
+}
+
+pub(super) fn isolated(dir: &tempfile::TempDir) -> Result<Arc<Service>> {
+    let service = Service::open(
+        dir.path().join("synthetic"),
+        dir.path().join("empty-engine"),
+        false,
+        Box::new(|_| {}),
+    )?;
+    // Stop the empty worker before injecting a catalog or job. Nothing in
+    // this fixture can run the queue, even if a preflight assertion regresses.
+    service.closing.store(true, SeqCst);
+    service.wake();
+    assert!(service.wait_for_worker_exit(Duration::from_secs(8)));
+    service.closing.store(false, SeqCst);
+    Ok(service)
+}
+
+fn activate(service: &Service, p: &str) -> Result<Value> {
+    let info = catalog();
+    let initial = info.id.clone();
+    service.connections.lock().unwrap().insert(p.into(), info);
+    let active = service.connector_action(
+        "connection.use",
+        &json!({"project":p, "id":initial, "model":"claude-example-a", "consent":true}),
+    )?;
+    assert_ne!(active["id"], initial);
+    Ok(active)
+}
+
+#[test]
+fn provider_pin_is_rechecked_before_queuing_and_excluded_from_history() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let service = isolated(&temp)?;
+    let state = service.snapshot()?;
+    let p = string(&state, "project");
+    let chat = string(&state, "chat");
+    let link = activate(&service, p)?;
+    let pin =
+        json!({"id":link["id"],"model":link["model"],"type":"provider","name":"never-share-label"});
+    let mut args = json!({"project":p,"chat":chat,"connection":link["id"],"consent":true,
+        "text":"Only this text","refs":[pin]});
+    let preview = service.connector_action("connection.preview", &args)?;
+    assert_eq!(preview["text"], "Only this text");
+    args["digest"] = preview["digest"].clone();
+    args["refs"][0]["id"] = json!(new_id());
+    assert!(
+        service
+            .connector_action("connection.preview", &args)
+            .is_err()
+    );
+    assert!(service.send(&args).is_err());
+    assert_eq!(service.snapshot()?["messages"], json!([]));
+    args["refs"][0] = pin;
+    service.send(&args)?;
+    let messages = service.snapshot()?["messages"].clone();
+    assert_eq!(messages[0]["text"], "Only this text");
+    assert_eq!(messages[0]["meta"]["refs"], json!([]));
+    assert!(!messages.to_string().contains("never-share-label"));
+    Ok(())
+}
+
+#[test]
+fn budget_failure_keeps_draft_and_history_unchanged() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let service = isolated(&temp)?;
+    let state = service.snapshot()?;
+    let p = string(&state, "project");
+    let chat = string(&state, "chat");
+    let link = activate(&service, p)?;
+    let opts = state["settings"].clone();
+    let too_large = "a".repeat(3521);
+    let mut args = json!({"project":p, "chat":chat, "connection":link["id"],
+        "text":too_large, "refs":[], "consent":true, "digest":digest(&too_large,&opts)});
+    service.store("draft", &args)?;
+    assert!(
+        service
+            .connector_action("connection.preview", &args)
+            .is_err()
+    );
+    // A caller submitting even the correct digest still cannot bypass preflight.
+    assert!(service.send(&args).is_err());
+    let after = service.snapshot()?;
+    for field in ["messages", "jobs"] {
+        assert_eq!(after[field], state[field]);
+    }
+    assert_eq!(after["chats"][0]["draft"], too_large);
+    assert_eq!(after["chats"][0]["refs"], json!([]));
+    let message = "é".repeat(1760); // 3520 UTF-8 bytes, exactly at the boundary.
+    args["text"] = json!(message);
+    service.store("draft", &args)?;
+    let preview = service.connector_action("connection.preview", &args)?;
+    assert_eq!(preview["reserve"], 4096);
+    args["digest"] = preview["digest"].clone();
+    // Existing usage changes after preview without changing the text or settings.
+    service.conn()?.execute(
+        "INSERT INTO messages(id,chat,role,text,status,created,meta)
+         VALUES(?,?,'assistant','old','done',0,?)",
+        params![new_id(), chat, json!({"total":75905}).to_string()],
+    )?;
+    let before = service.snapshot()?;
+    assert!(service.send(&args).is_err());
+    let after = service.snapshot()?;
+    for field in ["messages", "jobs", "chats", "usage"] {
+        assert_eq!(before[field], after[field]);
+    }
+    assert_eq!(after["usage"], 75905);
+    assert_eq!(after["chats"][0]["draft"], message);
+    Ok(())
+}
+
+#[test]
+fn preflight_counts_references_and_openai_minimum() {
+    let cfg = json!({"context":4096,"limit":512,"budget":4096});
+    let body = reference_prompt("request", &[json!({"name":"note","text":"a".repeat(3520)})]);
+    assert!(checks::reserve("Anthropic", &body, &cfg, 0).is_err());
+    assert_eq!(checks::reserve("Anthropic", "a", &cfg, 3519).unwrap(), 577);
+    assert!(checks::reserve("Anthropic", "a", &cfg, 3520).is_err());
+    let small = json!({"context":4096,"limit":15,"budget":4096});
+    assert!(checks::reserve("OpenAI", "a", &small, 0).is_err());
+    assert!(checks::reserve("Anthropic", "a", &small, 0).is_ok());
+}
+
+#[test]
+fn reselection_is_idempotent_and_disconnect_releases_only_this_queue() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let service = isolated(&temp)?;
+    let state = service.snapshot()?;
+    let p = string(&state, "project");
+    let other = state["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| string(x, "id"))
+        .find(|&v| v != p)
+        .unwrap();
+    let link = activate(&service, p)?;
+    let other_link = activate(&service, other)?;
+    let mut args = json!({"project":p,"chat":state["chat"],"connection":link["id"],
+        "text":"example","refs":[],"consent":true});
+    let preview = service.connector_action("connection.preview", &args)?;
+    args["digest"] = preview["digest"].clone();
+    let queued = service.send(&args)?;
+    let mut pick = json!({"project":p,"id":link["id"],"model":link["model"],"consent":true});
+    assert_eq!(
+        service.connector_action("connection.use", &pick)?["id"],
+        link["id"]
+    );
+    pick["model"] = json!("claude-example-b");
+    assert!(service.connector_action("connection.use", &pick).is_err());
+    let unrelated = {
+        let db = service.conn()?;
+        assert!(service.require_idle_connection(&db, p).is_err());
+        jobs::queue(
+            &db,
+            p,
+            None,
+            "agent",
+            "Synthetic",
+            &json!({}),
+            "queued",
+            1,
+            None,
+        )?
+    };
+    assert!(
+        service
+            .connector_action("connection.disable", &json!({"project":p,"id":new_id()}))
+            .is_err()
+    );
+    assert_eq!(service.connection_info(p)["id"], link["id"]);
+    service.connector_action("connection.disable", &json!({"project":p,"id":link["id"]}))?;
+    assert!(service.connection_info(p).is_null());
+    assert_eq!(service.connection_info(other)["id"], other_link["id"]);
+    {
+        let db = service.conn()?;
+        assert!(db.has_row(
+            "SELECT 1 FROM jobs WHERE id=? AND status='cancelled'",
+            [string(&queued, "id")]
+        )?);
+        assert!(db.has_row(
+            "SELECT 1 FROM messages WHERE id=? AND status='cancelled'",
+            [string(&queued, "message")]
+        )?);
+        assert!(db.has_row(
+            "SELECT 1 FROM jobs WHERE id=? AND status='queued'",
+            [&unrelated]
+        )?);
+    }
+    let fresh = activate(&service, p)?;
+    assert!(service.send(&args).is_err());
+    pick["id"] = fresh["id"].clone();
+    let switched = service.connector_action("connection.use", &pick)?;
+    assert_ne!(switched["id"], fresh["id"]);
+    assert_eq!(switched["model"], "claude-example-b");
+    Ok(())
+}
+
+#[test]
+fn offline_revokes_pending_and_active_sessions_without_interrupting_a_local_job() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let service = isolated(&temp)?;
+    let state = service.snapshot()?;
+    let p = string(&state, "project");
+    let other = state["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| string(x, "id"))
+        .find(|&v| v != p)
+        .unwrap();
+    let link = activate(&service, p)?;
+    let other_link = activate(&service, other)?;
+    let (active, waiting, local) = {
+        let db = service.conn()?;
+        let running = jobs::queue(
+            &db,
+            p,
+            None,
+            "arena",
+            "A",
+            &json!({"connection":link["id"]}),
+            "running",
+            5,
+            None,
+        )?;
+        let waiting = jobs::queue(
+            &db,
+            other,
+            None,
+            "arena",
+            "B",
+            &json!({"connection":other_link["id"]}),
+            "queued",
+            5,
+            None,
+        )?;
+        let local = jobs::queue(
+            &db,
+            p,
+            None,
+            "agent",
+            "Local",
+            &json!({}),
+            "queued",
+            1,
+            None,
+        )?;
+        (
+            jobs::Active {
+                id: running,
+                project: p.into(),
+                flag: Arc::new(AtomicU8::new(0)),
+            },
+            waiting,
+            local,
+        )
+    };
+    *service.active.lock().unwrap() = Some(active.clone());
+    // Exercise the same revocation as Solo locale, without touching unrelated
+    // optional services or system settings.
+    service.offline.store(true, SeqCst);
+    {
+        let db = service.conn()?;
+        service.revoke_connections(&db, None)?;
+    }
+    assert_eq!(active.flag.load(SeqCst), 2);
+    assert!(service.connections.lock().unwrap().is_empty());
+    let db = service.conn()?;
+    assert!(db.has_row(
+        "SELECT 1 FROM jobs WHERE id=? AND status='cancelled'",
+        [&waiting]
+    )?);
+    assert!(db.has_row(
+        "SELECT 1 FROM jobs WHERE id=? AND status='queued'",
+        [&local]
+    )?);
+    Ok(())
+}
+
+#[test]
+fn interrupted_usage_is_not_a_final_total_and_is_budgeted_once() -> Result<()> {
+    let info = catalog();
+    let began = Instant::now();
+    let mut stream = Stream::default();
+    for event in [
+        json!({"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":0,
+            "cache_read_input_tokens":3, "cache_creation_input_tokens":2}}}),
+        json!({"type":"content_block_delta","delta":{"type":"text_delta","text":"partial"}}),
+    ] {
+        stream.accept(&event.to_string(), began, &mut |_, _| Ok(()))?;
+    }
+    let error = stream
+        .accept(
+            r#"{"type":"error","error":{"message":"private response body"}}"#,
+            began,
+            &mut |_, _| Ok(()),
+        )
+        .unwrap_err();
+    let failed: Result<Value> = Err(usage::interrupted(
+        error,
+        stream.metrics(&info, 10, 90, 4096, false),
+    ));
+    let partial = interrupted_metrics(&failed).unwrap();
+    assert_eq!(partial["prompt"], 5);
+    assert_eq!(partial["cacheRead"], 3);
+    assert_eq!(partial["cacheWrite"], 2);
+    assert!(partial["total"].is_null() && partial["output"].is_null());
+    assert_eq!(partial["budgetTokens"], 90);
+    assert!(partial["estimated"] == true && partial["partialUsage"] == true);
+    assert!(!partial.to_string().contains("private response body"));
+    assert!(
+        !failed
+            .unwrap_err()
+            .to_string()
+            .contains("private response body")
+    );
+
+    let mut success = Stream::default();
+    for event in [
+        json!({"type":"message_start","message":{"usage":{"input_tokens":5,
+            "cache_read_input_tokens":3,"cache_creation_input_tokens":2}}}),
+        json!({"type":"content_block_delta","delta":{"type":"text_delta","text":"answer"}}),
+        json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}),
+        json!({"type":"message_stop"}),
+    ] {
+        success.accept(&event.to_string(), began, &mut |_, _| Ok(()))?;
+    }
+    let done = success.metrics(&info, 20, 90, 4096, true);
+    assert_eq!(done["total"], 12);
+    assert_eq!(done["budgetTokens"], 12);
+    assert!(done["estimated"] == false && done["partialUsage"] == false);
+    assert_eq!(
+        interrupted_metrics(&Ok(json!({"metrics":done}))).unwrap(),
+        done
+    );
+    assert!(interrupted_metrics(&Err(anyhow::anyhow!("preflight"))).is_none());
+    let db = rusqlite::Connection::open_in_memory()?;
+    db.execute_batch("CREATE TABLE messages(chat TEXT,role TEXT,meta TEXT)")?;
+    for meta in [partial, done, json!({"total":8,"estimated":true})] {
+        db.execute(
+            "INSERT INTO messages VALUES('x','assistant',?)",
+            params![meta.to_string()],
+        )?;
+    }
+    assert_eq!(chat_usage(&db, "x")?, (110, true));
+    assert_eq!(chat_usage(&db, "other")?, (0, false));
+    Ok(())
+}
+
+#[test]
+fn arena_applies_service_minimum_to_preview_and_submit_before_creating_a_room() -> Result<()> {
+    // The fixture shuts down its empty worker first. No connector is contacted.
+    let temp = tempfile::tempdir()?;
+    let service = isolated(&temp)?;
+    let state = service.snapshot()?;
+    let p = string(&state, "project");
+    for (engine, name, minimum) in [
+        ("OpenAI", "gpt-fixture", 16),
+        ("Azure OpenAI", "fixture-deployment", 16),
+        ("Anthropic", "claude-fixture", 1),
+    ] {
+        let mut info = catalog();
+        info.engine = engine.to_owned();
+        if engine == "Azure OpenAI" {
+            info.resource = "fixture-test".to_owned();
+        }
+        let other = format!("{name}-other");
+        info.active = true;
+        info.model = name.to_owned();
+        info.models = vec![name.to_owned(), other.clone()];
+        let connection = info.id.clone();
+        service
+            .connections
+            .lock()
+            .unwrap()
+            .insert(p.to_owned(), info);
+        let mut plan = json!({
+            "project":p, "prompt":"fixture", "limit":minimum, "refs":[],
+            "entries":[
+                {"source":"service", "connection":connection, "model":name, "temperature":0.2},
+                {"source":"service", "connection":connection, "model":other, "temperature":0.8}
+            ]
+        });
+        let preview = service.arena("arena.preview", &plan)?;
+        assert_eq!(preview["requests"], 2);
+        assert_eq!(preview["limit"], minimum);
+        if minimum == 16 {
+            plan["consent"] = json!(true);
+            plan["digest"] = preview["digest"].clone();
+            for rejected in [1, 15] {
+                plan["limit"] = json!(rejected);
+                for method in ["arena.preview", "arena.start"] {
+                    // A stale digest alone would also reject the submission.
+                    // Verify that the specific provider check ran before it.
+                    let error = service.arena(method, &plan).unwrap_err();
+                    assert_eq!(
+                        error.to_string(),
+                        "Per questa API imposta almeno 16 token di risposta"
+                    );
+                }
+            }
+        }
+        let db = service.conn()?;
+        assert!(!db.has_row("SELECT 1 FROM jobs WHERE kind='arena'", [])?);
+        assert!(!db.has_row("SELECT 1 FROM objects WHERE kind='arena'", [])?);
+        assert!(!db.has_row("SELECT 1 FROM events", [])?);
+    }
+    Ok(())
+}

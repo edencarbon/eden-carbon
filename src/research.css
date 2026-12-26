@@ -1,0 +1,544 @@
+.rs-view {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  --rs-gap: clamp(0.85rem, 1.3vw, 1.45rem);
+  --rs-pad: clamp(1rem, 1.8vw, 1.9rem);
+  --rs-edge: 1px solid var(--line);
+  --rs-round: 0.84rem;
+  flex: 1;
+  min-width: 0;
+}
+.rs-view :where(h2, h3, p, strong, small, span, div, label),
+.rs-confirm,
+.rs-review {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rs-view :where(h2, h3) {
+  font-weight: 630;
+  line-height: 1.28;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+.rs-view h2 {
+  font-size: 1.38rem;
+}
+.rs-view h3 {
+  font-size: 1.19rem;
+}
+.rs-view :where(p, small),
+.rs-confirm p,
+.rs-review p,
+.rs-review small,
+.rs-confirm small {
+  margin: 0;
+  color: var(--dim);
+  line-height: 1.48;
+}
+.rs-view :where(small),
+.rs-review small,
+.rs-confirm small {
+  font-size: 0.92rem;
+}
+.rs-view .panel {
+  border-radius: var(--rs-round);
+  padding: var(--rs-pad);
+}
+.rs-view svg,
+.rs-confirm svg {
+  flex-shrink: 0;
+}
+.rs-view .button {
+  gap: 0.55rem;
+  white-space: normal;
+}
+.rs-view .button.icon,
+.rs-result .button.icon,
+.rs-basket .button.icon {
+  padding: 0.42rem;
+  flex: none;
+  min-width: 2.28rem;
+  min-height: 2.28rem;
+  height: 2.28rem;
+  width: 2.28rem;
+}
+.rs-input,
+.rs-overview,
+.rs-output,
+.rs-basket,
+.rs-confirm,
+.rs-review {
+  display: grid;
+  gap: var(--rs-gap, 1rem);
+}
+.rs-query-row,
+.rs-fields,
+.rs-years,
+.rs-selector,
+.rs-actions,
+.rs-filters,
+.rs-meta,
+.rs-result footer,
+.rs-basket header,
+.rs-hint,
+.rs-alert,
+.rs-disclosure,
+.rs-output-head {
+  display: flex;
+  align-items: center;
+  gap: 0.79rem;
+  flex-wrap: wrap;
+}
+.rs-hint,
+.rs-alert,
+.rs-disclosure {
+  flex-wrap: nowrap;
+  color: var(--dim);
+  gap: 0.6rem;
+  line-height: 1.48;
+}
+.rs-alert {
+  background: var(--soft);
+  border: var(--rs-edge);
+  color: var(--ink);
+  border-radius: 0.7rem;
+  padding: 0.78rem 1rem;
+}
+.rs-alert span {
+  flex: 1;
+}
+.rs-query-row {
+  align-items: stretch;
+}
+.rs-query-row > .button {
+  min-height: 3.24rem;
+  padding: 0.52rem 1.26rem;
+  font-weight: 575;
+}
+.rs-query-row .rs-search {
+  flex: 1 1 24rem;
+}
+.rs-search {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  min-width: 0;
+  color: var(--dim);
+  background: var(--darker);
+  border: var(--rs-edge);
+  border-radius: 0.72rem;
+  padding: 0.15rem 0.8rem;
+}
+.rs-search:focus-within {
+  border-color: var(--emphasis);
+}
+.rs-search input,
+.rs-search input:focus {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  font-size: 1.08rem;
+  padding: 0.48rem 0;
+  min-height: 2.75rem;
+  outline: none;
+}
+.rs-search .button.icon {
+  margin-right: -0.45rem;
+}
+.rs-fields {
+  gap: 0.78rem 1.1rem;
+  align-items: flex-end;
+}
+.rs-fields label {
+  font-size: 0.91rem;
+  gap: 0.45rem;
+  line-height: 1.35;
+  color: var(--dim);
+}
+.rs-fields :is(.select select, input),
+.rs-filters :is(.select select, input) {
+  min-height: 2.36rem;
+  padding-block: 0.45rem;
+  font-size: 0.96rem;
+}
+.rs-fields :is(.select select, input) {
+  background: var(--darker);
+}
+.rs-fields label > .select,
+.rs-years label > input {
+  min-width: 7rem;
+}
+.rs-years {
+  gap: 0.64rem;
+  align-items: flex-end;
+}
+.rs-years label {
+  flex: 1;
+}
+.rs-years label > input {
+  max-width: 7rem;
+}
+.rs-selector {
+  border: var(--rs-edge);
+  border-radius: 0.76rem;
+  padding: 0.25rem;
+  background: var(--darker);
+  gap: 0.28rem;
+  margin-right: auto;
+}
+.rs-selector .button {
+  background: transparent;
+  flex: auto;
+  font-size: 0.98rem;
+  color: var(--dim);
+  min-height: 2.32rem;
+  padding: 0.42rem 1rem;
+  gap: 0.52rem;
+}
+.rs-selector .button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.rs-selector .button[aria-pressed='true'],
+.rs-result header .button[aria-pressed='true'] {
+  color: var(--inverse);
+  background: var(--silver);
+  font-weight: 550;
+}
+.rs-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(19rem, 27%, 30rem);
+  align-items: start;
+  gap: var(--rs-gap);
+}
+.rs-overview {
+  gap: 0;
+}
+.rs-overview h2 {
+  padding-bottom: 1.35rem;
+}
+.rs-overview > div {
+  display: flex;
+  gap: 1.05rem;
+  align-items: flex-start;
+  padding-block: 1.35rem;
+  border-top: var(--rs-edge);
+}
+.rs-overview > div:last-child {
+  padding-bottom: 0.28rem;
+}
+.rs-overview svg {
+  margin-top: 0.08rem;
+}
+.rs-overview strong {
+  font-size: 1.09rem;
+}
+.rs-overview p {
+  margin-top: 0.42rem;
+  font-size: 1rem;
+}
+.rs-basket {
+  position: sticky;
+  top: 1rem;
+  gap: 0.95rem;
+}
+.rs-basket header,
+.rs-output-head,
+.rs-result footer {
+  justify-content: space-between;
+}
+.rs-basket header strong {
+  font-size: 1.1rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.rs-basket header + small {
+  margin-top: -0.6rem;
+}
+.rs-basket ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: clamp(12rem, 49dvh, 39rem);
+  overflow: auto;
+}
+.rs-basket li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 0.85rem 0;
+  gap: 0.25rem;
+  border-top: var(--rs-edge);
+}
+.rs-basket li > span {
+  font-size: 0.94rem;
+  color: var(--dim);
+  line-height: 1.42;
+}
+.rs-basket li strong {
+  font-weight: 540;
+  line-height: 1.39;
+  font-size: 0.96rem;
+}
+.rs-basket li small {
+  display: block;
+  font-size: 0.84rem;
+  margin-top: 0.17rem;
+}
+.rs-basket li .icon {
+  margin-top: -0.41rem;
+}
+.rs-actions {
+  gap: 0.53rem;
+  align-items: stretch;
+}
+.rs-actions .button:not(.icon) {
+  flex: 1;
+}
+.rs-basket .rs-actions .icon {
+  height: auto;
+}
+.rs-basket p {
+  padding: 1.05rem 0 0.45rem;
+  border-top: var(--rs-edge);
+}
+.rs-output-head span {
+  font-size: 0.94rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.rs-output-head h2 {
+  max-width: 100%;
+}
+.rs-batches {
+  display: flex;
+  gap: 0.68rem;
+  flex-wrap: wrap;
+}
+.rs-batches > div {
+  flex: 1 1 15rem;
+  background: var(--panel);
+  border: var(--rs-edge);
+  border-radius: 0.72rem;
+  padding: 0.75rem 1rem;
+  display: flex;
+  gap: 0.25rem 1.2rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.rs-batches p {
+  flex-basis: 100%;
+}
+.rs-batches .rs-failed {
+  border-style: dashed;
+  border-color: var(--edge-strong);
+}
+.rs-filters .rs-search {
+  flex: 1 1 12rem;
+  padding-block: 0;
+}
+.rs-filters .select {
+  width: auto;
+  max-width: 100%;
+}
+.rs-result {
+  display: grid;
+  gap: 0.76rem;
+  padding: var(--rs-pad);
+  border: var(--rs-edge);
+  background: var(--panel);
+  border-radius: var(--rs-round);
+}
+.rs-result header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.85rem;
+  align-items: flex-start;
+}
+.rs-result header .button {
+  flex: none;
+  padding-inline: 0.83rem;
+}
+.rs-result[data-marked='true'] {
+  border-color: var(--edge-strong);
+}
+.rs-result h3 {
+  font-size: 1.22rem;
+  margin-top: 0.32rem;
+}
+.rs-result p {
+  font-size: 1.01rem;
+  color: var(--ink);
+  line-height: 1.58;
+  max-width: 100ch;
+}
+.rs-meta {
+  font-size: 0.92rem;
+  color: var(--dim);
+  gap: 0.4rem 1rem;
+}
+.rs-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  line-height: 1.38;
+}
+.rs-result footer {
+  border-top: 1px solid var(--subline);
+  padding: 0.59rem 0 0;
+  margin: 0 0 -0.48rem;
+  color: var(--dim);
+  font-size: 0.91rem;
+  flex-wrap: nowrap;
+}
+.rs-result footer span {
+  user-select: text;
+}
+.rs-result footer .button.icon {
+  margin-inline-end: -0.36rem;
+}
+.rs-loading {
+  display: grid;
+  gap: 0.72rem;
+  place-items: center;
+  align-content: center;
+  min-height: 15rem;
+}
+.rs-query-text {
+  padding: 0.96rem 1.12rem;
+  border-radius: 0.72rem;
+  background: var(--darker);
+  font-size: 1.08rem;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.rs-confirm .rs-origin {
+  display: grid;
+  gap: 0.34rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.rs-disclosure {
+  align-items: flex-start;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+.rs-disclosure svg {
+  margin-top: 0.16rem;
+}
+.rs-review p {
+  display: flex;
+  align-items: center;
+  gap: 0.52rem;
+}
+.rs-review textarea {
+  min-height: clamp(12rem, 38dvh, 29rem);
+  resize: vertical;
+  font-family: Consolas, monospace;
+  line-height: 1.46;
+  font-size: 0.94rem;
+}
+@container (max-width:68rem) {
+  .rs-selector {
+    width: 100%;
+    margin-right: 0;
+  }
+  .rs-fields label,
+  .rs-years {
+    flex: auto;
+  }
+  .rs-years label > input {
+    max-width: none;
+    min-width: 5rem;
+  }
+  .rs-work {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 32%);
+  }
+  .rs-result header {
+    flex-wrap: wrap;
+  }
+  .rs-filters .select {
+    flex: 1 1 10rem;
+  }
+  .rs-filters .rs-search {
+    flex-basis: 100%;
+  }
+}
+@container (max-width:52rem) {
+  .rs-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rs-basket {
+    position: static;
+    order: -1;
+  }
+  .rs-basket ol {
+    max-height: 12rem;
+  }
+  .rs-query-row .rs-search {
+    flex: 1 1 100%;
+  }
+  .rs-query-row > .button {
+    flex: auto;
+    min-height: 2.6rem;
+  }
+  .rs-search input {
+    font-size: 1rem;
+    min-height: 2.6rem;
+  }
+  .rs-hint,
+  .rs-alert {
+    align-items: flex-start;
+  }
+  .rs-alert {
+    flex-wrap: wrap;
+  }
+  .rs-alert span {
+    flex: 1 1 12rem;
+  }
+  .rs-view .pagehead h1 {
+    width: auto;
+  }
+  .rs-view .pagehead .actions {
+    margin: 0;
+  }
+}
+@container (max-width:33rem) {
+  .rs-view .panel,
+  .rs-result {
+    padding: 1.05rem;
+  }
+  .rs-view .pagehead .button.small {
+    font-size: 0.91rem;
+    padding-inline: 0.7rem;
+  }
+  .rs-view h2 {
+    font-size: 1.18rem;
+  }
+  .rs-view .rs-selector .button {
+    padding-inline: 0.46rem;
+    font-size: 0.93rem;
+  }
+  .rs-fields {
+    gap: 0.67rem;
+  }
+  .rs-fields .select select {
+    padding-inline-start: 0.55rem;
+  }
+  .rs-years {
+    flex-basis: 100%;
+  }
+  .rs-overview > div {
+    gap: 0.67rem;
+  }
+  .rs-result header .button {
+    width: 100%;
+  }
+  .rs-batches > div {
+    padding: 0.68rem;
+  }
+}

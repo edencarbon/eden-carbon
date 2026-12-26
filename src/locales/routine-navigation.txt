@@ -1,0 +1,2 @@
+Modello locale del progetto|Local project model|Modelo local del proyecto|Modèle local du projet|Lokales Projektmodell
+La chat rimane collegata. Le automazioni usano solo modelli sul PC.|Chat stays connected. Automations use only models on this PC.|El chat sigue conectado. Las automatizaciones solo usan modelos de este PC.|La conversation reste connectée. Les automatisations utilisent uniquement les modèles de ce PC.|Der Chat bleibt verbunden. Automatisierungen verwenden nur Modelle auf diesem PC.

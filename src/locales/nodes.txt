@@ -1,0 +1,227 @@
+Nodi|Nodes|Nodos|Nœuds|Knoten
+nodo|node|nodo|nœud|Knoten
+collegamento|link|enlace|lien|Verbindung
+Revisione codice|Code review|Revisión de código|Revue de code|Codeprüfung
+Test visivo|Visual test|Prueba visual|Test visuel|Visueller Test
+Generazione diretta|Direct generation|Generación directa|Génération directe|Direkte Generierung
+Tela vuota|Blank canvas|Lienzo vacío|Canevas vide|Leere Fläche
+Ripeti|Redo|Rehacer|Rétablir|Wiederholen
+Simula flusso|Simulate flow|Simular flujo|Simuler le flux|Ablauf simulieren
+Libreria|Library|Biblioteca|Bibliothèque|Bibliothek
+Libreria nodi|Node library|Biblioteca de nodos|Bibliothèque de nœuds|Knotenbibliothek
+I miei flussi|My flows|Mis flujos|Mes flux|Meine Abläufe
+Aggiungi un nodo|Add a node|Añadir un nodo|Ajouter un nœud|Knoten hinzufügen
+Pulisci ricerca|Clear search|Borrar búsqueda|Effacer la recherche|Suche löschen
+Richiesta|Request|Solicitud|Requête|Anfrage
+Input|Input|Entrada|Entrée|Eingabe
+Da nota|From note|Desde una nota|Depuis une note|Aus Notiz
+Dal progetto|Inherit from project|Heredar del proyecto|Hériter du projet|Vom Projekt übernehmen
+Lettura|Read only|Solo lectura|Lecture seule|Nur lesen
+Strumento|Tool|Herramienta|Outil|Werkzeug
+Leggi diff|Read diff|Leer diff|Lire le diff|Diff lesen
+Leggi riferimenti|Read references|Leer referencias|Lire les références|Quellen lesen
+Agente|Agent|Agente|Agent|Agent
+Visione|Vision|Visión|Vision|Bildanalyse
+Coordinatore|Coordinator|Coordinador|Coordinateur|Koordinator
+Regola|Rule|Regla|Règle|Regel
+Controlla fonti|Check sources|Verificar fuentes|Vérifier les sources|Quellen prüfen
+Controlla campi|Check fields|Verificar campos|Vérifier les champs|Felder prüfen
+Testo non vuoto|Non-empty text|Texto no vacío|Texte non vide|Nicht leerer Text
+JSON valido|Valid JSON|JSON válido|JSON valide|Gültiges JSON
+Report Markdown|Markdown report|Informe Markdown|Rapport Markdown|Markdown-Bericht
+Bozza Markdown|Markdown draft|Borrador Markdown|Brouillon Markdown|Markdown-Entwurf
+Risposta chat|Chat reply|Respuesta en el chat|Réponse dans le chat|Chatantwort
+Approvazione|Approval|Aprobación|Approbation|Freigabe
+Revisione umana|Human review|Revisión humana|Révision humaine|Manuelle Prüfung
+Modello del progetto|Project model|Modelo del proyecto|Modèle du projet|Projektmodell
+modello|model|modelo|modèle|Modell
+testo|text|texto|texte|Text
+strumento|tool|herramienta|outil|Werkzeug
+memoria|memory|memoria|mémoire|Speicher
+risposta|reply|respuesta|réponse|Antwort
+Ingresso {port}|Input · {port}|Entrada · {port}|Entrée · {port}|Eingang · {port}
+Uscita {port}|Output · {port}|Salida · {port}|Sortie · {port}|Ausgang · {port}
+Dati e risposte|Data and replies|Datos y respuestas|Données et réponses|Daten und Antworten
+Risorse|Resources|Recursos|Ressources|Ressourcen
+Come si usa|How to use|Cómo se usa|Mode d’emploi|Anleitung
+Guida ai collegamenti|Connection help|Ayuda sobre conexiones|Aide sur les connexions|Hilfe zu Verbindungen
+Aggiungi un nodo con un clic o trascinalo sulla griglia. I punti pieni trasportano testo e i cerchi vuoti collegano risorse.|Click a node or drag it to the grid. Solid dots carry text and hollow circles connect resources.|Haz clic en un nodo o arrástralo a la cuadrícula. Los puntos sólidos llevan texto y los círculos vacíos conectan recursos.|Cliquez sur un nœud ou faites-le glisser sur la grille. Les points pleins transmettent du texte et les cercles vides relient les ressources.|Klicke auf einen Knoten oder ziehe ihn auf das Raster. Volle Punkte übertragen Text und leere Kreise verbinden Ressourcen.
+Collega Modello a modello, mai a testo. Puoi usare Elenco e cavi anche da tastiera.|Connect a Model node to the model port. It cannot go into the text port. Use List and wires to connect nodes with the keyboard.|Conecta el modelo al puerto de modelo. No es compatible con el de texto. Usa Lista y cables para conectar nodos con el teclado.|Reliez le modèle au port du modèle. Il est incompatible avec le port texte. Utilisez Liste et câbles pour connecter des nœuds au clavier.|Schließe ein Modell am Modelleingang an. Der Texteingang ist dafür ungeeignet. Unter Liste und Kabel kannst du Knoten per Tastatur verbinden.
+Ctrl+Z annulla e Ctrl+Y ripete. La simulazione mostra il percorso. Avvia richiede conferma prima di usare il modello locale.|Use Ctrl+Z to undo and Ctrl+Y to redo. A simulation shows the path. Run asks for confirmation before using the local model.|Ctrl+Z deshace y Ctrl+Y rehace. La simulación muestra la ruta. Al ejecutar se pide confirmación antes de usar el modelo local.|Ctrl+Z annule et Ctrl+Y rétablit. La simulation affiche le parcours. Le lancement demande une confirmation avant d’utiliser le modèle local.|Strg+Z macht eine Änderung rückgängig und Strg+Y stellt sie wieder her. Die Simulation zeigt den Ablauf. Vor dem Start des lokalen Modells ist eine Bestätigung erforderlich.
+Nuovo flusso|New flow|Nuevo flujo|Nouveau flux|Neuer Ablauf
+Flusso importato|Imported flow|Flujo importado|Flux importé|Importierter Ablauf
+Ingrandisci|Zoom in|Acercar|Zoomer|Vergrößern
+Allinea|Align to grid|Alinear a la cuadrícula|Aligner sur la grille|Am Raster ausrichten
+Minimappa|Minimap|Minimapa|Minicarte|Minikarte
+Elenco e cavi|List and wires|Lista y cables|Liste et câbles|Liste und Kabel
+Modello del nodo|Node model|Modelo del nodo|Modèle du nœud|Knotenmodell
+Solo simulazione · componente assente|Simulation only · component unavailable|Solo simulación · componente no disponible|Simulation uniquement · composant indisponible|Nur Simulation · Komponente fehlt
+Contesto del modello|Model context|Contexto del modelo|Contexte du modèle|Modellkontext
+Connessioni dirette|Direct connections|Conexiones directas|Connexions directes|Direkte Verbindungen
+Progettazione|Design|Diseño|Conception|Entwurf
+Duplica nodo|Duplicate node|Duplicar nodo|Dupliquer le nœud|Knoten duplizieren
+Rimuovi nodo|Remove node|Eliminar nodo|Supprimer le nœud|Knoten entfernen
+Aggiungi una richiesta dalla libreria oppure apri un flusso esistente.|Add a request from the library or open an existing flow.|Añade una solicitud de la biblioteca o abre un flujo existente.|Ajoutez une requête depuis la bibliothèque ou ouvrez un flux existant.|Füge eine Anfrage aus der Bibliothek hinzu oder öffne einen vorhandenen Ablauf.
+Flussi|Flows|Flujos|Flux|Abläufe
+Lavori|Jobs|Trabajos|Tâches|Aufträge
+Avvia|Run|Ejecutar|Lancer|Starten
+Nome del flusso|Flow name|Nombre del flujo|Nom du flux|Name des Ablaufs
+Importa o esporta JSON|Import or export JSON|Importar o exportar JSON|Importer ou exporter du JSON|JSON importieren oder exportieren
+Incolla un flusso…|Paste a flow…|Pega un flujo…|Collez un flux…|Ablauf einfügen…
+Verifica e importa|Validate and import|Verificar e importar|Vérifier et importer|Prüfen und importieren
+Nodi e collegamenti|Nodes and connections|Nodos y conexiones|Nœuds et connexions|Knoten und Verbindungen
+Collega uscita|Connect an output|Conectar una salida|Connecter une sortie|Ausgang verbinden
+Uscita|Output|Salida|Sortie|Ausgang
+Scegli origine|Choose a source|Elegir origen|Choisir la source|Quelle auswählen
+Destinazioni compatibili|Compatible destinations|Destinos compatibles|Destinations compatibles|Kompatible Ziele
+Collega a {id}|Connect to {id}|Conectar a {id}|Connecter à {id}|Mit {id} verbinden
+Avvia in locale|Run locally|Ejecutar en local|Lancer en local|Lokal starten
+Simulazione del flusso|Flow simulation|Simulación del flujo|Simulation du flux|Ablaufsimulation
+Conferma e avvia|Confirm and run|Confirmar y ejecutar|Confirmer et lancer|Bestätigen und starten
+Prepara avvio|Prepare to run|Preparar ejecución|Préparer le lancement|Start vorbereiten
+Leggi solo i riferimenti selezionati. Il risultato resta in anteprima fino alla tua approvazione.|Only selected references will be read. You can review the result before approving it.|Solo se leerán las referencias seleccionadas. Podrás revisar el resultado antes de aprobarlo.|Seules les références sélectionnées seront lues. Vous pourrez examiner le résultat avant de l’approuver.|Nur die ausgewählten Quellen werden gelesen. Du kannst das Ergebnis vor der Freigabe prüfen.
+Percorso teorico. Nessuna generazione, connessione o scrittura di risultati.|Preview of the path. No generation, connections or results saved.|Vista previa de la ruta. No se genera contenido, se establecen conexiones ni se guardan resultados.|Aperçu du parcours. Aucun contenu généré, aucune connexion et aucun résultat enregistré.|Vorschau des Ablaufs. Es werden keine Inhalte erzeugt, Verbindungen hergestellt oder Ergebnisse gespeichert.
+Da scegliere|Not selected|Sin seleccionar|À choisir|Nicht ausgewählt
+Pesi su disco|Model size on disk|Tamaño del modelo en disco|Taille du modèle sur disque|Modellgröße auf dem Datenträger
+Contesto / risposta|Context / output|Contexto / respuesta|Contexte / réponse|Kontext / Antwort
+Riduci il contesto fino a {max}.|Reduce context to {max} or less.|Reduce el contexto a {max} o menos.|Réduisez le contexte à {max} ou moins.|Verringere den Kontext auf maximal {max}.
+Indica il risultato desiderato…|Describe the desired result…|Describe el resultado deseado…|Décrivez le résultat souhaité…|Gewünschtes Ergebnis beschreiben…
+Fonti autorizzate|Approved sources|Fuentes autorizadas|Sources autorisées|Freigegebene Quellen
+Crea una nota|Create a note|Crear una nota|Créer une note|Notiz erstellen
+Il controllo delle fonti verifica la disponibilità dei riferimenti selezionati. Valuta il contenuto prima di approvarlo.|The source check confirms that the selected references are available. Review the content before approving it.|La comprobación confirma que las referencias seleccionadas están disponibles. Revisa el contenido antes de aprobarlo.|Le contrôle vérifie la disponibilité des références sélectionnées. Examinez le contenu avant de l’approuver.|Die Quellenprüfung bestätigt, dass die gewählten Quellen verfügbar sind. Prüfe den Inhalt vor der Freigabe.
+Pronto per la verifica|Ready to validate|Listo para verificar|Prêt à vérifier|Bereit zur Prüfung
+Collegamenti validi|Valid connections|Conexiones válidas|Connexions valides|Gültige Verbindungen
+Limite di 128 nodi|A flow can have up to 128 nodes|Un flujo puede tener hasta 128 nodos|Un flux peut contenir jusqu’à 128 nœuds|Ein Ablauf kann bis zu 128 Knoten enthalten
+Porte incompatibili, già occupate o ciclo|Incompatible ports, occupied input or cycle|Puertos incompatibles, entrada ocupada o ciclo|Ports incompatibles, entrée occupée ou cycle|Inkompatible Anschlüsse, belegter Eingang oder Schleife
+Invio seleziona il nodo, le frecce lo spostano, Canc lo elimina ed Esc lo deseleziona.|Enter selects the node, arrow keys move it, Delete removes it and Escape clears selection.|Intro selecciona el nodo, las flechas lo mueven, Supr lo elimina y Esc cancela la selección.|Entrée sélectionne le nœud, les flèches le déplacent, Suppr le supprime et Échap le désélectionne.|Eingabe wählt den Knoten aus, die Pfeiltasten verschieben ihn, Entf entfernt ihn und Esc hebt die Auswahl auf.
+Invio seleziona il cavo, Canc lo scollega ed Esc lo deseleziona.|Enter selects the wire, Delete disconnects it and Escape clears selection.|Intro selecciona el cable, Supr lo desconecta y Esc cancela la selección.|Entrée sélectionne le câble, Suppr le déconnecte et Échap le désélectionne.|Eingabe wählt das Kabel aus, Entf trennt es und Esc hebt die Auswahl auf.
+Posizione del nodo X {x}, Y {y}|Node position X {x}, Y {y}|Posición del nodo X {x}, Y {y}|Position du nœud X {x}, Y {y}|Knotenposition X {x}, Y {y}
+Formato o dimensioni del flusso non validi|Invalid flow format or size|Formato o tamaño del flujo no válido|Format ou taille du flux incorrects|Ungültiges Format oder ungültige Größe des Ablaufs
+Verifica tipo, posizione e configurazione del nodo|Check node type, position and configuration|Comprueba el tipo, la posición y la configuración del nodo|Vérifiez le type, la position et la configuration du nœud|Prüfe Typ, Position und Konfiguration des Knotens
+Versione del flusso non supportata|Unsupported flow version|Versión del flujo no compatible|Version du flux incompatible|Nicht unterstützte Ablaufversion
+Nodi assenti|Missing nodes|Faltan nodos|Nœuds manquants|Knoten fehlen
+Collegamenti assenti|Missing connections|Faltan conexiones|Connexions manquantes|Verbindungen fehlen
+Servono da 3 a 128 nodi e al massimo 256 cavi|Use 3 to 128 nodes and up to 256 wires|Usa de 3 a 128 nodos y hasta 256 cables|Utilisez 3 à 128 nœuds et jusqu’à 256 câbles|Verwende 3 bis 128 Knoten und höchstens 256 Kabel
+Nodo duplicato|Duplicate node ID|ID de nodo duplicado|Identifiant de nœud en double|Doppelte Knoten-ID
+Tipo di nodo non previsto|Unsupported node type|Tipo de nodo incompatible|Type de nœud non pris en charge|Nicht unterstützter Knotentyp
+Campo del nodo troppo lungo|Node field too long|Campo del nodo demasiado largo|Champ du nœud trop long|Knotenfeld zu lang
+Origine del cavo assente|Missing wire source|Falta el origen del cable|Source du câble manquante|Kabelquelle fehlt
+Destinazione del cavo assente|Missing wire destination|Falta el destino del cable|Destination du câble manquante|Kabelziel fehlt
+Porte incompatibili|Incompatible ports|Puertos incompatibles|Ports incompatibles|Inkompatible Anschlüsse
+Ingresso {port} già occupato|Input {port} already connected|Entrada {port} ya conectada|Entrée {port} déjà connectée|Eingang {port} bereits belegt
+Ciclo rilevato. Rimuovi il collegamento di ritorno|Cycle detected. Remove the return connection|Ciclo detectado. Quita la conexión de retorno|Cycle détecté. Retirez la connexion de retour|Schleife erkannt. Entferne die Rückverbindung
+Nodo senza destinazione|Node has no destination|Nodo sin destino|Nœud sans destination|Knoten ohne Ziel
+Collega l’ingresso testo|Connect the text input|Conecta la entrada de texto|Reliez l’entrée texte|Verbinde den Texteingang
+Collega un modello all’agente|Connect a model to the agent|Conecta un modelo al agente|Reliez un modèle à l’agent|Verbinde ein Modell mit dem Agenten
+Il flusso richiede una sola richiesta e una destinazione|A flow needs exactly one request and one destination|El flujo necesita una sola solicitud y un solo destino|Le flux nécessite une seule requête et une seule destination|Der Ablauf benötigt genau eine Anfrage und ein Ziel
+Il percorso di testo richiede una generazione o un agente|The text path needs one generation node or one agent|La ruta de texto necesita un nodo de generación o un agente|Le parcours texte nécessite un nœud de génération ou un agent|Der Textpfad benötigt einen Generierungsknoten oder einen Agenten
+Verifica e uscita devono seguire la generazione|Checks and output must come after generation|Las comprobaciones y la salida deben seguir a la generación|La vérification et la sortie doivent suivre la génération|Prüfung und Ausgabe müssen auf die Generierung folgen
+Strumento non disponibile per l’esecuzione locale. Scegli un’operazione testuale.|This tool cannot run locally. Choose a text operation.|La herramienta no puede ejecutarse en local. Elige una operación de texto.|Cet outil ne peut pas s’exécuter en local. Choisissez une opération textuelle.|Dieses Werkzeug ist lokal nicht verfügbar. Wähle eine Textoperation.
+Questo controllo non è eseguibile. Imposta una regola testuale.|This check cannot run. Choose a text rule.|Esta comprobación no se puede ejecutar. Elige una regla de texto.|Ce contrôle est indisponible. Choisissez une règle textuelle.|Diese Prüfung ist nicht verfügbar. Wähle eine Textregel.
+Destinazione non consentita|Destination not allowed|Destino no permitido|Destination non autorisée|Ziel nicht zulässig
+Questo flusso contiene funzioni non disponibili|This flow uses unavailable features|El flujo usa funciones no disponibles|Ce flux utilise des fonctions indisponibles|Dieser Ablauf verwendet nicht verfügbare Funktionen
+Conferma l’avvio e disattiva l’arresto globale|Confirm the run and turn off the global stop|Confirma la ejecución y desactiva la parada global|Confirmez l’exécution et désactivez l’arrêt global|Bestätige den Start und deaktiviere den globalen Stopp
+Scegli un modello installato e un contesto supportato|Choose an installed model and a supported context size|Elige un modelo instalado y un tamaño de contexto compatible|Choisissez un modèle installé et une taille de contexte compatible|Wähle ein installiertes Modell und eine unterstützte Kontextgröße
+Aggiungi Memoria per leggere gli allegati|Add a Memory node to read attachments|Añade un nodo Memoria para leer archivos adjuntos|Ajoutez un nœud Mémoire pour lire les pièces jointes|Füge einen Speicherknoten hinzu, um Anhänge zu lesen
+Scegli almeno una nota come fonte|Select at least one note as a source|Elige al menos una nota como fuente|Sélectionnez au moins une note comme source|Wähle mindestens eine Notiz als Quelle
+Allega una diff oppure incollala nel testo|Attach a diff or paste it into the request|Adjunta un diff o pégalo en la solicitud|Joignez un diff ou collez-le dans la requête|Hänge einen Diff an oder füge ihn in die Anfrage ein
+Aggiungi una fonte di prova|Add a sample source|Añadir una fuente de prueba|Ajouter une source de test|Testquelle hinzufügen
+Allegati troppo grandi per la richiesta|Attachments are too large for this request|Archivos adjuntos demasiado grandes para la solicitud|Pièces jointes trop volumineuses pour la requête|Anhänge sind für diese Anfrage zu groß
+Apri come bozza|Open as draft|Abrir como borrador|Ouvrir en brouillon|Als Entwurf öffnen
+Atteso un oggetto JSON|Expected a JSON object|Se esperaba un objeto JSON|Un objet JSON est attendu|JSON-Objekt erwartet
+Budget di token|Token budget|Presupuesto de tokens|Budget de jetons|Token-Budget
+Budget insufficiente. Aumenta il budget o riduci la risposta massima|Not enough tokens. Increase the budget or lower the output limit|Faltan tokens. Aumenta el presupuesto o reduce el límite de respuesta|Budget insuffisant. Augmentez le budget ou réduisez la limite de réponse|Zu wenig Token. Erhöhe das Budget oder senke das Ausgabelimit
+Campione troppo grande o non testuale|Sample too large or not plain text|Ejemplo demasiado grande o no textual|Exemple trop volumineux ou non textuel|Beispiel zu groß oder kein Text
+Categoria|Category|Categoría|Catégorie|Kategorie
+Cavo non valido|Invalid wire|Cable no válido|Câble incorrect|Ungültiges Kabel
+Collega|Connect|Conectar|Relier|Verbinden
+Conferma la scrittura|Confirm saving the result|Confirma que quieres guardar el resultado|Confirmez l’enregistrement du résultat|Speichern des Ergebnisses bestätigen
+Controlli e uscite|Checks and outputs|Controles y salidas|Contrôles et sorties|Prüfungen und Ausgaben
+Copia in un progetto|Copy to a project|Copiar a un proyecto|Copier dans un projet|In ein Projekt kopieren
+Copia salvata nel progetto scelto|Copy saved in the selected project|Copia guardada en el proyecto elegido|Copie enregistrée dans le projet choisi|Kopie im gewählten Projekt gespeichert
+Il risultato resta nei lavori. Solo la tua approvazione crea la nota o la chat.|The result stays in your jobs. Approve it to create the note or chat.|El resultado queda en tus tareas. Apruébalo para crear la nota o el chat.|Le résultat reste dans vos tâches. Approuvez-le pour créer la note ou la conversation.|Das Ergebnis bleibt in deinen Aufträgen. Gib es frei, um die Notiz oder den Chat zu erstellen.
+Esempio valido|Valid sample|Ejemplo válido|Exemple valide|Gültiges Beispiel
+Flusso non leggibile. È stato aperto un modello separato.|Could not read the flow. A separate template is open.|No se pudo leer el flujo. Se abrió una plantilla independiente.|Le flux est illisible. Un modèle distinct a été ouvert.|Ablauf nicht lesbar. Eine separate Vorlage wurde geöffnet.
+Fonte duplicata|Duplicate source|Fuente duplicada|Source en double|Doppelte Quelle
+Fonte non disponibile nel progetto|Source unavailable in this project|Fuente no disponible en este proyecto|Source indisponible dans ce projet|Quelle in diesem Projekt nicht verfügbar
+Identificatore del nodo non valido|Invalid node ID|ID de nodo no válido|Identifiant de nœud incorrect|Ungültige Knoten-ID
+Il contenuto coincide con la versione attuale.|The contents match the current version.|El contenido coincide con la versión actual.|Le contenu correspond à la version actuelle.|Der Inhalt entspricht der aktuellen Version.
+Il flusso può leggere soltanto le fonti scelte per questo avvio.|The flow can only read sources selected for this run.|El flujo solo puede leer las fuentes elegidas para esta ejecución.|Le flux peut uniquement lire les sources choisies pour cette exécution.|Der Ablauf kann nur die für diesen Start ausgewählten Quellen lesen.
+Il modello locale riceverà solo le informazioni autorizzate.|The local model will receive only approved information.|El modelo local solo recibirá información autorizada.|Le modèle local recevra uniquement les informations autorisées.|Das lokale Modell erhält nur freigegebene Informationen.
+Il modello locale usa il ruolo selezionato per generare una risposta.|The local model uses the selected role to generate a reply.|El modelo local usa el rol elegido para generar una respuesta.|Le modèle local utilise le rôle choisi pour générer une réponse.|Das lokale Modell verwendet die gewählte Rolle für die Antwort.
+Il ripristino crea una nuova versione del flusso. Il nome attuale resta invariato.|Restoring creates a new version of the flow with its current name.|Al restaurar se crea una nueva versión con el nombre actual.|La restauration crée une nouvelle version du flux avec son nom actuel.|Die Wiederherstellung erzeugt eine neue Version mit dem aktuellen Namen.
+Il testo di prova è vuoto|The sample text is empty|El texto de prueba está vacío|Le texte de test est vide|Der Testtext ist leer
+Incolla un esempio di risposta…|Paste a sample reply…|Pega un ejemplo de respuesta…|Collez un exemple de réponse…|Beispielantwort einfügen…
+Ingressi e risorse|Inputs and resources|Entradas y recursos|Entrées et ressources|Eingaben und Ressourcen
+Ingressi e uscite|Inputs and outputs|Entradas y salidas|Entrées et sorties|Ein- und Ausgänge
+Inserisci sul cavo|Insert on this wire|Insertar en este cable|Insérer sur ce câble|In dieses Kabel einfügen
+Inserisci una richiesta|Enter a request|Escribe una solicitud|Saisissez une requête|Anfrage eingeben
+JSON non valido|Invalid JSON|JSON no válido|JSON incorrect|Ungültiges JSON
+La RAM è una stima per il primo caricamento. Il consumo effettivo varia in base al modello.|RAM is estimated for the first load. Actual usage varies by model.|La RAM se estima para la primera carga. El uso real depende del modelo.|La RAM est estimée pour le premier chargement. La consommation réelle dépend du modèle.|Der RAM-Bedarf wird für das erste Laden geschätzt. Der tatsächliche Verbrauch hängt vom Modell ab.
+La coda è in pausa. Il lavoro attenderà la riattivazione.|The queue is paused. The job will wait until it resumes.|La cola está en pausa. El trabajo esperará hasta que se reanude.|La file est en pause. La tâche attendra sa reprise.|Die Warteschlange ist pausiert. Der Auftrag wartet, bis sie fortgesetzt wird.
+La copia contiene solo il diagramma e usa il modello del progetto di destinazione. Fonti e autorizzazioni restano qui.|Only the diagram is copied. It uses the destination project’s model. Sources and permissions stay here.|Solo se copia el diagrama. Usará el modelo del proyecto de destino. Las fuentes y los permisos se quedan aquí.|Seul le diagramme est copié. Il utilisera le modèle du projet de destination. Les sources et les autorisations restent ici.|Nur das Diagramm wird kopiert. Es verwendet das Modell des Zielprojekts. Quellen und Berechtigungen bleiben hier.
+La memoria non apre note.|Memory does not open notes.|La memoria no abre notas.|La mémoire n’ouvre aucune note.|Der Speicher öffnet keine Notizen.
+La richiesta passa direttamente al modello locale.|The request goes straight to the local model.|La solicitud pasa directamente al modelo local.|La requête passe directement au modèle local.|Die Anfrage geht direkt an das lokale Modell.
+La richiesta potrebbe superare il contesto o il budget. Riduci il testo o gli allegati.|The request may exceed the context or budget. Shorten it or remove attachments.|La solicitud puede superar el contexto o presupuesto. Acorta el texto o quita adjuntos.|La requête risque de dépasser le contexte ou le budget. Raccourcissez le texte ou retirez des pièces jointes.|Die Anfrage könnte Kontext oder Budget überschreiten. Kürze den Text oder entferne Anhänge.
+La risposta deve lasciare spazio alle istruzioni e al messaggio|Leave room in the context for instructions and the message|Deja espacio para las instrucciones y el mensaje|Prévoyez de la place pour les instructions et le message|Lass im Kontext Platz für Anweisungen und Nachricht
+La stima dei token dipende dal testo. Il modello verifica il conteggio effettivo.|The token estimate depends on the text. The model checks the actual count.|La estimación depende del texto. El modelo verifica la cantidad real de tokens.|L’estimation dépend du texte. Le modèle vérifie le nombre réel de jetons.|Die Schätzung hängt vom Text ab. Das Modell prüft die tatsächliche Tokenzahl.
+La verifica controlla la risposta prima dell’anteprima.|The rule checks the reply before preview.|La regla comprueba la respuesta antes de la vista previa.|La règle vérifie la réponse avant l’aperçu.|Die Regel prüft die Antwort vor der Vorschau.
+Le fonti sono cambiate. Prepara un nuovo avvio|Sources have changed. Prepare a new run|Las fuentes han cambiado. Prepara una nueva ejecución|Les sources ont changé. Préparez une nouvelle exécution|Die Quellen haben sich geändert. Bereite einen neuen Start vor
+Le impostazioni sono cambiate. Prepara un nuovo avvio|Settings have changed. Prepare a new run|Los ajustes han cambiado. Prepara una nueva ejecución|Les paramètres ont changé. Préparez une nouvelle exécution|Die Einstellungen haben sich geändert. Bereite einen neuen Start vor
+L’importazione crea una bozza separata. Non avvia il modello né concede autorizzazioni.|Import creates a separate draft without starting a model or granting permissions.|La importación crea un borrador independiente sin iniciar modelos ni conceder permisos.|L’import crée un brouillon distinct sans lancer de modèle ni accorder d’autorisations.|Der Import erstellt einen separaten Entwurf, ohne ein Modell zu starten oder Berechtigungen zu erteilen.
+L’utente inserisce la richiesta quando prepara l’avvio.|Enter the request when preparing to run.|Escribe la solicitud al preparar la ejecución.|Saisissez la requête lors de la préparation de l’exécution.|Gib die Anfrage bei der Vorbereitung des Starts ein.
+L’utente può approvare o rifiutare l’anteprima.|You can approve or reject the preview.|Puedes aprobar o rechazar la vista previa.|Vous pouvez accepter ou refuser l’aperçu.|Du kannst die Vorschau freigeben oder ablehnen.
+Mantieni una sola approvazione per eseguire il flusso.|Keep one approval node to run the flow.|Deja un solo nodo de aprobación para ejecutar el flujo.|Ne conservez qu’un nœud d’approbation pour exécuter le flux.|Behalte nur einen Freigabeknoten, um den Ablauf zu starten.
+Mantieni una sola verifica per eseguire il flusso.|Keep one check node to run the flow.|Deja un solo nodo de verificación para ejecutar el flujo.|Ne conservez qu’un nœud de vérification pour exécuter le flux.|Behalte nur einen Prüfknoten, um den Ablauf zu starten.
+Memoria · collega Memoria ad Agente o Diretta. Non puoi collegarla a Destinazione.|Memory · connect Memory to an Agent or Direct node. A Destination cannot receive memory.|Memoria · conecta Memoria a Agente o Directo. Un destino no admite memoria.|Mémoire · reliez Mémoire à Agent ou Direct. Une destination ne reçoit pas de mémoire.|Speicher · verbinde Speicher mit Agent oder Direkt. Ein Ziel kann keinen Speicher empfangen.
+Modello · collega Modello ad Agente o Diretta. Una richiesta non è un modello.|Model · connect Model to an Agent or Direct node. A Request cannot supply a model.|Modelo · conecta Modelo a Agente o Directo. Una solicitud no proporciona un modelo.|Modèle · reliez Modèle à Agent ou Direct. Une requête ne fournit pas de modèle.|Modell · verbinde Modell mit Agent oder Direkt. Eine Anfrage liefert kein Modell.
+Mostra nodo|Show node|Mostrar nodo|Afficher le nœud|Knoten anzeigen
+Nessun campo strutturato nell’output|No structured field in the output|No hay ningún campo estructurado en la salida|Aucun champ structuré dans la sortie|Kein strukturiertes Feld in der Ausgabe
+Nessun nodo trovato|No matching nodes|No se encontraron nodos|Aucun nœud trouvé|Keine Knoten gefunden
+Nessuna porta compatibile libera. Aggiungi un nodo o scollega un cavo.|No compatible port is free. Add a node or disconnect a wire.|No hay puertos compatibles libres. Añade un nodo o desconecta un cable.|Aucun port compatible n’est libre. Ajoutez un nœud ou débranchez un câble.|Kein passender Anschluss ist frei. Füge einen Knoten hinzu oder trenne ein Kabel.
+Nodi aggiunti|Nodes added|Nodos añadidos|Nœuds ajoutés|Hinzugefügte Knoten
+Nodi modificati|Nodes changed|Nodos modificados|Nœuds modifiés|Geänderte Knoten
+Nodi rimossi|Nodes removed|Nodos eliminados|Nœuds supprimés|Entfernte Knoten
+Nome del flusso mancante|Enter a flow name|Escribe un nombre de flujo|Saisissez un nom de flux|Namen für den Ablauf eingeben
+Nome del flusso troppo lungo|The flow name is too long|El nombre del flujo es demasiado largo|Le nom du flux est trop long|Der Name des Ablaufs ist zu lang
+Nome della copia|Copy name|Nombre de la copia|Nom de la copie|Name der Kopie
+Ordine di esecuzione|Execution order|Orden de ejecución|Ordre d’exécution|Ausführungsreihenfolge
+Output già salvato o non pronto|Output already saved or not ready|Salida ya guardada o no disponible|Résultat déjà enregistré ou pas encore prêt|Ausgabe bereits gespeichert oder noch nicht bereit
+Passaggio precedente|Previous step|Paso anterior|Étape précédente|Vorheriger Schritt
+Passaggio successivo|Next step|Paso siguiente|Étape suivante|Nächster Schritt
+Passaggio {current} di {total}|Step {current} of {total}|Paso {current} de {total}|Étape {current} sur {total}|Schritt {current} von {total}
+Preferiti|Favorites|Favoritos|Favoris|Favoriten
+Preferiti della sessione · {name}|Session favorites · {name}|Favoritos de la sesión · {name}|Favoris de la session · {name}|Sitzungsfavoriten · {name}
+Progetto di destinazione|Destination project|Proyecto de destino|Projet de destination|Zielprojekt
+Pronto per la conferma|Ready for confirmation|Listo para confirmar|Prêt à confirmer|Bereit zur Bestätigung
+Prova la regola|Test rule|Probar regla|Tester la règle|Regel testen
+Prova la regola su un esempio|Test the rule on a sample|Probar la regla con un ejemplo|Tester la règle sur un exemple|Regel an einem Beispiel testen
+Questo percorso non usa fonti del progetto.|This path does not use project sources.|Esta ruta no usa fuentes del proyecto.|Ce parcours n’utilise pas les sources du projet.|Dieser Pfad verwendet keine Projektquellen.
+Questo ruolo è disponibile solo in simulazione. Scegli un agente testuale.|This role is available in simulation only. Choose a text agent.|Este rol solo está disponible en simulación. Elige un agente de texto.|Ce rôle est réservé à la simulation. Choisissez un agent textuel.|Diese Rolle ist nur in der Simulation verfügbar. Wähle einen Textagenten.
+Questo test usa solo il testo qui sotto. Non apre le note e non avvia il modello.|This test uses only the text below. It does not open notes or start a model.|La prueba solo usa el texto siguiente. No abre notas ni inicia modelos.|Ce test utilise uniquement le texte ci-dessous. Il n’ouvre aucune note et ne lance aucun modèle.|Dieser Test verwendet nur den folgenden Text. Er öffnet keine Notizen und startet kein Modell.
+RAM prima del caricamento|RAM before loading|RAM antes de cargar|RAM avant chargement|RAM vor dem Laden
+Regola non disponibile|Rule unavailable|Regla no disponible|Règle indisponible|Regel nicht verfügbar
+Richiesta troppo grande|Request too large|Solicitud demasiado grande|Requête trop volumineuse|Anfrage zu groß
+Riferimento non supportato|Unsupported reference|Referencia no compatible|Référence non prise en charge|Nicht unterstützte Quelle
+Rimuovi selezione|Clear selection|Borrar selección|Effacer la sélection|Auswahl aufheben
+Ripristina questa versione|Restore this version|Restaurar esta versión|Restaurer cette version|Diese Version wiederherstellen
+Risposta JSON non valida|Invalid JSON reply|Respuesta JSON no válida|Réponse JSON incorrecte|Ungültige JSON-Antwort
+Scegli file JSON|Choose JSON file|Elegir archivo JSON|Choisir un fichier JSON|JSON-Datei auswählen
+Scegli un collegamento di testo|Choose a text connection|Elige una conexión de texto|Choisissez une connexion texte|Textverbindung wählen
+Scegli un progetto|Choose a project|Elegir un proyecto|Choisir un projet|Projekt auswählen
+Scegli una posizione libera sulla griglia|Choose an empty spot on the grid|Elige un espacio libre en la cuadrícula|Choisissez un emplacement libre sur la grille|Wähle eine freie Stelle im Raster
+Seleziona al massimo 12 riferimenti|Select up to 12 references|Selecciona hasta 12 referencias|Sélectionnez jusqu’à 12 références|Wähle bis zu 12 Quellen
+Seleziona almeno un riferimento|Select at least one reference|Selecciona al menos una referencia|Sélectionnez au moins une référence|Wähle mindestens eine Quelle
+Strumento · collega Strumento ad Agente. La generazione diretta non accetta strumenti.|Tool · connect Tool to an Agent. Direct generation does not take tools.|Herramienta · conecta Herramienta a Agente. La generación directa no admite herramientas.|Outil · reliez Outil à Agent. La génération directe n’accepte pas d’outils.|Werkzeug · verbinde Werkzeug mit Agent. Die direkte Generierung akzeptiert keine Werkzeuge.
+Testo · collega Richiesta ad Agente. Una risorsa Modello non è testo.|Text · connect Request to an Agent. A Model cannot supply text.|Texto · conecta Solicitud a Agente. Un modelo no proporciona texto.|Texte · reliez Requête à Agent. Un modèle ne fournit pas l’entrée texte.|Text · verbinde Anfrage mit Agent. Ein Modell liefert keinen Texteingang.
+Token in ingresso stimati|Estimated input tokens|Tokens de entrada estimados|Jetons d’entrée estimés|Geschätzte Eingabetoken
+Tutor|Tutor|Tutor|Tuteur|Tutor
+Tutor con appunti|Study with notes|Estudiar con apuntes|Étudier avec des notes|Lernen mit Notizen
+Usa la stella per tenere un nodo a portata di mano durante la sessione.|Star a node to keep it handy during this session.|Marca un nodo con una estrella para tenerlo a mano durante la sesión.|Marquez un nœud d’une étoile pour le retrouver pendant cette session.|Markiere einen Knoten mit dem Stern, um ihn in dieser Sitzung schnell zu finden.
+Verifica non riuscita|Check failed|Verificación fallida|Échec de la vérification|Prüfung fehlgeschlagen
+Tutti i nodi|All nodes|Todos los nodos|Tous les nœuds|Alle Knoten
+Modello non installato|Model not installed|Modelo no instalado|Modèle non installé|Modell nicht installiert
+Per usare le note, collega Memoria e scegli Note selezionate.|Connect Memory and select Selected notes to use notes.|Conecta Memoria y elige Notas seleccionadas para usar notas.|Reliez Mémoire et choisissez Notes sélectionnées pour utiliser des notes.|Verbinde Speicher und wähle Ausgewählte Notizen aus, um Notizen zu nutzen.
+Configurazione troppo lunga|Configuration too long|Configuración demasiado larga|Configuration trop longue|Konfiguration zu lang
+Collega il nodo a una destinazione compatibile.|Connect the node to a compatible destination.|Conecta el nodo a un destino compatible.|Reliez le nœud à une destination compatible.|Verbinde den Knoten mit einem passenden Ziel.
+Correzioni suggerite|Suggested fixes|Correcciones sugeridas|Corrections proposées|Empfohlene Korrekturen

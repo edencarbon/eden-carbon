@@ -1,0 +1,6 @@
+Rivedi avvio|Review run|Revisar ejecución|Vérifier le lancement|Start prüfen
+Istruzioni effettive del modello|Instructions the model will receive|Instrucciones que recibirá el modelo|Instructions que recevra le modèle|Anweisungen für das Modell
+Revisione non disponibile. Controlla il flusso e riprova.|The review is unavailable. Check the workflow and try again.|La revisión no está disponible. Comprueba el flujo y vuelve a intentarlo.|La vérification est indisponible. Contrôlez le flux et réessayez.|Die Prüfung ist nicht verfügbar. Kontrolliere den Ablauf und versuche es erneut.
+Avvio non confermato. Controlla la coda prima di riprovare.|The run could not be confirmed. Check the queue before trying again.|No se ha podido confirmar el inicio. Comprueba la cola antes de volver a intentarlo.|Le lancement n’a pas pu être confirmé. Vérifiez la file avant de réessayer.|Der Start konnte nicht bestätigt werden. Prüfe vor einem neuen Versuch die Warteschlange.
+Preparazione del riepilogo…|Preparing the summary…|Preparando el resumen…|Préparation du récapitulatif…|Zusammenfassung wird vorbereitet…
+Pronto per la revisione|Ready for review|Listo para revisar|Prêt pour la vérification|Bereit zur Prüfung

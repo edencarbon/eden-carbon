@@ -1,0 +1,43 @@
+Ambienti|Environments|Entornos|Environnements|Umgebungen
+Motori|Engines|Motores|Moteurs|Engines
+Interprete separato per EDEN. PyTorch include già Python.|A private interpreter for EDEN. PyTorch already includes Python.|Intérprete privado de EDEN. PyTorch ya incluye Python.|Interpréteur privé pour EDEN. PyTorch inclut déjà Python.|Eigener Interpreter für EDEN. PyTorch enthält bereits Python.
+Per calcoli su CPU. Include Python e tutte le librerie richieste.|For CPU workloads. Includes Python and all required libraries.|Para cálculos con CPU. Incluye Python y todas las bibliotecas necesarias.|Calcul sur processeur. Inclut Python et toutes les bibliothèques nécessaires.|Für CPU-Berechnungen. Enthält Python und alle benötigten Bibliotheken.
+Per GPU NVIDIA compatibili con CUDA 13.0. Include Python e librerie. Il driver rimane separato.|For NVIDIA GPUs with CUDA 13.0 support. Includes Python and libraries. Driver required separately.|Para GPU NVIDIA compatibles con CUDA 13.0. Incluye Python y bibliotecas. El controlador se instala aparte.|Pour GPU NVIDIA compatibles CUDA 13.0. Python et bibliothèques inclus. Le pilote reste séparé.|Für NVIDIA-GPUs mit CUDA 13.0. Python und Bibliotheken sind enthalten. Treiber separat installieren.
+Strumenti per leggere e convertire audio e video.|Tools for reading and converting audio and video.|Herramientas para leer y convertir audio y vídeo.|Outils de lecture et de conversion audio et vidéo.|Werkzeuge zum Lesen und Konvertieren von Audio und Video.
+Pacchetto Windows per GPU NVIDIA Blackwell. Verifica prima la compatibilità del modello.|Windows package for NVIDIA Blackwell GPUs. Check model support first.|Paquete de Windows para GPU NVIDIA Blackwell. Comprueba la compatibilidad del modelo.|Paquet Windows pour GPU NVIDIA Blackwell. Vérifiez la compatibilité du modèle.|Windows-Paket für NVIDIA Blackwell. Prüfe zuerst die Modellkompatibilität.
+Installer Windows per motori e modelli Strata.|Windows installer for Strata engines and models.|Instalador de Windows para motores y modelos de Strata.|Installateur Windows des moteurs et modèles Strata.|Windows-Installer für Strata-Engines und -Modelle.
+Ubuntu, NVIDIA NOCA e Cosign per una distribuzione WSL2 riservata a EDEN.|Ubuntu, NVIDIA NOCA and Cosign in a dedicated WSL2 distribution for EDEN.|Ubuntu, NVIDIA NOCA y Cosign en una distribución WSL2 dedicada a EDEN.|Ubuntu, NVIDIA NOCA et Cosign dans une distribution WSL2 réservée à EDEN.|Ubuntu, NVIDIA NOCA und Cosign in einer eigenen WSL2-Distribution für EDEN.
+Operazione in corso|Working|En curso|En cours|In Bearbeitung
+Solo locale attivo. Importa una cartella o abilita la rete dal profilo.|Local only is on. Import a folder or enable network access in your profile.|Solo local activado. Importa una carpeta o permite la red en tu perfil.|Mode local actif. Importez un dossier ou activez le réseau dans votre profil.|Nur lokal ist aktiviert. Importiere einen Ordner oder erlaube den Netzwerkzugriff im Profil.
+Arresto globale attivo|All activity stopped|Actividad detenida|Toutes les activités sont arrêtées|Alle Aktivitäten gestoppt
+Pacchetti NOCA|NOCA packages|Paquetes de NOCA|Paquets NOCA|NOCA-Pakete
+Download in coda|Downloads queued|Descargas en cola|Téléchargements en attente|Downloads vorgemerkt
+Componente rimosso|Component removed|Componente eliminado|Composant supprimé|Komponente entfernt
+Componente verificato|Component verified|Componente verificado|Composant vérifié|Komponente geprüft
+Pacchetti importati|Packages imported|Paquetes importados|Paquets importés|Pakete importiert
+Installato|Installed|Instalado|Installé|Installiert
+File verificati|Files verified|Archivos verificados|Fichiers vérifiés|Dateien geprüft
+Pacchetto ufficiale per la GPU indicata. Estrai e avvia separatamente.|Official package for this GPU. Extract and launch separately.|Paquete oficial para esta GPU. Extrae y ejecuta por separado.|Paquet officiel pour ce GPU. Décompressez et lancez séparément.|Offizielles Paket für diese GPU. Separat entpacken und starten.
+Apri cartella|Open folder|Abrir carpeta|Ouvrir le dossier|Ordner öffnen
+Rimuovi componente|Remove component|Quitar componente|Supprimer le composant|Komponente entfernen
+I pacchetti scaricati rimangono disponibili.|Downloaded packages will remain available.|Los paquetes descargados seguirán disponibles.|Les paquets téléchargés seront conservés.|Heruntergeladene Pakete bleiben verfügbar.
+Vedi download|View downloads|Ver descargas|Voir les téléchargements|Downloads anzeigen
+EDEN estrae i pacchetti in una cartella privata ed esegue un test prima di attivarli. Il sistema resta invariato.|EDEN unpacks the files in a private folder and tests them before activation. System settings stay unchanged.|EDEN extrae los archivos en una carpeta privada y los prueba antes de activarlos. El sistema no cambia.|EDEN extrait les fichiers dans un dossier privé et les teste avant activation. Le système reste inchangé.|EDEN entpackt und testet die Dateien vor der Aktivierung in einem eigenen Ordner. Das System bleibt unverändert.
+Installa e verifica|Install and test|Instalar y verificar|Installer et vérifier|Installieren und testen
+Pronto per la configurazione|Ready to configure|Listo para configurar|Prêt à configurer|Bereit zur Einrichtung
+Mostra file|Show file|Mostrar archivo|Afficher le fichier|Datei anzeigen
+Importa cartella|Import folder|Importar carpeta|Importer un dossier|Ordner importieren
+Dettagli|Details|Detalles|Détails|Details
+Controlla origine, versione e licenza. EDEN verifica ogni file prima di renderlo disponibile. Il download non esegue programmi.|Check the source, version and license. EDEN verifies each file before use. Downloads do not run programs.|Comprueba el origen, la versión y la licencia. EDEN verifica cada archivo antes de usarlo. La descarga no ejecuta programas.|Vérifiez la source, la version et la licence. EDEN vérifie chaque fichier avant utilisation. Le téléchargement ne lance aucun programme.|Prüfe Quelle, Version und Lizenz. EDEN prüft jede Datei vor der Nutzung. Beim Download werden keine Programme ausgeführt.
+Spazio insufficiente|Not enough disk space|Espacio insuficiente|Espace insuffisant|Zu wenig Speicherplatz
+Aggiorna|Refresh|Actualizar|Actualiser|Aktualisieren
+Moduli|Modules|Módulos|Modules|Module
+Aggiungi il supporto NVIDIA alla chat locale.|Enable NVIDIA acceleration for local chat.|Activa la aceleración NVIDIA en el chat local.|Activez l’accélération NVIDIA pour le chat local.|NVIDIA-Beschleunigung für den lokalen Chat aktivieren.
+Configura Ubuntu, Docker e OpenShell in un ambiente WSL2 dedicato.|Set up Ubuntu, Docker and OpenShell in a dedicated WSL2 environment.|Configura Ubuntu, Docker y OpenShell en un entorno WSL2 dedicado.|Configurez Ubuntu, Docker et OpenShell dans un environnement WSL2 dédié.|Ubuntu, Docker und OpenShell in einer eigenen WSL2-Umgebung einrichten.
+Per la chat GGUF bastano i componenti inclusi. Scegli solo gli strumenti che vuoi usare.|Local GGUF chat works out of the box. Choose the extra tools you need.|El chat GGUF ya tiene todo lo necesario. Elige solo los extras que necesites.|Le chat GGUF dispose déjà des composants nécessaires. Choisissez vos outils supplémentaires.|Der GGUF-Chat bringt alle nötigen Komponenten mit. Wähle nur die gewünschten Extras.
+Scarica e verifica i pacchetti qui. Completa l’installazione con il programma del produttore.|Download and verify packages here. Finish setup with the vendor’s installer.|Descarga y verifica los paquetes aquí. Termina con el instalador del proveedor.|Téléchargez et vérifiez les paquets ici. Terminez avec l’installateur du fournisseur.|Pakete hier herunterladen und prüfen. Schließe die Einrichtung mit dem Installer des Anbieters ab.
+Apri componenti|Open components|Abrir componentes|Ouvrir les composants|Komponenten öffnen
+file|files|archivos|fichiers|Dateien
+Copia link licenza|Copy license link|Copiar enlace de licencia|Copier le lien de licence|Lizenzlink kopieren
+Link copiato|Link copied|Enlace copiado|Lien copié|Link kopiert
+Nessun file con il nome previsto|No files with the expected names|Ningún archivo con los nombres esperados|Aucun fichier portant les noms attendus|Keine Dateien mit den erwarteten Namen

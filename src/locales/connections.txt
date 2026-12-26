@@ -1,0 +1,50 @@
+Chiave API|API key|Clave API|Clé API|API-Schlüssel
+Incolla la chiave qui|Paste the key here|Pega la clave aquí|Collez la clé ici|Schlüssel hier einfügen
+Solo per questa sessione|This session only|Solo esta sesión|Cette session uniquement|Nur für diese Sitzung
+Le connessioni sono sospese.|Connections are paused.|Conexiones en pausa.|Connexions en pause.|Verbindungen pausiert.
+Scollega il servizio corrente prima di continuare|Disconnect the current service before continuing|Desconecta el servicio antes de continuar|Déconnectez le service actuel avant de continuer|Trenne zuerst den aktiven Dienst
+La chiave resta in memoria fino alla disconnessione o alla chiusura. EDEN non la salva nei progetti.|The key stays in memory until you disconnect or quit. EDEN never saves it in projects.|La clave permanece en memoria hasta que desconectes o cierres. EDEN no la guarda en proyectos.|La clé reste en mémoire jusqu’à la déconnexion ou la fermeture. EDEN ne la conserve pas dans les projets.|Der Schlüssel bleibt bis zum Trennen oder Schließen im Speicher. EDEN speichert ihn nicht in Projekten.
+Sono autorizzato a usare questa API e accetto i termini del fornitore.|I am authorized to use this API and agree to the provider’s terms.|Tengo permiso para usar esta API y acepto las condiciones del proveedor.|Je suis autorisé à utiliser cette API et j’accepte les conditions du fournisseur.|Ich darf diese API nutzen und akzeptiere die Bedingungen des Anbieters.
+Per API Anthropic autorizzate alle condizioni commerciali. Non accede agli account Claude.ai.|For Anthropic API access under commercial terms. Does not access Claude.ai accounts.|Para la API de Anthropic bajo condiciones comerciales. No accede a cuentas de Claude.ai.|Pour l’API Anthropic selon les conditions commerciales. Aucun accès aux comptes Claude.ai.|Für die Anthropic-API gemäß den Geschäftsbedingungen. Kein Zugriff auf Claude.ai-Konten.
+Questa operazione invia la chiave al fornitore per elencare i modelli. Nessun messaggio viene inviato.|This sends your key to the provider to list models. No chat messages are sent.|Se enviará la clave al proveedor para listar los modelos. No se envían mensajes.|La clé est envoyée au fournisseur pour lister les modèles. Aucun message n’est envoyé.|Der Anbieter erhält den Schlüssel, um die Modelle aufzulisten. Keine Chatnachrichten werden gesendet.
+Carica modelli|Load models|Cargar modelos|Charger les modèles|Modelle laden
+Lettura del catalogo…|Loading catalog…|Cargando catálogo…|Chargement du catalogue…|Katalog wird geladen…
+Catalogo ricevuto|Catalog received|Catálogo recibido|Catalogue reçu|Katalog empfangen
+Modello API|API model|Modelo API|Modèle API|API-Modell
+Il fornitore confermerà la compatibilità con la chat alla prima richiesta. Potrebbero esserci costi.|Chat compatibility is checked on your first request. The provider may charge for use.|La compatibilidad se verifica en la primera solicitud. El proveedor puede cobrar.|La compatibilité est vérifiée à la première demande. Le fournisseur peut facturer l’usage.|Die Chat-Kompatibilität wird bei der ersten Anfrage geprüft. Es können Kosten anfallen.
+Usa nella chat|Use in chat|Usar en el chat|Utiliser dans la discussion|Im Chat verwenden
+Scollega servizio|Disconnect service|Desconectar servicio|Déconnecter le service|Dienst trennen
+Prima di inviare|Before you send|Antes de enviar|Avant l’envoi|Vor dem Senden
+Stai parlando con un sistema di IA. Può commettere errori. Non condividere segreti o dati personali.|You are interacting with AI. It can make mistakes. Do not share secrets or personal data.|Hablas con una IA. Puede cometer errores. No compartas secretos ni datos personales.|Vous échangez avec une IA qui peut se tromper. Ne partagez ni secrets ni données personnelles.|Du interagierst mit einer KI. Sie kann Fehler machen. Teile keine Geheimnisse oder persönlichen Daten.
+Servizio|Service|Servicio|Service|Dienst
+Destinazione|Destination|Destino|Destination|Ziel
+Elenco modelli|Model list|Lista de modelos|Liste des modèles|Modellliste
+Risposta massima|Max response|Respuesta máxima|Réponse maximale|Maximale Antwort
+Controlla testo e allegati in anteprima. I costi e la conservazione dei dati dipendono dal servizio.|Review text and attachments before sending. Costs and data retention depend on the provider.|Revisa texto y adjuntos antes de enviar. Los costes y la retención de datos dependen del servicio.|Vérifiez le texte et les pièces jointes. Les frais et la conservation des données dépendent du fournisseur.|Prüfe Text und Anhänge vor dem Senden. Kosten und Datenaufbewahrung hängen vom Anbieter ab.
+Servizio online|Online service|Servicio en línea|Service en ligne|Online-Dienst
+Solo questo messaggio e gli allegati|This message and attachments only|Solo este mensaje y los adjuntos|Ce message et ses pièces jointes uniquement|Nur diese Nachricht und Anhänge
+Includi gli ultimi 8 messaggi completati|Include the last 8 completed messages|Incluir los últimos 8 mensajes completos|Inclure les 8 derniers messages complets|Die letzten 8 vollständigen Nachrichten einbeziehen
+Invia a {service}?|Send to {service}?|¿Enviar a {service}?|Envoyer à {service} ?|An {service} senden?
+Porta|Port|Puerto|Port|Port
+token di risposta|response tokens|tokens de respuesta|jetons de réponse|Antworttokens
+Interrompere la ricezione potrebbe non interrompere i costi.|Stopping reception may not stop billing.|Dejar de recibir datos puede no detener la facturación.|Arrêter la réception peut ne pas interrompre la facturation.|Der Empfangsstopp beendet möglicherweise nicht die Abrechnung.
+Conferma invio|Confirm send|Confirmar envío|Confirmer l’envoi|Senden bestätigen
+Con chiave di accesso|With access key|Con clave de acceso|Avec clé d’accès|Mit Zugangsschlüssel
+Senza chiave|Without key|Sin clave|Sans clé|Ohne Schlüssel
+Accesso rifiutato. Verifica chiave e permessi|Access denied. Check your key and permissions|Acceso denegado. Revisa clave y permisos|Accès refusé. Vérifiez la clé et les autorisations|Zugriff verweigert. Prüfe Schlüssel und Berechtigungen
+API non raggiungibile|API unreachable|API no disponible|API inaccessible|API nicht erreichbar
+Formato chiave non valido|Invalid key format|Formato de clave no válido|Format de clé invalide|Ungültiges Schlüsselformat
+Limite di utilizzo del servizio raggiunto|Service limit reached|Límite de uso alcanzado|Limite du service atteinte|Nutzungslimit erreicht
+Nessun modello di testo disponibile per questa chiave|No text models are available for this key|No hay modelos de texto disponibles para esta clave|Aucun modèle de texte disponible avec cette clé|Keine Textmodelle für diesen Schlüssel verfügbar
+Collega servizio|Connect service|Conectar servicio|Connecter un service|Dienst verbinden
+Servizi sul PC|Services on this PC|Servicios en este PC|Services locaux sur ce PC|Dienste auf diesem PC
+Solo chat · Questa sessione|Chat only · This session|Solo chat · Esta sesión|Discussion · Cette session|Nur Chat · Diese Sitzung
+Identificatore del modello|Model ID|ID del modelo|Identifiant du modèle|Modell-ID
+Nome configurato nel server|Model name on the server|Nombre en el servidor|Nom sur le serveur|Name auf dem Server
+Chiave facoltativa|Optional key|Clave opcional|Clé facultative|Optionaler Schlüssel
+Prova collegamento|Test connection|Probar conexión|Tester la connexion|Verbindung testen
+Invia prova|Send test|Enviar prueba|Envoyer le test|Test senden
+Cambia servizio|Change service|Cambiar servicio|Changer de service|Dienst wechseln
+Interrompi prova|Stop test|Detener prueba|Arrêter le test|Test stoppen
+Attendo il servizio…|Waiting for service…|Esperando al servicio…|En attente du service…|Warten auf den Dienst…
+Il server deve essere già avviato. Usa un programma di fiducia. Potrebbe conservare le richieste o inoltrarle a Internet.|Start a trusted server first. It may keep requests or forward them over the internet.|Primero inicia un servidor de confianza. Puede guardar o reenviar solicitudes a Internet.|Démarrez un serveur de confiance. Il peut conserver ou transmettre les requêtes à Internet.|Starte einen vertrauenswürdigen Server. Er kann Anfragen speichern oder über das Internet weiterleiten.

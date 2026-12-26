@@ -1,0 +1,73 @@
+Ricerca nel progetto|Search this project|Buscar en el proyecto|Rechercher dans le projet|Projekt durchsuchen
+Cerca nel testo, nei titoli e nelle chat…|Search text, titles and chats…|Busca en textos, títulos y chats…|Rechercher dans le texte, les titres et les discussions…|Text, Titel und Chats durchsuchen…
+· Ricerca locale · FTS5|· Local search · FTS5|· Búsqueda local · FTS5|· Recherche locale · FTS5|· Lokale Suche · FTS5
+Note ·|Notes ·|Notas ·|Notes ·|Notizen ·
+Nessuna nota trovata.|No notes found.|No se encontraron notas.|Aucune note trouvée.|Keine Notizen gefunden.
+Chat ·|Chats ·|Chats ·|Discussions ·|Chats ·
+Nessuna conversazione trovata.|No conversations found.|No se encontraron conversaciones.|Aucune discussion trouvée.|Keine Gespräche gefunden.
+Cerca qui, anche offline|Search here, even offline|Busca aquí, incluso sin conexión|Recherchez ici, même hors ligne|Auch offline suchen
+La ricerca è limitata al progetto attivo. I documenti non vengono inviati in rete.|Search is limited to this project. Documents stay on your PC.|La búsqueda se limita al proyecto activo. Los documentos se quedan en tu PC.|La recherche se limite au projet actif. Les documents restent sur votre PC.|Die Suche ist auf dieses Projekt beschränkt. Dokumente bleiben auf dem PC.
+Nota giornaliera|Daily note|Nota diaria|Note du jour|Tagesnotiz
+Nuovo report|New report|Nuevo informe|Nouveau rapport|Neuer Bericht
+Cerca nelle note…|Search notes…|Buscar en las notas…|Rechercher dans les notes…|Notizen durchsuchen…
+Filtra note|Filter notes|Filtrar notas|Filtrer les notes|Notizen filtern
+· Esclusa|· Excluded|· Excluida|· Exclue|· Ausgeschlossen
+Raccolta vuota|Empty collection|Colección vacía|Collection vide|Leere Sammlung
+Salva un risultato come report dalla vista Agenti.|Save a result as a report from Agents.|Guarda un resultado como informe en Agentes.|Enregistrez un résultat en tant que rapport depuis Agents.|Speichere ein Ergebnis unter Agenten als Bericht.
+Scrivi una nota o importa una copia Markdown.|Write a note or import a Markdown copy.|Escribe una nota o importa una copia Markdown.|Écrivez une note ou importez une copie Markdown.|Schreibe eine Notiz oder importiere eine Markdown-Kopie.
+Titolo nota|Note title|Título de nota|Titre de la note|Notiztitel
+Titolo del report|Report title|Título del informe|Titre du rapport|Berichtstitel
+Titolo della nota|Note title|Título de la nota|Titre de la note|Titel der Notiz
+Preferita|Favorite|Favorita|Favorite|Favorit
+Cronologia versioni|Version history|Historial de versiones|Historique des versions|Versionsverlauf
+Modello nota|Note template|Plantilla de nota|Modèle de note|Notizvorlage
+Modello di nota…|Note template…|Plantilla de nota…|Modèle de note…|Notizvorlage…
+Bozza · Ctrl S|Draft · Ctrl S|Borrador · Ctrl S|Brouillon · Ctrl S|Entwurf · Strg S
+caratteri|characters|caracteres|caractères|Zeichen
+Salva copia|Save copy|Guardar copia|Enregistrer une copie|Kopie speichern
+Testo Markdown|Markdown text|Texto Markdown|Texte Markdown|Markdown-Text
+Scrivi in Markdown. Usa [[Titolo]] per collegare una nota…|Write in Markdown. Link a note with [[Title]]…|Escribe en Markdown. Enlaza notas con [[Título]]…|Écrivez en Markdown. Reliez une note avec [[Titre]]…|Schreibe in Markdown. Verknüpfe eine Notiz mit [[Titel]]…
+Riammetti in memoria|Include in memory|Incluir en memoria|Inclure dans la mémoire|In den Speicher aufnehmen
+Escludi dalla memoria|Exclude from memory|Excluir de la memoria|Exclure de la mémoire|Vom Speicher ausschließen
+Usa in chat|Use in chat|Usar en el chat|Utiliser dans le chat|Im Chat verwenden
+Versioni salvate|Saved versions|Versiones guardadas|Versions enregistrées|Gespeicherte Versionen
+Nessuna versione precedente.|No earlier versions.|No hay versiones anteriores.|Aucune version précédente.|Keine früheren Versionen.
+Ripristina in bozza|Restore as draft|Restaurar como borrador|Restaurer comme brouillon|Als Entwurf wiederherstellen
+Servizio di chat collegato|Chat service connected|Servicio de chat conectado|Service de discussion connecté|Chatdienst verbunden
+Arresto globale attivo. I lavori annullati non verranno riavviati.|Global stop is active. Canceled jobs will not restart.|Parada global activa. No se reiniciarán las tareas canceladas.|Arrêt global actif. Les tâches annulées ne redémarreront pas.|Globaler Stopp aktiv. Abgebrochene Aufträge starten nicht erneut.
+Coda in pausa. Riprendi manualmente i lavori interrotti.|Queue paused. Manually resume interrupted jobs.|Cola en pausa. Reanuda las tareas interrumpidas manualmente.|File en pause. Reprenez manuellement les tâches interrompues.|Warteschlange pausiert. Unterbrochene Aufträge manuell fortsetzen.
+Impossibile aprire la vista|Unable to open this view|No se puede abrir esta vista|Impossible d’ouvrir cette vue|Ansicht konnte nicht geöffnet werden
+Torna alla Home|Back to Home|Volver al inicio|Retour à l’accueil|Zurück zur Startseite
+Mappa di llama.cpp|llama.cpp map|Mapa de llama.cpp|Carte de llama.cpp|llama.cpp-Übersicht
+Grafo della conoscenza|Knowledge graph|Grafo de conocimiento|Graphe de connaissances|Wissensgraph
+Seleziona un nodo per esplorare i collegamenti|Select a node to explore its links|Selecciona un nodo para explorar sus enlaces|Sélectionnez un nœud pour explorer ses liens|Wähle einen Knoten aus, um Verbindungen zu sehen
+Il grafo parte dalle tue note|The graph starts with your notes|El grafo empieza con tus notas|Le graphe commence par vos notes|Deine Notizen bilden den Graphen
+Collega due note con [[Titolo]] per visualizzare il legame.|Link two notes with [[Title]] to see a connection.|Enlaza dos notas con [[Título]] para ver la conexión.|Reliez deux notes avec [[Titre]] pour voir le lien.|Verknüpfe zwei Notizen mit [[Titel]], um die Verbindung zu sehen.
+Mappa interattiva|Interactive map|Mapa interactivo|Carte interactive|Interaktive Karte
+nodi|nodes|nodos|nœuds|Knoten
+collegamenti|links|enlaces|liens|Verbindungen
+· 120 visibili|· 120 visible|· 120 visibles|· 120 visibles|· 120 sichtbar
+Riduci|Zoom out|Alejar|Dézoomer|Verkleinern
+Adatta|Fit to view|Ajustar|Ajuster|Einpassen
+Aumenta|Zoom in|Acercar|Zoomer|Vergrößern
+DETTAGLIO NODO|NODE DETAILS|DETALLES DEL NODO|DÉTAILS DU NŒUD|KNOTENDETAILS
+Collegamenti diretti|Direct links|Enlaces directos|Liens directs|Direkte Verbindungen
+Nessun collegamento.|No links.|Sin enlaces.|Aucun lien.|Keine Verbindungen.
+Indice e link irrisolti (|Index and unresolved links (|Índice y enlaces sin resolver (|Index et liens non résolus (|Index und ungelöste Verweise (
+· Assente o ambiguo|· Missing or ambiguous|· Ausente o ambiguo|· Manquant ou ambigu|· Fehlend oder mehrdeutig
+Sono visibili solo le note di questo progetto. Le note archiviate restano fuori dal grafo.|Only notes in this project are visible. Archived notes stay out of the graph.|Solo se ven las notas del proyecto actual. Se excluyen las archivadas.|Seules les notes de ce projet sont visibles. Les notes archivées sont exclues.|Nur Notizen aus diesem Projekt sind sichtbar. Archivierte Notizen bleiben ausgeblendet.
+Apri biblioteca|Open library|Abrir biblioteca|Ouvrir la bibliothèque|Bibliothek öffnen
+Tutte|All|Todas|Toutes|Alle
+Preferite|Favorites|Favoritas|Favorites|Favoriten
+Decisione|Decision|Decisión|Décision|Entscheidung
+Incidente|Incident|Incidente|Incident|Vorfall
+Diario|Journal|Diario|Journal|Tagebuch
+Oggi|Today|Hoy|Aujourd’hui|Heute
+Prossime azioni|Next steps|Próximos pasos|Prochaines étapes|Nächste Schritte
+Versione {rev} salvata in Markdown|Version {rev} saved as Markdown|Versión {rev} guardada en Markdown|Version {rev} enregistrée en Markdown|Version {rev} als Markdown gespeichert
+Indice FTS5 ricostruito|FTS5 index rebuilt|Índice FTS5 reconstruido|Index FTS5 reconstruit|FTS5-Index neu erstellt
+Conflitto. Apri la versione più recente o salva una copia|Version conflict. Open the latest version or save a copy.|Conflicto de versiones. Abre la versión más reciente o guarda una copia.|Conflit de versions. Ouvrez la dernière version ou enregistrez une copie.|Versionskonflikt. Öffne die aktuelle Version oder speichere eine Kopie.
+Licenza|License|Licencia|Licence|Lizenz
+Nota salvata|Note saved|Nota guardada|Note enregistrée|Notiz gespeichert
+Apri nota|Open note|Abrir nota|Ouvrir la note|Notiz öffnen
+· Installato|· Installed|· Instalado|· Installé|· Installiert

@@ -1,0 +1,389 @@
+import {tr,localTitle,regional} from './i18n'
+import {memo,useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {PanelRightOpen,PanelRightClose,ArrowUp,Plus,AtSign,Slash,Square,Pencil,Copy,FileText,CalendarClock,History,MessagesSquare,AlertCircle,RotateCcw,ArrowRight,MessageSquare,UserRound,Notebook,Layers,LoaderCircle,X,MoreHorizontal,Save,Download,Star} from 'lucide-react'
+import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import {MainActions,ConfigBar,ProjectRows} from './controls'
+import {api,change,go,open,notify,getChat,getModel,useStateData,chunks,activeChat,action,attempt,current,route,fail,kilo,date,formatBytes,statusLabel,selectChat,writeDraft} from './client'
+import {Button,Mark,PageHead,Empty,Dialog,SearchBox,Help} from './ui'
+import {searchCommands,runCommand,exportChat,serviceAction} from './registry'
+import type {CommandItem} from './registry'
+import type {Message,Ref,State} from './types'
+import {triggerAt} from './triggers'
+import {Blocks,Plug} from 'lucide-react'
+import ChatTools from './ChatTools'
+import ContextSummary from './chatcontext'
+import {EditRequest,RecoveryDialog,useRecovery} from './chatrecovery'
+import {recoverable,recoveryArgs,referenceName,sameRecovery,type Recovery} from './chatrecovery/logic'
+import {commandRoute,draftShortcut,type Opening} from './launch/intent'
+import {openDraft} from './launch/open'
+import {draftIssue} from './routines/handoff'
+import SendDraft from './routines/SendDraft'
+export function RichText({text}:{text:string}){
+ return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} components={{
+  img:({alt})=><span className="muted">{alt||tr("Immagine esterna non caricata")}</span>,
+  a:({children,href})=><button type="button" className="link" title={tr("Copia indirizzo, senza aprirlo")} onClick={()=>{if(href)void navigator.clipboard.writeText(href).then(()=>notify('Indirizzo copiato'))}}>{children}</button>,
+  pre:({children})=><pre>{children}</pre>
+ }}>{text}</Markdown></div>
+}
+function ResponseMetrics({meta:m}:{meta:Message['meta']}){
+ const number=(n?:number)=>n?.toLocaleString(regional())??'—'
+ const count=(n?:number)=>tr('{count} token',{count:number(n)})
+ if(m.external){
+  const show=()=>open('help',{
+    title:tr('Risposta del servizio'),
+    text:[m.backend,m.model,
+     m.ttft!=null&&tr('Primo testo dopo {first} ms · Durata {total} ms.',{first:number(m.ttft),total:number(m.duration)}),
+     tr('Token comunicati dal servizio · input {input} · output {output}',{input:number(m.prompt),output:number(m.output)}),
+     (!!m.cacheRead||!!m.cacheWrite)&&tr('Token della cache · lettura {read} · scrittura {write}',{read:number(m.cacheRead),write:number(m.cacheWrite)}),
+     m.partialUsage&&tr('La ricezione si è interrotta. Il conteggio finale potrebbe essere diverso.'),
+     m.estimated?tr('Stima per il budget della chat · {count} token',{count:number(m.budgetTokens??m.total)}):tr('Consumo comunicato dal servizio.'),
+     m.cloud&&tr('Costo API')+' · '+tr('Non disponibile')
+    ].filter(Boolean).join(' · ')
+  })
+  return <Button className="plain small" hint={tr('Metriche della risposta del servizio')} onClick={show}>{[m.backend,m.estimated?tr('Stima'):'',count(m.budgetTokens??m.total)].filter(Boolean).join(' · ')}</Button>
+ }
+ if(m.total==null)return null
+ const show=()=>open('help',{
+  title:tr('Metriche locali'),
+  text:(m.backend||tr('Locale'))+' · '+tr('Input {input} token · Output {output} token · Avvio motore {load} ms · Primo token dopo la richiesta {first} ms · Durata totale {duration} ms. I tempi dipendono dal modello e dal carico del PC.',{
+    input:number(m.prompt),output:number(m.output),load:number(m.loadMs),first:number(m.ttft),duration:number(m.duration)
+  })
+ })
+ return <Button className="plain small" hint={tr('Metriche di questa risposta')} onClick={show}>
+  {m.backend?m.backend+' · ':''}{count(m.output)}{m.tps!=null?' · '+m.tps.toLocaleString(regional(),{minimumFractionDigits:1,maximumFractionDigits:1})+' '+tr('Token/s'):''}
+ </Button>
+}
+const Bubble=memo(function Bubble({m,last,recover}:{m:Message;last:boolean;recover?:()=>void}){
+ const s=useStateData(),outputs=chunks.use()
+ const [share,setShare]=useState(false)
+ const job=s.jobs.find(j=>j.spec.message===m.id)
+ if(m.role==='user')return <article className="bubble user"><div>{m.text}</div>{m.meta.refs?.map(a=><small key={a.id}><bdi>{referenceName(a.name)}</bdi></small>)}{recover&&<EditRequest open={recover}/>}</article>
+ const generating=['queued','streaming'].includes(m.status)
+ const output=(generating&&job&&outputs[job.id])||m.text
+ return <article className="bubble assistant">
+ <div className="author"><Mark size={23}/>EDEN Carbon{generating&&<span className="muted loading"><LoaderCircle size={16} className="spin"/>{m.status==='queued'&&!output?tr("Preparazione…"):tr("Generazione…")}</span>}</div>
+ {generating?<div className="stream">{output}<span className="cursor"/></div>:output&&<RichText text={output}/>}
+ {m.status!=='done'&&!generating&&<p className="callout"><AlertCircle size={18}/>{m.meta.reason?tr(m.meta.reason):statusLabel(m.status)}</p>}
+ {m.meta.finish==='length'&&<small>{tr("Raggiunto il limite della risposta. Puoi aumentarlo da Limiti.")}</small>}
+ {m.meta.skipped? <small>{tr('Messaggi precedenti esclusi dal contesto · {count}. Gli originali restano salvati.',{count:m.meta.skipped})}</small>:null}
+ {!generating&&<div className="actions wrap answer-actions">
+ {output&&<><Button onClick={()=>open('saveNote',{text:output,title:getChat(s).title})}>{tr("Salva nota")}</Button>
+ {m.status==='done'&&<Button className="answer-reuse" onClick={()=>setShare(true)}><ArrowRight size={16}/>{tr('Apri come bozza')}</Button>}
+ {s.profile.mode==='advanced'&&<Button onClick={()=>open('delegate',{prompt:output,refs:s.messages[s.messages.indexOf(m)-1]?.meta.refs})}>{tr("Delega")}</Button>}
+ <Button onClick={async()=>{await navigator.clipboard.writeText(output);notify('Risposta copiata')}}>{tr("Copia")}</Button></>}
+ {last&&!s.connection?.active&&!m.meta.external&&!job?.spec.connection&&m.status!=='paused'&&<Button className="icon" label={tr("Rigenera risposta")} onClick={()=>change('chat.send',{regenerate:true})}><RotateCcw size={18}/></Button>}
+ {(s.profile.mode==='advanced'||m.meta.cloud)&&<ResponseMetrics meta={m.meta}/>}
+ </div>}
+ {share && m.status==='done' && output && <SendDraft key={m.id} project={s.project}
+    text={output} choices={['automations','image','video','chat','note','skills','plugins','mcp']} untrusted close={()=>setShare(false)}/>}
+ </article>
+})
+type Suggestion={id:string;name:string;icon:React.ElementType;category:string;command?:CommandItem;ref?:Ref;run?:()=>unknown}
+function refsOf(s:State):Suggestion[]{
+ const link=s.connection?.active?s.connection:null
+ const provider:Suggestion=link
+  ?{id:'provider',name:'Provider · '+link.engine+' · '+link.model,icon:Plug,category:'Servizio',
+    ref:{type:'provider',id:link.id,name:link.engine+' · '+link.model,model:link.model}}
+  :{id:'provider',name:'Provider · '+tr('Connessioni'),icon:Plug,category:'Servizio',run:()=>go('connections')}
+ return [
+ provider,
+ ...s.notes.filter(n=>!n.archived&&!n.excluded).map(n=>({id:n.id,name:n.title,icon:Notebook,category:'Nota',ref:{id:n.id,name:n.title,type:'note' as const}})),
+ ...s.assets.filter(a=>a.kind==='text').map(a=>({id:a.id,name:a.name,icon:FileText,category:'File',ref:{id:a.id,name:a.name,type:'file' as const}})),
+ ...s.chats.filter(c=>c.id!==s.chat).map(c=>({id:c.id,name:c.title,icon:MessagesSquare,category:'Chat',ref:{id:c.id,name:c.title,type:'chat' as const}})),
+ ...s.models.map(m=>({id:m.id,name:m.name,icon:Layers,category:'Modello',run:()=>change('model.use',{id:m.id})})),
+ ...s.objects.filter(o=>['agent','flow'].includes(o.kind)).map(o=>({id:o.id,name:o.name,icon:UserRound,category:o.kind==='flow'?'Flusso':'Agente',run:()=>o.kind==='flow'?go('nodes',o.id):open('delegate',{agent:o.id})}))
+ ]
+}
+export async function loadText(file:File){
+ if(file.size>1_000_000)throw Error('Scegli un file di testo entro 1 MB')
+ const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+ if(!text.trim()||text.includes('\0'))throw Error('Il file è vuoto o non contiene testo UTF-8')
+ return text
+}
+export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecovery:()=>void}){
+ const s=useStateData(),chat=getChat(s)
+ const [text,T]=useState(chat.draft),[refs,R]=useState<Ref[]>(chat.refs||[]),[trigger,setTrigger]=useState<ReturnType<typeof triggerAt>>(null),[index,I]=useState(0),[busy,B]=useState(false),[attachment,A]=useState(false)
+ const input=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null),menu=useRef<HTMLDivElement>(null),sending=useRef(false),timer=useRef(0)
+ const key=useRef({chat:s.chat,project:s.project})
+ const reviewing=useRef(recovery),attaching=useRef(0)
+ useLayoutEffect(()=>{reviewing.current=recovery;return ()=>{reviewing.current=undefined}},[recovery])
+ const latest=useRef({text,refs}),dirty=useRef(false),tail=useRef(Promise.resolve())
+ const theRoute=route.use()
+ const linked=s.connection?.active?s.connection:null
+ const active=activeChat(s),model=linked||getModel(s)
+ const [tools,showTools]=useState(false)
+ const [transfer,reviewTransfer]=useState<{kind:Opening,text:string}>()
+ const shortcut=draftShortcut(text)
+ const service=serviceAction(text)
+ const providerToken=/^\s*@provider(?=\s|$)\s*/iu.exec(text)
+ const pin=refs.find(r=>r.type==='provider')
+ const stalePin=!!pin&&(!linked||pin.id!==linked.id||pin.model!==linked.model)
+ const files=refs.filter(r=>r.type!=='provider')
+ const shortcutLabel=service?tr(service.command.name):providerToken?tr('Servizio'):shortcut?tr(shortcut.kind==='automations'?'Prepara il piano':shortcut.kind==='video'?'Genera video':'Genera immagine'):''
+ const [withHistory,H]=useState(false)
+ const [preview,setPreview]=useState<{text:string;digest:string;bytes:number;reserve?:number;connection:string}|null>(null)
+ // Changing service also clears any decision to include earlier messages.
+ // Invalidate a pending preview on edits, navigation or a session change,
+ // even if the user later returns to exactly the same selection.
+ const reviewEpoch=useRef(0)
+ useLayoutEffect(()=>{H(false)},[linked?.id,s.chat,s.project])
+ useLayoutEffect(()=>{
+   setPreview(null)
+   return ()=>{reviewEpoch.current++}
+ },[linked?.id,linked?.model,s.chat,s.project,s.settings.limit,s.settings.context,s.settings.temperature,s.settings.budget,text,refs,withHistory])
+ const items:Suggestion[]=trigger?(trigger.mode==='/'?searchCommands(s,trigger.search,s.profile.mode!=='advanced').map(c=>({id:c.id,name:tr(c.name),icon:c.icon,category:tr(c.category),command:c})):refsOf(s).filter(r=>r.name.toLowerCase().includes(trigger.search.toLowerCase()))).slice(0,60):[]
+ function persist(){
+  window.clearTimeout(timer.current)
+  // Slash commands take no arguments. A key pasted after /api must never
+  // make it into chat history, autosaved drafts or another tool's prompt.
+  if(!dirty.current||serviceAction(latest.current.text))return tail.current
+  const draft={...key.current,...latest.current};dirty.current=false
+  tail.current=writeDraft(draft).catch(e=>{dirty.current=true;fail(e)})
+  return tail.current
+ }
+ function update(value:string,r:Ref[],pos=value.length,menuOpen=true){
+  T(value);R(r);latest.current={text:value,refs:r};dirty.current=true
+  window.clearTimeout(timer.current);timer.current=window.setTimeout(persist,200)
+  I(0);setTrigger(menuOpen?triggerAt(value,pos):null)
+ }
+ function addRef(a:Ref){
+  const v=latest.current
+  if(a.type==='provider'&&v.refs.some(x=>x.type==='provider'))return notify('Riferimento già presente')
+  if(v.refs.some(x=>x.id===a.id)){notify('Riferimento già presente');return}
+  if(v.refs.length>=12)return notify('Puoi aggiungere fino a 12 riferimenti',true)
+  update(v.text,[...v.refs,a],0,false)
+ }
+ useEffect(()=>{
+  const flush=()=>{void persist()}
+  window.addEventListener('blur',flush);window.addEventListener('beforeunload',flush)
+  return ()=>{flush();window.removeEventListener('blur',flush);window.removeEventListener('beforeunload',flush)}
+ },[])
+ useEffect(()=>{
+  if(theRoute.target==='attach'){A(true);file.current?.click()}
+  else if(theRoute.target==='refs'){insert('@')}
+  else if(theRoute.target?.startsWith('note:')){
+   const n=current().notes.find(n=>n.id===theRoute.target!.slice(5));if(n)addRef({type:'note',id:n.id,name:n.title})
+  }
+  input.current?.focus({preventScroll:true})
+ },[theRoute])
+ useLayoutEffect(()=>{const el=input.current;if(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,160)+'px'}},[text])
+ useEffect(()=>{menu.current?.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})},[index,trigger])
+ function insert(mode:string){
+  const el=input.current!;el.focus();const start=el.selectionStart,end=el.selectionEnd
+  const t=triggerAt(text,start),pos=t?.start??start
+  const prefix=text.slice(0,pos)+(pos&&!/\s/.test(text[pos-1])?' ':'')+mode
+  update(prefix+text.slice(end),refs,prefix.length)
+  requestAnimationFrame(()=>el.setSelectionRange(prefix.length,prefix.length))
+ }
+ async function transferDraft(offer:{kind:Opening,text:string}){
+  if(sending.current)return
+  const owner=key.current
+  const draft=latest.current
+  sending.current=true;B(true)
+  try {
+   setTrigger(null)
+   await persist()
+   if(current().project!==owner.project||current().chat!==owner.chat||route.get()!==theRoute||latest.current!==draft||dirty.current)return
+   if(offer.text.trim()&&draftIssue(offer.kind,offer.text))reviewTransfer(offer)
+   else openDraft(offer.kind,owner.project,offer.text)
+  } finally {sending.current=false;B(false)}
+ }
+ async function runService(){
+  if(!service||sending.current)return
+  if(service.extra)return notify('Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.',true)
+  const owner=key.current
+  sending.current=true;B(true)
+  try{
+   update('',refs,0,false)
+   const draft=latest.current
+   await persist()
+   if(dirty.current||latest.current!==draft||current().chat!==owner.chat||current().project!==owner.project||route.get()!==theRoute)return
+   await runCommand(service.command)
+  }finally{sending.current=false;B(false)}
+ }
+ async function pick(x:Suggestion){
+  if(!trigger||sending.current)return
+  if(service&&(service.extra||service.command.id===x.command?.id))return runService()
+  const before=text.slice(0,trigger.start),after=text.slice(trigger.end)
+  const kind=x.command&&commandRoute(x.command.id)
+  if(kind&&!x.command?.disabled){
+   const value=!before.trim()?after.replace(/^[ \t]+/,''):!after?before.replace(/[ \t]$/,''):before+after
+   return transferDraft({kind,text:value})
+  }
+  const v=before+after
+  update(v,refs,trigger.start,false)
+  if(x.ref)addRef(x.ref)
+  else if(x.command||x.run){
+   const draft=latest.current
+   await persist()
+   if(dirty.current||latest.current!==draft||current().chat!==key.current.chat||current().project!==key.current.project||route.get()!==theRoute)return
+   if(x.command?.id==='file')file.current?.click()
+   else if(x.command)await runCommand(x.command)
+   else await x.run?.()
+  }
+  requestAnimationFrame(()=>{input.current?.focus();input.current?.setSelectionRange(trigger.start,trigger.start)})
+ }
+ async function send(approved=false){
+  if(sending.current||active)return
+  if(service)return runService()
+  if(providerToken){
+   const provider=refsOf(s).find(it=>it.id==='provider')!
+   if(!provider.ref){await persist();if(route.get()===theRoute)go('connections');return}
+   if(stalePin)return notify('Il servizio è cambiato. Rimuovi il riferimento per sceglierne un altro.',true)
+   update(text.slice(providerToken[0].length),refs,0,false)
+   if(!pin)addRef(provider.ref)
+   return
+  }
+  if(!approved&&shortcut)return transferDraft(shortcut)
+  if(stalePin)return notify('Il servizio è cambiato. Rimuovi il riferimento per sceglierne un altro.',true)
+  if(!model){await persist();go('hub');return}
+  if(!text.trim()){input.current?.focus();return}
+  const epoch=reviewEpoch.current
+  sending.current=true;B(true)
+  try{
+   await persist()
+   if(epoch!==reviewEpoch.current)return
+   if(linked&&!approved){
+     const result=await api<{text:string;digest:string;bytes:number;reserve?:number}>('connection.preview',{...key.current,text,refs,connection:linked.id,history:!!linked.cloud&&withHistory})
+     if(epoch!==reviewEpoch.current||current().connection?.id!==linked.id)return
+     setPreview({...result,connection:linked.id})
+     return
+   }
+   if(approved&&(!preview||preview.connection!==linked?.id))throw Error('Servizio cambiato. Riapri la richiesta.')
+   await change('chat.send',{...key.current,text,refs,...(approved?{consent:true,history:!!linked?.cloud&&withHistory,digest:preview?.digest,connection:linked?.id}:{})})
+   setPreview(null)
+   H(false);T('');R([]);latest.current={text:'',refs:[]};dirty.current=false;setTrigger(null)
+  }finally{sending.current=false;B(false);requestAnimationFrame(()=>input.current?.focus())}
+ }
+ function stop(){if(active)return action('job.action',{id:active.id,action:active.status==='paused'?'resume':'cancel'})}
+ function keyDown(e:React.KeyboardEvent<HTMLTextAreaElement>){
+  if(e.nativeEvent.isComposing)return
+  if(trigger){
+   if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();I((index+(e.key==='ArrowDown'?1:-1)+items.length)%Math.max(1,items.length));return}
+   if(['Enter','Tab'].includes(e.key)&&!e.shiftKey&&items[index]){e.preventDefault();void attempt(()=>pick(items[index]));return}
+   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setTrigger(null);return}
+  }
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void attempt(()=>send())}
+ }
+ async function attach(f:File){
+  attaching.current++
+  try{
+   const a=await api<Ref>('asset.add',{...key.current,name:f.name,text:await loadText(f)})
+   addRef(a);A(false);input.current?.focus();notify('File allegato al progetto')
+  }finally{attaching.current--}
+ }
+ async function restore(){
+  const item=recovery,el=input.current,before=latest.current
+  if(!item||!el||sending.current||preview||tools||transfer||before.text.length||before.refs.length)return false
+  function valid(){
+   const live=current()
+   return !!item && !!el && el.isConnected && input.current===el && !el.value.length &&
+    reviewing.current===item && route.get()===theRoute && latest.current===before &&
+    !attaching.current && !activeChat(live) && sameRecovery(item,recoverable(live))
+  }
+  if(!valid())return false
+  sending.current=true;B(true)
+  try {
+   // Serialize against any edit the user made before opening the dialog.
+   await persist()
+   if(!valid()||dirty.current)return false
+   await api('draft',recoveryArgs(item))
+   if(!valid()||dirty.current)return false
+   // The conditional write is complete. Calling update() here would issue a
+   // second, unconditional draft write and reopen the command menu.
+   const restored={text:item.text,refs:[]}
+   latest.current=restored
+   T(restored.text);R(restored.refs);I(0);setTrigger(null);H(false);A(false)
+   closeRecovery()
+   requestAnimationFrame(()=>{
+    if(input.current!==el||!el.isConnected||route.get()!==theRoute||latest.current!==restored||
+       current().project!==item.project||current().chat!==item.chat||document.querySelector('dialog[open]'))return
+    el.focus({preventScroll:true})
+    el.setSelectionRange(el.value.length,el.value.length)
+    el.scrollTop=el.scrollHeight
+    el.scrollIntoView({block:'nearest'})
+   })
+   return true
+  }finally{sending.current=false;B(false)}
+ }
+ return <>
+ {recovery&&<RecoveryDialog key={recovery.message} item={recovery} occupied={!!text.length||!!refs.length}
+  close={closeRecovery} submit={restore}/>}
+ <div className="composearea" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)void attempt(()=>attach(f))}}>
+ {transfer&&<SendDraft project={s.project} text={transfer.text} choices={[transfer.kind]} close={()=>reviewTransfer(undefined)}
+   validateSource={()=>current().project===s.project&&current().chat===s.chat}/>}
+ {tools&&<ChatTools project={s.project} chat={s.chat} input={text} insert={value=>update(value,refs,value.length,false)} close={()=>{showTools(false);requestAnimationFrame(()=>input.current?.focus())}}/>}
+ {trigger&&<div className="suggest" ref={menu}><small>{trigger.mode==='/'?tr("Digita per cercare comandi"):tr("Digita per cercare plugin e file")}</small>
+ <div role="listbox" id="suggestions">{items.map((it,i)=><div className="suggestion" role="option" aria-selected={index===i} id={'suggest-'+i} key={it.id}>
+ <Button className="plain grow" onMouseDown={e=>e.preventDefault()} onClick={()=>pick(it)}><it.icon size={19}/>{it.name}<small>{it.command?it.category:tr(it.category)}</small></Button>
+ <Help topic={it.name} text={it.command?tr(it.command.help):it.id==='provider'?tr('Blocca il servizio e il modello per questa bozza. Conferma sempre l’invio in anteprima.'):tr('Allega questo elemento del progetto per la prossima richiesta.')}/></div>)}
+ {!items.length&&<p className="muted">{tr("Nessun risultato. Prova con un altro nome.")}</p>}</div></div>}
+ {attachment&&!refs.length&&<div className="chips"><Button onClick={()=>file.current?.click()}>{tr("Scegli un file di testo")}</Button><Button className="icon" label={tr("Chiudi allegato")} onClick={()=>A(false)}><X/></Button></div>}
+ {refs.length>0&&<div className="chips">{refs.map(a=><Button key={a.id} onClick={()=>update(text,refs.filter(x=>x.id!==a.id),0,false)} hint={tr('Rimuovi {name}',{name:a.name})}>{a.type==='provider'?<Plug size={15}/>:<FileText size={15}/>}{a.name}<X size={15}/></Button>)}{files.length>0&&<Button className="plain" onClick={async()=>open('chatPreview',await api('references',{refs:files}))}>{tr("Anteprima")}</Button>}</div>}
+ {stalePin&&<small role="alert">{tr('Il servizio è cambiato. Rimuovi il riferimento per sceglierne un altro.')}</small>}
+ {service?.extra&&<small role="alert">{tr('Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.')}</small>}
+ {shortcut&&<small role="status">{tr('Si apre una bozza. Gli allegati restano nella chat.')}</small>}
+ {linked&&<Button className="plain small connection-tag" onClick={()=>go('connections')}><span>{tr(linked.engine)} · {linked.model} · {linked.cloud?tr('Servizio online'):tr('Solo questo messaggio e gli allegati')}</span><ArrowRight size={15}/></Button>}
+ {linked?.cloud&&!!s.messages.length&&<label className="check"><input type="checkbox" checked={withHistory} onChange={e=>H(e.target.checked)}/>{tr('Includi gli ultimi 8 messaggi completati')}</label>}
+ {preview&&linked&&preview.connection===linked.id&&<Dialog title={tr('Invia a {service}?',{service:tr(linked.engine)})} wide onClose={()=>setPreview(null)} submit={()=>send(true)} footer={<><Button onClick={()=>setPreview(null)}>{tr("Annulla")}</Button><Button primary type="submit">{tr("Conferma invio")}</Button></>}>
+ <p>{linked.cloud?linked.host:'127.0.0.1 · '+tr('Porta')+' '+linked.port} · {linked.model}</p>
+ {linked.engine==='OpenRouter'&&<p>{tr('OpenRouter inoltra il testo a un fornitore del modello scelto. EDEN disattiva i tentativi su altri fornitori.')}</p>}
+ <pre className="connection-preview">{preview.text}</pre>
+ {linked.cloud&&<small>{preview.reserve!=null&&tr('Stima per il budget della chat · {count} token',{count:preview.reserve.toLocaleString(regional())})+' · '}{tr('Costo API')} · {tr('Non disponibile')}</small>}
+ <small>{formatBytes(preview.bytes)} {tr("di testo · Massimo")} {s.settings.limit.toLocaleString(regional())} {tr('token di risposta')}{!linked.cloud&&' · '+tr('Temperatura')+' '+s.settings.temperature.toLocaleString(regional())} · {linked.authenticated?tr("Con chiave di accesso"):tr("Senza chiave")}</small>
+ {linked.cloud?<p>{tr('Controlla testo e allegati in anteprima. I costi e la conservazione dei dati dipendono dal servizio.')} {tr('Interrompere la ricezione potrebbe non interrompere i costi.')}</p>:<p>{tr("Il servizio riceve il testo qui sopra con i parametri del modello e può inoltrarlo. La cronologia della chat resta esclusa. Interrompi chiude la ricezione, ma il server può proseguire il calcolo.")}</p>}</Dialog>}
+ <div className="composer">
+ <input hidden ref={file} type="file" accept=".txt,.md,.csv,.tsv,.json,.js,.ts,.rs,.py,.html,.css,.xml,.log,.diff,.patch,.yaml,.toml,.lua,.luau,.cpp,.h,.sql" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void attempt(()=>attach(f))}}/>
+ <div className="attachbuttons">
+ <Button className="icon" label={tr("Allega file")} onClick={()=>file.current?.click()}><Plus size={19}/></Button>
+ {s.profile.mode==='advanced'&&<Button className="icon" label={tr("Comandi")} onClick={()=>insert('/')}><Slash size={15}/></Button>}
+ <Button className="icon" label={tr("Riferimenti")} onClick={()=>insert('@')}><AtSign size={17}/></Button>
+ <Button className="icon" data-chat-tool="open" disabled={busy||!!service} label={tr('Strumenti della chat')} onClick={()=>{setTrigger(null);showTools(true)}}><Blocks size={17}/></Button></div>
+ <textarea aria-label={tr("Messaggio")} role="combobox" aria-controls={trigger?'suggestions':undefined} aria-expanded={!!trigger} aria-activedescendant={trigger&&items[index]?'suggest-'+index:undefined} rows={1} placeholder={tr("Scrivi un messaggio…")} ref={input} value={text} readOnly={busy} onChange={e=>update(e.target.value,refs,e.target.selectionStart)} onClick={e=>setTrigger(triggerAt(text,e.currentTarget.selectionStart))} onKeyDown={keyDown}/>
+ {active?<Button primary onClick={stop}>{active.status==='paused'?tr("Riprendi"):tr("Interrompi")}<Square size={15}/></Button>:<Button primary onClick={()=>send()} disabled={busy||!!service?.extra||(!service&&(s.stopped||(!text.trim()&&!!model)))} hint={s.stopped&&!service?tr("Riabilita le richieste dalla barra in alto"):shortcutLabel||(model?tr("Invio per inviare"):tr("Scegli il modello prima di inviare"))}>{shortcutLabel||(linked?tr("Anteprima"):model?tr("Invia"):tr("Modello"))}<ArrowUp size={19}/></Button>}
+ </div></div></>
+}
+function Thread(){
+ const s=useStateData(),history=useRef<HTMLDivElement>(null),atEnd=useRef(true),outputs=chunks.use()
+ const recovery=useRecovery(s)
+ useLayoutEffect(()=>{const box=history.current;if(box&&atEnd.current)box.scrollTop=box.scrollHeight},[s.messages,outputs])
+ return <div className="thread">
+ <div className="messages" ref={history} onScroll={e=>{const el=e.currentTarget;atEnd.current=el.scrollHeight-el.scrollTop-el.clientHeight<70}}>
+ {s.messages.map((m,i)=><Bubble key={m.id} m={m} last={i===s.messages.length-1} recover={m.id===recovery.user?recovery.open:undefined}/>)}
+ {!s.messages.length&&<Empty icon={Mark} title={(s.connection?.active||getModel(s))?tr("Come posso aiutarti?"):tr("Scegli il modello per la chat")} action={!s.connection?.active&&!getModel(s)?<div className="actions wrap"><Button primary onClick={()=>go('hub')}>{tr("Apri Model Hub")} <ArrowRight/></Button><Button onClick={()=>go('connections','api')}>{tr('Collega API')}</Button><Button onClick={()=>go('connections')}>{tr("Collega servizio")}</Button></div>:undefined}>{s.connection?.active?tr("Controlla il testo prima di confermare l’invio al servizio collegato."):getModel(s)?tr("Scrivi un messaggio, allega un file o digita @ per usare una nota del progetto."):tr("Importa un GGUF o scarica un modello leggero. Le risposte verranno generate sul tuo PC.")}</Empty>}
+ </div><ContextSummary/><Composer recovery={recovery.request} closeRecovery={recovery.close}/></div>
+}
+export default function ChatView(){
+ const s=useStateData(),chat=getChat(s)
+ const root=useRef<HTMLDivElement>(null)
+ const [panel,setPanel]=useState(s.profile.chatPanel??30),[narrow,resize]=useState(innerWidth<=900)
+ const hard=s.profile.mode==='advanced'
+ const details=hard?s.profile.chatDetails!==false:s.profile.simpleChatDetails===true
+ const width=useRef(panel)
+ const save=(patch:Partial<import('./types').Profile>)=>action('profile',{value:{...current().profile,...patch}})
+ const fit=(n:number)=>{width.current=Math.min(46,Math.max(22,Math.round(n)));setPanel(width.current)}
+ useEffect(()=>{const onResize=()=>resize(innerWidth<=900);onResize();window.addEventListener('resize',onResize);return()=>window.removeEventListener('resize',onResize)},[s.profile.zoom])
+ return <><PageHead title={localTitle(chat.title)}><Button className="api-choice small" onClick={()=>go('connections','api')}>{s.connection?.cloud?s.connection.engine:tr('Collega API')}</Button><Button className="icon" label={details?tr('Nascondi dettagli'):tr('Mostra dettagli')} aria-expanded={details} onClick={()=>save(hard?{chatDetails:!details}:{simpleChatDetails:!details})}>{details?<PanelRightClose/>:<PanelRightOpen/>}</Button>{hard&&<Button className="icon" label={tr("Rinomina chat")} onClick={()=>open('renameChat')}><Pencil size={18}/></Button>}<Button className="icon" label={tr("Cronologia")} onClick={()=>open('history')}><History/></Button><MainActions/></PageHead>
+ <ConfigBar expanded={!narrow&&s.profile.mode==='advanced'}/>
+ <div ref={root} className={'twocol conversation'+(details?'':' chat-only')+(narrow?' chat-narrow':'')} style={{'--detail-size':panel+'%'} as React.CSSProperties}>
+ <Thread key={s.project+':'+chat.id}/>
+ {details&&<>{!narrow&&<div className="resizebar" role="separator" aria-label={tr('Ridimensiona dettagli')} aria-orientation="vertical" aria-valuenow={panel} aria-valuemin={22} aria-valuemax={46} tabIndex={0}
+ onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId)}}
+ onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const rect=root.current!.getBoundingClientRect();fit((rect.right-e.clientX)/rect.width*100)}}
+ onLostPointerCapture={()=>void save({chatPanel:width.current})}
+ onDoubleClick={()=>{fit(30);void save({chatPanel:30})}}
+ onKeyDown={e=>{if(!['Home','End','ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();fit(e.key==='Home'?22:e.key==='End'?46:panel+(e.key==='ArrowLeft'?2:-2));void save({chatPanel:width.current})}}/>}
+ <aside className="panel column"><div className="inline spread wrap"><h2>{tr("Conversazione")}</h2>{hard?<Button className="small" hint={tr("Motori e GPU")} onClick={()=>go(s.connection?.active?'connections':'bench')}>{s.connection?.active?tr(s.connection.engine):s.settings.backend&&s.settings.backend!=='auto'?s.settings.backend:'Auto'} <ArrowRight size={16}/></Button>:<Button className="icon" label={tr('Rinomina chat')} onClick={()=>open('renameChat')}><Pencil size={18}/></Button>}</div><ProjectRows/>
+ <div className="inline spread"><small>{tr("Utilizzo chat")}</small><Button className="icon" label={tr("Esporta chat")} onClick={exportChat}><Download size={18}/></Button></div>
+ <progress aria-label={s.usageEstimated?tr('Token conteggiati nel budget, stime incluse'):tr("Token consumati nella chat")} value={s.usage} max={s.settings.budget}/><small>{s.usage.toLocaleString(regional())} {s.usageEstimated?tr('Token conteggiati nel budget, stime incluse'):tr("token consumati")}</small>
+ <Button primary className="push" onClick={()=>open('chooseProject')}>{tr("Cambia spazio")}</Button></aside></>}
+ </div></>
+}
+export function HistoryDialog(){
+ const s=useStateData(),[q,Q]=useState('')
+ const matches=s.chats.filter(c=>localTitle(c.title).toLowerCase().includes(q.toLowerCase()))
+ return <Dialog title={tr("Cronologia")}><SearchBox placeholder={tr("Cerca per titolo")} autoFocus value={q} onChange={Q}/>
+ <div className="list">{matches.map(c=><Button key={c.id} className={'listrow '+(c.id===s.chat?'selected':'')} onClick={()=>selectChat(c.id)}><MessagesSquare size={19}/><span className="grow">{localTitle(c.title)}</span><small>{date(c.modified)}</small></Button>)}{!matches.length&&<p>{tr("Nessun titolo corrispondente.")}</p>}</div>
+ <Button onClick={()=>go('search')}>{tr("Cerca anche nei messaggi")} <ArrowRight/></Button></Dialog>
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Qwen2.5 0.5B Instruct",
+    "repo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+    "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+    "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+    "id": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "bytes": 491400032,
+    "license": "Apache-2.0",
+    "format": "Q4_K_M",
+    "ram": "1–2 GB",
+    "verified": true
+  },
+  {
+    "name": "SmolLM2 360M Instruct",
+    "repo": "HuggingFaceTB/SmolLM2-360M-Instruct-GGUF",
+    "file": "smollm2-360m-instruct-q8_0.gguf",
+    "revision": "593b5a2e04c8f3e4ee880263f93e0bd2901ad47f",
+    "id": "48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201",
+    "bytes": 386404992,
+    "license": "Apache-2.0",
+    "format": "Q8_0",
+    "ram": "1–2 GB",
+    "verified": true
+  }
+]

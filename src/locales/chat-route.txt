@@ -1,0 +1,7 @@
+Bozza da inserire|Draft to insert|Borrador para insertar|Brouillon à insérer|Entwurf zum Einfügen
+Modifica immagini|Edit images|Editar imágenes|Modifier des images|Bilder bearbeiten
+Modifica video e audio|Edit video and audio|Editar vídeo y audio|Modifier la vidéo et l’audio|Video und Audio bearbeiten
+Si apre una bozza. Gli allegati restano nella chat.|This opens a draft. Attachments stay in the chat.|Se abrirá un borrador. Los adjuntos se quedan en el chat.|Un brouillon s’ouvrira. Les pièces jointes restent dans la discussion.|Ein Entwurf wird geöffnet. Anhänge bleiben im Chat.
+Apri uno strumento senza trasferire la bozza|Open a tool without sharing the draft|Abrir una herramienta sin transferir el borrador|Ouvrir un outil sans transférer le brouillon|Werkzeug ohne Übergabe des Entwurfs öffnen
+Scrivi cosa vuoi ottenere. Scegli se preparare un piano, aprire una chat o generare immagini e video.|Describe what you want to do. Make a plan, start a chat, or generate an image or a video.|Describe qué quieres conseguir. Prepara un plan, inicia un chat o genera una imagen o un vídeo.|Décrivez votre objectif. Préparez un plan, lancez une discussion ou générez une image ou une vidéo.|Beschreibe dein Ziel. Erstelle einen Plan, starte einen Chat oder generiere ein Bild oder Video.
+Descrivi il tuo obiettivo|Describe your goal|Describe tu objetivo|Décrivez votre objectif|Beschreibe dein Ziel

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "skill",
+  "id": "eden.brief-summary",
+  "name": "Brief summary",
+  "version": "1.0.0",
+  "minVersion": "0.3.1",
+  "description": "Draft a concise summary request with a separate list of uncertainties.",
+  "license": "MIT",
+  "origin": "EDEN Carbon",
+  "permissions": [
+    "chat.draft"
+  ],
+  "dependencies": [],
+  "instructions": "Summarize the supplied text in the language of the input. Preserve key figures and dates. List uncertain statements separately. Ask for the text if no input is provided.\n\n{{input}}",
+  "sha256": "d788ad1b62ff96ed03401075750bbe427c06d74d0b3a7d12c763e6db5bf81d57"
+}

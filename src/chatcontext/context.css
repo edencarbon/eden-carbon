@@ -1,0 +1,92 @@
+.ctx-local {
+  flex: 0 0 auto;
+  min-width: 0;
+  container: contextbar / inline-size;
+}
+.ctx-toggle {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  gap: .6rem;
+  align-items: center;
+  width: 100%;
+  min-height: 2.6rem;
+  padding: .5rem .85rem;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  text-align: left;
+  font: inherit;
+  font-size: .92rem;
+  cursor: pointer;
+}
+.ctx-toggle:hover { background:var(--soft) }
+.ctx-toggle:focus-visible, .ctx-full:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ctx-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dim);
+  text-align: start;
+}
+.ctx-level { font-variant-numeric:tabular-nums; white-space:nowrap }
+.ctx-local .ctx-enable { color:var(--dim); max-width:100%; white-space:normal }
+.ctx-local dialog :is(h2,fieldset,.button) { min-width:0; overflow-wrap:anywhere; white-space:normal }
+.ctx-local dialog footer fieldset { max-width:100% }
+@container contextbar (max-width: 32rem) {
+  .ctx-line { display:none }
+  .ctx-toggle { grid-template-columns:auto minmax(0,1fr) auto auto; gap:.45rem; padding:.45rem .6rem }
+  .ctx-toggle strong { overflow-wrap:anywhere }
+}
+@container contextbar (max-width: 19rem) {
+  .ctx-toggle { grid-template-columns:minmax(0,1fr) auto auto }
+  .ctx-toggle svg:first-child { display:none }
+}
+
+.ctx-stats, .ctx-heading, .ctx-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem .8rem;
+}
+.ctx-stats, .ctx-error { justify-content:space-between; overflow-wrap:anywhere }
+.ctx-stats progress {
+  appearance: none;
+  width: 100%;
+  height: .3rem;
+  background: var(--line);
+  border: 0;
+  border-radius: .2rem;
+  overflow: hidden;
+}
+.ctx-stats progress::-webkit-progress-bar { background:var(--line) }
+.ctx-stats progress::-webkit-progress-value { background:var(--ink) }
+.ctx-stats progress::-moz-progress-bar { background:var(--ink) }
+.ctx-list { list-style:none; padding:0; margin:0 }
+.ctx-list li { padding-block:1rem; border-top:1px solid var(--line) }
+.ctx-list li:last-child { padding-bottom:0 }
+.ctx-heading { margin-bottom:.45rem }
+.ctx-heading strong span { color:var(--dim); font-variant-numeric:tabular-nums; margin-right:.25rem }
+.ctx-heading .button { margin-left:auto; white-space:normal }
+.ctx-heading .button[aria-expanded=true] svg { transform:rotate(180deg) }
+.ctx-text { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55; user-select:text }
+.ctx-full {
+  max-height: 34dvh;
+  overflow: auto;
+  padding: .85rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+}
+@media (max-width: 32rem) {
+  .ctx-local dialog header h2 { font-size:1.15rem }
+  .ctx-local dialog footer fieldset { width:100%; gap:.45rem }
+  .ctx-local dialog footer .button { flex:1 1 9rem }
+  .ctx-heading { gap:.25rem .55rem }
+}
+@media (forced-colors: active) {
+  .ctx-stats progress { appearance:auto; height:.6rem }
+}

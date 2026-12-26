@@ -1,0 +1,41 @@
+Archiviazione|Storage|Almacenamiento|Stockage|Speicherplatz
+Controlla lo spazio, verifica i duplicati e gestisci la cache.|Check disk usage, verify duplicates and manage the cache.|Comprueba el espacio, busca duplicados y gestiona la caché.|Vérifiez l’espace utilisé, les doublons et le cache.|Speicherplatz und Duplikate prüfen und den Cache verwalten.
+Verifica lo spazio richiesto dai dati dell’app.|Check how much space the app uses.|Consulta el espacio que ocupa la aplicación.|Vérifiez l’espace utilisé par l’application.|Speicherbedarf der App prüfen.
+Componenti installati|Installed components|Componentes instalados|Composants installés|Installierte Komponenten
+Cache di installazione|Installer cache|Caché de instalación|Cache d’installation|Installationscache
+Biblioteca e allegati|Library and attachments|Biblioteca y adjuntos|Bibliothèque et pièces jointes|Bibliothek und Anhänge
+Download parziali|Partial downloads|Descargas parciales|Téléchargements partiels|Unvollständige Downloads
+Lavori e report|Jobs and reports|Tareas e informes|Tâches et rapports|Aufgaben und Berichte
+Database e altri dati|Database and other data|Base de datos y otros datos|Base de données et autres données|Datenbank und Sonstiges
+Dati gestiti da EDEN|EDEN data|Datos de EDEN|Données EDEN|EDEN-Daten
+{n} file misurati|{n} files counted|{n} archivos analizados|{n} fichiers analysés|{n} Dateien erfasst
+Spazio libero sul disco|Free disk space|Espacio libre en disco|Espace libre sur le disque|Freier Speicherplatz
+Capacità|Capacity|Capacidad|Capacité|Kapazität
+Disco utilizzato|Disk usage|Uso del disco|Utilisation du disque|Festplattenbelegung
+{n}% occupato|{n}% used|{n}% en uso|{n} % utilisé|{n} % belegt
+Dimensioni dei file in questo profilo. Esclusi gli archivi esterni, le cartelle personali e WSL.|File sizes for this profile. External archives, personal folders and WSL are excluded.|Tamaños de archivos de este perfil. Se excluyen archivos externos, carpetas personales y WSL.|Taille des fichiers de ce profil. Les archives externes, dossiers personnels et WSL sont exclus.|Dateigrößen dieses Profils ohne externe Archive, persönliche Ordner und WSL.
+Elementi ignorati|Skipped items|Elementos omitidos|Éléments ignorés|Übersprungene Elemente
+{size} rimossi dalla cache|{size} removed from the cache|{size} eliminados de la caché|{size} supprimés du cache|{size} aus dem Cache entfernt
+Modelli locali|Local models|Modelos locales|Modèles locaux|Lokale Modelle
+Nessun modello locale installato|No local models installed|No hay modelos locales instalados|Aucun modèle local installé|Keine lokalen Modelle installiert
+Lavori attivi|Active jobs|Tareas activas|Tâches actives|Aktive Aufgaben
+In memoria|In memory|En memoria|En mémoire|Im Arbeitsspeicher
+Apri cartella modelli|Open models folder|Abrir carpeta de modelos|Ouvrir le dossier des modèles|Modellordner öffnen
+Rimuovi solo gli installer selezionati. I componenti attivi restano installati. Per ripararli potrebbe servire un nuovo download.|Remove only the selected installers. Active components remain installed. Repairs may require downloading the packages again.|Solo se eliminan los instaladores seleccionados. Los componentes siguen instalados. Las reparaciones pueden requerir una nueva descarga.|Seuls les programmes d’installation sélectionnés seront supprimés. Les composants restent installés. Leur réparation peut nécessiter un nouveau téléchargement.|Nur die ausgewählten Installationsdateien werden entfernt. Aktive Komponenten bleiben installiert. Eine Reparatur kann einen erneuten Download erfordern.
+Deseleziona tutto|Clear selection|Deseleccionar todo|Tout désélectionner|Auswahl aufheben
+Seleziona tutto|Select all|Seleccionar todo|Tout sélectionner|Alle auswählen
+Verifica e mostra anteprima|Verify and preview|Verificar y previsualizar|Vérifier et prévisualiser|Prüfen und Vorschau anzeigen
+Nessun pacchetto da rimuovere|No packages to remove|No hay paquetes para eliminar|Aucun paquet à supprimer|Keine Pakete zum Entfernen
+Interrompi verifica|Stop verification|Detener verificación|Arrêter la vérification|Prüfung stoppen
+Allegati duplicati|Duplicate attachments|Adjuntos duplicados|Pièces jointes en double|Doppelte Anhänge
+Confronta le impronte SHA-256 delle copie locali. I file e i collegamenti nei progetti restano invariati.|Compare SHA-256 hashes of local copies. Project files and links stay unchanged.|Compara las huellas SHA-256 de las copias locales. Los archivos y enlaces se conservan.|Comparez les empreintes SHA-256 des copies locales. Les fichiers et liens des projets restent intacts.|SHA-256-Prüfsummen lokaler Kopien vergleichen. Projektdateien und Verknüpfungen bleiben unverändert.
+Controlla duplicati|Check duplicates|Buscar duplicados|Rechercher les doublons|Duplikate prüfen
+Dati ripetuti|Repeated data|Datos repetidos|Données dupliquées|Doppelte Daten
+Nessun duplicato verificato|No verified duplicates|No hay duplicados verificados|Aucun doublon vérifié|Keine bestätigten Duplikate
+Controllo parziale. Limite di lettura raggiunto.|Partial check. Read limit reached.|Comprobación parcial. Se alcanzó el límite de lectura.|Vérification partielle. Limite de lecture atteinte.|Teilprüfung. Leselimit erreicht.
+Rimuovere i pacchetti verificati?|Remove verified packages?|¿Eliminar los paquetes verificados?|Supprimer les paquets vérifiés ?|Geprüfte Pakete entfernen?
+Il pacchetto è cambiato. Pulizia bloccata|The package changed. Cleanup blocked|El paquete ha cambiado. Limpieza bloqueada|Le paquet a changé. Nettoyage bloqué|Paket geändert. Bereinigung blockiert
+Pacchetto cambiato. Aggiorna il riepilogo|Package changed. Refresh the summary|El paquete cambió. Actualiza el resumen|Le paquet a changé. Actualisez le résumé|Paket geändert. Übersicht aktualisieren
+Rivedi la selezione prima della pulizia|Review your selection before cleanup|Revisa la selección antes de limpiar|Vérifiez la sélection avant le nettoyage|Auswahl vor der Bereinigung prüfen
+Verifica dello spazio già attiva|A storage check is already running|Ya se está comprobando el espacio|Vérification du stockage déjà en cours|Eine Speicherprüfung läuft bereits
+Modelli|Models|Modelos|Modèles|Modelle

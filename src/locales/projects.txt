@@ -1,0 +1,49 @@
+Spazi e progetti|Spaces and projects|Espacios y proyectos|Espaces et projets|Bereiche und Projekte
+Modalità interfaccia|Interface mode|Modo de interfaz|Mode d’interface|Oberflächenmodus
+Azioni essenziali, parametri raccolti e accesso rapido alla biblioteca.|Essential actions, collapsed controls and quick library access.|Acciones básicas, ajustes plegados y acceso rápido a la biblioteca.|Actions essentielles, réglages repliés et accès rapide à la bibliothèque.|Wichtige Aktionen, eingeklappte Einstellungen und schneller Zugriff auf die Bibliothek.
+Tutti i parametri a vista, agenti e strumenti di sistema nella barra principale.|Expanded controls, with agents and system tools in the main bar.|Ajustes desplegados, agentes y herramientas del sistema en la barra principal.|Réglages dépliés, agents et outils système dans la barre principale.|Ausgeklappte Einstellungen, Agenten und Systemtools in der Hauptleiste.
+Archivio|Archive|Archivo|Archives|Archiv
+Cestino|Trash|Papelera|Corbeille|Papierkorb
+Cestino progetti|Project trash|Papelera de proyectos|Corbeille des projets|Projektpapierkorb
+Ripristina o elimina i progetti rimossi dallo spazio corrente.|Restore or delete projects removed from this space.|Restaura o elimina proyectos de este espacio.|Restaurez ou supprimez les projets retirés de cet espace.|Entfernte Projekte in diesem Bereich wiederherstellen oder löschen.
+Gestisci progetti|Manage projects|Gestionar proyectos|Gérer les projets|Projekte verwalten
+Cerca progetto…|Search projects…|Buscar proyectos…|Rechercher un projet…|Projekte suchen…
+Scegli progetto|Choose project|Elegir proyecto|Choisir un projet|Projekt auswählen
+Progetto riservato|Private project|Proyecto privado|Projet privé|Privates Projekt
+Crea|Create|Crear|Créer|Erstellen
+Crea qui|Create here|Crear aquí|Créer ici|Hier erstellen
+Nessun risultato|No results|Sin resultados|Aucun résultat|Keine Ergebnisse
+Archivio vuoto|Archive is empty|Archivo vacío|Archives vides|Archiv ist leer
+Cestino vuoto|Trash is empty|Papelera vacía|Corbeille vide|Papierkorb ist leer
+Nessun progetto|No projects|Sin proyectos|Aucun projet|Keine Projekte
+Qui trovi solo i progetti rimossi da questo spazio.|Only projects removed from this space appear here.|Aquí solo aparecen los proyectos retirados de este espacio.|Seuls les projets retirés de cet espace apparaissent ici.|Hier stehen nur Projekte, die aus diesem Bereich entfernt wurden.
+Crea un progetto o ripristinalo dal cestino.|Create a project or restore one from the trash.|Crea un proyecto o recupera uno de la papelera.|Créez un projet ou restaurez-en un depuis la corbeille.|Projekt erstellen oder aus dem Papierkorb wiederherstellen.
+Progetto preferito|Favorite project|Proyecto favorito|Projet favori|Projekt favorisieren
+Apri cartella del progetto|Open project folder|Abrir carpeta del proyecto|Ouvrir le dossier du projet|Projektordner öffnen
+Dettagli progetto|Project details|Detalles del proyecto|Détails du projet|Projektdetails
+Salva dettagli|Save details|Guardar detalles|Enregistrer les détails|Details speichern
+Dettagli salvati|Details saved|Detalles guardados|Détails enregistrés|Details gespeichert
+Archivia progetto|Archive project|Archivar proyecto|Archiver le projet|Projekt archivieren
+Archivia|Archive|Archivar|Archiver|Archivieren
+Rimuovi progetto|Remove project|Quitar proyecto|Retirer le projet|Projekt entfernen
+Rimuovere il progetto?|Remove project?|¿Quitar el proyecto?|Retirer le projet ?|Projekt entfernen?
+Archiviare il progetto?|Archive project?|¿Archivar el proyecto?|Archiver le projet ?|Projekt archivieren?
+Sposta nel cestino|Move to trash|Mover a la papelera|Mettre à la corbeille|In den Papierkorb
+Elimina definitivamente|Delete permanently|Eliminar definitivamente|Supprimer définitivement|Endgültig löschen
+Eliminare definitivamente?|Delete permanently?|¿Eliminar definitivamente?|Supprimer définitivement ?|Endgültig löschen?
+Troverai il progetto in Archivio. Potrai ripristinarlo in qualsiasi momento.|The project will move to the archive. Restore it at any time.|El proyecto pasará al archivo. Podrás restaurarlo cuando quieras.|Le projet sera archivé. Vous pourrez le restaurer à tout moment.|Das Projekt wird archiviert. Es lässt sich jederzeit wiederherstellen.
+Chat, note e file restano sul PC. Per recuperare il progetto apri il Cestino di questo spazio.|Chats, notes and files stay on your PC. Open Trash in this space to restore the project.|Los chats, las notas y los archivos se quedan en tu PC. Abre la papelera de este espacio para recuperar el proyecto.|Les discussions, les notes et les fichiers restent sur votre PC. Ouvrez la corbeille de cet espace pour restaurer le projet.|Chats, Notizen und Dateien bleiben auf dem PC. Öffne den Papierkorb dieses Bereichs, um das Projekt wiederherzustellen.
+EDEN passerà a un altro progetto disponibile o ne creerà uno vuoto.|EDEN will switch to another available project or create an empty one.|EDEN abrirá otro proyecto disponible o creará uno vacío.|EDEN ouvrira un autre projet disponible ou en créera un vide.|EDEN wechselt zu einem verfügbaren Projekt oder erstellt ein leeres.
+Le chat, le note, gli allegati, le versioni e i lavori del progetto verranno eliminati. I modelli condivisi e i backup restano sul PC.|This deletes the project’s chats, notes, attachments, versions and jobs. Shared models and backups stay on your PC.|Se eliminarán los chats, las notas, los adjuntos, las versiones y las tareas. Los modelos compartidos y las copias de seguridad se conservan.|Les discussions, notes, pièces jointes, versions et tâches du projet seront supprimées. Les modèles partagés et sauvegardes sont conservés.|Chats, Notizen, Anhänge, Versionen und Aufträge des Projekts werden gelöscht. Gemeinsame Modelle und Sicherungen bleiben erhalten.
+I file modificati fuori da EDEN o aggiunti a mano sono conservati.|Files edited outside EDEN or added manually are kept.|Se conservan los archivos modificados fuera de EDEN o añadidos a mano.|Les fichiers modifiés hors d’EDEN ou ajoutés manuellement sont conservés.|Außerhalb von EDEN bearbeitete oder manuell hinzugefügte Dateien bleiben erhalten.
+Per confermare, scrivi il nome esatto del progetto.|Type the exact project name to confirm.|Escribe el nombre exacto del proyecto para confirmar.|Saisissez le nom exact du projet pour confirmer.|Gib zur Bestätigung den genauen Projektnamen ein.
+Progetto spostato nel cestino|Project moved to trash|Proyecto en la papelera|Projet déplacé dans la corbeille|Projekt im Papierkorb
+Progetto archiviato|Project archived|Proyecto archivado|Projet archivé|Projekt archiviert
+Progetto ripristinato|Project restored|Proyecto restaurado|Projet restauré|Projekt wiederhergestellt
+Progetto eliminato definitivamente|Project deleted permanently|Proyecto eliminado definitivamente|Projet supprimé définitivement|Projekt endgültig gelöscht
+Progetto eliminato. I file esterni, modificati o in uso sono rimasti nella cartella.|Project deleted. External, modified or open files remain in the folder.|Proyecto eliminado. Los archivos externos, modificados o abiertos permanecen en la carpeta.|Projet supprimé. Les fichiers externes, modifiés ou ouverts restent dans le dossier.|Projekt gelöscht. Externe, geänderte oder geöffnete Dateien bleiben im Ordner.
+Il progetto ha lavori attivi|Finish or cancel active jobs in this project first.|Termina o cancela primero los trabajos activos del proyecto.|Terminez ou annulez les tâches actives de ce projet.|Aktive Aufträge zuerst abschließen oder abbrechen.
+Elementi|Items|Elementos|Éléments|Elemente
+Nome già in uso in questo spazio|Name already used in this space. Check the archive and trash too.|Nombre ya usado en este espacio. Revisa el archivo y la papelera.|Nom déjà utilisé dans cet espace. Vérifiez aussi les archives et la corbeille.|Der Name ist bereits vergeben. Prüfe auch das Archiv und den Papierkorb.
+
+Nome già nel cestino. Ripristina il progetto o scegli un altro nome|This name is in the trash. Restore the project or choose another name.|Este nombre está en la papelera. Restaura el proyecto o elige otro nombre.|Ce nom figure dans la corbeille. Restaurez le projet ou choisissez un autre nom.|Dieser Name ist im Papierkorb. Stelle das Projekt wieder her oder wähle einen anderen Namen.

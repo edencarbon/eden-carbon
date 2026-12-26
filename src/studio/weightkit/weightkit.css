@@ -1,0 +1,58 @@
+.wk,
+.wk section,
+.wk-files,
+.wk-files li,
+.wk-files details div,
+.wk-files label > span,
+.wk-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wk {container-type: inline-size; gap: 1.15rem}
+.wk p, .wk-files {margin: 0}
+.wk section + section {border-block-start: 1px solid var(--line); padding-block-start: 1rem}
+.wk .button {white-space: normal; height: auto; max-width: 100%; overflow-wrap: anywhere}
+.wk-check, .wk-files details .button {justify-self: start}
+.wk-modes {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem}
+.wk-files {padding: 0; list-style: none; gap: .55rem}
+.wk-files li, .wk-warning, .wk-notice {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  border-radius: .75rem;
+  padding: .8rem 1rem;
+}
+.wk-files li {gap: .4rem}
+.wk-files li:has(input:checked) {border-color: var(--ink)}
+.wk-files label,
+.wk-accept {
+  display: grid;
+  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .6rem;
+  cursor: pointer;
+  color: var(--ink);
+}
+.wk-files label {grid-template-columns: auto minmax(0, 1fr) auto}
+.wk-files label > span {gap: .18rem}
+.wk-files label:has(input:disabled), .wk-accept:has(input:disabled) {cursor: default}
+.wk input[type=checkbox] {margin-block-start: .2rem; accent-color: var(--ink)}
+.wk small, .wk-files summary {font-size: .9rem; color: var(--dim)}
+.wk-files summary {cursor: pointer; width: fit-content}
+.wk-files details {padding-inline-start: 1.75rem}
+.wk-files details div {gap: .45rem}
+.wk-files code {font: .92rem/1.45 ui-monospace, Consolas, monospace; user-select: text}
+.wk-files details code {user-select: all}
+.wk-progress {flex: 1 1 15rem; gap: .25rem}
+.wk-progress progress {accent-color: var(--ink); width: 100%}
+.wk-warning[role=alert], .wk p.wk-notice {color: var(--ink)}
+.wk-warning[role=alert] {border-inline-start: 3px solid var(--ink)}
+dialog:has(.wk) footer fieldset {width: 100%; min-width: 0}
+dialog:has(.wk) footer .button {white-space: normal; overflow-wrap: anywhere; max-width: 100%}
+@container (max-width: 30rem) {
+  .wk-modes {grid-template-columns: minmax(0, 1fr)}
+  .wk-files label {grid-template-columns: auto minmax(0, 1fr)}
+  .wk-files label strong {grid-column: 2}
+}

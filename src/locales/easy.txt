@@ -1,0 +1,20 @@
+Bozza per una nuova chat|New chat draft|Borrador de nueva conversación|Brouillon de discussion|Entwurf für einen neuen Chat
+Chat pronta|Ready to chat|Chat listo|Discussion prête|Chat bereit
+Continua in chat|Continue in chat|Continuar en el chat|Continuer dans le chat|Im Chat fortfahren
+Cosa vuoi fare oggi?|What would you like to do today?|¿Qué quieres hacer hoy?|Que souhaitez-vous faire aujourd’hui ?|Was möchtest du heute tun?
+Le chat e le note di questo progetto appariranno qui.|Your chats and notes for this project will appear here.|Aquí aparecerán los chats y las notas del proyecto.|Les discussions et les notes de ce projet apparaîtront ici.|Hier erscheinen die Chats und Notizen dieses Projekts.
+Potrai rileggere il testo prima di inviarlo.|You can review the message before sending it.|Podrás leer el mensaje antes de enviarlo.|Vous pourrez relire le message avant de l’envoyer.|Du kannst die Nachricht vor dem Senden überprüfen.
+Prima chat|First chat|Primer chat|Première discussion|Erster Chat
+Recenti|Recent activity|Recientes|Activité récente|Zuletzt verwendet
+Scarica un modello sul PC per chattare anche senza Internet. Se ne hai già uno, puoi importarlo.|Download a model to chat offline on this PC. If you already have one, import it here.|Descarga un modelo en tu PC para chatear sin conexión. Si ya tienes uno, impórtalo aquí.|Téléchargez un modèle sur ce PC pour discuter hors ligne. Si vous en avez déjà un, importez-le ici.|Lade ein Modell herunter, um auf diesem PC offline zu chatten. Du kannst auch ein vorhandenes Modell importieren.
+Scegli un modello, controlla lo spazio necessario e conferma il download. Quando è pronto puoi aprire la chat.|Choose a model, check the space it needs and confirm the download. Open the chat when it’s ready.|Elige un modelo, revisa el espacio necesario y confirma la descarga. Abre el chat cuando esté listo.|Choisissez un modèle, vérifiez l’espace requis et confirmez le téléchargement. Ouvrez ensuite la discussion.|Wähle ein Modell, prüfe den Speicherbedarf und bestätige den Download. Öffne anschließend den Chat.
+Scrivi una domanda…|Ask a question…|Escribe una pregunta…|Posez une question…|Stelle eine Frage…
+Un nuovo progetto|A new project|Un nuevo proyecto|Un nouveau projet|Ein neues Projekt
+Strumenti avanzati|Advanced tools|Herramientas avanzadas|Outils avancés|Erweiterte Werkzeuge
+Per regolare contesto, temperatura e limiti scegli la modalità Avanzata.|Choose Advanced to adjust context, temperature and limits.|Elige Avanzada para ajustar el contexto, la temperatura y los límites.|Choisissez le mode Avancée pour régler le contexte, la température et les limites.|Wähle Erweitert, um Kontext, Temperatur und Limits einzustellen.
+Sul PC|On this PC|En este PC|Sur ce PC|Auf diesem PC
+Ricostruisci indice|Rebuild index|Reconstruir índice|Reconstruire l’index|Index neu aufbauen
+Formato|Format|Formato|Format|Format
+Integrità e revisione|Integrity and revision|Integridad y revisión|Intégrité et révision|Integrität und Revision
+Velocità di rete|Network speed|Velocidad de red|Débit réseau|Netzwerkgeschwindigkeit
+Scollega|Disconnect|Desconectar|Déconnecter|Trennen

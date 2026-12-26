@@ -1,0 +1,114 @@
+.api-activity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  container: activity / inline-size;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.api-activity :is(header, label, .select, select, dl, dt, dd, section, span, bdi) { min-width: 0 }
+.api-activity :is(dl, dd, p) { margin: 0 }
+.api-activity :is(h2, .act-status > span) { display: flex; gap: .55rem; align-items: center }
+.api-activity svg { flex: none }
+.act-head, .act-models > header, .act-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .85rem;
+}
+.act-head > div:first-child { flex: 1 1 16rem; min-width: 0 }
+.act-head p { margin-top: .32rem; color: var(--dim) }
+.act-head bdi { color: var(--slate) }
+.act-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  flex: 0 1 49rem;
+  min-width: 0;
+  gap: .75rem;
+}
+.act-filters label { display: grid; gap: .32rem; color: var(--dim); font-size: .95rem }
+.act-filters .button { min-height: 2.76rem }
+.act-status, .act-note, .act-empty { color: var(--dim); font-size: .96rem }
+.act-status { margin-block: 1.15rem; align-items: baseline }
+.act-status [data-activity="partial"] { flex-basis: 100%; color: var(--ink); line-height: 1.45 }
+.act-panel .callout, .act-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem }
+.act-empty { justify-content: center; padding: 2.2rem 0; border-top: 1px solid var(--line) }
+.act-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: .78rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--line);
+  gap: 1px;
+}
+.act-overview > div { background: var(--tile); padding: 1.12rem 1.25rem; display: grid; gap: .35rem }
+.act-overview dt, .act-overview dd.act-caption { color: var(--dim); align-self: end; font-size: .94rem }
+.act-overview dd { color: var(--ink); font-size: clamp(1.45rem, 2cqi, 1.88rem); font-weight: 650 }
+.act-overview dd.act-caption { align-self: start; font-weight: 400 }
+.api-activity .act-note { margin-top: .88rem }
+.act-models > header { margin-bottom: 1rem }
+.act-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: center;
+  text-align: right;
+}
+.act-cols { color: var(--dim); font-size: .93rem; padding: .5rem .85rem .9rem }
+.act-grid > :first-child { text-align: left }
+.act-models details { border-top: 1px solid var(--line) }
+.act-models details > summary {
+  list-style: none;
+  padding: 1rem .85rem;
+  margin: 0;
+  border-radius: .58rem;
+  color: var(--ink);
+  font-weight: 500;
+}
+.act-models summary::-webkit-details-marker { display: none }
+.act-models summary:hover, .act-models details[open] > summary { background: var(--soft) }
+.act-model { display: flex; align-items: center; gap: .72rem }
+.act-model svg { color: var(--dim) }
+.act-models details[open] .act-model svg { transform: rotate(90deg) }
+.act-model small { display: block; color: var(--dim); font-weight: 420; margin-bottom: .14rem }
+.act-stat > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.act-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.8rem; padding: 1.3rem .85rem }
+.act-breakdown h4 { margin: 0 0 .65rem; font-size: 1rem; font-weight: 600 }
+.act-breakdown dl > div {
+  padding: .45rem 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: .26rem .8rem;
+}
+.act-breakdown dt, .act-breakdown small { color: var(--dim) }
+.act-breakdown dd { text-align: right; color: var(--ink) }
+.act-breakdown dd.act-caption { grid-column: 1 / -1; color: var(--dim); text-align: left; font-size: .9rem }
+.act-breakdown small { display: block; margin-top: .45rem }
+.act-models .act-more { margin-top: .92rem }
+@container activity (max-width: 58rem) {
+  .act-filters { flex-grow: 1 }
+  .act-overview { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .act-models .act-cols { display: none }
+  .act-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); text-align: left; gap: .75rem }
+  .act-model { grid-column: 1 / -1 }
+  .act-stat > span {
+    display: block; position: static; clip-path: none; width: auto; height: auto;
+    font-size: .92rem; color: var(--dim); font-weight: 400;
+  }
+}
+@container activity (max-width: 51rem) {
+  .act-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@container activity (max-width: 40rem) {
+  .act-overview > div { padding: .9rem }
+  .act-breakdown { grid-template-columns: minmax(0, 1fr); gap: 1rem }
+  .act-models details > summary, .act-breakdown { padding-inline: .5rem }
+}
+@container activity (max-width: 25rem) {
+  .act-filters, .act-grid, .act-overview { grid-template-columns: minmax(0, 1fr) }
+  .act-stat { display: flex; justify-content: space-between; gap: .6rem }
+}

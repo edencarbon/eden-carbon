@@ -1,0 +1,82 @@
+.bv.panel.column {
+  container-type: inline-size;
+  min-width: 0;
+  gap: 1rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.bv p, .bv ul {margin: 0}
+.bv-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, .35fr);
+  gap: 1rem;
+}
+.bv-controls label {display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: .45rem}
+.bv-controls select {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  background-color: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  padding: .65rem;
+  font-size: 1rem;
+}
+.bv-notice {border-inline-start: .2rem solid var(--dim); padding-inline-start: .9rem}
+.bv-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: .65rem 1rem;
+  padding: 1.1rem;
+  background: var(--soft);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+}
+.bv-summary div:last-child {text-align: end}
+.bv-summary strong {display: block; font-size: 1.22rem}
+.bv-summary span, .bv-bars .muted, .bv-guide .muted {color: var(--dim); font-size: .94rem}
+.bv-guide {display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap}
+.bv-bars {list-style: none; padding: 0}
+.bv-bars li {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) 9rem minmax(10rem, 15rem);
+  align-items: center;
+  gap: .35rem 1rem;
+  padding-block: .8rem;
+  border-block-end: 1px solid var(--line);
+}
+.bv-bars strong:last-of-type, .bv-bars .muted {text-align: end}
+.bv-track {height: .48rem; background: var(--line); border-radius: 1rem}
+.bv-track span {display: block; height: 100%; background: var(--ink); border-radius: inherit}
+.bv summary {cursor: pointer; font-weight: 600; width: fit-content}
+.bv details p, .bv .bv-reasons {margin-block-start: .65rem}
+.bv-reasons {padding-inline-start: 1.4rem}
+.bv-scroll {
+  overflow: auto;
+  max-height: 20rem;
+  max-width: 100%;
+  margin-block-start: .65rem;
+}
+.bv-scroll:focus-visible {outline: 2px solid var(--emphasis); outline-offset: 3px}
+.bv-scroll table {border-collapse: collapse; width: 100%; text-align: end; white-space: nowrap}
+.bv-scroll caption {text-align: start; color: var(--dim); padding-block: .5rem}
+.bv-scroll :is(th,td) {border-block-start: 1px solid var(--line); padding: .75rem}
+.bv-scroll th:first-child {text-align: start; padding-inline-start: 0}
+.bv-scroll tbody th {font-weight: 400}
+@container (width > 46rem) {
+  .bv-bars li:has(> strong:last-child) {grid-template-columns: 7rem minmax(0, 1fr) 9rem}
+}
+@container (max-width: 46rem) {
+  .bv-controls, .bv-summary {grid-template-columns: minmax(0, 1fr)}
+  .bv-summary div:last-child {text-align: start}
+  .bv-bars li {grid-template-columns: repeat(2, minmax(0, 1fr))}
+  .bv-track {grid-column: 1 / -1; grid-row: 2}
+  .bv-bars .muted {grid-column: 1 / -1}
+}
+@media (forced-colors: active) {
+  .bv-track {border: 1px solid CanvasText}
+  .bv-track span {forced-color-adjust: none; background: CanvasText}
+}

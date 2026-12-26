@@ -1,0 +1,24 @@
+.twocol.hub.discovery{grid-template-columns:minmax(0,1.66fr) minmax(24rem,1fr);align-items:start}
+.discovery .column,.hubform{gap:1.04rem}.catalogheading,.chipline,.hubintro{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.catalogheading{justify-content:space-between}
+.chipline .button{min-height:2.44rem;padding:.54rem .95rem;font-size:.96rem}
+.hubform,.fileoptions,.cataloghits{display:flex;flex-direction:column;min-width:0}
+.hubform .searchbox{flex:1;min-width:4rem}.hubform>.inline{gap:.7rem}.hubform>.inline .button{white-space:nowrap}.hubform input{min-width:0}
+.discoveryfilters,.filefilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;align-items:end}
+.discoveryfilters label,.discoveryfilters .select,.discoveryfilters input,.discoveryfilters .searchbox,.filefilters .select{min-width:0;width:100%}.discoveryfilters select,.filefilters select,.discoveryfilters input{font-size:.98rem}
+.discoveryfilters label{font-size:.95rem;color:var(--dim)}.discoveryfilters label input{color:var(--ink)}.filefilters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.filefilters>.select:last-child{grid-column:span 2}
+.cataloghits{gap:.65rem;max-height:52vh;overflow:auto;padding-right:.3rem}.cataloghits .modelitem .button.grow{white-space:normal;justify-content:flex-start;min-width:0;gap:.8rem;overflow-wrap:anywhere;line-height:1.3}
+.cataloghits .modelitem .button.grow span{flex:1;min-width:0}.cataloghits .modelitem strong{font-size:1.08rem}
+.hubintro{flex-wrap:nowrap;align-items:flex-start;gap:1rem;padding:1.18rem 0 .45rem;border-top:1px solid var(--line)}.hubintro svg{flex-shrink:0;margin-top:.18rem}.hubintro h3{margin-bottom:.4rem;font-size:1.13rem}.hubintro p{line-height:1.58}
+.catalogside .repository,.catalogside .wrapurl,.transfer h3{overflow-wrap:anywhere}.catalogside{min-width:0}.catalogside .rows .kv{min-height:2.95rem;font-size:.98rem}
+.fileoptions{overflow:auto;max-height:17.2rem;gap:.55rem}.button.filechoice{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.9rem 1rem;text-align:left;white-space:normal;overflow-wrap:anywhere;flex-shrink:0;line-height:1.45;border:1px solid var(--line);background:var(--bg)}.button.filechoice.selected{border-color:var(--ink);background:var(--soft)}.button.filechoice small{display:block;color:var(--dim);margin-top:.22rem}
+.transfer:has(.package-actions)>.inline:first-child{flex-wrap:wrap}.package-actions .button{font-size:.92rem}.wrapurl.button{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:1050px){.twocol.hub.discovery{grid-template-columns:minmax(0,1fr)}.cataloghits{max-height:26rem}}
+@media(max-width:680px){.discoveryfilters{grid-template-columns:repeat(2,minmax(0,1fr))}.discoveryfilters>:first-child{grid-column:span 2}.hubform>.inline{flex-wrap:wrap;align-items:stretch}.hubform>.inline>.searchbox{flex:1 1 14rem}.hubform>.inline>.button{flex-grow:1}.cataloghits .modelitem .button.grow svg{display:none}.chipline .button{padding:.44rem .71rem}.filefilters .select{min-height:2.75rem}}
+
+.selectedfile{display:flex;gap:.7rem;align-items:center;justify-content:space-between;flex-wrap:wrap;border-block:1px solid var(--line);padding:.9rem 0}.selectedfile>div:first-child{min-width:9rem;flex:1;overflow-wrap:anywhere}.selectedfile small{display:block;color:var(--dim);margin-top:.2rem}.selectedfile .button{padding-inline:1rem}.catalogside{align-self:start}
+
+.trafficlabels{display:flex;gap:1.55rem;flex-wrap:wrap;font-size:.95rem;align-items:center}.trafficlabels i,.trafficlabels b{display:inline-block;width:1rem;height:.67rem;border-radius:.14rem;background:#737373;margin-right:.45rem}.trafficlabels b{height:.16rem;vertical-align:middle;background:var(--ink)}.trafficlabels small{margin-left:auto}.netgraph svg{pointer-events:none;position:absolute;inset:.6rem;width:calc(100% - 1.2rem);height:calc(100% - 1.2rem)}.netgraph i{background:var(--quiet)}.transfer>.inline{flex-wrap:wrap}.transfer>.inline .grow{min-width:min(100%,14rem)}.transfer+.transfer{border-top:1px solid var(--line);padding-top:1.4rem}
+
+.hubform .discoveryfilters{grid-template-columns:repeat(4,minmax(0,1fr))}.compatibility{display:grid;gap:.45rem;border-block:1px solid var(--line);padding-block:1rem}.compatibility p{line-height:1.55}.compatibility small{color:var(--dim)}
+@media(max-width:1300px){.hubform .discoveryfilters{grid-template-columns:repeat(2,minmax(0,1fr))}.hubform .discoveryfilters>:first-child{grid-column:auto}}
+@media(max-width:510px){.hubform .discoveryfilters{grid-template-columns:minmax(0,1fr)}}

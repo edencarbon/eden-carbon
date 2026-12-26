@@ -1,0 +1,137 @@
+import {House,MessagesSquare,PanelsTopLeft,Box,Download,Puzzle,Monitor,Workflow,Library,Network,Layers3,Search,Activity,FolderOpen,NotebookText,Settings2,Boxes,GitCompareArrows,HardDrive,SquareUser,BookOpen,ListChecks,ChartSpline,Plug,FileBox,FileText,LifeBuoy,Command,Square,Pause,CirclePlus,SquareTerminal,Mic,Image,Languages,Clapperboard,AudioLines,Globe,Eye,CopyPlus,ScanText,Sparkles,Smartphone} from 'lucide-react'
+import type {LucideIcon} from 'lucide-react'
+import {commandRoute,draftShortcut} from './launch/intent'
+import {serviceShortcut} from './triggers'
+import type {View,State,DialogName} from './types'
+import {tr} from './i18n'
+import {go,open,action,newChat,current,setSettings,getChat,api,exportText,change,notify,confirmAction} from './client'
+export const pages:Record<View,[string,LucideIcon,string]>={
+ home:['Home',House,'Torna alle azioni rapide e alle attività del progetto corrente.'],
+ chat:['Chat',MessagesSquare,'Apri la chat corrente. Invio invia, Maiusc + Invio va a capo ed Esc ferma la risposta.'],
+ spaces:['Spazi',PanelsTopLeft,'Seleziona un progetto. Le sue chat e le sue note restano separate dagli altri progetti.'],
+ hub:['Model Hub',Box,'Importa un GGUF o scegli un file con hash noto. Il modello si carica in memoria alla prima richiesta.'],
+ downloads:['Download',Download,'Controlla i trasferimenti confermati e la verifica SHA-256. Puoi interrompere e riprendere i file parziali.'],
+ noca:['NVIDIA NOCA',SquareTerminal,'Configura Ubuntu, Docker e OpenShell in un ambiente WSL2 dedicato.'],
+ components:['Componenti',Puzzle,'Controlla i prerequisiti della build e la disponibilità effettiva del motore.'],
+ system:['Sistema',Monitor,'Leggi le misure locali e gestisci il motore locale. Dopo 15 minuti di inattività si libera la memoria.'],
+ agents:['Agenti',Boxes,'Configura ruoli e lavori locali. Ogni avvio richiede un obiettivo esplicito.'],
+ library:['Biblioteca',Library,'Scrivi e cerca note Markdown. Le versioni precedenti rimangono recuperabili.'],
+ search:['Ricerca',Search,'Trova note, documenti e conversazioni nel progetto attivo.'],
+ graph:['Grafo note',Network,'Esplora i collegamenti espliciti tra le note del progetto, per esempio [[Appunti]].'],
+ map:['Mappa llama.cpp',Layers3,'Controlla quali parti del servizio sono attive e quali modelli sono disponibili.'],
+ nodes:['Studio nodi',Workflow,'Collega una richiesta al modello e alla destinazione. Verifica prima di avviare.'],
+ reports:['Report',NotebookText,'Ritrova risultati e prove salvati in Markdown.'],
+ settings:['Impostazioni',Settings2,'Regola contesto, limite di risposta e istruzioni nel progetto.'],
+ arena:['Model Arena',GitCompareArrows,'Confronta risposte locali sullo stesso input e verifica i tempi misurati.'],
+ canvas:['Canvas',FileBox,'Disponi schede e collegamenti manuali su una tela indipendente dalle note.'],
+ studio:['Studio creativo',Sparkles,'Genera immagini e video da testo, modifica file e crea scene 3D.'],
+ backup:['Backup',HardDrive,'Salva progetti e ripristina una copia separata.'],
+ connections:['Connessioni',Plug,'Controlla le destinazioni dei dati e l’accesso alla rete.'],
+ remote:['EDEN Remote',Smartphone,'Collega un dispositivo con HTTPS e autorizza ogni richiesta dal PC.'],
+ live:['Live View',Eye,'Monitora l’output dei lavori autorizzati senza catturare il desktop.'],
+ automations:['Automazioni',ListChecks,'Scegli i passaggi e approva il piano. Gli agenti lavorano in sequenza sul PC.'],
+ bench:['Motori e GPU',ChartSpline,'Scegli CPU, Vulkan o CUDA e confronta le prestazioni. Trova Basalt, Strata e le connessioni locali.'],
+ storage:['Archiviazione',HardDrive,'Verifica lo spazio richiesto dai dati dell’app.'],
+ extensions:['Plugin e skill',Puzzle,'Gestisci plugin e skill locali o collega strumenti MCP al progetto.'],
+ desktop:['Assistente desktop',ScanText,'Ritaglia una finestra o un’immagine e leggi il testo sul PC.'],
+ voice:['Voce locale',Mic,'Detta un messaggio o ascolta una risposta con le voci di Windows.'],
+ research:['Ricerca web',Globe,'Cerca su Wikipedia e Crossref e salva le fonti che scegli.']
+}
+export const top:View[]=['home','chat','automations','studio','agents','spaces','hub','downloads']
+export const extra:View[]=['library','search','graph','canvas','components','system','nodes','noca','map','bench','arena','voice','desktop','research','extensions','connections','remote','reports','storage','backup','settings']
+export type CommandItem={id:string;name:string;icon:LucideIcon;category:string;help:string;aliases?:string;view?:View;run?:()=>unknown;task?:string;disabled?:string}
+function pageCmd(v:View,id:string=v):CommandItem{const [name,icon,help]=pages[v];return {id,name,icon,help,view:v,category:'Sezioni',aliases:v}}
+function dialogCmd(id:string,name:string,icon:LucideIcon,which:DialogName,help:string):CommandItem{return {id,name,icon,help,category:'Azioni',run:()=>open(which)}}
+const task=(id:string,name:string,icon:LucideIcon,kind:string,help:string):CommandItem=>({id,name,icon,category:'Chat',task:kind,help})
+const optional=(id:string,name:string,icon:LucideIcon,reason:string):CommandItem=>({id,name,icon,category:'Da configurare',help:reason,disabled:reason})
+const networkRequired='La ricerca online con questo provider non è attiva. Puoi importare il testo dalla Biblioteca o cercare tra i documenti locali.'
+export const registry:CommandItem[]=[
+ {id:'nuova',name:'Nuova chat',icon:CirclePlus,category:'Chat',help:'Apre una conversazione vuota nel progetto attivo e conserva la precedente nella cronologia.',run:()=>newChat(),aliases:'new'},
+ {id:'space-bin',name:'Cestino spazi',aliases:'folder workspace deleted spaces recover restore',icon:PanelsTopLeft,category:'Progetti',help:'Ripristina o elimina interi spazi e i relativi progetti.',run:()=>go('spaces','space-bin')},
+ {id:'cestino',name:'Cestino progetti',aliases:'trash bin restore delete remove project',icon:PanelsTopLeft,category:'Progetti',help:'Ripristina o elimina i progetti rimossi dallo spazio corrente.',run:()=>go('spaces','trash')},
+ pageCmd('home'),pageCmd('chat'),pageCmd('spaces','spazi'),pageCmd('library','biblioteca'),pageCmd('search','cerca'),pageCmd('graph','grafo'),pageCmd('canvas'),
+ pageCmd('hub','modello'),pageCmd('downloads','download'),pageCmd('components','componenti'),pageCmd('system','sistema'),pageCmd('map','mappa'),pageCmd('bench','benchmark'),
+ {id:'aggiornamenti',name:'Aggiornamenti',icon:Download,category:'Sistema',aliases:'updates version github',help:'Controlla le versioni pubblicate su GitHub.',run:()=>go('settings','updates')},
+ {...pageCmd('automations'),aliases:'automatizza automate routine plan goal task agents pipeline sequence automatizar automatiser automatisieren'},
+ pageCmd('nodes','nodi'),pageCmd('noca'),pageCmd('agents','agente'),pageCmd('reports','report'),pageCmd('settings','impostazioni'),pageCmd('backup'),pageCmd('storage'),
+ dialogCmd('profilo','Profilo',SquareUser,'profile','Modifica solo il profilo locale. Il nome non rinomina i progetti.'),
+ dialogCmd('storia','Cronologia',MessagesSquare,'history','Cerca nelle chat del progetto corrente.'),
+ dialogCmd('preset','Preset',Settings2,'presets','Applica o salva un insieme di parametri per le richieste successive.'),
+ dialogCmd('contesto','Contesto',Settings2,'settings','Limita i token per richiesta. Aumentandoli cresce la memoria necessaria.'),
+ dialogCmd('token','Limiti e budget',Activity,'settings','Configura il massimo per risposta e il budget cumulativo di questa chat.'),
+ dialogCmd('aiuto','Guida ai comandi',LifeBuoy,'guide','Cerca le guide offline o premi F1 su un controllo.'),
+ dialogCmd('lavoro','Nuovo lavoro',CopyPlus,'delegate','Prepara un incarico locale e controlla gli allegati prima dell’avvio.'),
+ {id:'vault',name:'Scambio cartelle',icon:FolderOpen,category:'Biblioteca',aliases:'obsidian markdown import export cartella vault',help:'Controlla nomi, allegati e file esclusi prima di copiare.',run:()=>go('library','vault')},
+ {id:'nota',name:'Nuova nota',icon:FileText,category:'Biblioteca',help:'Crea una bozza Markdown nel progetto.',run:()=>go('library','new')},
+ {id:'file',name:'Allega file',icon:FileBox,category:'Chat',help:'Scegli un file di testo UTF-8 fino a 1 MB. L’app ne salva una copia nel progetto.',run:()=>go('chat','attach')},
+ {id:'memoria',name:'Memoria della chat',icon:Library,category:'Chat',help:'Aggiungi alla richiesta solo le note selezionate mediante @.',run:()=>go('chat','refs')},
+ {id:'esporta',name:'Esporta chat',icon:Download,category:'Chat',help:'Salva la conversazione aperta come file Markdown in una destinazione scelta.',run:()=>exportChat()},
+ {id:'pausa',name:'Pausa globale',icon:Pause,category:'Controllo',help:'Sospendi la coda e il lavoro in corso. Riprendendo il lavoro, il testo viene rigenerato.',run:()=>action('global',{action:'pause'})},
+ {id:'stop',name:'Arresta tutto',icon:Square,category:'Controllo',help:'Ferma il motore, annulla le richieste in coda e mette in pausa i trasferimenti. Riabilita manualmente le attività.',run:()=>action('global',{action:'stop'})},
+ {id:'offline',name:'Solo locale',icon:Monitor,category:'Controllo',help:'Blocca cataloghi e trasferimenti via Internet e scollega gli altri servizi. Le risposte locali continuano a funzionare.',run:()=>{
+  const {profile}=current()
+  if(profile.offline)return notify('Solo locale attivo')
+  confirmAction(tr('Solo locale'),tr('Blocca cataloghi e trasferimenti via Internet e scollega gli altri servizi. Le risposte locali continuano a funzionare.'),tr('Attiva'),()=>{
+   const next=current().profile
+   if(next.id===profile.id&&!next.offline)return change('profile',{value:{...next,offline:true}},'Solo locale attivo')
+  })
+ }},
+ task('riassumi','Riassumi',NotebookText,'Sintesi','Richiedi una sintesi del testo allegato.'),
+ task('traduci','Traduci',Languages,'Traduzione','Indica la lingua di destinazione nel messaggio.'),
+ task('studio','Tutor',BookOpen,'Studio','Ricevi spiegazioni con esempi dalle basi.'),
+ task('codice','Codice',SquareTerminal,'Codice','Esamina codice o differenze testuali senza eseguirli.'),
+ task('analizza','Analizza file',FileText,'Analisi file','Allega i dati e specifica quali informazioni vuoi estrarre.'),
+ task('verifica','Verifica',Search,'Ricerca','Controlla i documenti allegati e segnala eventuali incertezze.'),
+ {id:'flusso',name:'Nuovo flusso',icon:Workflow,category:'Studio',help:'Apri una tela per progettare un flusso locale.',run:()=>go('nodes','new')},
+ {...pageCmd('research','fonti'),aliases:'web research sources search articoli papers wikipedia crossref'},
+ {id:'deepresearch',name:'Ricerca approfondita',icon:BookOpen,category:'Biblioteca',aliases:'deep research sources evidence citations fonti citazioni verifica confronto report',help:'Confronta fonti e note del progetto e scrivi un report con riferimenti.',run:()=>go('research','deep')},
+ ...['google','scrape','monitora'].map((id,i)=>optional(id,['Ricerca Google','Estrai dati web','Monitora fonti'][i],Globe,networkRequired)),
+ {...pageCmd('connections','connessioni'),aliases:'api connetti connections conexiones connexions verbindungen servizio locale basalt strata ollama vllm lm studio'},
+ {id:'api-keys',name:'Chiavi API',icon:Plug,category:'Azioni',help:'Collega un servizio e scegli un modello di chat.',aliases:'api keys anthropic claude chatgpt openai gemini google azure openrouter',run:()=>go('connections','api')},
+ {id:'api-usage',name:'Utilizzo API',icon:ChartSpline,category:'Azioni',help:'Controlla i token di Chat e Arena per servizio e modello.',aliases:'api usage costi costs token budget consumo riepilogo costes costos coûts kosten',run:()=>go('connections','activity')},
+ {id:'gpu-monitor',name:'Monitoraggio GPU',icon:Monitor,category:'Azioni',help:'Gestisci le letture periodiche della GPU.',aliases:'gpu monitoring hardware nvml monitoraggio',run:()=>go('settings','hardware')},
+ {...pageCmd('remote'),aliases:'remote phone telefono mobile pairing abbinamento https lan'},
+ pageCmd('studio','studio-creativo'),
+ {id:'genera',name:'Genera',icon:Sparkles,category:'Studio',help:'Usa un’istanza locale di ComfyUI. Potrai controllare il prompt prima di inviarlo.',aliases:'AI generate image video film comfyui wan stable diffusion',run:()=>go('studio','generation')},
+ {id:'genera-immagine',name:'Genera immagine',icon:Image,category:'Studio',help:'Dal testo a un’immagine con Stable Diffusion e ComfyUI sul PC.',aliases:'text to image AI create image picture photo foto SD15',run:()=>go('studio','generate-image')},
+ {id:'genera-video',name:'Genera video',icon:Clapperboard,category:'Studio',help:'Dal testo a un breve video con Wan 2.1 e ComfyUI sul PC.',aliases:'text to video AI generate create clip film video wan',run:()=>go('studio','generate-video')},
+ {id:'immagine',name:'Modifica immagini',icon:Image,category:'Studio',help:'Componi ed esporta immagini e livelli.',aliases:'disegna ritocco image photo draw edit-image modifica-immagini',run:()=>go('studio','images')},
+ {id:'video',name:'Modifica video e audio',icon:Clapperboard,category:'Studio',help:'Modifica una clip locale ed esporta una copia.',aliases:'montaggio film clip subtitles sottotitoli editor edit-video modifica-video',run:()=>go('studio','media')},
+ {id:'audio',name:'Audio',icon:AudioLines,category:'Studio',help:'Modifica una clip locale ed esporta una copia.',run:()=>go('studio','media')},
+ {id:'3d',name:'3D',icon:Box,category:'Studio',help:'Componi una scena 3D ed esporta il risultato.',aliases:'mesh render glb obj stl',run:()=>go('studio','three')},
+ {...pageCmd('desktop'),aliases:'desktop assistant text recognition screenshot OCR finestra riconoscimento ritaglia immagine'},
+ {...pageCmd('voice','voce'),aliases:'voice microphone microfono dictation dettatura whisper sapi speech ascolta'},
+ {id:'plugin',name:'Plugin',icon:Puzzle,category:'Plugin e skill',help:pages.extensions[2],aliases:'estensioni extensions install plugins',run:()=>go('extensions','plugins')},
+ {id:'skill',name:'Skill',icon:BookOpen,category:'Plugin e skill',help:'Aggiungi istruzioni riutilizzabili alle bozze.',aliases:'skills instructions markdown prompt',run:()=>go('extensions','skills')},
+ {id:'mcp',name:'MCP',icon:Plug,category:'Plugin e skill',help:'Collega un server MCP e autorizza ogni chiamata.',aliases:'model context protocol server strumenti tools',run:()=>go('extensions','mcp')},
+ {id:'squadra',name:'Squadra',icon:Boxes,category:'Agenti',help:'Configura una squadra di agenti locali prima della delega.',aliases:'team hierarchy gerarchia delega incarichi dipendenze',run:()=>go('agents','team')},
+ {id:'live',name:'Live View',icon:Eye,category:'Agenti',help:pages.live[2],aliases:'job queue monitor log stato attività lavori coda registro',run:()=>go('agents','live')},
+ pageCmd('arena','confronta')
+]
+export function serviceAction(text:string){
+ const shortcut=serviceShortcut(text)
+ if(!shortcut)return
+ const command=registry.find(item=>item.id===shortcut.id)
+ if(command)return {command,extra:shortcut.extra}
+}
+export function searchCommands(s:State,q:string,enabledOnly=false){
+ const ids=[...(s.favorites||[]),...(s.recent||[])]
+ const query=q.toLowerCase().trim().replace(/^\//,'')
+ const shortcut=draftShortcut('/'+query)?.kind
+ const service=serviceShortcut('/'+query)?.id
+ const matches=(c:CommandItem)=>service===c.id || !!shortcut && commandRoute(c.id)===shortcut
+ const rank=(c:CommandItem)=>{if(matches(c))return -2;if(c.id===query)return -1;const i=ids.indexOf(c.id);return i<0?100:i}
+ return registry.filter(c=>(!enabledOnly||!c.disabled)&&(matches(c)||[c.id,c.name,tr(c.name),c.aliases,c.help,tr(c.help)].join(' ').toLowerCase().includes(query))).sort((a,b)=>rank(a)-rank(b))
+}
+export function runCommand(c:CommandItem){
+ if(c.disabled)return open('help',{title:tr(c.name),text:tr(c.disabled)})
+ void api('preferences',{key:'recent',value:[c.id,...(current().recent||[]).filter(s=>s!==c.id)].slice(0,8)}).catch(()=>{})
+ if(c.view)return go(c.view)
+ if(c.task)return setSettings({task:c.task}).then(()=>{go('chat');notify(tr('Compito attivo · {name}',{name:tr(c.name)}))})
+ return c.run?.()
+}
+export function exportChat(){
+ const s=current()
+ return exportText('# '+getChat(s).title+'\n\n'+s.messages.map(m=>'## '+(m.role==='assistant'?'EDEN Carbon':tr('Utente'))+'\n\n'+m.text).join('\n\n'))
+}
+export const paletteIcon=Command

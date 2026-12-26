@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "skill",
+  "id": "eden.code-review",
+  "name": "Code review",
+  "version": "1.0.0",
+  "minVersion": "0.3.1",
+  "description": "Prepare a request for a code review focused on regressions and tests.",
+  "license": "MIT",
+  "origin": "EDEN Carbon",
+  "permissions": [
+    "chat.draft"
+  ],
+  "dependencies": [],
+  "instructions": "Review this code for correctness and potential regressions. Explain each finding and suggest a focused test. Reply in the language of my request. Ask for code if no input is provided.\n\n{{input}}",
+  "sha256": "c48ae3eec5bfaa5621a13cfda8b6a5f1f99b40293bb34b523fc1a6f291439e1e"
+}

@@ -1,0 +1,25 @@
+.backup-grid{display:grid;grid-template-columns:1.32fr 1fr;gap:1.3rem;align-items:start;padding-bottom:1.5rem}
+.backup-grid .panel,.backup-preview,.backup-grid>.column{min-width:0}
+.backup-grid .inline,.backup-preview .inline{flex-wrap:wrap}
+.backup-grid h2,.backup-preview h2,.backup-result h3{display:flex;align-items:center;gap:.7rem;overflow-wrap:anywhere}
+.backup-grid h2 svg,.backup-result h3 svg,.backup-preview h2 svg{width:1.35rem;height:1.35rem;flex:none}
+.backup-grid small,.backup-preview small,.backup-result small{display:block;color:var(--dim);line-height:1.45;overflow-wrap:anywhere}
+.backup-grid .backup-projects{max-height:23rem;overflow:auto;scrollbar-gutter:stable;border-block:1px solid var(--line);padding:.25rem 0}
+.backup-item,.backup-copy,.backup-result{display:flex;align-items:center;gap:1rem;justify-content:space-between}
+.backup-grid .backup-item{flex-flow:row nowrap;cursor:pointer;padding:.8rem .65rem;color:var(--ink);border-radius:.5rem;line-height:1.4;font-size:1rem}
+.backup-item>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.backup-item>svg{width:1rem;height:1rem;color:var(--dim)}
+.backup-item:hover{background:var(--hover)}
+.backup-item input[type=checkbox]{width:1.12rem;height:1.12rem;flex:none}
+.backup-weights summary{display:flex;align-items:center;gap:.5rem;cursor:pointer;padding:.7rem 0;font-weight:600;flex-wrap:wrap}
+.backup-weights summary>span{flex:1}
+.backup-weights summary:before{content:'+';font-size:1.1rem}
+.backup-weights[open] summary:before{content:'−'}
+.backup-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(7.5rem,100%),1fr));gap:.9rem 1rem}
+.backup-meta b{display:block;font-size:1.2rem;margin-top:.25rem}
+.backup-copy,.backup-result{flex-wrap:wrap}.backup-result>div{min-width:0}.backup-result p{overflow-wrap:anywhere;line-height:1.45}
+.backup-copy{padding:.75rem 0;border-top:1px solid var(--line)}
+.backup-preview,.backup-progress,.panel.backup-result{margin-bottom:1.15rem}
+.backup-progress,.panel.backup-result{padding:1rem 1.3rem}
+.restored-copy{padding:.65rem 1.1rem;text-align:center;background:var(--silver);color:var(--inverse);font-size:.94rem;font-weight:600}
+@media(max-width:900px){.backup-grid{grid-template-columns:minmax(0,1fr)}.backup-grid>.column:has(.backup-meta){grid-row:1}}

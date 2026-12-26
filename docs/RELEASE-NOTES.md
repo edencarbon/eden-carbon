@@ -1,0 +1,73 @@
+# EDEN Carbon 0.5.3 · Windows x64 development preview
+
+The repository provides source and documentation. Windows test installers are local and unsigned. Back up your work before trying a new build.
+
+## New in this preview
+
+- Narrow the Library to a project tag, including tags from simple Markdown front matter. The tag browser loads on request. [Using the Library](START.md)
+- Follow separate [Basalt and Strata setup guides](CONNECTIONS.md#set-up-a-local-service) and check a compatible local endpoint before using it. Hardware suggestions remain estimates.
+- Browse [Chat and Arena token usage](CONNECTIONS.md#review-token-usage) separately or together. Blind comparisons stay hidden until revealed. Check provider request limits before starting a comparison.
+- Open connection controls with [local shortcuts](CONNECTIONS.md#shortcuts-and-provider-references). Pin a chat draft to the current session and model to prevent accidental rerouting.
+- Keep the certificate key for [remote access](REMOTE.md) in memory for the active session on Windows. Older installations may still have imported keys in Windows storage.
+
+## 0.5.2
+
+- See [API usage by model and provider](CONNECTIONS.md#review-token-usage) from the current project's chat history. Compare reported and estimated tokens, including interrupted requests, even in Local only mode.
+- Turn off [periodic GPU monitoring](FAQ.md#can-i-pause-gpu-monitoring) without losing CPU or memory readings. A startup option pauses monitoring for a single session.
+- Position isolated profiles before showing their first window. Optional secondary-display checks verify the installer in a fresh profile without opening a model.
+
+## 0.5.1
+
+- Connect optional text chat to Google Gemini, OpenRouter or Azure OpenAI alongside Anthropic and OpenAI. Filter long catalogs, preview the outgoing text and keep failed exchanges out of attached history. [Provider setup](CONNECTIONS.md)
+- Keep API keys in the session or explicitly save a verified key in Windows Credential Manager. Reuse, replacement and removal each require a choice. The app keeps the credential out of workspace backups.
+
+- Check a local model before you download it. Model Hub uses a 4,096-token starting point. System shows available RAM and commit headroom for your actual selection, and drops the assessment if readings stop.
+- Filter variants by the name or tags of the repository. External formats and auxiliary files no longer inherit a GGUF context length. Changing memory readings leaves an explicit file selection intact.
+- **Engines and GPU** ties recommendations to the selected model, context, thread count and connected devices. A trial of one device remains a measurement.
+
+## 0.5.0
+
+- Check available RAM and Windows commit space immediately before loading a local model. Additional checks run during loading and streaming. The app can stop its own local server under memory pressure.
+
+- When a local conversation fills at least three quarters of its context window, review selected excerpts, read the original messages and edit a draft for a new conversation. Sending remains a separate action. You can turn excerpts off per chat.
+- Recover the text of a failed or stopped local request into an empty draft. Review the text and reselect any attachments before sending.
+- Open ComfyUI package preparation directly in **Generate**. The startup guide follows the selected port when you switch to Components. Changing the selected files or transfer status requires a new review.
+- Preview how renaming a note would affect links. Copy a stable reference, browse older versions in pages and restore a revision to the editor before saving it. Folder export reports unresolved links and disambiguates files with matching names.
+- Keep separate note drafts for the current session. Search the graph index even when only part of the graph fits on screen.
+- [Use another local drive](START.md#use-another-local-drive) for verified GGUF copies. Keep the originals for recovery. Switch back before using a previous version with this profile.
+- Review a [daily activity summary](AUTOMATIONS.md#daily-summary) on demand or opt in for a specific project. You can make a report from its counts without a model or network access.
+- The desktop assistant requires you to approve the reviewed text again if the connection or chat title changes.
+- [Review a node workflow](START.md#review-a-local-workflow) before it runs. The preview shows the local model, selected revisions, instructions, destination and token estimate. Review expires after five minutes. Approve the result separately to save it.
+
+## Also available
+
+- Start on **Home** with a goal. Choose Chat, Automate, Image or Video. [Automations](AUTOMATIONS.md) can read a note, pass work through up to eight local agents and save the result as a new note. You can ask a local model for a plan and review it before starting.
+- Assign work to [local teams](TEAMS.md), review a prompt before queuing it and hand individual results to the next agent. Plans can be versioned and restored without replaying tasks.
+- Review a screenshot in [Desktop assistant](DESKTOP.md), hide private details and extract text using Windows OCR. The recognized text goes to a draft after your approval.
+- In [Creative studio](../README.md#creative-studio), edit images, arrange video or audio and animate 3D objects. The experimental [Generate connection](GENERATION.md) requires your own ComfyUI service and weights. You can request a pinned Windows package and model files from EDEN, review the size and source, then copy them to your own installation. Extraction and startup are manual. Both recipes need validation with real models.
+- Try [EDEN Remote](REMOTE.md) on a private network. The host starts disabled. A trusted HTTPS certificate and PC approvals are required. Windows may retain the imported key. A live pairing on a physical device still needs verification.
+- Open an image, video or automation draft directly from Chat with `/image`, `/video` or `/automate`. Review text from Chat or an agent before passing it to a plugin or an MCP tool. Selecting the destination leaves execution up to you.
+- Review the estimated token budget before sending to a connected model. Over-limit requests keep your draft, and reply details distinguish estimates from usage reported by the service. Switching models while a service request is active requires stopping or completing it first.
+- Automatic update checks now wait 24 hours between attempts even when GitHub is unavailable. You can still check manually.
+- Return to a plan after choosing a local model. Return to a generation prompt after setting up a component. Editable fields stay in memory while you prepare the prerequisites. Review permissions again before running the task.
+- Follow the [NOCA setup guide](NOCA.md). Dates show previous results. Check marks show what has been verified since the current session started.
+- Use the integrated window controls, switch between Essential and Advanced and find views with **Ctrl+K**. The first launch opens in English and offers five languages.
+
+## 0.3.1
+
+This is a local unsigned test build. Do not distribute this installer as a stable release.
+
+- Keep completed transfer intervals in place through new peaks. Zoom out on wide displays without empty side bars.
+- Right-click to move a whole space to Deleted spaces. Restore it with the original project states or confirm permanent deletion separately.
+- Preview and copy Markdown or Obsidian folders into separate projects, review skipped items and export to a fresh folder. Supported attachments also round-trip through backup.
+- Build project canvases with cards, groups, note references, manual connections, revision history and Markdown or JSON Canvas exchange.
+- Switch between Essential and Advanced without losing your current chat or draft. The mode selector is available at setup and in the main window.
+- Archive, restore or remove projects. Permanent deletion is separate and requires the exact project name. Manually edited files and shared models are kept.
+- Compare configurations in Model Arena. Export ratings as JSON or Markdown. Back up selected projects to an unencrypted archive and restore them in a separate offline workspace.
+- Choose a language and theme, resize and zoom the workspace and adjust CPU use.
+- Import or download a compatible GGUF after reviewing its source and license. Use local streaming chat, stop generation, save notes, and organize projects.
+- Compare CPU, Vulkan and optional CUDA on your own hardware. Configure compatible local services and optional per-session API connectors.
+- Install optional components and set up NVIDIA NOCA in its own WSL2 environment. The launcher recognizes an existing installation, checks the gateway and agent, and suspends the sandbox when you stop NOCA.
+- Check GitHub releases manually or enable periodic checks at startup.
+
+Weights, GPU drivers, API credits, Linux distributions and optional component packages are not bundled. Shut down EDEN before repair. Uninstall keeps user data. Read the installed privacy guide and notices. No code-signing certificate or full clean-machine validation is included. NOCA environment setup, cold restarts and sandbox routing passed on one machine. Other hardware, external runtimes, real vision inference and target workflows remain unverified.

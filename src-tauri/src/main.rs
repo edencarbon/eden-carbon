@@ -1,0 +1,560 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![recursion_limit = "256"]
+mod arena;
+mod backup;
+mod benchmark;
+mod components;
+mod connectors;
+mod context;
+mod daily;
+mod delegation;
+mod desktop;
+mod devices;
+mod downloads;
+mod extensions;
+mod flows;
+mod generation;
+mod gguf;
+mod hardware;
+mod hub;
+mod jobs;
+mod library;
+mod mcp;
+mod media;
+mod models;
+mod noca;
+mod notices;
+mod projects;
+mod remote;
+mod research;
+mod routines;
+mod runtime;
+mod startup;
+mod storage;
+mod store;
+mod studio;
+#[cfg(test)]
+mod tests;
+mod updates;
+mod util;
+mod vault;
+mod voice;
+use anyhow::{Context, Result, bail, ensure};
+use rusqlite::Connection;
+use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    fs::{self, File},
+    path::PathBuf,
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, AtomicU8, Ordering::SeqCst},
+        mpsc::{SyncSender, sync_channel},
+    },
+};
+use tauri::{Emitter, Manager};
+use util::*;
+
+type EmitterFn = Box<dyn Fn(Value) + Send + Sync>;
+struct Service {
+    root: PathBuf,
+    engine_dir: PathBuf,
+    portable: bool,
+    db: Mutex<Connection>,
+    _lock: File,
+    runtime: runtime::Runtime,
+    emergency: AtomicBool,
+    paused: AtomicBool,
+    offline: AtomicBool,
+    closing: AtomicBool,
+    active: Mutex<Option<jobs::Active>>,
+    hub_files: Mutex<std::collections::VecDeque<Value>>,
+    connections: Mutex<HashMap<String, connectors::ConnectionInfo>>,
+    transfers: Mutex<HashMap<String, Arc<AtomicU8>>>,
+    downloads: downloads::Scheduler,
+    installation: components::Installation,
+    noca: noca::Workspace,
+    checking_updates: Mutex<()>,
+    backup: backup::Storage,
+    storage: storage::Review,
+    relocate: storage::relocate::Workspace,
+    generation: generation::Workspace,
+    media: media::Workspace,
+    voice: voice::Workspace,
+    desktop: desktop::Workspace,
+    remote: remote::Workspace,
+    routines: routines::Workspace,
+    flow_review: flows::Review,
+    research: research::Workspace,
+    mcp: mcp::Workspace,
+    vault: vault::Vault,
+    import: Mutex<Option<models::Import>>,
+    wakeup: SyncSender<()>,
+    worker_exit: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
+    emit_fn: EmitterFn,
+    parent_window: Mutex<Option<tauri::WebviewWindow>>,
+    system: Mutex<sysinfo::System>,
+    gpu_monitor: AtomicBool,
+    suspend_gpu_monitor: bool,
+    hardware: std::sync::OnceLock<hardware::Hardware>,
+}
+impl Service {
+    fn open(
+        root: PathBuf,
+        engine_dir: PathBuf,
+        portable: bool,
+        emit_fn: EmitterFn,
+    ) -> Result<Arc<Service>> {
+        fs::create_dir_all(&root)?;
+        let lock = File::options()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(root.join(".session"))?;
+        fs2::FileExt::try_lock_exclusive(&lock)
+            .context("Archivio già aperto in un’altra finestra di EDEN Carbon")?;
+        let db = store::init(&root)?;
+        let profile = setting(&db, "profile");
+        let offline = profile["offline"] == true;
+        let (wakeup, rx) = sync_channel(1);
+        let (exited, worker_exit) = sync_channel(1);
+        let s = Arc::new(Service {
+            root,
+            engine_dir,
+            portable,
+            db: Mutex::new(db),
+            _lock: lock,
+            runtime: Default::default(),
+            emergency: false.into(),
+            paused: false.into(),
+            offline: offline.into(),
+            closing: false.into(),
+            active: Mutex::new(None),
+            transfers: Default::default(),
+            connections: Default::default(),
+            hub_files: Default::default(),
+            downloads: Default::default(),
+            installation: Default::default(),
+            noca: Default::default(),
+            checking_updates: Mutex::new(()),
+            backup: Default::default(),
+            storage: Default::default(),
+            relocate: Default::default(),
+            generation: Default::default(),
+            media: Default::default(),
+            voice: Default::default(),
+            desktop: Default::default(),
+            remote: Default::default(),
+            routines: Default::default(),
+            flow_review: Default::default(),
+            research: Default::default(),
+            mcp: Default::default(),
+            vault: Default::default(),
+            import: Mutex::new(None),
+            wakeup,
+            worker_exit: Mutex::new(Some(worker_exit)),
+            emit_fn,
+            parent_window: Mutex::new(None),
+            system: Mutex::new(sysinfo::System::new()?),
+            gpu_monitor: (profile["gpuMonitor"] != false).into(),
+            suspend_gpu_monitor: std::env::args_os()
+                .skip(1)
+                .any(|arg| arg == "--no-gpu-monitor"),
+            hardware: Default::default(),
+        });
+        s.downloads
+            .configure(setting(&*s.conn()?, "downloadSettings"));
+        s.worker(rx, exited);
+        Ok(s)
+    }
+    fn file_dialog(&self) -> rfd::FileDialog {
+        let picker = rfd::FileDialog::new();
+        if let Some(parent) = self.parent_window.lock().unwrap().as_ref() {
+            picker.set_parent(parent)
+        } else {
+            picker
+        }
+    }
+    fn conn(&self) -> Result<MutexGuard<'_, Connection>> {
+        self.db
+            .lock()
+            .map_err(|_| anyhow::anyhow!("Archivio bloccato. Riapri EDEN Carbon"))
+    }
+    fn emit(&self, v: Value) {
+        (self.emit_fn)(v)
+    }
+    fn wake(&self) {
+        let _ = self.wakeup.try_send(());
+    }
+    fn stop_network_tools(&self) {
+        self.remote.revoke_all();
+        self.generation.revoke_all();
+        self.mcp.revoke_all();
+        self.research.stop();
+    }
+    fn end_tool_sessions(&self) {
+        self.relocate.revoke();
+        self.routines.revoke_all();
+        self.flow_review.revoke();
+        self.stop_network_tools();
+        self.voice.revoke_all();
+        self.desktop.revoke_all();
+    }
+    // An idle worker can upgrade its Weak reference on wake, even during
+    // shutdown. Wait for its last possible use of the service, without
+    // releasing the archive lock or blocking indefinitely on a busy job.
+    fn wait_for_worker_exit(&self, timeout: std::time::Duration) -> bool {
+        let mut exit = self.worker_exit.lock().unwrap();
+        let Some(rx) = exit.as_ref() else {
+            return true;
+        };
+        if rx.recv_timeout(timeout).is_err() {
+            return false;
+        }
+        *exit = None;
+        true
+    }
+    fn close(&self) {
+        self.closing.store(true, SeqCst);
+        // Release this guard before touching any other service or worker lock.
+        self.connections
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        self.end_tool_sessions();
+        self.parent_window.lock().unwrap().take();
+        self.paused.store(true, SeqCst);
+        let idle = if let Some(run) = self.active.lock().unwrap().as_ref() {
+            run.flag.store(1, SeqCst);
+            false
+        } else {
+            true
+        };
+        for flag in self.transfers.lock().unwrap().values() {
+            flag.store(1, SeqCst);
+        }
+        self.runtime.unload();
+        self.stop_owned_noca();
+        self.wake();
+        if idle {
+            let _ = self.wait_for_worker_exit(std::time::Duration::from_millis(250));
+        }
+    }
+    fn system_status(&self) -> Result<Value> {
+        let mut sys = self.system.lock().unwrap();
+        sys.refresh_memory();
+        let first = sys.cpus().is_empty();
+        sys.refresh_cpu_usage();
+        let monitor = !self.suspend_gpu_monitor && self.gpu_monitor.load(SeqCst);
+        // Avoid initializing DXGI and NVML at all when periodic readings are off.
+        // User-initiated engine discovery and benchmarks remain independent.
+        let machine = monitor.then(|| self.machine());
+        let data = json!({"at":now(),"total":sys.total_memory(),"available":sys.available_memory(),
+          "used":sys.used_memory(),"cpu":if first {None}else{Some(sys.global_cpu_usage())},"cores":sys.cpus().len(),"threads":self.threads(),"threadProfiles":runtime::thread_profiles(),
+          "diskFree":fs2::available_space(&self.root).ok(),"diskTotal":fs2::total_space(&self.root).ok(),
+          "engine":self.runtime.status(),"portable":self.portable,"gpu":machine.and_then(hardware::Hardware::sample),
+          "adapters":machine.map(|m|m.adapters.as_slice()).unwrap_or_default(),
+          "gpuMonitor":monitor,"gpuMonitorSuspended":self.suspend_gpu_monitor,
+          "engineAvailable":self.engine_dir.join("llama-server.exe").is_file(),
+          "version":env!("CARGO_PKG_VERSION"),"runtime":"llama.cpp b13665","os":sysinfo::System::long_os_version().ok(),
+          "webview":tauri::webview_version().ok()});
+        Ok(data)
+    }
+    fn dispatch(self: &Arc<Self>, method: &str, a: &Value) -> Result<Value> {
+        ensure!(!self.closing.load(SeqCst), "Chiusura in corso");
+        match method {
+            "snapshot" => self.snapshot(),
+            "daily.read" | "daily.configure" | "daily.run" => self.daily_action(method, a),
+            "context.read" | "context.source" | "context.revoke" | "context.enable" => {
+                self.context_action(method, a)
+            }
+            "research.preview" | "research.run" | "research.cancel" => {
+                self.research_action(method, a)
+            }
+            "voice.inventory" | "voice.begin" | "voice.synthesize" | "voice.recognize"
+            | "voice.stop" | "voice.revoke" => self.voice_action(method, a),
+            m if m.starts_with("desktop.") => self.desktop_action(m, a),
+            m if m.starts_with("extension.") => self.extension_action(m, a),
+            m if m.starts_with("generation.") => self.generation_action(m, a),
+            m if m.starts_with("comfypack.") => self.comfypack_action(m, a),
+            m if m.starts_with("weightkit.") => self.weightkit_action(m, a),
+            m if m.starts_with("mcp.") => self.mcp_call(m, a),
+            "routine.preview" | "routine.start" | "routine.list" | "routine.stop" => {
+                self.routine(method, a)
+            }
+            "delegation.jobs" | "delegation.preview" | "delegation.start" => {
+                self.delegation(method, a)
+            }
+            m if m.starts_with("remote.") => self.remote_action(m, a),
+            "about.notices" => notices::installed(),
+            "media.import" | "media.render" | "media.cancel" | "media.progress" | "media.close"
+            | "media.preview" | "media.captions" => self.media_action(method, a),
+            "studio.save" | "studio.draft" | "studio.recover" => self.studio(method, a),
+            m if m.starts_with("storage.move") => self.move_models(m, a),
+            "storage.scan" | "storage.duplicates" | "storage.preview" | "storage.clean" => {
+                self.storage_action(method, a)
+            }
+            "vault.preview" | "vault.copy" | "vault.cancel" | "vault.export" | "vault.report" => {
+                self.vault_action(method, a)
+            }
+            "space.inspect" | "space.bin" | "space.trash" | "space.restore" | "space.purge" => {
+                self.space_management(method, a)
+            }
+            "project.trash" | "project.restore" | "project.purge" | "project.bin"
+            | "project.archive" => self.project_management(method, a),
+            "backup.list" | "backup.plan" | "backup.save" | "backup.check" | "backup.restore"
+            | "backup.open" | "backup.cancel" => self.backup_action(method, a),
+            "update.check" | "update.open" | "update.dismiss" | "update.auto" => {
+                self.update_action(method, a)
+            }
+            "noca.status" | "noca.setup" | "noca.start" | "noca.agent" | "noca.routes"
+            | "noca.probe" | "noca.models" | "noca.stop" | "noca.windows" => {
+                self.noca_action(method, a)
+            }
+            "component.status" | "component.install" | "component.import" | "component.stop"
+            | "component.verify" | "component.remove" | "component.folder" => {
+                self.component_action(method, a)
+            }
+            "connection.models"
+            | "connection.use"
+            | "connection.test"
+            | "connection.disable"
+            | "connection.preview"
+            | "connection.activity"
+            | "connection.saved"
+            | "connection.remember"
+            | "connection.forget" => self.connector_action(method, a),
+            "benchmark.start" => self.start_benchmark(a),
+            "benchmark.service" => self.start_service_benchmark(a),
+            "engine.devices" | "cuda.import" | "cuda.install" | "cuda.remove" => {
+                self.device_action(method, a)
+            }
+            "system" => {
+                let mut status = self.system_status()?;
+                runtime::memory::describe(&mut status, a);
+                Ok(status)
+            }
+            "engine.verify" => {
+                runtime::verify_engine(&self.engine_dir)?;
+                use std::os::windows::process::CommandExt;
+                let output = std::process::Command::new(self.engine_dir.join("llama-server.exe"))
+                    .current_dir(&self.engine_dir)
+                    .arg("--version")
+                    .creation_flags(0x08000000)
+                    .output()?;
+                ensure!(
+                    output.status.success(),
+                    "Verifica il runtime Microsoft Visual C++ x64"
+                );
+                let info = format!(
+                    "{}{}",
+                    String::from_utf8_lossy(&output.stdout),
+                    String::from_utf8_lossy(&output.stderr)
+                );
+                ensure!(info.contains("13665"), "Versione del motore non prevista");
+                Ok(json!({"version":info.lines().next().unwrap_or("b13665")}))
+            }
+            "engine.unload" => {
+                let _lock = self
+                    .runtime
+                    .lane
+                    .try_lock()
+                    .map_err(|_| anyhow::anyhow!("Interrompi prima la generazione"))?;
+                self.runtime.unload();
+                Ok(Value::Null)
+            }
+            "engine.load" => {
+                let p = id(a, "project")?;
+                let opts = {
+                    let c = self.conn()?;
+                    ensure_project(&c, p)?;
+                    store::options(&c, p)
+                };
+                self.load_model(&opts, &AtomicU8::new(0))?;
+                Ok(self.runtime.status())
+            }
+            "arena.preview" | "arena.start" | "arena.get" | "arena.rate" | "arena.reveal"
+            | "arena.cancel" => self.arena(method, a),
+            "chat.send" => self.send(a),
+            "job.create" => self.create_job(a),
+            "flow.validate" | "flow.prepare" | "flow.submit" | "flow.discard" | "flow.commit" => {
+                self.flow(method, a)
+            }
+            "global" | "job.action" | "job.events" => self.job_action(method, a),
+            "download.move" => self
+                .downloads
+                .reorder(models::digest_id(string(a, "id"))?, a["up"] == true),
+            "download.remove" | "download.verify" | "download.folder" | "download.location"
+            | "download.recheck" | "hub.files" | "hub.search" | "model.pick" | "model.import"
+            | "model.verify" | "model.use" | "model.remove" | "download.start"
+            | "download.resume" | "download.pause" | "download.cancel" => {
+                self.model_action(method, a)
+            }
+            "note.read"
+            | "note.properties"
+            | "note.matches"
+            | "note.save"
+            | "note.links"
+            | "note.toggle"
+            | "note.reindex"
+            | "note.rename.preview"
+            | "note.history"
+            | "references"
+            | "asset.add"
+            | "search" => self.library(method, a),
+            "export.text" => {
+                let (name, ext) = match string(a, "format") {
+                    "json" => ("EDEN", "json"),
+                    "md" => ("EDEN", "md"),
+                    "csv" => ("EDEN", "csv"),
+                    "canvas" => ("EDEN", "canvas"),
+                    _ => bail!("Formato non disponibile"),
+                };
+                let body = required(a, "text", 16_000_000)?;
+                let dest = self
+                    .file_dialog()
+                    .set_title("Esporta una copia")
+                    .add_filter("Documento", &[ext])
+                    .set_file_name(format!("{name}.{ext}"))
+                    .save_file();
+                if let Some(path) = dest {
+                    ensure!(
+                        path.extension()
+                            .and_then(|v| v.to_str())
+                            .is_some_and(|s| s.eq_ignore_ascii_case(ext)),
+                        "Estensione non valida"
+                    );
+                    atomic(&path, body.as_bytes())?;
+                    return Ok(json!(true));
+                }
+                Ok(json!(false))
+            }
+            "open.folder" => {
+                let dir = match string(a, "area") {
+                    "project" => {
+                        let c = self.conn()?;
+                        let p = id(a, "project")?;
+                        ensure_project(&c, p)?;
+                        store::project_path(&self.root, &c, p)?
+                    }
+                    "models" => directory(&self.root, "Modelli")?,
+                    _ => bail!("Cartella non disponibile"),
+                };
+                let win = std::env::var_os("SystemRoot").context("Esplora file non disponibile")?;
+                std::process::Command::new(PathBuf::from(win).join("explorer.exe"))
+                    .arg(dir)
+                    .spawn()?;
+                Ok(Value::Null)
+            }
+            _ => self.store(method, a),
+        }
+    }
+}
+#[tauri::command]
+async fn call(
+    service: tauri::State<'_, Arc<Service>>,
+    method: String,
+    args: Value,
+) -> Result<Value, String> {
+    let s = service.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut args = args;
+        let result = s.dispatch(&method, &args);
+        if method == "remote.start"
+            && let Some(Value::String(password)) = args.get_mut("password")
+        {
+            zeroize::Zeroize::zeroize(password);
+        }
+        if matches!(method.as_str(), "connection.models" | "connection.test")
+            && let Some(Value::String(key)) = args.get_mut("key")
+        {
+            zeroize::Zeroize::zeroize(key);
+        }
+        result.map_err(|e| {
+            let msg = e.to_string();
+            if msg.contains(":\\") || msg.contains("https://") || msg.contains("http://") {
+                "Operazione non riuscita. Verifica file, componenti e permessi.".into()
+            } else {
+                cut(&msg, 500)
+            }
+        })
+    })
+    .await
+    .map_err(|_| "Operazione interrotta. Riapri EDEN Carbon".to_owned())?
+}
+fn main() {
+    let strict = std::env::args_os()
+        .skip(1)
+        .any(|arg| arg == "--require-secondary");
+    let result = tauri::Builder::default()
+        .setup(move |app| {
+            let portable = false;
+            let mut base = app.path().app_local_data_dir()?;
+            let mut args = std::env::args_os().skip(1).peekable();
+            let isolated = args.peek().is_some_and(|a| a == "--profile-id");
+            if strict && !isolated {
+                return Err("Missing isolated profile".into());
+            }
+            if isolated {
+                args.next();
+                let id = args
+                    .next()
+                    .and_then(|a| a.into_string().ok())
+                    .unwrap_or_default();
+                let profile = uuid::Uuid::parse_str(&id)?;
+                base = base.join("Profili").join(profile.simple().to_string());
+            }
+            let restored = args.peek().is_some_and(|a| a == "--restore-id");
+            if restored {
+                args.next();
+                let id = args
+                    .next()
+                    .and_then(|v| v.into_string().ok())
+                    .unwrap_or_default();
+                base = backup::verified_copy(&base, &id)?;
+            }
+            let root = base.join("Dati");
+            let engine = app.path().resource_dir()?.join("engine");
+            let h = app.handle().clone();
+            let s = Service::open(
+                root,
+                engine,
+                portable,
+                Box::new(move |v| {
+                    let _ = h.emit("carbon", v);
+                }),
+            )?;
+            let window = app
+                .get_webview_window("main")
+                .context("Missing main window")?;
+            if restored {
+                window.set_title("EDEN Carbon · Restored copy")?;
+            }
+            *s.parent_window.lock().unwrap() = Some(window.clone());
+            app.manage(s);
+            if let Err(error) = startup::show(&window, isolated, strict) {
+                if strict {
+                    app.state::<Arc<Service>>().close();
+                    std::process::exit(1);
+                }
+                return Err(error.into());
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![call])
+        .on_window_event(|w, e| {
+            if let tauri::WindowEvent::Destroyed = e {
+                if let Some(service) = w.try_state::<Arc<Service>>() {
+                    service.close();
+                }
+            }
+        })
+        .run(tauri::generate_context!());
+    if let Err(e) = result {
+        if strict {
+            std::process::exit(1);
+        }
+        rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("EDEN Carbon").set_description(format!("Avvio non riuscito. Controlla se l’app è già aperta e verifica i permessi di scrittura.\n{e}")).show();
+    }
+}

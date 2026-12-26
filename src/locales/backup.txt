@@ -1,0 +1,49 @@
+Salva progetti e ripristina una copia separata.|Back up projects and restore a separate copy.|Guarda proyectos y restaura una copia independiente.|Sauvegardez vos projets et restaurez une copie séparée.|Sichere Projekte und stelle eine separate Kopie wieder her.
+Le modifiche restano in questa copia.|Edits stay in this copy.|Los cambios se quedan en esta copia.|Les modifications restent dans cette copie.|Änderungen bleiben in dieser Kopie.
+Allegati|Attachments|Adjuntos|Pièces jointes|Anhänge
+Aperta|Open|Abierta|Ouverte|Geöffnet
+Apertura…|Opening…|Abriendo…|Ouverture…|Wird geöffnet…
+Apri copia|Open copy|Abrir copia|Ouvrir la copie|Kopie öffnen
+Archiviato|Archived|Archivado|Archivé|Archiviert
+Backup salvato e verificato|Backup saved and verified|Copia guardada y verificada|Sauvegarde enregistrée et vérifiée|Sicherung gespeichert und geprüft
+Backup verificato|Verified backup|Copia verificada|Sauvegarde vérifiée|Geprüfte Sicherung
+Calcola dimensioni|Estimate size|Calcular tamaño|Estimer la taille|Größe schätzen
+Calcolo dello spazio…|Estimating space…|Calculando espacio…|Estimation de l’espace…|Speicherbedarf wird berechnet…
+Copia aperta in una finestra separata|Copy opened in a separate window|Copia abierta en otra ventana|Copie ouverte dans une autre fenêtre|Kopie in einem eigenen Fenster geöffnet
+Copia ripristinata|Restored copy|Copia restaurada|Copie restaurée|Wiederhergestellte Kopie
+Copie ripristinate|Restored copies|Copias restauradas|Copies restaurées|Wiederhergestellte Kopien
+Crea backup|Create backup|Crear copia de seguridad|Créer une sauvegarde|Sicherung erstellen
+Documenti|Documents|Documentos|Documents|Dokumente
+Il file ZIP non è cifrato. Le chiavi delle connessioni sono escluse. Controlla i dati personali presenti nei testi.|The ZIP is unencrypted. Connection keys are excluded. Check your text for personal information.|El ZIP no está cifrado. Se excluyen las claves de conexión. Revisa los datos personales de los textos.|Le ZIP est en clair. Les clés de connexion sont exclues. Vérifiez les données personnelles dans vos textes.|Die ZIP-Datei ist unverschlüsselt. Verbindungsschlüssel sind ausgeschlossen. Prüfe deine Texte auf persönliche Daten.
+Il manifest elenca i modelli installati. Seleziona solo i pesi che hai il diritto di copiare.|The manifest lists installed models. Select only weights you have permission to copy.|El manifiesto enumera los modelos instalados. Selecciona solo pesos que puedas copiar.|Le manifeste liste les modèles installés. Sélectionnez uniquement les poids que vous pouvez copier.|Das Verzeichnis enthält die installierten Modelle. Wähle nur Gewichte, die du kopieren darfst.
+Il ripristino crea una copia offline. I progetti esistenti restano invariati.|Restore creates an offline copy. Existing projects stay unchanged.|La restauración crea una copia sin conexión. Los proyectos existentes no se modifican.|La restauration crée une copie hors ligne. Les projets existants restent intacts.|Es wird eine eigenständige Offline-Kopie erstellt. Bestehende Projekte bleiben unverändert.
+Include chat, note, allegati, versioni, confronti, flussi, agenti e impostazioni dei progetti selezionati.|Includes chats, notes, attachments, versions, comparisons, workflows, agents and project settings.|Incluye chats, notas, adjuntos, versiones, comparaciones, flujos, agentes y ajustes del proyecto.|Comprend discussions, notes, pièces jointes, versions, comparaisons, flux, agents et paramètres des projets.|Enthält Chats, Notizen, Anhänge, Versionen, Vergleiche, Abläufe, Agenten und Projekteinstellungen.
+Includi file dei modelli|Include model files|Incluir archivos de modelos|Inclure les fichiers des modèles|Modelldateien einschließen
+La verifica rileva file danneggiati. Apri soltanto backup di provenienza attendibile.|Verification detects damaged files. Only open backups you trust.|La verificación detecta archivos dañados. Abre solo copias de confianza.|La vérification détecte les fichiers endommagés. Ouvrez uniquement les sauvegardes fiables.|Die Prüfung erkennt beschädigte Dateien. Öffne nur vertrauenswürdige Sicherungen.
+Messaggi|Messages|Mensajes|Messages|Nachrichten
+Nessun modello installato|No models installed|No hay modelos instalados|Aucun modèle installé|Keine Modelle installiert
+Note|Notes|Notas|Notes|Notizen
+Pesi inclusi|Included weights|Pesos incluidos|Poids inclus|Enthaltene Gewichte
+Privato|Private|Privado|Privé|Privat
+Progetti|Projects|Proyectos|Projets|Projekte
+Progetti con lo stesso nome o ID|Matching project names or IDs|Proyectos con igual nombre o ID|Projets de même nom ou identifiant|Projekte mit gleichem Namen oder gleicher ID
+Riepilogo|Summary|Resumen|Résumé|Übersicht
+Ripristina come copia|Restore as a copy|Restaurar como copia|Restaurer une copie|Als Kopie wiederherstellen
+Ripristino in corso…|Restoring…|Restaurando…|Restauration…|Wird wiederhergestellt…
+Salva backup ZIP|Save ZIP backup|Guardar copia ZIP|Enregistrer le ZIP|ZIP-Sicherung speichern
+Scegli un archivio ZIP per verificarlo e aprirne una copia separata.|Choose a ZIP archive to verify it and open a separate copy.|Elige un ZIP para verificarlo y abrir una copia independiente.|Choisissez un ZIP à vérifier et ouvrez une copie distincte.|Wähle ein ZIP-Archiv zur Prüfung und öffne eine separate Kopie.
+Scrittura e verifica…|Writing and verifying…|Guardando y verificando…|Écriture et vérification…|Speichern und Prüfen…
+Seleziona tutti|Select all|Seleccionar todo|Tout sélectionner|Alle auswählen
+Solo progetto attivo|Active project only|Solo proyecto activo|Projet actif uniquement|Nur aktives Projekt
+Spazio disponibile|Available space|Espacio disponible|Espace libre|Freier Speicher
+Spazio insufficiente per la copia|Not enough space for this copy|Espacio insuficiente para la copia|Espace insuffisant pour la copie|Zu wenig Speicher für die Kopie
+Spazio stimato per il ripristino|Estimated space to restore|Espacio estimado para restaurar|Espace estimé pour la restauration|Geschätzter Speicherplatz
+Verifica in corso…|Verifying…|Verificando…|Vérification…|Wird geprüft…
+Verifica un backup|Verify a backup|Verificar una copia|Vérifier une sauvegarde|Sicherung prüfen
+Versioni|Versions|Versiones|Versions|Versionen
+Backup interrotto|Backup interrupted|Copia interrumpida|Sauvegarde interrompue|Sicherung unterbrochen
+Archivio ZIP non leggibile|Cannot read this ZIP archive|No se puede leer el archivo ZIP|Impossible de lire ce ZIP|ZIP-Datei nicht lesbar
+Termina i lavori nel progetto prima del backup|Finish active jobs before starting a backup|Termina los trabajos antes de crear la copia|Terminez les tâches avant la sauvegarde|Beende die aktiven Aufträge vor der Sicherung
+Dati modificati. Verifica di nuovo il riepilogo|Data changed. Review the summary again|Los datos han cambiado. Revisa el resumen|Les données ont changé. Vérifiez le résumé|Die Daten wurden geändert. Prüfe die Übersicht
+Checksum del backup non valido|Backup checksum mismatch|Suma de verificación incorrecta|Somme de contrôle incorrecte|Prüfsumme der Sicherung stimmt nicht überein
+Scegli un nuovo file ZIP|Choose a new ZIP file|Elige un nuevo ZIP|Choisissez un nouveau ZIP|Wähle eine neue ZIP-Datei

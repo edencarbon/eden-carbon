@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "plugin",
+  "id": "eden.text-statistics",
+  "name": "Text statistics",
+  "version": "1.0.0",
+  "minVersion": "0.3.1",
+  "description": "Count words, lines and Unicode characters in the text you enter.",
+  "license": "MIT",
+  "origin": "EDEN Carbon",
+  "permissions": [
+    "text.transform"
+  ],
+  "dependencies": [],
+  "operation": "statistics",
+  "sha256": "993f50750d81c2b17cf2bd54bbc5c9629f9c75158584e21ccd4f7a8d440ffad7"
+}

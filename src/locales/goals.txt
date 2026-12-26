@@ -1,0 +1,28 @@
+Automatizza|Automate|Automatizar|Automatiser|Automatisieren
+Prepara il piano|Build a plan|Preparar el plan|Préparer le plan|Plan erstellen
+Genera immagine|Generate image|Generar imagen|Générer une image|Bild generieren
+Genera video|Generate video|Generar vídeo|Générer une vidéo|Video generieren
+Trasforma gli appunti della riunione in un piano di lavoro verificato.|Turn my meeting notes into a reviewed action plan.|Convierte mis notas de la reunión en un plan de acción revisado.|Transforme mes notes de réunion en plan d’action vérifié.|Erstelle aus meinen Besprechungsnotizen einen geprüften Aktionsplan.
+Una serra di vetro immersa nella nebbia del mattino.|A glass greenhouse in the morning mist.|Un invernadero de cristal en la niebla matinal.|Une serre en verre dans la brume du matin.|Ein Gewächshaus aus Glas im Morgennebel.
+Una barca di carta scivola sul lago. La camera la segue.|A paper boat glides across the lake. The camera follows it.|Un barco de papel se desliza por el lago. La cámara lo sigue.|Un bateau en papier glisse sur le lac. La caméra le suit.|Ein Papierboot gleitet über den See. Die Kamera folgt ihm.
+Riduci l’obiettivo a 8.000 byte.|Shorten your goal to 8,000 bytes.|Reduce tu objetivo a 8000 bytes.|Limitez l’objectif à 8 000 octets.|Kürze dein Ziel auf 8.000 Byte.
+Riduci il prompt a 700 caratteri.|Shorten your prompt to 700 characters.|Reduce la instrucción a 700 caracteres.|Limitez la consigne à 700 caractères.|Kürze deine Eingabe auf 700 Zeichen.
+Scegli i passaggi e approva il piano. Gli agenti lavorano in sequenza sul PC.|Choose the steps and approve the plan. Agents run in order on your PC.|Elige los pasos y aprueba el plan. Los agentes trabajan por turnos en tu PC.|Choisissez les étapes et approuvez le plan. Les agents se relaient sur votre PC.|Wähle die Schritte und bestätige den Plan. Die Agenten arbeiten nacheinander auf deinem PC.
+Scegli un modello o collega un servizio per inviare un messaggio.|Choose a model or connect a service to send a message.|Elige un modelo o conecta un servicio para enviar un mensaje.|Choisissez un modèle ou connectez un service pour envoyer un message.|Wähle ein Modell oder verbinde einen Dienst, um eine Nachricht zu senden.
+Dal testo a un breve video con Wan 2.1 e ComfyUI sul PC.|Turn text into a short video with Wan 2.1 and ComfyUI on your PC.|Convierte texto en un vídeo corto con Wan 2.1 y ComfyUI en tu PC.|Créez une courte vidéo à partir de texte avec Wan 2.1 et ComfyUI sur votre PC.|Erstelle auf deinem PC mit Wan 2.1 und ComfyUI ein kurzes Video aus Text.
+Dal testo a un’immagine con Stable Diffusion e ComfyUI sul PC.|Turn text into an image with Stable Diffusion and ComfyUI on your PC.|Convierte texto en una imagen con Stable Diffusion y ComfyUI en tu PC.|Créez une image à partir de texte avec Stable Diffusion et ComfyUI sur votre PC.|Erstelle auf deinem PC mit Stable Diffusion und ComfyUI ein Bild aus Text.
+Termina il lavoro o salva l’anteprima prima di cambiare formato.|Finish the job or save the preview before switching formats.|Termina la tarea o guarda la vista previa antes de cambiar de formato.|Terminez la tâche ou enregistrez l’aperçu avant de changer de format.|Beende den Auftrag oder speichere die Vorschau, bevor du das Format wechselst.
+Inizia da un obiettivo|Start with a goal|Empieza con un objetivo|Définir un objectif|Mit einem Ziel beginnen
+Scegli come procedere|Choose how to proceed|Elige cómo continuar|Choisir comment continuer|Nächsten Schritt wählen
+Obiettivo o richiesta|Goal or request|Objetivo o solicitud|Objectif ou demande|Ziel oder Anfrage
+Descrivi cosa vuoi ottenere…|Describe the result you want…|Describe el resultado que buscas…|Décrivez le résultat souhaité…|Beschreibe dein gewünschtes Ergebnis…
+Suggerito · {name}|Suggested · {name}|Sugerencia · {name}|Suggestion · {name}|Empfohlen · {name}
+Trasferisci solo il testo della bozza. Potrai rivederlo prima di iniziare.|Use the draft text only. Review it before starting.|Usa solo el texto del borrador. Revísalo antes de empezar.|Reprenez uniquement le texte du brouillon. Relisez-le avant de commencer.|Übernimm nur den Entwurfstext. Prüfe ihn vor dem Start.
+Genera immagini e video da testo, modifica file e crea scene 3D.|Generate images and videos from text, edit files and create 3D scenes.|Genera imágenes y vídeos desde texto, edita archivos y crea escenas 3D.|Générez des images et vidéos à partir de texte, modifiez des fichiers et créez des scènes 3D.|Erzeuge Bilder und Videos aus Text, bearbeite Dateien und erstelle 3D-Szenen.
+
+Il modello di automazione non è valido.|Invalid automation template.|La plantilla de automatización no es válida.|Le modèle d’automatisation est invalide.|Die Automatisierungsvorlage ist ungültig.
+Rimuovi le credenziali prima di salvare il modello.|Remove credentials before saving the template.|Elimina las credenciales antes de guardar la plantilla.|Retirez les identifiants avant d’enregistrer le modèle.|Entferne Zugangsdaten vor dem Speichern der Vorlage.
+Progetto non disponibile|Project unavailable|Proyecto no disponible|Projet indisponible|Projekt nicht verfügbar
+Bozza troppo lunga|Draft too long|Borrador demasiado largo|Brouillon trop long|Entwurf zu lang
+
+Salva la bozza prima di continuare.|Save your draft before continuing.|Guarda el borrador antes de continuar.|Enregistrez le brouillon avant de continuer.|Speichere den Entwurf, bevor du fortfährst.

@@ -1,0 +1,11 @@
+Vista e zoom|View and zoom|Vista y zoom|Affichage et zoom|Ansicht und Zoom
+Zoom interfaccia|Interface zoom|Zoom de la interfaz|Zoom de l’interface|Oberflächenzoom
+Ingrandisci interfaccia|Zoom in|Acercar|Zoom avant|Vergrößern
+Riduci interfaccia|Zoom out|Alejar|Zoom arrière|Verkleinern
+Ingrandisci finestra|Maximize window|Maximizar ventana|Agrandir la fenêtre|Fenster maximieren
+Ripristina finestra|Restore window|Restaurar ventana|Restaurer la fenêtre|Fenster wiederherstellen
+Schermo intero|Full screen|Pantalla completa|Plein écran|Vollbild
+Esci da schermo intero|Exit full screen|Salir de pantalla completa|Quitter le plein écran|Vollbild verlassen
+Allarga la finestra per usare lo zoom scelto.|Enlarge the window to use your preferred zoom.|Amplía la ventana para usar el zoom elegido.|Agrandissez la fenêtre pour appliquer le zoom choisi.|Vergrößere das Fenster für den gewählten Zoom.
+Spazio di lavoro|Workspace|Espacio de trabajo|Espace de travail|Arbeitsbereich
+Modelli e strumenti|Models and tools|Modelos y herramientas|Modèles et outils|Modelle und Werkzeuge

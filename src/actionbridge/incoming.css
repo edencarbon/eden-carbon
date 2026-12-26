@@ -1,0 +1,38 @@
+.ab-offer,.ab-field {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .55rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ab-line,.ab-line strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  min-width: 0;
+}
+.ab-line { justify-content: space-between; }
+.ab-line .button,.ab-field .button { white-space: normal; height: auto; }
+.ab-offer summary { cursor: pointer; font-size: .95rem; }
+.ab-offer pre {
+  padding: .65rem;
+  margin: .45rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 10rem;
+  overflow: auto;
+  border-inline-start: 2px solid var(--line);
+}
+.ab-field .select { min-width: 0; max-width: 100%; }
+.ab-field bdi { unicode-bidi: isolate; overflow-wrap: anywhere; }
+.mcp-fields textarea.ab-multiline {
+  width: 100%;
+  min-height: 5rem;
+  resize: vertical;
+  font: inherit;
+}

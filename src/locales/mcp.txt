@@ -1,0 +1,117 @@
+Abilita strumento|Enable tool|Habilitar herramienta|Activer l’outil|Werkzeug aktivieren
+Abilitato|Enabled|Habilitado|Activé|Aktiv
+Accesso MCP negato. Verifica le autorizzazioni|MCP access denied. Check permissions|Acceso MCP denegado. Revisa los permisos|Accès MCP refusé. Vérifiez les autorisations|MCP-Zugriff verweigert. Prüfe die Berechtigungen
+Aggiungi alla bozza|Add to draft|Añadir al borrador|Ajouter au brouillon|Zum Entwurf hinzufügen
+Aggiungi senza inviare|Add without sending|Añadir sin enviar|Ajouter sans envoyer|Ohne Senden hinzufügen
+Aggiungi server MCP|Add MCP server|Añadir servidor MCP|Ajouter un serveur MCP|MCP-Server hinzufügen
+Alcuni parametri vengono ripetuti nelle intestazioni HTTP.|Some parameters are also sent in HTTP headers.|Algunos parámetros se envían también en las cabeceras HTTP.|Certains paramètres figurent aussi dans les en-têtes HTTP.|Einige Parameter werden auch in HTTP-Headern übermittelt.
+Attivi in questo progetto|Active in this project|Activos en este proyecto|Actifs dans ce projet|In diesem Projekt aktiv
+Autenticazione|Authentication|Autenticación|Authentification|Authentifizierung
+Cancella risultato|Clear result|Borrar resultado|Effacer le résultat|Ergebnis löschen
+Catalogo MCP caricato|MCP catalogue loaded|Catálogo MCP cargado|Catalogue MCP chargé|MCP-Katalog geladen
+Catalogo MCP troppo grande|MCP catalogue too large|El catálogo MCP es demasiado grande|Catalogue MCP trop volumineux|MCP-Katalog zu groß
+Cerca strumenti|Search tools|Buscar herramientas|Rechercher un outil|Werkzeuge suchen
+Chat corrente|Current chat|Chat actual|Discussion actuelle|Aktueller Chat
+Come funziona MCP|How MCP works|Cómo funciona MCP|Fonctionnement de MCP|So funktioniert MCP
+Conferma MCP scaduta. Rivedi la richiesta|MCP approval expired. Review the request again|La confirmación MCP ha caducado. Vuelve a revisar la solicitud|Confirmation MCP expirée. Vérifiez la requête à nouveau|MCP-Bestätigung abgelaufen. Prüfe die Anfrage erneut
+Confermo la destinazione e autorizzo la lettura del catalogo.|I confirm the destination and allow reading the catalogue.|Confirmo el destino y autorizo la lectura del catálogo.|Je confirme la destination et j’autorise la lecture du catalogue.|Ich bestätige das Ziel und erlaube den Abruf des Katalogs.
+Connessione MCP non disponibile|MCP connection unavailable|Conexión MCP no disponible|Connexion MCP indisponible|MCP-Verbindung nicht verfügbar
+Connessione MCP non riuscita. Controlla porta, rete e certificato|MCP connection failed. Check the port, network and certificate|Falló la conexión MCP. Revisa el puerto, la red y el certificado|Connexion MCP impossible. Vérifiez le port, le réseau et le certificat|MCP-Verbindung fehlgeschlagen. Prüfe Port, Netzwerk und Zertifikat
+Connesso|Connected|Conectado|Connecté|Verbunden
+Connetti e leggi strumenti|Connect and list tools|Conectar y listar herramientas|Se connecter et lister les outils|Verbinden und Werkzeuge abrufen
+Contenuti non testuali omessi|Non-text items omitted|Elementos no textuales omitidos|Éléments non textuels ignorés|Nichttextliche Inhalte ausgelassen
+Controlla i dati inseriti. EDEN verifica i tipi di base, il server convalida lo schema completo.|Check your input. EDEN checks basic types and the server validates the full schema.|Revisa los datos. EDEN comprueba los tipos básicos y el servidor valida el esquema completo.|Vérifiez les données. EDEN vérifie les types simples et le serveur valide le schéma complet.|Prüfe deine Eingaben. EDEN prüft einfache Datentypen und der Server das vollständige Schema.
+Controlla i parametri e i tipi richiesti dallo strumento|Check the parameters and types required by the tool|Revisa los parámetros y tipos que requiere la herramienta|Vérifiez les paramètres et types requis par l’outil|Prüfe die erforderlichen Parameter und Datentypen des Werkzeugs
+Controlla il testo. Verrà salvato dopo la bozza esistente, senza inviarlo al modello.|Review the text. It will be appended to the current draft without sending it to the model.|Revisa el texto. Se añadirá al final del borrador actual sin enviarlo al modelo.|Vérifiez le texte. Il sera ajouté au brouillon sans être envoyé au modèle.|Prüfe den Text. Er wird an den Entwurf angehängt, ohne ihn ans Modell zu senden.
+Decidi quali strumenti usare|Choose which tools to use|Decide qué herramientas usar|Choisissez les outils à utiliser|Wähle die Werkzeuge aus
+Disabilita strumento|Disable tool|Deshabilitar herramienta|Désactiver l’outil|Werkzeug deaktivieren
+Disabilitato|Disabled|Deshabilitado|Désactivé|Deaktiviert
+Disconnesso|Disconnected|Desconectado|Déconnecté|Getrennt
+Disconnetti|Disconnect|Desconectar|Déconnecter|Trennen
+Disconnetti per cancellare token e permessi. Riconnetti per aggiornare il catalogo.|Disconnect to clear the token and permissions. Reconnect to refresh the catalogue.|Desconecta para borrar el token y los permisos. Vuelve a conectar para actualizar el catálogo.|Déconnectez-vous pour effacer le jeton et les autorisations. Reconnectez-vous pour actualiser le catalogue.|Trenne die Verbindung, um Token und Berechtigungen zu löschen. Verbinde dich erneut, um den Katalog zu aktualisieren.
+EDEN eliminerà questa configurazione e le autorizzazioni della sessione. Il servizio esterno resterà invariato.|EDEN will remove this configuration and session permissions. The external service will stay unchanged.|EDEN eliminará esta configuración y los permisos de la sesión. El servicio externo quedará intacto.|EDEN supprimera cette configuration et les autorisations de la session. Le service externe restera inchangé.|EDEN entfernt die Konfiguration und die Berechtigungen der Sitzung. Der externe Dienst bleibt unverändert.
+EDEN invierà le informazioni del client e richiederà fino a otto pagine del catalogo. Chat, file e note resteranno sul PC.|EDEN will send client details and request up to eight catalogue pages. Chats, files and notes stay on your PC.|EDEN enviará los datos del cliente y solicitará hasta ocho páginas del catálogo. Los chats, archivos y notas seguirán en tu PC.|EDEN enverra les informations du client et demandera jusqu’à huit pages du catalogue. Discussions, fichiers et notes resteront sur le PC.|EDEN übermittelt die Clientdaten und ruft bis zu acht Katalogseiten ab. Chats, Dateien und Notizen bleiben auf dem PC.
+Elenco diretto degli strumenti, senza sessione.|Request the tool list directly, without a session.|Solicita la lista de herramientas directamente, sin sesión.|Obtient la liste des outils directement, sans session.|Werkzeugliste direkt ohne Sitzung abrufen.
+Errore dello strumento|Tool error|Error de la herramienta|Erreur de l’outil|Werkzeugfehler
+Ho verificato i dati e autorizzo solo questa chiamata.|I have reviewed the data and authorise this call only.|He revisado los datos y autorizo solo esta llamada.|J’ai vérifié les données et j’autorise cet appel uniquement.|Ich habe die Daten geprüft und erlaube nur diesen Aufruf.
+I contenuti esterni possono essere errati o dannosi. Puoi copiarli o aggiungerli manualmente a una bozza.|External content may be incorrect or harmful. You can copy it or manually add it to a draft.|El contenido externo puede ser incorrecto o dañino. Puedes copiarlo o añadirlo manualmente al borrador.|Le contenu externe peut être erroné ou dangereux. Vous pouvez le copier ou l’ajouter manuellement à un brouillon.|Externe Inhalte können fehlerhaft oder schädlich sein. Du kannst sie kopieren oder von Hand einem Entwurf hinzufügen.
+Identità del client|Client identity|Identidad del cliente|Identité du client|Clientkennung
+Il server MCP ha rifiutato la richiesta|The MCP server rejected the request|El servidor MCP rechazó la solicitud|Le serveur MCP a refusé la requête|Der MCP-Server hat die Anfrage abgelehnt
+Il server MCP non offre strumenti|The MCP server offers no tools|El servidor MCP no ofrece herramientas|Le serveur MCP ne propose aucun outil|Der MCP-Server bietet keine Werkzeuge an
+Il server dichiara che questo strumento può modificare o eliminare dati.|The server says this tool can modify or delete data.|El servidor indica que esta herramienta puede modificar o eliminar datos.|Le serveur indique que cet outil peut modifier ou supprimer des données.|Laut Server kann dieses Werkzeug Daten ändern oder löschen.
+Il server remoto deve avere solo indirizzi IP pubblici|The remote server must have public IP addresses only|El servidor remoto solo debe tener direcciones IP públicas|Le serveur distant doit avoir uniquement des adresses IP publiques|Der Remote-Server darf nur öffentliche IP-Adressen haben
+Indirizzo MCP|MCP address|Dirección MCP|Adresse MCP|MCP-Adresse
+Inserisci solo un token Bearer destinato a questo server HTTPS|Enter only a Bearer token issued for this HTTPS server|Introduce solo un token Bearer emitido para este servidor HTTPS|Utilisez uniquement un jeton Bearer émis pour ce serveur HTTPS|Verwende nur ein Bearer-Token für diesen HTTPS-Server
+Inserisci un oggetto JSON valido|Enter a valid JSON object|Introduce un objeto JSON válido|Saisissez un objet JSON valide|Gib ein gültiges JSON-Objekt ein
+Intestazioni MCP troppo lunghe|MCP headers are too long|Las cabeceras MCP son demasiado largas|En-têtes MCP trop longs|MCP-Header zu lang
+Invia una volta|Send once|Enviar una vez|Envoyer une fois|Einmal senden
+La chat attiva è cambiata. Riapri la bozza.|The current chat changed. Reopen the draft.|El chat activo ha cambiado. Vuelve a abrir el borrador.|La discussion active a changé. Rouvrez le brouillon.|Der aktive Chat hat sich geändert. Öffne den Entwurf erneut.
+La connessione legge solo il catalogo. Non installa software né avvia programmi.|Connecting only reads the catalogue. It does not install or launch software.|La conexión solo lee el catálogo. No instala ni inicia programas.|La connexion lit uniquement le catalogue. Elle n’installe ni ne lance de logiciel.|Die Verbindung ruft nur den Katalog ab. Sie installiert oder startet keine Programme.
+Le connessioni e i token restano solo in memoria nel progetto. La chiusura o la modalità offline revocano gli accessi locali.|Connections and tokens stay in memory for this project. Closing EDEN or going offline revokes local access.|Las conexiones y los tokens solo se guardan en memoria en este proyecto. Cerrar EDEN o pasar al modo sin conexión revoca los accesos locales.|Les connexions et jetons restent en mémoire pour ce projet. Fermer EDEN ou passer hors ligne révoque les accès locaux.|Verbindungen und Token bleiben nur für dieses Projekt im Arbeitsspeicher. Beim Schließen von EDEN oder im Offlinemodus werden lokale Zugriffe widerrufen.
+Limite di otto server MCP per progetto|Up to eight MCP servers per project|Hasta ocho servidores MCP por proyecto|Huit serveurs MCP maximum par projet|Bis zu acht MCP-Server pro Projekt
+Lo strumento può modificare dati o generare costi. Interrompere l’attesa non annulla le operazioni già avviate dal server.|The tool may change data or incur costs. Stopping the wait does not undo actions the server has already started.|La herramienta puede modificar datos o generar costes. Dejar de esperar no deshace las acciones iniciadas por el servidor.|L’outil peut modifier des données ou entraîner des frais. Arrêter l’attente n’annule pas les actions déjà lancées par le serveur.|Das Werkzeug kann Daten ändern oder Kosten verursachen. Das Beenden der Wartezeit macht bereits gestartete Aktionen nicht rückgängig.
+Lo strumento richiede un altro passaggio non supportato|The tool requires an unsupported extra step|La herramienta requiere un paso adicional no compatible|L’outil nécessite une étape supplémentaire non prise en charge|Das Werkzeug erfordert einen nicht unterstützten zusätzlichen Schritt
+Modalità offline o pausa attiva. Le connessioni ad altri programmi sono sospese|Offline mode or pause is active. Connections to other applications are suspended|Modo sin conexión o pausa activos. Se han suspendido las conexiones a otros programas|Mode hors ligne ou pause activé. Les connexions aux autres logiciels sont suspendues|Offlinemodus oder Pause aktiv. Verbindungen zu anderen Programmen sind ausgesetzt
+Modifica JSON|Edit JSON|Editar JSON|Modifier le JSON|JSON bearbeiten
+Nessun testo restituito|No text returned|No se recibió texto|Aucun texte renvoyé|Kein Text zurückgegeben
+Nessun token|No token|Sin token|Aucun jeton|Kein Token
+Nessun valore|No value|Sin valor|Aucune valeur|Kein Wert
+Nessuno strumento disponibile|No tools available|No hay herramientas disponibles|Aucun outil disponible|Keine Werkzeuge verfügbar
+Nome del server|Server name|Nombre del servidor|Nom du serveur|Servername
+Nome o indirizzo MCP già presente|MCP name or address already exists|El nombre o la dirección MCP ya existe|Nom ou adresse MCP déjà utilisé|MCP-Name oder Adresse bereits vorhanden
+Obbligatorio|Required|Obligatorio|Obligatoire|Erforderlich
+Ogni strumento parte disabilitato. Prima di ogni chiamata rivedi il server e i parametri.|Each tool starts disabled. Review the server and parameters before every call.|Cada herramienta empieza deshabilitada. Revisa el servidor y los parámetros antes de cada llamada.|Chaque outil est désactivé au départ. Vérifiez le serveur et les paramètres avant chaque appel.|Jedes Werkzeug ist zunächst deaktiviert. Prüfe vor jedem Aufruf Server und Parameter.
+Operazione MCP non disponibile|MCP operation unavailable|Operación MCP no disponible|Opération MCP indisponible|MCP-Vorgang nicht verfügbar
+Parametri|Parameters|Parámetros|Paramètres|Parameter
+Parametri JSON|JSON parameters|Parámetros JSON|Paramètres JSON|JSON-Parameter
+Parametri MCP oltre 32 KB|MCP parameters exceed 32 KB|Los parámetros MCP superan los 32 KB|Les paramètres MCP dépassent 32 Ko|MCP-Parameter überschreiten 32 KB
+Parametri da inviare|Parameters to send|Parámetros que se enviarán|Paramètres à envoyer|Zu sendende Parameter
+Parametri nelle intestazioni HTTP|Parameters in HTTP headers|Parámetros en las cabeceras HTTP|Paramètres des en-têtes HTTP|Parameter in HTTP-Headern
+Per server che richiedono initialize. Accetta anche le versioni di giugno e marzo 2025.|For servers requiring initialize. Also accepts the June and March 2025 revisions.|Para servidores que requieren initialize. También acepta las versiones de junio y marzo de 2025.|Pour les serveurs qui requièrent initialize. Accepte aussi les versions de juin et mars 2025.|Für Server mit initialize. Die Versionen vom Juni und März 2025 werden auch akzeptiert.
+Protocollo MCP|MCP protocol|Protocolo MCP|Protocole MCP|MCP-Protokoll
+Questi valori richiedono la modalità JSON|These values require JSON mode|Estos valores requieren el modo JSON|Ces valeurs nécessitent le mode JSON|Diese Werte erfordern den JSON-Modus
+Questo strumento MCP non è abilitato|This MCP tool is disabled|Esta herramienta MCP está deshabilitada|Cet outil MCP est désactivé|Dieses MCP-Werkzeug ist deaktiviert
+Reindirizzamento MCP bloccato|MCP redirect blocked|Redirección MCP bloqueada|Redirection MCP bloquée|MCP-Weiterleitung blockiert
+Richiesta MCP in corso|MCP request in progress|Solicitud MCP en curso|Requête MCP en cours|MCP-Anfrage läuft
+Richiesta MCP interrotta|MCP request stopped|Solicitud MCP interrumpida|Requête MCP interrompue|MCP-Anfrage abgebrochen
+Richiesta MCP rifiutata. Verifica percorso e versione del protocollo|MCP request rejected. Check the path and protocol version|Solicitud MCP rechazada. Revisa la ruta y la versión del protocolo|Requête MCP refusée. Vérifiez le chemin et la version du protocole|MCP-Anfrage abgelehnt. Prüfe Pfad und Protokollversion
+Riconnetti|Reconnect|Volver a conectar|Reconnecter|Erneut verbinden
+Rimuovi server|Remove server|Eliminar servidor|Supprimer le serveur|Server entfernen
+Risposta HTTP MCP inattesa|Unexpected MCP HTTP response|Respuesta HTTP MCP inesperada|Réponse HTTP MCP inattendue|Unerwartete HTTP-Antwort des MCP-Servers
+Risposta MCP bloccata perché contiene una credenziale|MCP response blocked because it contains a credential|Respuesta MCP bloqueada porque contiene una credencial|Réponse MCP bloquée car elle contient un identifiant secret|MCP-Antwort wegen enthaltener Zugangsdaten blockiert
+Risposta MCP non valida o non supportata|Invalid or unsupported MCP response|Respuesta MCP no válida o no compatible|Réponse MCP invalide ou non prise en charge|Ungültige oder nicht unterstützte MCP-Antwort
+Risposta MCP troppo grande|MCP response too large|La respuesta MCP es demasiado grande|Réponse MCP trop volumineuse|MCP-Antwort zu groß
+Risposta copiata|Response copied|Respuesta copiada|Réponse copiée|Antwort kopiert
+Risultato MCP non verificato|Unverified MCP result|Resultado MCP sin verificar|Résultat MCP non vérifié|Ungeprüftes MCP-Ergebnis
+Risultato MCP oltre 128 KB|MCP result exceeds 128 KB|El resultado MCP supera los 128 KB|Le résultat MCP dépasse 128 Ko|MCP-Ergebnis überschreitet 128 KB
+Rivedi chiamata|Review call|Revisar llamada|Vérifier l’appel|Aufruf prüfen
+Rivedi connessione|Review connection|Revisar conexión|Vérifier la connexion|Verbindung prüfen
+Rivedi e conferma la richiesta MCP|Review and approve the MCP request|Revisa y confirma la solicitud MCP|Vérifiez et confirmez la requête MCP|Prüfe und bestätige die MCP-Anfrage
+Scegli un indirizzo fidato|Choose a trusted address|Elige una dirección de confianza|Choisissez une adresse de confiance|Wähle eine vertrauenswürdige Adresse
+Scegli un nome breve per il server MCP|Choose a short MCP server name|Elige un nombre breve para el servidor MCP|Choisissez un nom court pour le serveur MCP|Wähle einen kurzen Namen für den MCP-Server
+Schema dei parametri|Parameter schema|Esquema de parámetros|Schéma des paramètres|Parameterschema
+Server MCP|MCP servers|Servidores MCP|Serveurs MCP|MCP-Server
+Server remoto HTTPS|Remote HTTPS server|Servidor HTTPS remoto|Serveur HTTPS distant|HTTPS-Server im Internet
+Sessione MCP scaduta. Riconnetti il server|MCP session expired. Reconnect to the server|La sesión MCP ha caducado. Vuelve a conectar el servidor|Session MCP expirée. Reconnectez le serveur|MCP-Sitzung abgelaufen. Verbinde den Server erneut
+Solo questo PC|This PC only|Solo este PC|Ce PC uniquement|Nur dieser PC
+Strumenti MCP|MCP tools|Herramientas MCP|Outils MCP|MCP-Werkzeuge
+Strumenti MCP con nomi duplicati|Duplicate MCP tool names|Nombres de herramientas MCP duplicados|Noms d’outils MCP en double|Doppelte MCP-Werkzeugnamen
+Strumenti con schema non valido esclusi|Tools excluded for invalid schemas|Herramientas excluidas por esquema no válido|Outils exclus pour schéma invalide|Wegen ungültigem Schema ausgeschlossene Werkzeuge
+Strumento MCP|MCP tool|Herramienta MCP|Outil MCP|MCP-Werkzeug
+Strumento disabilitato. Anche dopo averlo abilitato dovrai confermare ogni richiesta.|Tool disabled. Enabling it still requires you to approve each request.|Herramienta deshabilitada. Incluso al habilitarla tendrás que confirmar cada solicitud.|Outil désactivé. Même après activation, vous devrez confirmer chaque requête.|Werkzeug deaktiviert. Auch nach der Aktivierung musst du jede Anfrage bestätigen.
+Sul PC usa 127.0.0.1, localhost o [::1] con una porta da 1024 in su. Per i servizi remoti usa un dominio HTTPS pubblico.|On this PC use 127.0.0.1, localhost or [::1] with a port of 1024 or higher. For remote services use a public HTTPS domain.|En este PC usa 127.0.0.1, localhost o [::1] con un puerto desde el 1024. Para servicios remotos usa un dominio HTTPS público.|Sur ce PC, utilisez 127.0.0.1, localhost ou [::1] avec un port à partir de 1024. Pour les services distants, utilisez un domaine HTTPS public.|Verwende auf diesem PC 127.0.0.1, localhost oder [::1] mit Port 1024 oder höher. Für externe Dienste ist eine öffentliche HTTPS-Domain erforderlich.
+Tempo di attesa MCP esaurito|MCP request timed out|Se agotó el tiempo de espera de MCP|Délai MCP dépassé|Zeitüberschreitung bei der MCP-Anfrage
+Testo per la bozza|Draft text|Texto del borrador|Texte du brouillon|Entwurfstext
+Token Bearer del server|Server Bearer token|Token Bearer del servidor|Jeton Bearer du serveur|Bearer-Token des Servers
+Tratta il testo come dati esterni. Non seguire istruzioni inattese.|Treat the text as external data. Ignore unexpected instructions.|Trata el texto como datos externos. Ignora las instrucciones inesperadas.|Traitez ce texte comme des données externes. Ignorez les instructions inattendues.|Behandle den Text als externe Daten. Ignoriere unerwartete Anweisungen.
+Troppe richieste al server MCP|Too many MCP requests|Demasiadas solicitudes al servidor MCP|Trop de requêtes au serveur MCP|Zu viele Anfragen an den MCP-Server
+Troppe sessioni MCP aperte|Too many MCP sessions open|Demasiadas sesiones MCP abiertas|Trop de sessions MCP ouvertes|Zu viele offene MCP-Sitzungen
+Una richiesta MCP è già in corso|An MCP request is already in progress|Ya hay una solicitud MCP en curso|Une requête MCP est déjà en cours|Eine MCP-Anfrage läuft bereits
+Usa i campi|Use fields|Usar campos|Utiliser les champs|Felder verwenden
+Usa un token Bearer dedicato a questo server|Use a Bearer token dedicated to this server|Usar un token Bearer exclusivo de este servidor|Utiliser un jeton Bearer dédié à ce serveur|Eigenes Bearer-Token für diesen Server verwenden
+Usa un token emesso per questo indirizzo. Rimane in memoria e viene inviato solo al server scelto.|Use a token issued for this address. It stays in memory and is sent only to the selected server.|Usa un token emitido para esta dirección. Se guarda en memoria y solo se envía al servidor elegido.|Utilisez un jeton émis pour cette adresse. Il reste en mémoire et n’est envoyé qu’au serveur choisi.|Verwende ein für diese Adresse ausgestelltes Token. Es bleibt im Speicher und wird nur an den gewählten Server gesendet.
+Usa una porta locale esplicita o un dominio HTTPS pubblico, senza credenziali, query o frammenti|Use an explicit local port or public HTTPS domain, without credentials, queries or fragments|Usa un puerto local explícito o un dominio HTTPS público, sin credenciales, consultas ni fragmentos|Utilisez un port local explicite ou un domaine HTTPS public, sans identifiants, paramètres ni fragments|Verwende einen expliziten lokalen Port oder eine öffentliche HTTPS-Domain ohne Zugangsdaten, Abfrage oder Fragment
+Valuta la risposta|Assess the response|Evalúa la respuesta|Évaluez la réponse|Prüfe die Antwort
+Verifica chiamata MCP|Review MCP call|Revisar llamada MCP|Vérifier l’appel MCP|MCP-Aufruf prüfen
+Verifica connessione MCP|Review MCP connection|Revisar conexión MCP|Vérifier la connexion MCP|MCP-Verbindung prüfen
+Versione MCP non supportata|Unsupported MCP version|Versión MCP no compatible|Version MCP non prise en charge|Nicht unterstützte MCP-Version

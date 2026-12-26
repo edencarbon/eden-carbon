@@ -1,0 +1,89 @@
+# Data and network guide
+
+This document describes the development preview. It helps you choose what to send or keep. It does not cover the separate policies of Windows, an API provider, a model publisher or a service you run yourself.
+
+## On this computer
+
+- EDEN has no developer analytics endpoint or EDEN user account. Its default workspace is under `%LOCALAPPDATA%\local.eden.carbon\Dati`. Other profiles and optional environments can have separate folders under the same application directory.
+- Conversations, generated replies, project preferences, local names, saved notes, earlier versions, selected content, transfer status, jobs and measurements can persist on disk. Imported files, database journals, search indexes, archives and exports may contain private information. Windows and WebView2 may maintain additional caches.
+- Workspace data is not encrypted by the app. A project boundary is an organizational feature within one Windows account. Protect that account, disk and backups. Never paste passwords or access tokens into a prompt, note or bug report.
+- The managed llama.cpp runtime uses a local process and a loopback interface. Imported files are untrusted input. Verify the publisher and digest. A checksum alone cannot establish that a file is safe.
+- Local service connections use a loopback address. A separate service can log or forward data under its own configuration. Confirm its behavior before sharing any content.
+- A cloud API key stays in the running connector by default. EDEN keeps it out of the workspace database and backups. You can explicitly save a verified key in Windows Credential Manager for the current profile, project, provider and host. Selecting a saved key and authorizing the connection are separate steps. Disconnecting ends the session. Removing a saved key leaves an open session connected. A restored project on the same PC and Windows account may match the same credential. Remove saved keys before deleting your project or uninstalling the app. Entries left behind are manageable in Windows under `EDEN Carbon/API/v1/`. The app cannot control clipboard history, system memory, crash dumps or other applications. Revoke compromised keys with the provider.
+
+Importing a folder reads supported local files, keeps a preview in memory, and writes a copy into a new project after confirmation. The report can contain relative filenames. Copied PDF and image files are stored as attachments and never sent to a text model. The exported folder includes all project attachments and active notes, including notes excluded from AI memory. Only save it to a destination you trust.
+
+## Desktop assistant
+
+[Desktop assistant](docs/DESKTOP.md) reads one image at a time. Open a file, paste a screenshot, or use the optional Windows picker to choose a single window. The preview stays on this PC. Crop and redact sensitive areas before you approve a scan. Windows OCR receives the edited image in grayscale. You can stop a scan or dismiss the tool. A system picker may stay open after you stop, but EDEN discards its late result.
+
+Review the recognized lines before adding them to a draft. That second confirmation saves the text in the project like any other unencrypted draft. Sending the message is a separate action. An image can contain misleading instructions. Check the text before sending it to a model or sharing it with a service.
+
+## Voice, plugins and skills
+
+Windows voices and the optional Whisper Tiny CPU package process short clips locally. EDEN asks separately for microphone input and speech output. The app drops its temporary recording and transcription on revocation, navigation or session expiry. Windows device permissions are managed in Windows. Sending a reviewed transcript creates a normal local chat message. Saving a draft or copying text can retain the words beyond that session.
+
+A [plugin or skill](docs/EXTENSIONS.md) contains text and declares one of the supported operations. EDEN stores its definitions and revisions with the project. Restored packages require a fresh grant. Check the entire draft, including inserted instructions, before sharing it with a model or service.
+
+## Teams and approvals
+
+A local team plan records the objective, responsibilities and dependencies. A confirmed task stores an independent copy of the exact approved text, including any note or earlier result you chose. Editing a note later does not change that copy. Saving or restoring a plan never starts inference. The backup includes the plan and its history, without its running jobs or approvals.
+
+## Local automations and creative generation
+
+Drafts on Home can persist for the current app session, separately for each project. Routines keep the instructions, source material needed for the run, results and usage in the local workspace. A suggestion request uses the goal and coordinator instructions. A saved routine template contains a goal and agent tasks and may be included in a project backup. Never paste passwords or keys into those fields. Text copied from an external tool can include misleading instructions. Read it before using it as a new draft.
+
+**Components → ComfyUI** optionally downloads a portable Windows archive from GitHub after approval. GitHub and its file hosts receive your IP address and the requested file. EDEN stores the archive locally, checks its SHA-256 against its built-in list and can copy it to a folder you choose. This exported copy remains when you remove the cached download. You control extraction and startup. Review the external program’s network and data settings before use.
+
+The experimental [Generate](docs/GENERATION.md) panel can request specific model files from Hugging Face after approval. The service and its download hosts receive the file requests and the network address. Copies placed in the selected ComfyUI models folder are separate from EDEN's files. Connection checks use loopback on this PC. After approval, generation sends the prompt and settings to your separate ComfyUI process. That service may keep images and prompt history. Turning off metadata does not clear its history. Review that service’s configuration and storage separately.
+
+## EDEN Remote
+
+[EDEN Remote](docs/REMOTE.md) is optional and disabled on startup. A user must choose an address and certificate on the PC before an HTTPS listener can run. EDEN uses a native picker for the local PFX or P12 file and does not save the selected certificate or password in its workspace. This version requests a temporary key in memory and refuses to start if a supported key is unavailable. Older preview versions could leave an imported key in Windows. Use a dedicated certificate. A browser or operating system may retain an address or history even after a session closes.
+
+A paired device can receive authorized task counts. A submitted question, queue action or completed answer needs its own review on the PC. A question approved for local chat becomes part of the project. Treat a shared answer as a copy outside your control. Device names are self-reported. Compare the verification code in person and revoke unexpected sessions. Ending a connection cannot erase anything already seen or saved on another device.
+
+## When network contact occurs
+
+| Action | Destination and data |
+| --- | --- |
+| Search or inspect a public model | Hugging Face receives the query, filters, repository or revision. File downloads can use the site's storage and delivery infrastructure. |
+| Acquire optional software | The publisher or distributor shown on the component card receives a package request. See the [component manifest](src-tauri/components.json). CUDA backend packages use the llama.cpp release host. |
+| Ask for a version check | The public GitHub release API receives a request for this repository. No conversation or local model inventory is required. The optional startup check is disabled by default. |
+| Research a public topic | After review, Wikipedia and/or Crossref receive the search phrase, selected filters and headers. Search snippets and citations are untrusted. EDEN does not fetch the linked articles. Reviewed source notes are stored like other notes. |
+| Connect an MCP server | The chosen server receives the protocol handshake and tool catalog request. An approved call sends the named tool and the reviewed arguments. An optional Bearer token is held in memory for that HTTPS session. A tool may contact other services or change data. Disconnecting ends the EDEN session and cannot undo actions already taken by the server. |
+| Connect an API account | The chosen provider receives authentication and model-list requests. Sending a message transmits the selected model, request parameters, instructions and approved content. Review history, attachments and quoted notes before confirming. OpenRouter forwards requests to a provider for the chosen model. Azure uses the specific resource you enter. [Connection details](docs/CONNECTIONS.md) |
+| Set up the experimental NOCA environment | Ubuntu package repositories, project release hosts and container registries may receive package requests. Services running inside Linux and any endpoint you configure have their own network behavior. The launcher stores component versions and past checks beside the dedicated WSL instance. The Linux keyring uses a host-bound systemd credential. The WSL disk and host account still need normal system protection. Stop NOCA before shutting down WSL. |
+| Install missing prerequisites | With confirmation, the installer requests Microsoft's WebView2 or Visual C++ installer. The Microsoft setup program can make further requests. |
+
+Network operators and providers can see connection metadata such as an IP address and time. Providers set their own usage, retention, billing and account rules. Check each provider's terms and your permission to transmit the material before connecting. Do not send sensitive content by default.
+
+Use **Settings → Data and privacy** to restrict EDEN to local use. This setting is an application control, not a system firewall. It cannot retrieve data already sent, disable a third-party program or stop Windows networking.
+
+## Retention and removal
+
+Closing a chat or uninstalling the app keeps its data. A note can have older revisions, and copies can exist in reports and backups. To retire a workspace, first close EDEN, identify the correct profile, and review and export what you want to keep. Remove only that workspace's files and any copies you control. Do not remove a shared model directory or Linux distribution without checking ownership and backups. Provider-side deletion and API key revocation must be handled through the relevant provider.
+
+For issues, use the [project tracker](https://github.com/edencarbon/eden-carbon/issues) with a minimal synthetic example. Reports are public. Do not attach real workspace files, personal paths or secrets.
+
+## Sintesi in italiano
+
+Le squadre conservano il piano e una copia del testo confermato per ogni incarico. EDEN Remote è facoltativo e parte spento. Serve un certificato HTTPS dedicato e attendibile. Questa versione richiede una chiave temporanea in memoria. Le anteprime precedenti potevano lasciare una chiave importata in Windows. Verifica il codice sui due schermi e controlla ogni richiesta. Un dispositivo può conservare i contenuti che gli hai già inviato.
+
+EDEN salva chat, note, versioni, modelli importati, preferenze e operazioni nell’account Windows. I dati non sono cifrati dall’app. La disinstallazione li conserva. Proteggi anche copie, cronologia degli appunti e file esportati.
+
+La chat con il motore integrato usa il PC. Le ricerche nel catalogo, i download, i controlli aggiornamenti, i prerequisiti e i servizi API possono contattare servizi esterni. Prima di inviare leggi il riepilogo, compresi allegati, istruzioni e cronologia. Le chiavi API restano nella sessione, salvo salvataggio esplicito nel Gestore credenziali di Windows. Le chiavi salvate possono restare dopo la rimozione dell’app o il ripristino di un backup. Rimuovi quelle salvate prima di eliminare un progetto. La rimozione della chiave e la disconnessione sono separate. OpenRouter inoltra il testo a un fornitore del modello selezionato. Revoca le chiavi esposte presso il fornitore.
+
+**Impostazioni → Dati e privacy → Solo locale** limita EDEN. I servizi separati, Windows e le applicazioni installate mantengono le proprie regole. Per cancellare dati chiudi prima l’app, verifica il profilo corretto e salva ciò che vuoi conservare. Le segnalazioni pubbliche devono usare esempi inventati e privi di dati personali.
+
+La voce locale usa Windows e, se installato, Whisper Tiny su CPU. Gli accessi a microfono e riproduzione sono separati. La revoca chiude la sessione. I messaggi confermati restano nella chat. Plugin e skill sono testi salvati nel progetto. Controlla le bozze prima dell’invio. La ricerca web trasmette termini e filtri solo dopo conferma a Wikipedia e/o Crossref. Un server MCP riceve i dati di connessione e gli argomenti delle chiamate confermate. La disconnessione non annulla le operazioni già effettuate sul server.
+
+## Creative projects
+
+Images and self-contained 3D sources can be embedded in local projects and their saved versions. Exports are separate files. The editor converts imported raster images to sRGB and omits the original metadata. Media editing uses a temporary local proxy and a waveform. Project versions retain edits, source name, fingerprint and subtitle text. You must reconnect the original clip after reopening. Saved versions can be included in a project backup. Temporary previews, recovery drafts and original video or audio files are excluded. Export work explicitly before deleting a project.
+
+## Optional image and video generation
+
+Opening **Creative studio → Generate** loads a built-in catalog. A separate check reads the model files you select and contacts the specified ComfyUI service on `127.0.0.1`. Local-only mode blocks that connection. A check expires after ten minutes and covers a single generation. Only after you review and approve the request does EDEN send the prompts, model filenames, settings and a fixed workflow to this service.
+
+Choose an installation you trust. ComfyUI runs outside EDEN and can retain prompt history, files and previews. Its startup options do not guarantee isolation from other software or the network. Cancellation can leave a job running in ComfyUI. Check the service if you need to stop it. Closing EDEN or deleting a project does not remove copies stored by ComfyUI. Adding an image as a layer can save a local project draft. A video export is a separate file.

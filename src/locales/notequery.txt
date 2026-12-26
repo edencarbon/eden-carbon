@@ -1,0 +1,3 @@
+Richiesta proprietà non valida.|Invalid request for note properties.|Solicitud de propiedades no válida.|Demande de propriétés non valide.|Ungültige Anfrage für Notizeigenschaften.
+Riapri la Biblioteca nel progetto attivo.|Reopen the Library in the active project.|Vuelve a abrir la Biblioteca en el proyecto activo.|Rouvrez la Bibliothèque dans le projet actif.|Öffne die Bibliothek im aktiven Projekt erneut.
+Cerca con un massimo di 512 caratteri.|Use up to 512 characters for your search.|Usa hasta 512 caracteres para la búsqueda.|Limitez votre recherche à 512 caractères.|Verwende höchstens 512 Zeichen für deine Suche.

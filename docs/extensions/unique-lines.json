@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "plugin",
+  "id": "eden.unique-lines",
+  "name": "Unique lines",
+  "version": "1.0.0",
+  "minVersion": "0.3.1",
+  "description": "Keep the first occurrence of each line and preserve the original order.",
+  "license": "MIT",
+  "origin": "EDEN Carbon",
+  "permissions": [
+    "text.transform"
+  ],
+  "dependencies": [],
+  "operation": "deduplicate",
+  "sha256": "3eccdb1b83e2de8441a5bccf79423947a1ae88a5cdcbca37ac97adfba20c46a7"
+}

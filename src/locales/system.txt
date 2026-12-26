@@ -1,0 +1,69 @@
+Utilizzo|Usage|Uso|Utilisation|Auslastung
+Memoria usata|Memory used|Memoria usada|Mémoire utilisée|Belegter Speicher
+RAM usata|RAM used|RAM usada|RAM utilisée|Belegter RAM
+Spazio usato|Space used|Espacio usado|Espace utilisé|Belegter Platz
+Token utilizzati|Tokens used|Tokens usados|Jetons utilisés|Verbrauchte Tokens
+Processore|Processor|Procesador|Processeur|Prozessor
+Memoria video|Video memory|Memoria de vídeo|Mémoire vidéo|Grafikspeicher
+Memoria RAM|RAM|Memoria RAM|Mémoire vive|Arbeitsspeicher
+Disco locale|Local drive|Disco local|Disque local|Lokales Laufwerk
+In attesa di misure|Waiting for samples|Esperando mediciones|En attente de mesures|Messwerte ausstehend
+Finestra|Window|Ventana|Fenêtre|Fenster
+Spazio libero|Free space|Espacio libre|Espace libre|Freier Speicherplatz
+Memoria libera|Free memory|Memoria libre|Mémoire libre|Freier Speicher
+Motore|Engine|Motor|Moteur|Engine
+Su richiesta|On demand|Bajo demanda|Sur demande|Bei Bedarf
+Ultima misura ·|Last sample ·|Última medida ·|Dernière mesure ·|Letzte Messung ·
+Processi locali|Local processes|Procesos locales|Processus locaux|Lokale Prozesse
+Modello caricato|Loaded model|Modelo cargado|Modèle chargé|Geladenes Modell
+Motore di inferenza|Inference engine|Motor de inferencia|Moteur d’inférence|Inferenz-Engine
+Thread di generazione|Generation threads|Hilos de generación|Threads de génération|Generierungsthreads
+Lavori in corso|Active tasks|Tareas activas|Tâches en cours|Aktive Aufgaben
+Contesto per richiesta|Context per request|Contexto por solicitud|Contexte par requête|Kontext pro Anfrage
+Attendi la fine del lavoro|Wait for the task to finish|Espera a que termine la tarea|Attendez la fin de la tâche|Warte bis zum Aufgabenende
+Libera la RAM senza eliminare il file|Free memory and keep the file|Liberar memoria y conservar el archivo|Libérer la mémoire et garder le fichier|Speicher freigeben und Datei behalten
+Avvia il motore locale|Start the local engine|Iniciar motor local|Démarrer le moteur local|Lokale Engine starten
+Libera memoria|Free memory|Liberar memoria|Libérer la mémoire|Speicher freigeben
+Carica modello|Load model|Cargar modelo|Charger le modèle|Modell laden
+Risorse di sistema|System resources|Recursos del sistema|Ressources système|Systemressourcen
+Verifica motore|Check engine|Verificar motor|Vérifier le moteur|Engine prüfen
+Necessari|Required|Necesarios|Nécessaires|Erforderlich
+Il motore CPU è incluso. I modelli si scelgono a parte.|The CPU engine is included. Models are selected separately.|El motor de CPU está incluido. Los modelos se eligen por separado.|Le moteur CPU est inclus. Les modèles sont à choisir séparément.|Die CPU-Engine ist enthalten. Modelle wählst du separat.
+Verifica in corso|Checking|Verificando|Vérification en cours|Prüfung läuft
+Verificato · b13665|Verified · b13665|Verificado · b13665|Vérifié · b13665|Geprüft · b13665
+Presente · da verificare|Present · check required|Presente · sin verificar|Présent · à vérifier|Vorhanden · Prüfung ausstehend
+Non trovato|Not found|No encontrado|Introuvable|Nicht gefunden
+Incluso nella prova del motore|Included in engine check|Incluido en la prueba del motor|Inclus dans le test du moteur|Im Engine-Test enthalten
+Archivio SQLite|SQLite database|Base de datos SQLite|Base SQLite|SQLite-Datenbank
+Aperto|Open|Abierto|Ouvert|Geöffnet
+Modelli GGUF|GGUF models|Modelos GGUF|Modèles GGUF|GGUF-Modelle
+installati|installed|instalados|installés|installiert
+Ambiente|Environment|Entorno|Environnement|Umgebung
+Edizione|Edition|Edición|Édition|Edition
+Installata|Installed|Instalada|Installée|Installiert
+Motore caricato|Active engine|Motor activo|Moteur actif|Aktive Engine
+Schede video|Graphics cards|Tarjetas gráficas|Cartes graphiques|Grafikkarten
+Gestisci motori|Manage engines|Gestionar motores|Gérer les moteurs|Engines verwalten
+Nessuno|None|Ninguno|Aucun|Keine
+Token dell’ultima richiesta completa, inclusa la risposta. Il grafico mostra una misura per risposta.|Tokens in the last completed request, including the response. The chart shows one sample per response.|Tokens de la última solicitud completa, incluida la respuesta. Un dato por respuesta.|Jetons de la dernière requête complète, réponse comprise. Une mesure par réponse.|Tokens der letzten Anfrage samt Antwort. Ein Messwert pro Antwort.
+Le misure sono campioni reali raccolti con l’app aperta. Il grafico parte dalla prima lettura e si aggiorna ogni due secondi.|Samples are collected while the app is open. The chart updates every two seconds.|Las mediciones se recogen con la app abierta y se actualizan cada dos segundos.|Les mesures sont recueillies quand l’application est ouverte et actualisées toutes les deux secondes.|Während die App geöffnet ist, werden alle zwei Sekunden Messwerte erfasst.
+Note selezionate|Selected notes|Notas seleccionadas|Notes sélectionnées|Ausgewählte Notizen
+Risposta max|Max response|Respuesta máx.|Réponse max.|Max. Antwort
+I tuoi spazi|Your spaces|Tus espacios|Vos espaces|Deine Bereiche
+Nuovo spazio|New space|Nuevo espacio|Nouvel espace|Neuer Bereich
+Nuovo progetto|New project|Nuevo proyecto|Nouveau projet|Neues Projekt
+Apri chat|Open chat|Abrir chat|Ouvrir la discussion|Chat öffnen
+Nuova nota|New note|Nueva nota|Nouvelle note|Neue Notiz
+Nota|Note|Nota|Note|Notiz
+Nome|Name|Nombre|Nom|Name
+Titolo|Title|Título|Titre|Titel
+Obiettivo|Goal|Objetivo|Objectif|Ziel
+Prossima azione|Next step|Próxima acción|Prochaine étape|Nächster Schritt
+Scadenza|Due date|Fecha límite|Échéance|Termin
+Seleziona|Select|Seleccionar|Sélectionner|Auswählen
+Selezionato|Selected|Seleccionado|Sélectionné|Ausgewählt
+Esporta|Export|Exportar|Exporter|Exportieren
+Importa|Import|Importar|Importer|Importieren
+Salva modifiche|Save changes|Guardar cambios|Enregistrer les modifications|Änderungen speichern
+Apri profilo|Open profile|Abrir perfil|Ouvrir le profil|Profil öffnen
+Tutti|All|Todos|Tous|Alle

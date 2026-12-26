@@ -1,0 +1,48 @@
+Aggiungi modello|Add model|Añadir modelo|Ajouter un modèle|Modell hinzufügen
+Aggiungi una fonte|Add a source|Añadir una fuente|Ajouter une source|Quelle hinzufügen
+Automatico|Automatic|Automático|Automatique|Automatisch
+Avvia confronto|Start comparison|Iniciar comparación|Lancer la comparaison|Vergleich starten
+Budget per risposta|Budget per response|Presupuesto por respuesta|Budget par réponse|Budget pro Antwort
+Caricamento…|Loading…|Cargando…|Chargement…|Wird geladen…
+Conferma gli invii|Confirm requests|Confirmar envíos|Confirmer les envois|Anfragen bestätigen
+Confronti salvati|Saved comparisons|Comparaciones guardadas|Comparaisons enregistrées|Gespeicherte Vergleiche
+Confronto cieco|Blind comparison|Comparación a ciegas|Comparaison à l’aveugle|Blindvergleich
+Confronto salvato|Comparison saved|Comparación guardada|Comparaison enregistrée|Vergleich gespeichert
+Costo API|API cost|Coste de la API|Coût de l’API|API-Kosten
+Durata|Duration|Duración|Durée|Dauer
+Ferma confronto|Stop comparison|Detener comparación|Arrêter la comparaison|Vergleich stoppen
+Generazione|Generation|Generación|Génération|Generierung
+I risultati restano nel progetto. Puoi votare prima di rivelare i modelli.|Results stay in this project. Rate the replies before revealing the models.|Los resultados se guardan en el proyecto. Puedes votar antes de revelar los modelos.|Les résultats restent dans le projet. Vous pouvez voter avant de révéler les modèles.|Die Ergebnisse bleiben im Projekt. Du kannst vor der Auflösung abstimmen.
+Il tuo voto|Your rating|Tu valoración|Votre note|Deine Bewertung
+Il voto è personale. RAM e VRAM indicano il totale in uso sul PC dopo ogni risposta.|Ratings are personal. RAM and VRAM show total usage on this PC after each reply.|La valoración es personal. RAM y VRAM indican el uso total del equipo tras cada respuesta.|La note est personnelle. RAM et VRAM indiquent l’utilisation totale du PC après chaque réponse.|Die Bewertung ist persönlich. RAM und VRAM zeigen die Gesamtnutzung des PCs nach jeder Antwort.
+Ingresso / uscita|Input / output|Entrada / salida|Entrée / sortie|Eingabe / Ausgabe
+Invii a servizi esterni|Requests to other services|Envíos a otros servicios|Envois à d’autres services|Anfragen an andere Dienste
+Le risposte vengono generate una alla volta. I tempi dipendono anche dal caricamento e dalla cache.|Responses run one at a time. Loading and cache use can affect timings.|Las respuestas se generan de una en una. La carga y la caché pueden afectar los tiempos.|Les réponses sont produites une à une. Le chargement et le cache peuvent modifier les temps.|Antworten entstehen nacheinander. Ladezeit und Cache können die Messwerte beeinflussen.
+L’ordine verrà mescolato. I nomi resteranno nascosti finché non li riveli.|Order is shuffled. Model names stay hidden until you reveal them.|El orden será aleatorio. Los nombres se ocultarán hasta que los reveles.|L’ordre sera aléatoire. Les noms restent masqués jusqu’à ce que vous les révéliez.|Die Reihenfolge ist zufällig. Die Namen bleiben bis zur Auflösung verborgen.
+Media totale|Overall average|Media total|Moyenne globale|Gesamtdurchschnitt
+Non disponibile|Unavailable|No disponible|Indisponible|Nicht verfügbar
+Nuovo confronto|New comparison|Nueva comparación|Nouvelle comparaison|Neuer Vergleich
+Ogni servizio riceverà il testo qui sotto. Nessuna cronologia. Potrebbero essere applicati costi API.|Each service receives the text below without chat history. API charges may apply.|Cada servicio recibirá el texto de abajo sin historial. La API puede tener coste.|Chaque service recevra le texte ci-dessous sans historique. Des frais d’API sont possibles.|Jeder Dienst erhält den folgenden Text ohne Chatverlauf. API-Kosten sind möglich.
+Parametri predefiniti del provider|Provider defaults|Valores del proveedor|Paramètres du fournisseur|Anbietervorgaben
+Primo token|First token|Primer token|Premier jeton|Erstes Token
+Puoi confrontare due configurazioni anche con un solo modello.|You can compare two settings with a single model.|Puedes comparar dos configuraciones de un mismo modelo.|Vous pouvez comparer deux configurations d’un seul modèle.|Du kannst zwei Einstellungen desselben Modells vergleichen.
+Richiesta comune|Shared prompt|Petición común|Demande commune|Gemeinsame Anfrage
+Ripeti con modifiche|Edit and repeat|Modificar y repetir|Modifier et relancer|Bearbeiten und wiederholen
+Risposta|Reply|Respuesta|Réponse|Antwort
+Risposte|Replies|Respuestas|Réponses|Antworten
+Risposte da confrontare|Responses to compare|Respuestas a comparar|Réponses à comparer|Antworten vergleichen
+Rivedi confronto|Review comparison|Revisar comparación|Vérifier la comparaison|Vergleich prüfen
+Rivela modelli|Reveal models|Revelar modelos|Révéler les modèles|Modelle anzeigen
+Scegli un modello per iniziare|Choose a model to start|Elige un modelo para empezar|Choisissez un modèle pour commencer|Wähle ein Modell zum Starten
+Scrivi la richiesta da inviare a tutti i modelli…|Write a prompt for all models…|Escribe una petición para todos los modelos…|Écrivez une demande pour tous les modèles…|Schreibe eine Anfrage für alle Modelle…
+Solo modelli locali|Local models only|Solo modelos locales|Modèles locaux uniquement|Nur lokale Modelle
+Token per risposta|Tokens per reply|Tokens por respuesta|Jetons par réponse|Token pro Antwort
+Valuta senza vedere i nomi|Rate anonymous replies|Valora sin ver nombres|Noter les réponses anonymes|Anonyme Antworten bewerten
+Confronta risposte locali sullo stesso input e verifica i tempi misurati.|Compare replies to the same prompt and inspect timings.|Compara respuestas a la misma petición y sus tiempos.|Comparez les réponses à la même demande et les durées.|Vergleiche Antworten und Zeiten für dieselbe Anfrage.
+Le fonti sono cambiate. Prepara un nuovo confronto|Sources changed. Review a new comparison.|Las fuentes han cambiado. Revisa otra comparación.|Les sources ont changé. Vérifiez une nouvelle comparaison.|Die Quellen wurden geändert. Prüfe einen neuen Vergleich.
+Budget insufficiente per tutte le risposte|Insufficient budget for all replies|Presupuesto insuficiente para las respuestas|Budget insuffisant pour toutes les réponses|Budget reicht nicht für alle Antworten
+Riprendi la coda prima di iniziare|Resume the queue before starting|Reanuda la cola antes de empezar|Relancez la file avant de commencer|Setze die Warteschlange zuerst fort
+Controlla una nuova anteprima del confronto|Review the comparison again|Vuelve a revisar la comparación|Vérifiez à nouveau la comparaison|Prüfe den Vergleich erneut
+Riduci il contesto per questo modello|Reduce context for this model|Reduce el contexto del modelo|Réduisez le contexte du modèle|Verkleinere den Kontext für dieses Modell
+
+Usa temperatura A per tutti|Use temperature A for all|Usar la temperatura A para todos|Appliquer la température A à tous|Temperatur A für alle übernehmen

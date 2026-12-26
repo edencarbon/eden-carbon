@@ -1,0 +1,56 @@
+.team-board { display:grid; gap:var(--gap); container-type:inline-size }
+.team-layout, .team-fields {
+  display:grid;
+  grid-template-columns:minmax(17rem, .8fr) minmax(0, 1.4fr);
+  gap:var(--gap);
+  align-items:start;
+}
+.team-goal, .team-tree { display:grid; gap:1rem }
+.team-tree ol {
+  list-style:none; margin:0; padding:.3rem; display:grid;
+  gap:.5rem; max-height:min(65vh, 52rem); overflow:auto;
+}
+.team-tree .team-branch {
+  position:relative; display:grid; width:100%; text-align:left;
+  grid-template-columns:minmax(0, 1fr); justify-items:stretch;
+  gap:.37rem; padding:.88rem; background:var(--tile); border:1px solid transparent;
+}
+.team-tree .team-branch.member::before {
+  content:""; position:absolute; inset-inline-start:-.8rem; top:-.6rem; height:calc(50% + .6rem);
+  width:.68rem; border-inline-start:1px solid var(--track);
+  border-bottom:1px solid var(--track); border-end-start-radius:.42rem;
+}
+.team-tree .team-branch[aria-pressed=true] {
+  background:var(--soft); border-color:var(--edge-strong);
+}
+.team-task {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; font-size:.96rem; line-height:1.45;
+}
+.team-links { display:flex; flex-wrap:wrap; gap:.3rem 1rem; font-size:.85rem }
+.team-text {
+  white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin:0;
+  max-height:24rem; overflow:auto;
+}
+pre.team-text {
+  border-radius:.65rem; background:var(--darker); padding:1rem;
+  font-size:.95rem; line-height:1.55; user-select:text;
+}
+.team-goal .team-text { max-height:9rem }
+.team-settings {
+  border-top:1px solid var(--line); padding-block:.8rem;
+  overflow-wrap:anywhere;
+}
+.team-settings[open] > summary { margin-bottom:.86rem }
+.team-settings summary { cursor:pointer; font-weight:550 }
+.team-edit, .team-options { margin:0; padding:0; border:0 }
+.team-options {
+  display:grid; gap:.6rem; max-height:18rem; padding:.4rem;
+  overflow:auto; overflow-wrap:anywhere;
+}
+.team-options legend { color:var(--dim); margin-bottom:.45rem }
+.team-board .check { flex-wrap:wrap }
+@container (max-width: 52rem) {
+  .team-layout, .team-fields { grid-template-columns:minmax(0, 1fr) }
+  .team-tree ol { max-height:21rem }
+}

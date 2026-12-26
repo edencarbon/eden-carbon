@@ -1,0 +1,164 @@
+import {Component,lazy,Suspense,useEffect,useRef,useState} from 'react'
+import type {ReactNode} from 'react'
+import {createRoot} from 'react-dom/client'
+import {Search,ChevronRight,Pause,Play,Square,Ellipsis,ArrowRight,Download,AlertTriangle,LoaderCircle,Settings2,X,Menu} from 'lucide-react'
+import {activeChat,api,action,change,bootError,go,modal,open,route,snapshot,start,toast,useStateData,fail,current,notify} from './client'
+import {Avatar,Dialogs,helpText} from './Dialogs'
+import {useAppearance} from './Appearance'
+import {tr,userLabel} from './i18n'
+import {Button,Mark,Help,Toast} from './ui'
+import {pages,top,extra} from './registry'
+import Home from './Home'
+import {initialText} from './launch/open'
+import {PreparationBar} from './continuity'
+import Agents from './Agents'
+import ChatView from './Chat'
+import Spaces from './Spaces'
+import Hub,{Downloads} from './Hub'
+import type {View} from './types'
+import './styles.css'
+import {ReleaseNotice} from './Updates'
+import {ViewControls,useWindowView} from './ViewControls'
+import './layout.css'
+import {ModeSwitch} from './ModeSwitch'
+import './projects.css'
+import {WindowButtons} from './WindowButtons'
+import RemoteBanner from './remote/Banner'
+import './window-frame.css'
+const Routines=lazy(()=>import('./routines'))
+const Components=lazy(()=>import('./Packages'))
+const Noca=lazy(()=>import('./Noca'))
+const SettingsView=lazy(()=>import('./Preferences'))
+const Library=lazy(()=>import('./Library'))
+const Maps=lazy(()=>import('./Maps'))
+const Connections=lazy(()=>import('./Connections'))
+const Remote=lazy(()=>import('./remote'))
+const Engines=lazy(()=>import('./Engines'))
+const Studio=lazy(()=>import('./Studio'))
+const Storage=lazy(()=>import('./Storage'))
+const Research=lazy(()=>import('./Research'))
+const Voice=lazy(()=>import('./Voice'))
+const DesktopAssistant=lazy(()=>import('./DesktopAssistant'))
+const Extensions=lazy(()=>import('./Extensions'))
+const Backup=lazy(()=>import('./Backup'))
+const Arena=lazy(()=>import('./Arena'))
+const Canvas=lazy(()=>import('./Canvas'))
+const Nodes=lazy(()=>import('./Nodes'))
+function Viewport({view}:{view:View}){
+ const s=useStateData()
+ switch(view){
+  case 'chat':return <ChatView/>
+  case 'spaces':return <Spaces/>
+  case 'system':return <Home system/>
+  case 'components':return <Components/>
+  case 'noca':return <Noca/>
+  case 'downloads':return <Downloads/>
+  case 'hub':return <Hub/>
+  case 'agents':return <Agents/>
+  case 'automations':return <Routines key={s.project} initialGoal={initialText(route.get(),s.project)}/>
+  case 'library':case 'search':case 'reports':return <Library mode={view}/>
+  case 'settings':return <SettingsView/>
+  case 'connections':return <Connections/>
+  case 'remote':return <Remote key={s.project}/>
+  case 'bench':return <Engines/>
+  case 'studio':return <Studio/>
+  case 'storage':return <Storage/>
+  case 'voice':return <Voice key={s.project}/>
+  case 'desktop':return <DesktopAssistant/>
+  case 'research':return <Research key={s.project}/>
+  case 'extensions':return <Extensions key={s.project}/>
+  case 'backup':return <Backup/>
+  case 'arena':return <Arena/>
+  case 'nodes':return <Nodes/>
+  case 'canvas':return <Canvas/>
+  case 'map':case 'graph':return <Maps engine={view==='map'}/>
+  default:return <Home/>
+ }
+}
+function Navigation({view}:{view:View}){
+ const s=useStateData(),[more,M]=useState(false),menu=useRef<HTMLDivElement>(null)
+ const [width,resize]=useState(innerWidth)
+ useEffect(()=>{const onResize=()=>resize(innerWidth);window.addEventListener('resize',onResize);return()=>window.removeEventListener('resize',onResize)},[])
+ const room=width*Math.min(1,15/(parseFloat(getComputedStyle(document.documentElement).fontSize)||15))
+ const simple=s.profile.mode!=='advanced'
+ const shown:View[]=room<540?['home','chat','automations']:room<830?['home','chat','automations','studio','hub']:simple?['home','chat','automations','studio','spaces','hub']:room<1200?['home','chat','automations','studio','hub','agents']:top
+ const rest=[...top.filter(v=>!shown.includes(v)),...extra.filter(v=>v!=='settings'&&!shown.includes(v))]
+ const extended:View[]=['agents','nodes','noca','arena','map','system','bench','live']
+ const active=s.transfers.filter(t=>['queued','checking','running'].includes(t.state)).length
+ useEffect(()=>{
+  if(!more)return
+  const down=(e:PointerEvent)=>{if(!menu.current?.contains(e.target as Node))M(false)}
+  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();M(false);menu.current?.querySelector('button')?.focus()}}
+  document.addEventListener('pointerdown',down);document.addEventListener('keydown',key,true)
+  return ()=>{document.removeEventListener('pointerdown',down);document.removeEventListener('keydown',key,true)}
+ },[more])
+ function nav(v:View){const [label,Icon,tip]=pages[v];return <Button key={v} hint={tr(tip)} data-view={v} aria-current={view===v?'page':undefined} className={'navitem '+(view===v?'selected':'')} onClick={()=>{M(false);go(v)}}><Icon/><span>{tr(label)}</span>{v==='downloads'&&!!active&&<b>{active}</b>}</Button>}
+ return <><header className="topbar" data-tauri-drag-region><div className="identity" data-tauri-drag-region><Button className="brand plain" label="EDEN Carbon" onClick={()=>go('home')}><Mark size={30}/><span>EDEN Carbon</span></Button><ModeSwitch/></div>
+ <Button className="palettebar" onClick={()=>open('palette')} label={tr("Cerca comandi, chat e progetti")}><Search size={22}/><span>{tr("Cerca comandi, chat e progetti")}</span><kbd>Ctrl K</kbd></Button>
+ <div className="tools" data-tauri-drag-region><Button className="plain local" onClick={()=>s.connection?.active?go('connections'):open('profile')} hint={s.connection?.active?tr("Servizio di chat collegato"):tr("Inferenza locale")}><span className="dot"/>{s.connection?.active?s.connection.engine:s.profile.offline?tr("Solo locale"):tr("Locale")}</Button>
+ <Button data-view="settings" className="icon settingsbtn" aria-current={view==='settings'?'page':undefined} label={tr('Impostazioni')} onClick={()=>go('settings')}><Settings2/></Button>
+ <ViewControls/>
+ <Button className="profile" label={tr("Profilo")} onClick={()=>open('profile')}><Avatar profile={s.profile}/><strong>{userLabel(s.profile.name)}</strong><ChevronRight size={15}/></Button>
+ {(active>0||s.jobs.some(j=>['running','starting','queued'].includes(j.status))||s.paused||view==='noca')&&<div className="transport"><Button className="icon" label={s.paused?tr("Riattiva coda"):tr("Pausa globale")} onClick={()=>change('global',{action:s.paused?'resume':'pause'})}>{s.paused?<Play size={17}/>:<Pause size={17}/>}</Button>
+ <Button className="icon" label={tr("Arresta tutto")} onClick={()=>change('global',{action:'stop'},'Arresto globale attivo')}><Square size={16}/></Button></div>}
+ </div><WindowButtons/></header>
+ <nav className="nav" aria-label={tr("Sezioni")}><div className="navstrip">{shown.map(nav)}</div>
+ <div className="more" ref={menu}><Button className={'navitem '+(rest.includes(view)?'selected':'')} aria-expanded={more} onClick={()=>M(!more)}><Ellipsis/>{tr("Altro")}</Button>
+ {more&&<div className="popup nav-popup">
+ {([['Spazio di lavoro',['home','chat','automations','spaces','library','search','research','graph','reports','canvas','studio']],['Modelli e strumenti',['hub','agents','nodes','noca','arena','map','voice','desktop','extensions','connections','remote']],['Sistema',['downloads','components','system','bench','storage','backup']]] as [string,View[]][]).map(([title,items])=>{const selected=items.filter(v=>rest.includes(v)&&(!simple||!extended.includes(v)));return selected.length?<section key={title}><h3>{tr(title)}</h3>{selected.map(nav)}</section>:null})}
+ {simple&&<details className="advanced-nav"><summary>{tr('Strumenti avanzati')}</summary>
+ <div>{extended.filter(v=>rest.includes(v)).map(nav)}</div>
+ </details>}
+ <div className="nav-popup-end"><Button className="navitem" onClick={()=>{M(false);open('guide')}}><span className="question">?</span>{tr("Guida offline")}</Button></div></div>}</div></nav>
+ {s.paused&&<div className="pausebanner"><span>{s.stopped?tr("Arresto globale attivo. I lavori annullati non verranno riavviati."):tr("Coda in pausa. Riprendi manualmente i lavori interrotti.")}</span><Button onClick={()=>change('global',{action:'resume'})}>{tr("Riattiva coda")}</Button></div>}
+ </>
+}
+function StatusFooter(){
+ const s=useStateData(),active=s.transfers.filter(t=>['queued','running','checking'].includes(t.state)).length
+ return <footer className="statusfooter"><span>EDEN Carbon <span className="minor">· {s.portable?tr('Portatile'):'Windows'} · {s.connection?.active&&s.connection.cloud?s.connection.engine+' · API':s.profile.offline?tr("Solo locale"):tr("Inferenza locale")}</span></span>
+ <Button className="plain" onClick={()=>go('downloads')}><Download size={15}/>{active?active+' in corso':tr("Nessun download attivo")}</Button><Button className="question" label={tr("Guida offline")} onClick={()=>open('guide')}>?</Button></footer>
+}
+class Boundary extends Component<{children:ReactNode},{error?:Error}>{
+ state:{error?:Error}={}
+ static getDerivedStateFromError(error:Error){return {error}}
+ render(){return this.state.error?<section className="panel column"><h2>{tr("Impossibile aprire la vista")}</h2><p>{this.state.error.message}</p><Button onClick={()=>{go('home');this.setState({error:undefined})}}>{tr("Torna alla Home")}</Button></section>:this.props.children}
+}
+function Workspace(){
+ const s=useStateData(),{view}=route.use()
+ useAppearance(s.profile)
+ useWindowView(s.profile.zoom)
+ useEffect(()=>{
+  function key(e:KeyboardEvent){
+   if(e.key==='F1'){
+    e.preventDefault();const el=(e.target as HTMLElement)?.closest<HTMLElement>('button,input,textarea,select,[data-tip]')
+    const title=el?.getAttribute('aria-label')||el?.textContent?.trim().slice(0,70)||tr(pages[route.get().view][0])
+    open('help',{title,text:el?.dataset.tip&&el.dataset.tip!==title?el.dataset.tip:helpText(title)});return
+   }
+   if(e.ctrlKey&&e.key===','){e.preventDefault();if(!modal.get().length)go('settings');return}
+   if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();if(!modal.get().length)open('palette');return}
+   if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='x'){
+    e.preventDefault()
+    if(!e.repeat)void action('global',{action:'stop'})
+    return
+   }
+   if(modal.get().length)return
+   if(e.key==='Escape'&&route.get().view==='chat'){
+    const job=activeChat(current());if(job)void action('job.action',{id:job.id,action:'cancel'})
+   }
+  }
+  window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key)
+ },[])
+ if(!s.intro)return <div className="shell intro-shell"><Dialogs/><Toast/></div>
+ return <div className={'shell view-'+view} data-mode={s.profile.mode==='advanced'?'hard':'easy'}>
+ <Navigation view={view}/><RemoteBanner/><ReleaseNotice/><PreparationBar/>
+ {s.restored&&<div className="restored-copy">{tr('Copia ripristinata')} · {tr('Le modifiche restano in questa copia.')}</div>}
+ <main className="content"><Boundary key={view}><Suspense fallback={<div className="splash"><LoaderCircle className="spin"/>{tr("Apertura…")}</div>}><Viewport view={view}/></Suspense></Boundary></main>
+ <StatusFooter/><Dialogs/><Toast/></div>
+}
+function App(){
+ const data=snapshot.use(),error=bootError.use()
+ if(!data)return <div className="splash"><WindowButtons floating/><Mark size={45}/><h1>EDEN Carbon</h1>{error?<><p>{error}</p><Button primary onClick={()=>location.reload()}>{tr("Riprova")}</Button></>:<LoaderCircle className="spin"/>}</div>
+ return <Workspace/>
+}
+createRoot(document.getElementById('root')!).render(<App/>)
+void start()

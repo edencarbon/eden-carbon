@@ -1,0 +1,96 @@
+.windows-memory {
+  container: windows-memory / inline-size;
+  min-width: 0;
+  padding-block: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wm-body {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.08fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.windows-memory :is(h2,h3,p,dl,dd) {margin: 0}
+.wm-heading,
+.wm-options,
+.wm-model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .38rem 1rem;
+}
+.wm-heading {justify-content: space-between}
+.wm-heading h2 {font-size: 1.22rem}
+.wm-heading small {font-size: .9rem}
+.wm-counters dl {
+  margin-block: .86rem .65rem;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1.25rem;
+}
+.wm-reading {display: grid; align-content: end; gap: .2rem}
+.wm-reading dd {font-size: .91rem}
+.wm-reading strong {font-size: 1.24rem; font-weight: 610; color: var(--ink)}
+.wm-reading meter {
+  appearance: none;
+  display: block;
+  background: var(--track);
+  border: none;
+  border-radius: .2rem;
+  margin-top: .24rem;
+  width: 100%;
+  height: .32rem;
+  overflow: hidden;
+}
+.wm-reading meter::-webkit-meter-bar {background: transparent; border: 0}
+.wm-reading meter::-webkit-meter-optimum-value {background: var(--ink)}
+.wm-reading meter::-moz-meter-bar {background: var(--ink)}
+.windows-memory :is(p,dt,dd,small) {color: var(--dim); line-height: 1.42}
+.windows-memory :is(p,dt,summary) {font-size: .96rem}
+.windows-memory summary {
+  display: inline-flex;
+  align-items: center;
+  list-style: none;
+  gap: .3rem;
+  min-height: 1.9rem;
+  cursor: pointer;
+}
+.windows-memory summary::-webkit-details-marker {display: none}
+.windows-memory details[open] summary svg {transform: rotate(180deg)}
+.windows-memory summary:focus-visible {outline: 2px solid currentColor; outline-offset: 3px}
+.windows-memory details p {margin-top: .5rem}
+.wm-advice {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .56rem;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 1.5rem;
+  align-self: stretch;
+  align-content: center;
+}
+.wm-advice h3 {display: flex; gap: .48rem; font-size: 1.08rem; line-height: 1.35}
+.wm-advice svg {flex-shrink: 0}
+.wm-advice h3 svg {margin-top: .1rem}
+.wm-model strong {color: var(--ink); font-weight: 560}
+.wm-model bdi {user-select: text}
+.wm-options {align-items: stretch; gap: .52rem}
+.wm-options .button {white-space: normal; max-width: 100%; min-width: 0}
+@container windows-memory (max-width: 58rem) {
+  .wm-body {grid-template-columns: minmax(0,1fr); gap: .75rem}
+  .wm-advice {border-inline-start: 0; border-top: 1px solid var(--line); padding: .85rem 0 0}
+}
+@container windows-memory (max-width: 32rem) {
+  .wm-counters dl {grid-template-columns: minmax(0,1fr); gap: .85rem}
+  .wm-reading {grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: .18rem .6rem}
+  .wm-reading strong {font-size: 1.08rem}
+  .wm-reading meter {grid-column: 1/-1}
+  .wm-reading dd {text-align: end}
+  .wm-model {gap: .28rem .7rem}
+  .wm-model bdi {flex-basis: 100%}
+}
+@container windows-memory (max-width: 22rem) {
+  .wm-reading {grid-template-columns: minmax(0,1fr)}
+  .wm-reading dd {text-align: start}
+  .wm-options .button {flex: 1 1 11rem}
+}

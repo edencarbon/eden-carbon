@@ -1,0 +1,195 @@
+.dr-root > fieldset,
+.dr-stack,
+.dr-reader,
+.dr-column,
+.dr-source,
+.dr-material,
+.dr-step-fields {
+  display: grid;
+  align-content: start;
+  gap: var(--rs-gap, 1rem);
+}
+.dr-root > fieldset {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dr-tools,
+.dr-line,
+.dr-fill,
+.dr-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .68rem;
+  align-items: center;
+}
+.dr-line,
+.dr-hint {
+  justify-content: space-between;
+}
+.dr-line > div:first-child {
+  flex: 1 1 17rem;
+}
+.dr-hint {
+  padding: .67rem 1rem;
+  border: var(--rs-edge);
+  border-radius: var(--rs-round);
+  color: var(--dim);
+}
+.dr-head,
+.dr-intake,
+.dr-step {
+  border-top: var(--rs-edge);
+  padding-top: var(--rs-gap);
+}
+.dr-intake,
+.dr-step-fields,
+.dr-material {
+  gap: .6rem;
+}
+.dr-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .75rem;
+}
+.dr-step .dr-check {
+  flex-direction: row;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  min-height: 2.85rem;
+  cursor: pointer;
+}
+.dr-check input {
+  cursor: pointer;
+  min-height: 1.25rem;
+  width: 1.25rem;
+  margin: 0;
+}
+.dr-root label,
+.dr-reader label {
+  font-size: .95rem;
+  gap: .45rem;
+}
+.dr-root :is(input:not([type=checkbox]), textarea, .select),
+.dr-reader :is(input, textarea) {
+  font-size: 1rem;
+  width: 100%;
+  color: var(--ink);
+  line-height: 1.52;
+}
+.dr-root .select select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.dr-root textarea,
+.dr-reader textarea {
+  resize: vertical;
+  min-height: 5.2rem;
+}
+.dr-root .dr-fill > .select:first-child,
+.dr-root .dr-fill > input {
+  flex: 1 1 16rem;
+}
+.dr-root .dr-fill > input + .select {
+  width: auto;
+  max-width: 100%;
+}
+.dr-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--rs-gap);
+}
+.dr-column {
+  grid-template-rows: auto 1fr;
+  gap: .72rem;
+}
+.dr-source {
+  padding: clamp(.85rem, 1.35vw, 1.34rem);
+  border-radius: var(--rs-round);
+  background: var(--tile);
+  border: var(--rs-edge);
+  gap: .84rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dr-source > h3 {
+  font-size: 1.21rem;
+}
+.dr-source > .dr-line .button {
+  margin: -.35rem -.4rem -.35rem 0;
+}
+.dr-source .dr-material p,
+.dr-url span,
+.dr-reader textarea,
+.dr-source > h3,
+.dr-body {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.dr-source .dr-material {
+  align-self: stretch;
+  padding-block: .8rem;
+  border-block: var(--rs-edge);
+}
+.dr-source .dr-material p {
+  line-height: 1.6;
+  color: var(--ink);
+}
+.dr-url {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  justify-content: space-between;
+  font-size: .88rem;
+}
+.dr-next {
+  justify-self: end;
+}
+.dr-root .dr-body,
+.dr-reader textarea {
+  font-family: Consolas, monospace;
+  min-height: clamp(12rem, 34dvh, 27rem);
+  white-space: pre-wrap;
+}
+.dr-reader {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dr-reader small {
+  color: var(--dim);
+}
+@container (max-width: 54rem) {
+  .dr-root .dr-step {
+    grid-template-columns: 1fr auto;
+    gap: .5rem;
+  }
+  .dr-root .dr-step-fields {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .dr-root .dr-fill > .select:first-child,
+  .dr-root .dr-fill > input {
+    flex-basis: 100%;
+  }
+  .dr-root .dr-fill .button,
+  .dr-root .dr-fill > input + .select,
+  .dr-tools .button {
+    flex: auto;
+  }
+}
+@container (max-width: 35rem) {
+  .dr-root .tabs {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    width: 100%;
+  }
+  .dr-tools,
+  .dr-hint .button,
+  .dr-next {
+    width: 100%;
+  }
+  .dr-line .button:not(.icon) {
+    flex: auto;
+  }
+}

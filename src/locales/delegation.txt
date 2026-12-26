@@ -1,0 +1,50 @@
+Nuova squadra|New team|Nuevo equipo|Nouvelle équipe|Neues Team
+Riapri squadra|Reopen team|Volver a abrir el equipo|Rouvrir l’équipe|Team erneut öffnen
+Nome della squadra|Team name|Nombre del equipo|Nom de l’équipe|Teamname
+Usa la prima riga dell’obiettivo|Use the first line of the goal|Usar la primera línea del objetivo|Utiliser la première ligne de l’objectif|Erste Zielzeile verwenden
+Obiettivo comune|Shared goal|Objetivo común|Objectif commun|Gemeinsames Ziel
+Salva piano|Save plan|Guardar plan|Enregistrer le plan|Plan speichern
+Piano salvato|Plan saved|Plan guardado|Plan enregistré|Plan gespeichert
+Bozza non salvata. Completa l’obiettivo e le responsabilità prima di uscire.|Unsaved draft. Fill in the goal and responsibilities before leaving.|Borrador sin guardar. Completa el objetivo y las responsabilidades antes de salir.|Brouillon non enregistré. Précisez l’objectif et les responsabilités avant de quitter.|Ungespeicherter Entwurf. Fülle vor dem Verlassen das Ziel und die Aufgaben aus.
+Per cambiare l’obiettivo o un incarico già avviato, crea una copia.|Create a copy to change the goal or an assignment that has already started.|Crea una copia para cambiar el objetivo o un encargo ya iniciado.|Créez une copie pour modifier l’objectif ou une mission déjà lancée.|Erstelle eine Kopie, um das Ziel oder einen bereits gestarteten Auftrag zu ändern.
+Salva il piano, scegli un incarico pronto e controlla il testo. Ogni avvio richiede conferma. La ripresa rigenera la risposta.|Save the plan, choose a ready assignment and review the text. Confirm each start. Resuming generates a fresh response.|Guarda el plan, elige un encargo listo y revisa el texto. Confirma cada inicio. Al reanudar, se genera otra respuesta.|Enregistrez le plan, choisissez une mission prête et vérifiez le texte. Confirmez chaque démarrage. La reprise génère une nouvelle réponse.|Speichere den Plan, wähle einen bereiten Auftrag und prüfe den Text. Bestätige jeden Start. Beim Fortsetzen entsteht eine neue Antwort.
+Riassumi le conclusioni e indica i prossimi passi.|Summarise the findings and suggest next steps.|Resume las conclusiones e indica los próximos pasos.|Résume les conclusions et indique les prochaines étapes.|Fasse die Ergebnisse zusammen und nenne die nächsten Schritte.
+Analizza il problema e proponi una soluzione.|Analyse the problem and propose a solution.|Analiza el problema y propón una solución.|Analyse le problème et propose une solution.|Analysiere das Problem und schlage eine Lösung vor.
+Verifica la proposta e segnala eventuali lacune.|Check the proposal and point out any gaps.|Verifica la propuesta e indica las posibles carencias.|Vérifie la proposition et signale les lacunes éventuelles.|Prüfe den Vorschlag und weise auf mögliche Lücken hin.
+Gerarchia|Hierarchy|Jerarquía|Hiérarchie|Hierarchie
+Risponde a|Reports to|Depende de|Sous la responsabilité de|Berichtet an
+Aggiungi collaboratore|Add team member|Añadir colaborador|Ajouter un membre|Teammitglied hinzufügen
+Prima riassegna i collaboratori e scollega le dipendenze.|Reassign team members and unlink dependencies first.|Primero reasigna los colaboradores y desvincula las dependencias.|Réaffectez les membres et retirez les dépendances au préalable.|Ändere zuerst die Zuordnung der Teammitglieder und entferne die Abhängigkeiten.
+Incarico|Assignment|Encargo|Mission|Auftrag
+Responsabilità|Responsibility|Responsabilidad|Responsabilité|Verantwortung
+Aggiungi una responsabilità|Add a responsibility|Añade una responsabilidad|Ajoutez une responsabilité|Aufgabe ergänzen
+La gerarchia indica chi coordina. Le dipendenze indicano quali lavori attendere.|The hierarchy shows who coordinates the work. Dependencies show which jobs must finish first.|La jerarquía indica quién coordina. Las dependencias indican qué trabajos deben terminar primero.|La hiérarchie indique qui coordonne. Les dépendances indiquent les tâches qui doivent se terminer en premier.|Die Hierarchie zeigt, wer die Arbeit koordiniert. Abhängigkeiten zeigen, welche Aufträge zuerst abgeschlossen werden müssen.
+Attendi il completamento di|Wait for these jobs|Esperar a que terminen estos trabajos|Attendre la fin de ces tâches|Auf diese Aufträge warten
+Nessuna dipendenza|No dependencies|Sin dependencias|Aucune dépendance|Keine Abhängigkeiten
+Creerebbe un ciclo|Would create a cycle|Crearía un ciclo|Créerait un cycle|Würde einen Zyklus erzeugen
+{done} incarichi completati su {total}|{done} of {total} assignments complete|{done} de {total} encargos completados|{done} missions terminées sur {total}|{done} von {total} Aufträgen abgeschlossen
+Incarico pronto|Ready to start|Encargo listo|Mission prête|Startbereit
+Lettura del registro…|Reading log…|Leyendo el registro…|Lecture du journal…|Protokoll wird gelesen…
+Testo approvato|Approved text|Texto aprobado|Texte approuvé|Freigegebener Text
+Solo testo locale. Nessun accesso a rete, strumenti o desktop.|Local text only. No access to the network, tools or desktop.|Solo texto local. Sin acceso a la red, las herramientas ni el escritorio.|Texte local uniquement. Aucun accès au réseau, aux outils ou au bureau.|Nur lokaler Text. Kein Zugriff auf Netzwerk, Werkzeuge oder Desktop.
+Risultati da condividere|Results to share|Resultados para compartir|Résultats à partager|Ergebnisse zur Weitergabe
+L’agente riceve solo i risultati selezionati. Leggi ogni testo prima di includerlo.|The agent receives only the results you select. Read each one before including it.|El agente recibe solo los resultados seleccionados. Lee cada texto antes de incluirlo.|L’agent reçoit uniquement les résultats sélectionnés. Lisez chaque texte avant de l’inclure.|Der Agent erhält nur ausgewählte Ergebnisse. Lies jeden Text vor der Weitergabe.
+Attendi i lavori richiesti|Wait for the required jobs|Espera a que terminen los trabajos requeridos|Attendez la fin des tâches requises|Warte auf die erforderlichen Aufträge
+Incluso nella richiesta|Included in request|Incluido en la solicitud|Inclus dans la demande|In Anfrage enthalten
+Escluso dalla richiesta|Excluded from request|Excluido de la solicitud|Exclu de la demande|Von Anfrage ausgeschlossen
+Includi questo risultato|Include this result|Incluir este resultado|Inclure ce résultat|Dieses Ergebnis einschließen
+Apri incarico|Open assignment|Abrir encargo|Ouvrir la mission|Auftrag öffnen
+Nota facoltativa|Optional note|Nota opcional|Note facultative|Optionale Notiz
+Anteprima incarico|Preview assignment|Vista previa del encargo|Aperçu de la mission|Auftragsvorschau
+La coda conserva una copia del testo approvato. Le modifiche successive alle note non cambiano la richiesta.|The queue saves a copy of the approved text. Later edits to notes leave this request unchanged.|La cola conserva una copia del texto aprobado. Los cambios posteriores en las notas no afectan a la solicitud.|La file conserve une copie du texte approuvé. Les modifications ultérieures des notes ne changent pas la demande.|Die Warteschlange speichert eine Kopie des freigegebenen Texts. Spätere Änderungen an Notizen lassen die Anfrage unverändert.
+Testo per il modello|Text for the model|Texto para el modelo|Texte destiné au modèle|Text für das Modell
+Piano della squadra non valido|Invalid team plan|Plan de equipo no válido|Plan d’équipe non valide|Ungültiger Teamplan
+Piano della squadra troppo grande|Team plan is too large|El plan del equipo es demasiado grande|Le plan d’équipe est trop volumineux|Der Teamplan ist zu groß
+La squadra contiene un ciclo|The team contains a cycle|El equipo contiene un ciclo|L’équipe contient un cycle|Das Team enthält einen Zyklus
+Lavoro già assegnato. Salva il piano come copia|Job already assigned. Save a copy of the plan|Trabajo ya asignado. Guarda una copia del plan|Tâche déjà affectée. Enregistrez une copie du plan|Auftrag bereits zugewiesen. Speichere eine Kopie des Plans
+Il piano è cambiato. Riapri la squadra|The plan has changed. Reopen the team|El plan ha cambiado. Vuelve a abrir el equipo|Le plan a changé. Rouvrez l’équipe|Der Plan hat sich geändert. Öffne das Team erneut
+Controlla una nuova anteprima del lavoro|Review a fresh preview of the job|Revisa una nueva vista previa del trabajo|Vérifiez un nouvel aperçu de la tâche|Prüfe eine neue Auftragsvorschau
+Incarico già in coda o concluso|Assignment already queued or finished|Encargo en cola o finalizado|Mission déjà en attente ou terminée|Auftrag bereits eingereiht oder abgeschlossen
+Agente assente nel progetto|Agent missing from this project|Falta el agente en este proyecto|Agent absent du projet|Agent fehlt in diesem Projekt
+Scegli un modello installato prima di creare il lavoro|Choose an installed model before creating a job|Elige un modelo instalado antes de crear el trabajo|Choisissez un modèle installé avant de créer la tâche|Wähle vor dem Erstellen des Auftrags ein installiertes Modell
+Riduci le fonti della squadra|Reduce the team’s source material|Reduce las fuentes del equipo|Réduisez les sources de l’équipe|Reduziere die Quellen des Teams

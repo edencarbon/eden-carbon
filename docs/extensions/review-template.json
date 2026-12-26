@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kind": "plugin",
+  "id": "eden.review-template",
+  "name": "Review template",
+  "version": "1.0.0",
+  "minVersion": "0.3.1",
+  "description": "Insert the supplied text into an editable review structure.",
+  "license": "MIT",
+  "origin": "EDEN Carbon",
+  "permissions": [
+    "text.transform"
+  ],
+  "dependencies": [],
+  "operation": "template",
+  "instructions": "## Review\n\n{{input}}\n\n## Decisions\n\n- [ ] Check the sources\n- [ ] Record the next step",
+  "sha256": "dd0ad7c95e073d86be2ae23b367739db30ae0be8a8664f1b2e4e3d3b27bf1e1c"
+}
