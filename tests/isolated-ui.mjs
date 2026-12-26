@@ -35,6 +35,12 @@ import { rowfitScenario } from './rowfit-scenario.mjs'
 import { shortcutsBridge } from './shortcuts-bridge.mjs'
 import { shortcutsScenario } from './shortcuts-scenario.mjs'
 import { engineguideBridge } from './engineguide-bridge.mjs'
+import { voiceBridge } from './voice-bridge.mjs'
+import { voiceScenario } from './voice-scenario.mjs'
+import { phoneBridge, phoneOrigin } from './phone-bridge.mjs'
+import { phoneScenario } from './phone-scenario.mjs'
+import { mcpguideBridge } from './mcpguide-bridge.mjs'
+import { mcpguideScenario } from './mcpguide-scenario.mjs'
 import { engineguideFixture, engineguideScenario } from './engineguide-scenario.mjs'
 import { libraryTagsBridge } from './librarytags-bridge.mjs'
 import { libraryTagsScenario } from './librarytags-scenario.mjs'
@@ -443,11 +449,12 @@ async function scenario(page,expect,problems) {
 }
 
 async function main() {
-  const cases={'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
+  const cases={'--voice':voiceScenario,'--phone':phoneScenario,'--mcpguide':mcpguideScenario,'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
   const suites=Object.keys(cases)
   const switches=process.argv.slice(2).filter(arg=>suites.includes(arg))
   if(switches.length>1)throw Error('Use one explicit scenario per process.')
   const run=cases[switches[0]]??scenario
+  const pageOrigin=run===phoneScenario ? phoneOrigin : origin
   const args = process.argv.slice(2).filter(arg=>!suites.includes(arg))
   if (args[0] !== '--headless' || args.length > 2 || (args[1] && args[1] !== '--chromium')) {
     throw Error('Explicit --headless required. Optional --chromium selects a preinstalled Playwright browser.')
@@ -484,7 +491,10 @@ async function main() {
     page.on('dialog',dialog=>{problems.push('JS dialog');void dialog.dismiss().catch(()=>{})})
     page.on('download',download=>{problems.push('Download');void download.cancel().catch(()=>{})})
     page.on('filechooser',()=>problems.push('File chooser'))
-    if(run===contextScenario)await page.addInitScript(contextBridge,{origin,fixture})
+    if(run===phoneScenario)await phoneBridge(page,problems)
+    else if(run===voiceScenario)await page.addInitScript(voiceBridge,{origin})
+    else if(run===mcpguideScenario)await page.addInitScript(mcpguideBridge,{origin})
+    else if(run===contextScenario)await page.addInitScript(contextBridge,{origin,fixture})
     else if(run===desktopScenario || run===visionScenario)await page.addInitScript(desktopBridge,{origin})
     else if(run===flowScenario)await page.addInitScript(flowBridge,{origin})
     else if(run===recoveryScenario)await page.addInitScript(recoveryBridge,{origin})
@@ -505,11 +515,11 @@ async function main() {
     else await page.addInitScript(isolatedBridge,{origin,pins,ids,words,
       firstRun:run===welcome||run===graphiteScenario,notesTest:run===notesScenario,secondaryTest:run===secondaryScenario,dailyTest:run===dailyScenario})
     try {
-      await page.goto(origin + '/', {waitUntil:'domcontentloaded',timeout:8500})
+      await page.goto(pageOrigin + '/', {waitUntil:'domcontentloaded',timeout:8500})
       await run(page,expect.configure({timeout:5000}),problems,capture)
       assert.equal(opened,1)
       assert.equal(context.pages().length,1)
-      assert.equal(page.url(),origin+'/')
+      assert.equal(page.url(),pageOrigin+'/')
       assert.deepEqual(problems,[])
     } catch (error) {
       const faults = await page.evaluate(()=>window.__isolatedReport?.().faults).catch(()=>[])

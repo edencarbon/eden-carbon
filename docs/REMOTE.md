@@ -12,7 +12,7 @@ Open **More → EDEN Remote** on the PC to connect a phone or another computer o
 
 1. On the PC, open the intended project. In **EDEN Remote**, enter the PC address and port, then select **Set up HTTPS**. Review the address and key-retention notice, enter the certificate password and choose the certificate through the Windows picker. The host runs for up to 60 minutes.
 2. On the phone, enter the exact HTTPS address shown on the PC. You can choose English, Italian, Spanish, French or German. No EDEN account is required.
-3. On the PC, select **Create one-time code**. Enter the code on the phone within three minutes. Keep it private. Choose a device nickname and only the permissions you need.
+3. On the PC, select **Create one-time code**. Enter the code on the phone within three minutes. Keep it private. Choose a device nickname and only the permissions you need. The phone hides the code when you leave the tab. When you return, it checks with your PC before showing the session again.
 4. On the PC, select **Compare**. Verify that all twelve characters match the phone. Nicknames are supplied by the requester. Decline any unexpected or mismatched request.
 5. On the PC, select which requested permissions to grant. A connected session lasts for up to 30 minutes and ends when the host stops. Up to four devices can connect.
 

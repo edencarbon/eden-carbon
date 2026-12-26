@@ -13,6 +13,14 @@ Open the project you want to use. The instructions below apply when this profile
 
 **Disconnect chat** keeps the process loaded. **Stop Basalt** frees it and interrupts its active requests. Turn off automatic loading separately to keep the model unloaded at the next launch.
 
+## Dictate a question
+
+Open **Local voice**, choose dictation or read-aloud, and allow the session. Choose a microphone and headphones. If a device disconnects, reconnect it or pick another device. Windows may ask for permission separately.
+
+Start dictation, stop, and correct the text. When using a local GGUF or a Basalt model started by EDEN, select **Send to local chat**. Check the text, chat and model before confirming. Basalt receives only the reviewed text. Audio, attachments and prior messages stay out of this request. If you switch services, review it again. For external services, use the regular chat composer.
+
+Switching windows during capture discards the recording in progress. **Revoke session** stops playback, closes the microphone and clears the voice draft. Messages already sent stay in chat.
+
 ## Ask about a photo or short clip
 
 In a connected chat, select **Photo or video**. Choose a JPEG or PNG of up to 8 MiB or an MP4 of up to 16 MiB, 10 seconds and 1920 × 1080 pixels in either orientation. Video requires verified FFmpeg in **Components** and a model that can read video.

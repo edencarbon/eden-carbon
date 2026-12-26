@@ -13,6 +13,14 @@ Apri il progetto in cui vuoi lavorare. Questa guida riguarda i profili con il mo
 
 **Scollega chat** lascia il modello in memoria. **Ferma Basalt** lo scarica dalla memoria e interrompe le richieste attive. Se vuoi che resti fermo anche alla prossima apertura, disattiva il caricamento automatico.
 
+## Detta una domanda
+
+Apri **Voce locale**, scegli dettatura o lettura e autorizza la sessione. Scegli il microfono e le cuffie. Se un dispositivo si scollega, ricollegalo o seleziona un’altra uscita. Il permesso di EDEN dura per la sessione. Windows può chiederti un’autorizzazione separata.
+
+Avvia la dettatura, fermala e correggi il testo. Con un modello GGUF locale o con Basalt avviato da EDEN scegli **Invia alla chat locale**. Controlla testo, chat e modello prima di confermare. Su Basalt viene inviato solo il testo rivisto, senza audio, allegati o messaggi precedenti. Se nel frattempo cambi servizio, riapri la conferma. Per i servizi esterni inserisci la domanda direttamente nella chat.
+
+Se cambi finestra mentre registri, EDEN scarta la registrazione in corso. **Revoca sessione** interrompe la riproduzione, chiude il microfono e rimuove la bozza vocale. I messaggi già inviati rimangono nella chat.
+
 ## Fai una domanda su una foto o un breve filmato
 
 In una chat collegata seleziona **Foto o video**. Scegli un JPEG o PNG fino a 8 MiB oppure un MP4 fino a 16 MiB, 10 secondi e 1920 × 1080 pixel, anche verticale. Per i video servono FFmpeg verificato in **Componenti** e un modello capace di leggerli.

@@ -45,7 +45,7 @@ export function Setup({
 }) {
   const [name, alias] = useState(''),
     [url, edit] = useState(''),
-    [version, pick] = useState('modern'),
+    [version, pick] = useState('guided'),
     [auth, secure] = useState(false)
   const remote = url.trim().startsWith('https://')
   return (
@@ -99,13 +99,16 @@ export function Setup({
           value={version}
           onChange={pick}
           items={[
+            ['guided', tr('Connessione guidata')],
             ['modern', 'Streamable HTTP · 2026-07-28'],
             ['legacy', 'Streamable HTTP · 2025-11-25'],
           ]}
         />
         <small>
           {tr(
-            version === 'modern'
+            version === 'guided'
+              ? 'Prova prima il protocollo 2026. Se il server sembra richiedere la versione 2025, EDEN chiederà una seconda conferma.'
+              : version === 'modern'
               ? 'Elenco diretto degli strumenti, senza sessione.'
               : 'Per server che richiedono initialize. Accetta anche le versioni di giugno e marzo 2025.',
           )}
@@ -126,7 +129,8 @@ export function Setup({
             action: 'connect',
             name: name.trim(),
             url: url.trim(),
-            modern: version === 'modern',
+            modern: version !== 'legacy',
+            guided: version === 'guided',
             auth: remote && auth,
           })
         }
@@ -178,10 +182,12 @@ export function Instructions() {
   )
 }
 export function Approval({
+  project,
   plan,
   cancel,
   run,
 }: {
+  project: string
   plan: Review
   cancel: () => void
   run: (token?: string) => Promise<void>
@@ -196,10 +202,10 @@ export function Approval({
     const timer = setTimeout(() => {
       if (input.current) input.current.value = ''
       expire(true)
-      void api('mcp.cancel', { ticket: plan.ticket }).catch(() => {})
+      void api('mcp.cancel', { project, ticket: plan.ticket }).catch(() => {})
     }, 120000)
     return () => clearTimeout(timer)
-  }, [])
+  }, [plan.ticket, project])
   function approve() {
     if (!agree || expired) return
     const secret = input.current?.value
@@ -209,7 +215,7 @@ export function Approval({
   return (
     <Dialog
       wide
-      title={tr(connect ? 'Verifica connessione MCP' : 'Verifica chiamata MCP')}
+      title={tr(plan.compatibility ? 'Prova la connessione MCP 2025' : connect ? 'Verifica connessione MCP' : 'Verifica chiamata MCP')}
       onClose={cancel}
       footer={
         <>
@@ -232,6 +238,13 @@ export function Approval({
           <small>Streamable HTTP · {plan.version}</small>
         </div>
         <Destination local={plan.local} url={plan.url} />
+        {plan.compatibility && (
+          <div className="mcp-warning" role="status" data-mcp-compatibility="">
+            <TriangleAlert size={18} />
+            <span>{tr('Il server ha rifiutato la richiesta 2026. Potrebbe richiedere initialize. Verifica lo stesso indirizzo e autorizza separatamente il tentativo 2025.')}{needsToken&&' '+tr('Per questo tentativo reinserisci il token.')}</span>
+          </div>
+        )}
+        {plan.guided && <small>{tr('Questa conferma vale solo per il protocollo 2026.')}</small>}
         <div className="mcp-summary">
           <small>HTTP POST</small>
           <span>{plan.methods.join(' → ')}</span>
@@ -281,6 +294,7 @@ export function Approval({
             {tr('Token Bearer del server')}
             <input
               type="password"
+              disabled={expired}
               ref={input}
               autoComplete="new-password"
               spellCheck={false}

@@ -1,0 +1,14 @@
+Predefinito di Windows|Windows default|Predeterminado de Windows|Par défaut sous Windows|Windows-Standardgerät
+Dispositivo non disponibile|Device unavailable|Dispositivo no disponible|Appareil indisponible|Gerät nicht verfügbar
+Dispositivi cambiati. Controlla l’uscita prima di rileggere il testo.|Audio devices changed. Check the output before reading aloud again.|Han cambiado los dispositivos. Comprueba la salida antes de volver a escuchar el texto.|Les appareils ont changé. Vérifiez la sortie avant de relancer la lecture.|Audiogeräte geändert. Prüfe die Ausgabe vor dem erneuten Vorlesen.
+Dispositivi audio|Audio devices|Dispositivos de audio|Périphériques audio|Audiogeräte
+Aggiorna dispositivi|Refresh devices|Actualizar dispositivos|Actualiser les appareils|Geräte aktualisieren
+Ricollega il dispositivo o scegline un altro per continuare.|Reconnect the device or choose another to continue.|Vuelve a conectar el dispositivo o elige otro para continuar.|Reconnectez l’appareil ou choisissez-en un autre pour continuer.|Schließe das Gerät wieder an oder wähle ein anderes, um fortzufahren.
+Elenco audio non disponibile. Puoi scegliere il predefinito di Windows.|Device list unavailable. You can use the Windows default.|Lista de dispositivos no disponible. Puedes usar el predeterminado de Windows.|Liste indisponible. Vous pouvez utiliser le périphérique par défaut de Windows.|Geräteliste nicht verfügbar. Du kannst das Windows-Standardgerät verwenden.
+Su questo PC l’uscita si sceglie in Windows.|On this PC, choose the output in Windows.|En este PC, elige la salida en Windows.|Sur ce PC, choisissez la sortie dans Windows.|Wähle die Ausgabe auf diesem PC in Windows aus.
+Avvio del microfono|Microphone startup|Inicio del micrófono|Démarrage du micro|Mikrofonstart
+Dalla fine della dettatura al testo|End of dictation to text|Del fin del dictado al texto|De la fin de la dictée au texte|Vom Diktatende zum Text
+Avvio della lettura|Playback startup|Inicio de la lectura|Démarrage de la lecture|Wiedergabestart
+Autorizzazione in corso|Waiting for approval|Esperando autorización|Autorisation en attente|Freigabe ausstehend
+Dettatura interrotta. Torna nella finestra e riavviala quando vuoi.|Dictation stopped. Return to this window and start again when ready.|Se ha detenido el dictado. Vuelve a esta ventana e inícialo de nuevo cuando quieras.|Dictée arrêtée. Revenez dans cette fenêtre et relancez-la quand vous le souhaitez.|Diktat angehalten. Kehre zu diesem Fenster zurück und starte es erneut, wenn du bereit bist.
+Riprendi le attività per usare la voce.|Resume tasks to use voice.|Reanuda las tareas para usar la voz.|Reprenez les tâches pour utiliser la voix.|Setze die Aufgaben fort, um die Sprachfunktion zu verwenden.

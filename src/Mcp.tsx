@@ -18,10 +18,11 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import { api, fail, notify, useStateData } from './client'
+import { api, current, fail, notify, useStateData } from './client'
 import { tr } from './i18n'
 import { Button, Dialog } from './ui'
 import {
+  compatibleReview,
   empty,
   errorText,
   type Receipt,
@@ -53,10 +54,16 @@ function Panel({ project, suspended }: { project: string; suspended: boolean }) 
   const pending = useRef(''),
     active = useRef(false),
     lock = useRef(false),
+    lifecycle = useRef(0),
     refresh = useRef(0)
   const server = inventory.servers.find((s) => s.id === selected) ?? inventory.servers[0]
   const count = inventory.servers.filter((s) => s.active).length
   const blocked = suspended || busy || !!inventory.running
+  function eligible(epoch: number) {
+    const state=current()
+    return active.current && epoch===lifecycle.current && state.project===project
+      && !suspended && !state.profile.offline && !state.paused && !state.stopped
+  }
   async function read() {
     const n = ++refresh.current
     const records = await api<Summary>('mcp.list', { project })
@@ -84,6 +91,7 @@ function Panel({ project, suspended }: { project: string; suspended: boolean }) 
       }
     })
     return () => {
+      lifecycle.current++
       active.current = false
       refresh.current++
       abort(pending.current)
@@ -97,22 +105,25 @@ function Panel({ project, suspended }: { project: string; suspended: boolean }) 
   }, [inventory])
   async function perform(task: () => Promise<void>) {
     if (lock.current) return
+    const epoch=lifecycle.current
     lock.current = true
     working(true)
     setError('')
     try {
       await task()
     } catch (e) {
-      if (active.current) setError(errorText(e))
+      if (active.current&&epoch===lifecycle.current) setError(errorText(e))
     } finally {
       lock.current = false
       if (active.current) working(false)
     }
   }
   async function prepare(args: Record<string, unknown>) {
+    const epoch=lifecycle.current
+    if(!eligible(epoch))return
     return perform(async () => {
       const preview = await api<Review>('mcp.prepare', { ...args, project })
-      if (!active.current) {
+      if (!eligible(epoch)) {
         abort(preview.ticket)
         return
       }
@@ -123,15 +134,14 @@ function Panel({ project, suspended }: { project: string; suspended: boolean }) 
   function cancel() {
     const ticket = pending.current || inventory.running
     if (!ticket) return
-    if (!busy) {
-      review(undefined)
-      pending.current = ''
-    }
+    review(undefined)
+    pending.current = ''
     abort(ticket)
     if (inventory.running) void read().catch(fail)
   }
   async function submit(token?: string) {
-    if (!plan || plan.ticket !== pending.current || blocked) return
+    const epoch=lifecycle.current
+    if (!plan || plan.ticket !== pending.current || blocked || !eligible(epoch)) return
     return perform(async () => {
       review(undefined)
       setReceipt(undefined)
@@ -142,15 +152,27 @@ function Panel({ project, suspended }: { project: string; suspended: boolean }) 
           project,
           ...(token ? { token } : {}),
         })
-        if (active.current) {
+        const currentRequest=eligible(epoch)&&pending.current===plan.ticket
+        if(reply.retry){
+          if(!currentRequest||!compatibleReview(plan,reply)){
+            abort(reply.retry.ticket)
+            if(currentRequest)throw Error('Risposta MCP non valida o non supportata')
+            return
+          }
+          // Fresh modal, fresh checkbox and (if needed) an empty token input.
+          pending.current=reply.retry.ticket
+          review(reply.retry)
+          return
+        }
+        if (currentRequest) {
           select(reply.server)
           setReceipt(reply)
           setup(false)
           if (plan.action === 'connect') notify('Catalogo MCP caricato')
         }
       } finally {
-        pending.current = ''
-        if (active.current) await read()
+        if(pending.current===plan.ticket)pending.current=''
+        if(eligible(epoch)&&!pending.current)await read()
       }
     })
   }
@@ -341,7 +363,7 @@ function Panel({ project, suspended }: { project: string; suspended: boolean }) 
           </div>
         </div>
       )}
-      {plan && <Approval plan={plan} cancel={cancel} run={submit} />}
+      {plan && !suspended && <Approval key={plan.ticket} project={project} plan={plan} cancel={cancel} run={submit} />}
       {remove && (
         <Dialog
           title={tr('Rimuovi server')}

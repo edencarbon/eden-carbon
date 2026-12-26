@@ -1,5 +1,6 @@
 // Synthetic loopback fixtures, no installed server, browser, credentials or DNS.
 use super::*;
+mod guided;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::thread;

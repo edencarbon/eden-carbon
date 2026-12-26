@@ -1,13 +1,14 @@
 //! Project-local, user-driven MCP. A preview is an immutable, single-use plan,
 //! not permission to execute a later request supplied by a document or model.
 mod catalog;
+mod compatibility;
 #[cfg(test)]
 mod tests;
 mod transport;
 
 use crate::{
     Service,
-    util::{ensure_project, id},
+    util::{ensure_project, id, setting},
 };
 use anyhow::{Context, Result, bail, ensure};
 use catalog::Tool;
@@ -206,6 +207,7 @@ struct Server {
     name: String,
     url: String,
     modern: bool,
+    guided: bool,
     auth: bool,
     connection: Option<Connection>,
     tools: Vec<Tool>,
@@ -236,6 +238,24 @@ enum Plan {
         headers: Vec<(String, String)>,
     },
 }
+fn connection_plan(
+    ticket: &str,
+    server: Server,
+    endpoint: Endpoint,
+    compatibility: bool,
+) -> (Plan, Value) {
+    let methods = if server.modern {
+        vec!["tools/list"]
+    } else {
+        vec!["initialize", "notifications/initialized", "tools/list"]
+    };
+    let preview = json!({"ticket":ticket,"action":"connect","server":server.id,
+        "url":server.url,"name":server.name,"auth":server.auth,"local":endpoint.local,"methods":methods,
+        "version":if server.modern{CURRENT}else{LEGACY},"client":client_info(),
+        "guided":server.guided,"compatibility":compatibility});
+    (Plan::Connect { server, endpoint }, preview)
+}
+
 struct Pending {
     ticket: String,
     at: Instant,
@@ -281,7 +301,7 @@ impl Project {
         let (plan, preview) = match text(a, "action") {
             "connect" => {
                 let existing = text(a, "server");
-                let (name, endpoint, modern, auth, server_id) =
+                let (name, endpoint, modern, guided, auth, server_id) =
                     if existing.is_empty() {
                         ensure!(
                             self.servers.len() < 8,
@@ -302,6 +322,7 @@ impl Project {
                             name.to_owned(),
                             endpoint,
                             a["modern"].as_bool().ok_or_else(invalid)?,
+                            a["guided"] == true,
                             a["auth"] == true,
                             fresh(),
                         )
@@ -315,6 +336,7 @@ impl Project {
                             s.name.clone(),
                             Endpoint::parse(&s.url)?,
                             s.modern,
+                            s.guided,
                             s.auth,
                             s.id.clone(),
                         )
@@ -325,20 +347,13 @@ impl Project {
                     name,
                     url: endpoint.url.to_string(),
                     modern,
+                    guided: guided && modern,
                     auth,
                     connection: None,
                     tools: vec![],
                     skipped: 0,
                 };
-                let methods = if modern {
-                    vec!["tools/list"]
-                } else {
-                    vec!["initialize", "notifications/initialized", "tools/list"]
-                };
-                let preview = json!({"ticket":ticket,"action":"connect","server":server.id,
-       "url":server.url,"name":server.name,"auth":auth,"local":endpoint.local,"methods":methods,
-       "version":if modern{CURRENT}else{LEGACY},"client":client_info()});
-                (Plan::Connect { server, endpoint }, preview)
+                connection_plan(&ticket, server, endpoint, false)
             }
             "call" => {
                 let s = self.active(text(a, "server"))?;
@@ -371,6 +386,30 @@ impl Project {
             plan,
         });
         Ok(preview)
+    }
+    fn review_legacy(&mut self, mut server: Server, endpoint: Endpoint) -> Result<Value> {
+        // No I/O. Only a separate, one-use approval may start initialize.
+        // The caller must supply a new token when authentication is required.
+        ensure!(
+            self.running.is_none()
+                && self.pending.is_none()
+                && server.connection.is_none()
+                && server.modern
+                && server.guided
+                && server.url == endpoint.url.as_str(),
+            EXPIRED
+        );
+        server.modern = false;
+        server.guided = false;
+        let id = server.id.clone();
+        let next = fresh();
+        let (plan, retry) = connection_plan(&next, server, endpoint, true);
+        self.pending = Some(Pending {
+            ticket: next,
+            at: Instant::now(),
+            plan,
+        });
+        Ok(json!({"server":id,"retry":retry}))
     }
     fn begin(&mut self, a: &Value) -> Result<(Plan, Connection, Arc<AtomicBool>)> {
         ensure!(a["approved"] == true, "Rivedi e conferma la richiesta MCP");
@@ -535,12 +574,24 @@ impl Workspace {
         let running = || allowed() && !cancel.load(SeqCst);
         enum Outcome {
             Linked(Server),
+            Compatibility(Server, Endpoint),
             Called(String, Value),
         }
         let task = async {
             match plan {
                 Plan::Connect { mut server, .. } => {
-                    let (tools, skipped) = connection.inventory(&running).await?;
+                    let (tools, skipped) = match connection.inventory(&running).await {
+                        Err(e)
+                            if server.guided
+                                && server.modern
+                                && e.is::<compatibility::MayRequireInitialize>() =>
+                        {
+                            // The hint contains no session, token, tool grants or remote
+                            // text. Retain the exact endpoint and pinned peer only.
+                            return Ok(Outcome::Compatibility(server, connection.endpoint.clone()));
+                        }
+                        result => result?,
+                    };
                     server.tools = tools;
                     server.skipped = skipped;
                     server.connection = Some(connection);
@@ -597,6 +648,7 @@ impl Workspace {
                 p.servers.push(s);
                 Ok(json!({"server":id}))
             }
+            Outcome::Compatibility(server, endpoint) => p.review_legacy(server, endpoint),
             Outcome::Called(id, output) => Ok(json!({"server":id,"output":output})),
         }
     }
@@ -604,7 +656,15 @@ impl Workspace {
 impl Service {
     pub(crate) fn mcp_call(&self, method: &str, a: &Value) -> Result<Value> {
         let project = id(a, "project")?;
-        ensure_project(&*self.conn()?, project)?;
+        {
+            let db = self.conn()?;
+            ensure_project(&db, project)?;
+            let revocation = matches!(method, "mcp.cancel" | "mcp.disable" | "mcp.forget")
+                || (method == "mcp.permission" && a["enabled"] == false);
+            if !revocation {
+                ensure!(setting(&db, "project") == project, UNAVAILABLE);
+            }
+        }
         self.mcp.execute(project, method, a, || {
             !self.closing.load(SeqCst)
                 && !self.emergency.load(SeqCst)

@@ -2,6 +2,8 @@
 
 EDEN Carbon 0.3.1 and later can import small, declarative extensions for one project at a time. This SDK describes the local Plugin and Skill panels. An extension contains text and a choice of built-in operation. The host never loads an interpreter, executable, library, shell command, web page or extra file from a manifest.
 
+For a running tool server, see [Connect an MCP server](MCP.md). The MCP panel has separate project permissions and a review before each request.
+
 ## Try a local example
 
 1. Open **Plugins and skills** in EDEN and choose **Plugins**. Select **Unique lines** in the local catalog or import [unique-lines.json](extensions/unique-lines.json).

@@ -58,7 +58,9 @@ button {
 button:active { opacity: 0.8 }
 button:disabled, input:disabled { opacity: 0.5; cursor: default }
 button.primary { background: var(--action); color: var(--on-action); margin-top: 1.1rem }
-button.compact, select { font-size: 0.94rem; padding: 0.6rem 0.8rem; width: auto; min-height: 2.75rem }
+button.compact, select { font-size: 1rem; padding: 0.6rem 0.8rem; width: auto; min-height: 2.75rem }
+button, input, select, textarea, .choice, [tabindex] { scroll-margin-block: .9rem }
+input[type=checkbox], .choice { touch-action: manipulation }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 3px }
 h1:focus { outline: none }
 svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0 }
@@ -76,6 +78,9 @@ header { background: var(--surface); border-bottom: 1px solid var(--line); paddi
   gap: 0.65rem;
 }
 .bar { min-height: 4.55rem; padding-block: 0.65rem; flex-wrap: wrap }
+.bar select { max-width: 100% }
+.split { flex-wrap: wrap }
+.split button { max-width: 100% }
 .brand { font-size: 1.2rem; font-weight: 720; letter-spacing: -0.035em }
 .brand b { color: var(--quiet); font-weight: 460 }
 main.wrap { padding-block: clamp(1.25rem, 3.75vh, 3rem) 2rem }
@@ -94,16 +99,35 @@ small, footer { display: block; font-size: 0.88rem; line-height: 1.5 }
   border-radius: 1rem;
 }
 #warning, #notice { margin-bottom: 1rem; border-left: 3px solid var(--quiet); color: var(--text) }
-#notice { margin-top: 1rem }
+#notice { color: var(--text) }
 label, legend { display: block; font-weight: 570; font-size: 0.96rem; margin-bottom: 0.38rem }
-label[for=code], .row, fieldset { margin-top: 1.1rem }
-input + small { margin-top: 0.32rem }
+.row, fieldset { margin-top: 1.1rem }
+.row { align-items: baseline; flex-wrap: wrap; margin-bottom: 0.38rem; row-gap: 0.18rem }
+.row label { margin-bottom: 0 }
+.row small { white-space: nowrap }
+input + small, .code-field + small { margin-top: 0.32rem }
+.code-field { display: grid; grid-template-columns: minmax(0, 1fr) 3rem; gap: .45rem }
+#code { font-family: ui-monospace, Consolas, monospace }
+#reveal { display: grid; place-items: center; padding: 0 }
+#reveal svg { width: 1.35rem; height: 1.35rem }
+#reveal[aria-pressed=false] .strike { display: none }
+#reveal[aria-pressed=true] { background: var(--action); color: var(--on-action) }
+.issue { margin-top: .5rem; border-inline-start: .16rem solid currentColor; padding-inline-start: .6rem; color: var(--text) }
+input[aria-invalid=true], textarea[aria-invalid=true] { box-shadow: inset 0 0 0 1px var(--text) }
+.choice:focus-within { outline: 2px solid var(--text); outline-offset: 3px; border-radius: .42rem }
 .choice { gap: 0.8rem; align-items: flex-start; justify-content: flex-start; font-weight: 420; margin: 0; padding-block: 0.86rem; cursor: pointer }
 .choice + .choice { border-top: 1px solid var(--line) }
 .choice strong { font-weight: 560 }
 .choice small { margin-top: 0.09rem }
 #access > section { margin-top: 1.35rem }
 #match { margin-top: 1.15rem }
+#expires { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; color: var(--quiet) }
+#remaining { border-radius: .45rem; padding: .16rem .52rem; background: var(--raised); color: var(--text); font-weight: 580 }
+#remaining.urgent { background: var(--action); color: var(--on-action) }
+#permissions { margin-block: 1.1rem }
+#permissions ul { list-style: none; display: flex; flex-wrap: wrap; gap: .42rem; margin: .4rem 0 0; padding: 0 }
+#permissions li { background: var(--surface); border: 1px solid var(--line); padding: .35rem .65rem; border-radius: .55rem; font-size: .88rem }
+#single { margin-bottom: .85rem }
 #fingerprint {
   display: block;
   padding: 1.3rem 0;
@@ -120,14 +144,27 @@ dl div + div { border-left: 1px solid var(--line) }
 dt { font-size: 0.84rem }
 dd { font-size: 1.32rem; font-weight: 635; margin-top: 0.25rem }
 #activity { font-size: 1rem; line-height: 1.85 }
-.buttons { margin-top: 1rem; align-items: stretch }
+.buttons { margin-top: 1rem; align-items: stretch; flex-wrap: wrap }
+.buttons button { flex: 1 1 11rem }
 #messages article { padding-block: 1rem; border-top: 1px solid var(--line) }
-#messages article > div { background: var(--raised); border-radius: 1rem 1rem 0 1rem; width: fit-content; max-width: 92%; margin-left: auto; padding: 0.85rem 1rem }
+#messages article > div { white-space: pre-wrap; background: var(--raised); border-radius: 1rem 1rem 0 1rem; width: fit-content; max-width: 92%; margin-left: auto; padding: 0.85rem 1rem }
 #messages article > small { text-align: right; margin-top: 0.36rem }
 #messages p { white-space: pre-wrap; color: var(--text) }
 #messages strong { display: block; margin-block: 0.9rem 0.45rem; font-size: 0.92rem }
 footer.wrap { padding-bottom: max(env(safe-area-inset-bottom), 1.75rem) }
-@media (max-width: 340px) {
+@media (max-width: 27rem) {
+  dl { display: grid; padding: .25rem 1rem }
+  dl div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; padding: .6rem 0 }
+  dl div + div { border-left: 0; border-top: 1px solid var(--line) }
+  dt { font-size: .95rem }
+  dd, #activity { line-height: 1.3; font-size: 1.05rem; margin: 0 }
+}
+@media (max-height: 30rem) {
+  main.wrap { padding-top: .9rem }
+  .bar { min-height: 3.75rem; padding-block: .4rem }
+  textarea { min-height: 4.8rem; max-height: 43vh; max-height: 43dvh }
+}
+@media (max-width: 22rem) {
   .bar, .split, .buttons { flex-wrap: wrap }
   .brand { font-size: 1.05rem }
   .wrap { width: 94% }

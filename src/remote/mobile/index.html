@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="referrer" content="same-origin">
   <meta name="color-scheme" content="light dark">
   <title>EDEN Remote</title>
@@ -30,6 +30,7 @@
   <main class="wrap">
     <noscript>EDEN Remote requires JavaScript.</noscript>
     <div id="warning" role="alert" hidden></div>
+    <p id="notice" role="status" hidden></p>
     <section id="pairing" hidden aria-labelledby="pair-title">
       <div class="eyebrow">
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>
@@ -40,16 +41,28 @@
       <div class="panel">
         <label for="label" data-t="label"></label>
         <input id="label" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"
-          maxlength="80" aria-describedby="label-hint">
+          maxlength="80" enterkeyhint="next" aria-describedby="label-hint label-error">
         <small id="label-hint" data-t="labelHint"></small>
-        <label for="code" class="row"><span data-t="code"></span><small id="code-count">0 / 32</small></label>
-        <input id="code" type="password" dir="ltr" autocomplete="one-time-code" inputmode="text"
-          autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="48" aria-describedby="code-hint code-count">
+        <small id="label-error" class="issue" data-t="badLabel" role="alert" hidden></small>
+        <div class="row"><label for="code" data-t="code"></label><small id="code-count">0 / 32</small></div>
+        <div class="code-field">
+          <input id="code" type="password" dir="ltr" autocomplete="one-time-code" inputmode="text"
+            autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="48" enterkeyhint="next"
+            aria-describedby="code-hint code-count code-error">
+          <button type="button" id="reveal" aria-controls="code" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
+              <path class="strike" d="M3 3l18 18"/>
+            </svg>
+          </button>
+        </div>
         <small id="code-hint" data-t="codeHint"></small>
-        <fieldset id="scopes">
+        <small id="code-error" class="issue" data-t="badCode" role="alert" hidden></small>
+        <fieldset id="scopes" aria-describedby="scopes-error">
           <legend data-t="scopes"></legend>
+          <small id="scopes-error" class="issue" data-t="badScopes" role="alert" hidden></small>
           <label class="choice">
-            <input id="status" type="checkbox" autocomplete="off">
+            <input id="status" type="checkbox" autocomplete="off" aria-describedby="scopes-error">
             <span><strong data-t="status"></strong><small data-t="statusHelp"></small></span>
           </label>
           <label class="choice">
@@ -70,13 +83,24 @@
         <button type="button" class="compact" id="disconnect" data-t="disconnect"></button>
       </div>
       <h1 id="session-title" tabindex="-1"></h1>
-      <p id="expires" class="lead"></p>
+      <div id="expires" class="lead">
+        <span id="deadline"></span>
+        <span id="remaining" role="timer" aria-live="off" dir="ltr"></span>
+      </div>
       <button id="retry" type="button" class="compact" hidden data-t="retry"></button>
       <section id="match" class="panel" hidden>
-        <h2 data-t="match"></h2>
+        <small id="verify-host"></small>
         <output id="fingerprint" dir="ltr"></output>
         <p data-t="matchHelp"></p>
       </section>
+      <div id="permissions" hidden>
+        <small id="permission-title"></small>
+        <ul aria-labelledby="permission-title">
+          <li id="right-status" data-t="status" hidden></li>
+          <li id="right-chat" data-t="chat" hidden></li>
+          <li id="right-queue" data-t="queue" hidden></li>
+        </ul>
+      </div>
       <div id="access" hidden>
         <section id="overview" hidden aria-labelledby="overview-title">
           <h2 id="overview-title" data-t="status"></h2>
@@ -89,8 +113,10 @@
         <section id="compose" class="panel" hidden aria-labelledby="ask-title">
           <h2 id="ask-title" data-t="chat"></h2>
           <p data-t="chatHelp"></p>
-          <label for="prompt" class="row"><span data-t="question"></span><small id="count">0 / 2000</small></label>
-          <textarea id="prompt" rows="4" maxlength="4000" autocomplete="off" spellcheck="false" dir="auto"></textarea>
+          <div class="row"><label for="prompt" data-t="question"></label><small id="count">0 / 2000</small></div>
+          <textarea id="prompt" rows="4" maxlength="4000" autocomplete="off" spellcheck="false" dir="auto"
+            autocorrect="off" aria-describedby="count prompt-error"></textarea>
+          <small id="prompt-error" class="issue" data-t="badText" role="alert" hidden></small>
           <button type="button" class="primary" id="send" data-t="send"></button>
         </section>
         <section id="actions" class="panel" hidden aria-labelledby="actions-title">
@@ -102,12 +128,12 @@
           </div>
         </section>
         <section id="history" hidden aria-labelledby="history-title">
-          <h2 id="history-title" data-t="history"></h2>
+          <h2 id="history-title" tabindex="-1" data-t="history"></h2>
+          <small id="single" data-t="single" hidden></small>
           <div id="messages" aria-live="polite" aria-relevant="additions text"></div>
         </section>
       </div>
     </section>
-    <p id="notice" role="status" hidden></p>
   </main>
   <footer class="wrap"><span data-t="privacy"></span></footer>
 </body>

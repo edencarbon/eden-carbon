@@ -3,11 +3,11 @@ const languages = ['en', 'it', 'es', 'fr', 'de']
 const strings = {
   language: ['Language', 'Lingua', 'Idioma', 'Langue', 'Sprache'],
   pairTitle: ['Connect to your PC', 'Collega il tuo PC', 'Conecta tu PC', 'Connectez votre PC', 'Mit dem PC verbinden'],
-  pairHelp: ['In EDEN Remote on your PC, create a pairing code. Use it once and confirm the match on both screens.', 'Crea un codice in EDEN Remote sul PC. Usalo una sola volta e confronta i dati sui due schermi.', 'Crea un código en EDEN Remote en tu PC. Úsalo una sola vez y compara los datos en ambas pantallas.', 'Créez un code dans EDEN Remote sur le PC. Utilisez-le une fois, puis comparez les deux écrans.', 'Erstelle in EDEN Remote auf deinem PC einen einmaligen Code. Vergleiche danach die Angaben auf beiden Bildschirmen.'],
+  pairHelp: ['Create a one-time code in EDEN Remote on your PC. After requesting access, compare the two screens.', 'Crea un codice monouso in EDEN Remote sul PC. Dopo aver richiesto l’accesso, confronta i due schermi.', 'Crea un código de un solo uso en EDEN Remote en el PC. Tras solicitar acceso, compara las dos pantallas.', 'Créez un code à usage unique dans EDEN Remote sur le PC. Après la demande, comparez les deux écrans.', 'Erstelle in EDEN Remote am PC einen Einmalcode. Vergleiche nach der Anfrage beide Bildschirme.'],
   label: ['Device nickname', 'Nome del dispositivo', 'Alias del dispositivo', 'Nom de l’appareil', 'Gerätename'],
   labelHint: ['Use 1–40 letters, numbers, spaces or . _ -', 'Usa 1–40 lettere, numeri, spazi o . _ -', 'Usa entre 1 y 40 letras, números, espacios o . _ -', 'Utilisez 1 à 40 lettres, chiffres, espaces ou . _ -', 'Nutze 1–40 Buchstaben, Ziffern, Leerzeichen oder . _ -'],
   code: ['Pairing code', 'Codice di abbinamento', 'Código de enlace', 'Code de jumelage', 'Kopplungscode'],
-  codeHint: ['32 characters · Expires in 3 minutes', '32 caratteri · Scade in 3 minuti', '32 caracteres · Caduca en 3 minutos', '32 caractères · Expire dans 3 minutes', '32 Zeichen · 3 Minuten gültig'],
+  codeHint: ['32 characters · 0–9 and A–F · Valid for 3 minutes', '32 caratteri · 0–9 e A–F · Valido per 3 minuti', '32 caracteres · 0–9 y A–F · Válido 3 minutos', '32 caractères · 0–9 et A–F · Valable 3 minutes', '32 Zeichen · 0–9 und A–F · 3 Minuten gültig'],
   scopes: ['Select the access you need', 'Scegli i permessi necessari', 'Elige los permisos que necesitas', 'Choisissez les accès nécessaires', 'Wähle die benötigten Rechte'],
   status: ['Project activity', 'Attività del progetto', 'Actividad del proyecto', 'Activité du projet', 'Projektaktivität'],
   statusHelp: ['See counts and queue status only.', 'Vedi solo i conteggi e lo stato della coda.', 'Solo recuentos y estado de la cola.', 'Uniquement les compteurs et l’état de la file.', 'Nur Anzahl und Warteschlangenstatus anzeigen.'],
@@ -20,7 +20,7 @@ const strings = {
   disconnect: ['Disconnect', 'Disconnetti', 'Desconectar', 'Déconnecter', 'Trennen'],
   retry: ['Check connection', 'Controlla connessione', 'Comprobar conexión', 'Vérifier la connexion', 'Verbindung prüfen'],
   match: ['Compare on both screens', 'Confronta i due schermi', 'Compara las dos pantallas', 'Comparez les deux écrans', 'Beide Bildschirme vergleichen'],
-  matchHelp: ['Approve on the PC only if all 12 characters match. Otherwise, disconnect.', 'Approva sul PC solo se tutti i 12 caratteri coincidono. In caso contrario disconnetti.', 'Aprueba en el PC solo si coinciden los 12 caracteres. Si no, desconecta.', 'Validez sur le PC uniquement si les 12 caractères correspondent. Sinon, déconnectez-vous.', 'Bestätige am PC nur, wenn alle 12 Zeichen übereinstimmen. Sonst trenne die Verbindung.'],
+  matchHelp: ['On the PC, select Compare. Approve only if all 12 characters match. Otherwise, disconnect.', 'Sul PC scegli Confronta. Approva solo se tutti i 12 caratteri coincidono. In caso contrario disconnetti.', 'En el PC, elige Comparar. Aprueba solo si coinciden los 12 caracteres. Si no, desconéctate.', 'Sur le PC, choisissez Comparer. Validez uniquement si les 12 caractères correspondent. Sinon, déconnectez-vous.', 'Wähle am PC Vergleichen. Bestätige nur, wenn alle 12 Zeichen übereinstimmen. Sonst trenne die Verbindung.'],
   sessionTitle: ['Private session', 'Sessione privata', 'Sesión privada', 'Session privée', 'Private Sitzung'],
   waiting: ['Waiting for approval', 'In attesa di approvazione', 'Esperando aprobación', 'En attente de validation', 'Freigabe ausstehend'],
   connected: ['Connected', 'Connesso', 'Conectado', 'Connecté', 'Verbunden'],
@@ -52,7 +52,20 @@ const strings = {
   uncertain: ['Delivery is uncertain. Check on the PC before sending another request.', 'Invio incerto. Controlla sul PC prima di riprovare.', 'Envío incierto. Comprueba el PC antes de volver a enviar.', 'Envoi incertain. Vérifiez sur le PC avant de réessayer.', 'Zustellung unklar. Prüfe vor dem erneuten Senden den PC.'],
   wait: ['Too many requests. Wait before trying again.', 'Troppe richieste. Attendi prima di riprovare.', 'Demasiadas solicitudes. Espera antes de volver a intentarlo.', 'Trop de demandes. Patientez avant de réessayer.', 'Zu viele Anfragen. Warte vor dem nächsten Versuch.'],
   full: ['The PC cannot accept another request yet.', 'Il PC non può ancora accettare altre richieste.', 'El PC aún no acepta otra solicitud.', 'Le PC ne peut pas encore accepter une autre demande.', 'Der PC kann noch keine weitere Anfrage annehmen.'],
-  ended: ['Disconnected on this device. If the PC was offline, revoke the session there.', 'Disconnesso su questo dispositivo. Se il PC era offline, revoca la sessione sul PC.', 'Desconectado en este dispositivo. Si el PC estaba sin conexión, revoca allí la sesión.', 'Déconnexion sur cet appareil. Si le PC était hors ligne, révoquez la session sur le PC.', 'Auf diesem Gerät getrennt. Falls der PC offline war, widerrufe die Sitzung dort.'],
+  ended: ['Disconnected here. The PC did not confirm. Revoke this device in EDEN Remote on the PC.', 'Disconnesso qui. Il PC non ha confermato. Revoca il dispositivo in EDEN Remote sul PC.', 'Desconectado aquí. El PC no lo confirmó. Revoca el acceso en EDEN Remote en el PC.', 'Déconnexion locale sans confirmation du PC. Révoquez cet appareil dans EDEN Remote sur le PC.', 'Hier getrennt. Die Bestätigung vom PC fehlt. Entziehe diesem Gerät den Zugriff in EDEN Remote am PC.'],
+  reveal: ['Show pairing code', 'Mostra il codice di abbinamento', 'Mostrar código de enlace', 'Afficher le code de jumelage', 'Kopplungscode anzeigen'],
+  badLabel: ['Choose a valid nickname for this device.', 'Scegli un nome valido per il dispositivo.', 'Elige un alias válido para este dispositivo.', 'Choisissez un nom valide pour cet appareil.', 'Wähle einen gültigen Gerätenamen.'],
+  badCode: ['Check all 32 characters. Spaces and hyphens are optional.', 'Controlla i 32 caratteri. Spazi e trattini sono facoltativi.', 'Comprueba los 32 caracteres. Los espacios y guiones son opcionales.', 'Vérifiez les 32 caractères. Les espaces et les tirets sont facultatifs.', 'Prüfe alle 32 Zeichen. Leerzeichen und Bindestriche sind optional.'],
+  badScopes: ['Select at least one permission.', 'Scegli almeno un permesso.', 'Elige al menos un permiso.', 'Sélectionnez au moins une autorisation.', 'Wähle mindestens eine Berechtigung.'],
+  requested: ['Requested access', 'Permessi richiesti', 'Permisos solicitados', 'Accès demandés', 'Angeforderte Berechtigungen'],
+  granted: ['Allowed by the PC', 'Permessi concessi dal PC', 'Autorizado por el PC', 'Accès accordés par le PC', 'Vom PC erteilt'],
+  remaining: ['Time remaining', 'Tempo residuo', 'Tiempo restante', 'Temps restant', 'Verbleibende Zeit'],
+  by: ['Approve by', 'Approva entro le', 'Aprueba antes de las', 'Validez avant', 'Bestätigen bis'],
+  timedOut: ['Time’s up. Check EDEN Remote on the PC and request a new code.', 'Tempo scaduto. Controlla EDEN Remote sul PC e richiedi un nuovo codice.', 'Tiempo agotado. Comprueba EDEN Remote en el PC y pide otro código.', 'Délai expiré. Vérifiez EDEN Remote sur le PC et demandez un nouveau code.', 'Zeit abgelaufen. Prüfe EDEN Remote am PC und fordere einen neuen Code an.'],
+  unverified: ['Access on hold', 'Accesso sospeso', 'Acceso en pausa', 'Accès suspendu', 'Zugriff pausiert'],
+  verifying: ['Checking access…', 'Verifica dell’accesso…', 'Comprobando acceso…', 'Vérification de l’accès…', 'Zugriff wird geprüft…'],
+  ending: ['Disconnected here. Waiting for the PC to confirm…', 'Disconnesso qui. Attendo conferma dal PC…', 'Desconectado aquí. Esperando la confirmación del PC…', 'Déconnexion locale. En attente de confirmation du PC…', 'Hier getrennt. Warte auf Bestätigung vom PC…'],
+  confirmed: ['Disconnected. The PC confirmed that access has ended.', 'Disconnesso. Il PC ha confermato la fine dell’accesso.', 'Desconectado. El PC confirmó el fin del acceso.', 'Déconnexion effectuée. Le PC a confirmé la fin de l’accès.', 'Verbindung getrennt. Der PC hat das Ende des Zugriffs bestätigt.'],
 }
 
 const scopes = ['status', 'chat', 'queue']
@@ -74,11 +87,13 @@ export function onHost(location, secure) {
   const [a, b] = parts.map(Number)
   return location.hostname === '127.0.0.1' || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
 }
+const validName = name => /^[\p{L}\p{N} ._-]{1,40}$/u.test(name.trim())
+const codeValue = code => code.replace(/[ -]/g, '').toLowerCase()
 export function pairData(label, code, wanted) {
   if (typeof label !== 'string' || typeof code !== 'string' || !validScopes(wanted) || !wanted.length) return null
   const name = label.trim()
-  const value = code.replace(/[ -]/g, '').toLowerCase()
-  if (!/^[\p{L}\p{N} ._-]{1,40}$/u.test(name) || !validId(value)) return null
+  const value = codeValue(code)
+  if (!validName(name) || !validId(value)) return null
   return { label: name, code: value, scopes: [...wanted] }
 }
 export function proposalData(kind, input, granted) {
@@ -166,9 +181,14 @@ function mount() {
   let resuming = false
   let retryAfter = 0
   let cooldown = 0
-  const allowed = () => onHost(window.location, window.isSecureContext)
+  let expiry = 0
+  let mask = 0
+  let generation = 0
+  const allowed = () => onHost(new URL(window.location.href), window.isSecureContext)
   const tr = key => strings[key]?.[locale] || ''
-  const localTime = value => new Date(value).toLocaleTimeString(languages[locale], { hour: '2-digit', minute: '2-digit' })
+  const localTime = value => new Date(value).toLocaleTimeString(languages[locale], {
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  })
   function error(key) {
     warning = key
     write('warning', tr(key))
@@ -179,10 +199,51 @@ function mount() {
     write('notice', tr(key))
     show('notice', !!key)
   }
+  function showCode(showing) {
+    clearTimeout(mask)
+    node('code').type = showing ? 'text' : 'password'
+    node('reveal').setAttribute('aria-pressed', String(showing))
+    if (showing) mask = setTimeout(() => showCode(false), 12000)
+  }
+  function issue(id, invalid) {
+    show(id + '-error', invalid)
+    const field = node(id === 'scopes' ? 'status' : id)
+    if (invalid) {
+      field.setAttribute('aria-invalid', 'true')
+      field.focus()
+    } else field.removeAttribute('aria-invalid')
+    return invalid
+  }
+  // The host may stop sooner than these upper bounds. A backwards clock
+  // change or a failed poll must never give this tab additional time.
+  function limit(seconds) {
+    const ms = seconds * 1000
+    return { expires: Date.now() + ms, until: performance.now() + ms }
+  }
+  function timeLeft() {
+    return Math.min(session.expires - Date.now(), session.until - performance.now())
+  }
+  function expired() {
+    if (!session || timeLeft() > 0) return false
+    disconnect('timedOut')
+    return true
+  }
+  function tick() {
+    clearTimeout(expiry)
+    if (!session || expired()) return
+    const ms = timeLeft()
+    const seconds = Math.max(0, Math.ceil(ms / 1000))
+    write('remaining', [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':'))
+    node('remaining').classList.toggle('urgent', seconds <= 60)
+    expiry = setTimeout(tick, Math.max(1, Math.ceil(hidden ? ms : Math.min(ms, 1000))))
+  }
   function language() {
     locale = Math.max(0, languages.indexOf(node('lang').value))
     document.documentElement.lang = languages[locale]
     node('lang').setAttribute('aria-label', tr('language'))
+    node('reveal').setAttribute('aria-label', tr('reveal'))
+    node('reveal').title = tr('reveal')
+    node('remaining').setAttribute('aria-label', tr('remaining'))
     for (const element of document.querySelectorAll('[data-t]')) write(element, tr(element.dataset.t))
     signature = ''
     error(warning)
@@ -222,38 +283,58 @@ function mount() {
     const pairing = operation?.method === 'pair'
     write('pair', tr(pairing ? 'sending' : 'pair'))
     const limited = Date.now() < retryAfter
-    for (const id of ['label', 'code', 'scopes', 'pair']) node(id).disabled = pairing || !allowed() || limited
-    if (!session) return
+    for (const id of ['label', 'code', 'reveal', 'scopes', 'pair']) node(id).disabled = pairing || !allowed() || limited
+    if (!session || expired()) return
     const connected = session.state === 'connected'
-    const ready = connected && !suspended && !resuming
+    const verified = !hidden && !suspended && !resuming
+    const ready = connected && verified
     const writing = operation?.method === 'propose'
-    write('state', suspended || resuming ? tr('retry') : connected ? tr('connected') : tr('waiting'))
-    write('session-title', tr(connected ? 'sessionTitle' : 'waiting'))
-    write('expires', session.expires ? tr('expires') + ' ' + localTime(session.expires) : '')
-    write('fingerprint', !connected ? comparison(session.id) : '')
+    write('state', suspended ? tr('unverified') : resuming ? tr('verifying') : connected ? tr('connected') : tr('waiting'))
+    write('session-title', connected ? tr('sessionTitle') : tr('match'))
+    write('deadline', tr(connected ? 'expires' : 'by') + ' ' + localTime(session.expires))
+    tick()
+    if (!session) return
+    write('fingerprint', !connected && verified ? comparison(session.id) : '')
     show('retry', suspended)
     node('retry').disabled = !!operation || limited
-    show('match', !connected && !suspended && !resuming)
+    show('match', !connected && verified)
+    show('permissions', verified)
+    write('permission-title', tr(connected ? 'granted' : 'requested'))
+    const rights = connected ? session.scopes : session.requested
+    for (const scope of scopes) show('right-' + scope, rights.includes(scope))
     show('access', ready)
-    const { summary } = session
+    const summary = ready ? session.summary : null
     show('overview', ready && !!summary)
     write('running', summary ? summary.running : '')
     write('queued', summary ? summary.queued : '')
     write('activity', summary ? tr(summary.paused ? 'paused' : 'active') : '')
     show('compose', ready && session.scopes.includes('chat'))
     show('actions', ready && session.scopes.includes('queue'))
+    if (connected && !session.scopes.includes('chat')) {
+      node('prompt').value = ''
+      write('count', '0 / 2000')
+      issue('prompt', false)
+    }
     const awaiting = session.requests.some(row => row.state === 'pending' || row.state === 'running')
-    node('prompt').disabled = !ready || writing
-    for (const id of ['send', 'pause', 'resume']) node(id).disabled = !ready || writing || awaiting
-    if (ready && awaiting) feedback('single')
-    else if (notice === 'single') feedback('')
-    history()
+    node('prompt').disabled = !ready || writing || !session.scopes.includes('chat')
+    for (const id of ['send', 'pause', 'resume'])
+      node(id).disabled = !ready || writing || awaiting || !session.scopes.includes(id === 'send' ? 'chat' : 'queue')
+    show('single', ready && awaiting)
+    if (ready) history()
+    else {
+      signature = ''
+      node('messages').replaceChildren()
+      show('history', false)
+    }
   }
   function clearFields() {
+    showCode(false)
+    for (const id of ['label', 'code', 'scopes', 'prompt']) issue(id, false)
     for (const id of ['label', 'code', 'prompt']) node(id).value = ''
     write('code-count', '0 / 32')
     for (const id of scopes) node(id).checked = false
-    for (const id of ['messages', 'expires', 'fingerprint', 'queued', 'running', 'activity']) node(id).replaceChildren()
+    for (const id of ['messages', 'deadline', 'remaining', 'fingerprint', 'queued', 'running', 'activity']) node(id).replaceChildren()
+    for (const scope of scopes) show('right-' + scope, false)
     write('count', '0 / 2000')
     signature = ''
   }
@@ -263,28 +344,44 @@ function mount() {
     operation = null
     previous?.controller.abort()
   }
-  function release(token) {
-    if (!validToken(token) || !allowed()) return
+  async function release(token) {
+    if (!validToken(token) || !allowed()) return false
     const { path, init } = requestFor('disconnect', {}, token)
-    void fetch(path, init).catch(() => {})
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 6500)
+    try {
+      const response = await fetch(path, { ...init, signal: controller.signal })
+      return response.ok && !!response.headers.get('content-type')?.toLowerCase().startsWith('application/json') &&
+        (await response.json())?.ok === true
+    } catch { return false } finally { clearTimeout(timeout) }
   }
   function disconnect(message = 'ended', remote = true) {
     interrupt()
+    clearTimeout(expiry)
+    const stamp = ++generation
     const previous = session
     session = null
     suspended = false
     resuming = false
     if (previous) {
-      if (remote) release(previous.token)
+      if (remote) {
+        void release(previous.token).then(confirmed => {
+          if (stamp === generation && !session && notice === 'ending')
+            feedback(confirmed ? 'confirmed' : 'ended')
+        })
+      }
       previous.token = ''
       previous.sent.clear()
       previous.requests = []
     }
     clearFields()
-    error(message === 'lost' ? message : '')
-    feedback(message === 'lost' ? '' : message)
+    error(message === 'lost' || message === 'timedOut' ? message : '')
+    feedback(message === 'ended' ? 'ending' : '')
     paint()
-    if (!hidden) node('pair-title').focus()
+    if (!hidden && allowed()) {
+      node('pair-title').focus()
+      node('pair-title').closest('main').scrollIntoView({ block: 'start' })
+    }
   }
   function schedule() {
     clearTimeout(timer)
@@ -292,11 +389,13 @@ function mount() {
       timer = setTimeout(() => send('state', {}), 4000)
   }
   async function send(method, data) {
-    if (!allowed() || hidden || Date.now() < retryAfter || (!!session === (method === 'pair'))) return
+    if (!allowed() || hidden || expired() || Date.now() < retryAfter || (!!session === (method === 'pair'))) return
     // A user action can supersede an in-flight poll, never another write.
     if (operation && (method === 'state' || operation.method !== 'state')) return
     interrupt()
+    if (method === 'pair') ++generation
     const task = { method, controller: new AbortController() }
+    const pendingLimit = method === 'pair' ? limit(180) : null
     operation = task
     const deadline = setTimeout(() => task.controller.abort(), 12000)
     if (method !== 'state') {
@@ -304,7 +403,9 @@ function mount() {
       feedback('')
     }
     paint()
+    if (operation !== task) { clearTimeout(deadline); return }
     let status = 0
+    let submitted = false
     try {
       const { path, init } = requestFor(method, data, session?.token)
       const response = await fetch(path, { ...init, signal: task.controller.signal })
@@ -312,41 +413,52 @@ function mount() {
       if (!response.ok || !response.headers.get('content-type')?.toLowerCase().startsWith('application/json'))
         throw new Error('response')
       const value = await response.json()
-      if (operation !== task) {
-        if (method === 'pair' && validToken(value?.token)) release(value.token)
+      if (operation !== task || expired()) {
+        if (method === 'pair' && validToken(value?.token)) void release(value.token)
         return
       }
       if (method === 'pair') {
         if (!validId(value?.id) || !validToken(value?.token)) throw new Error('pairing')
         session = {
           id: value.id, token: value.token, requested: data.scopes, sent: new Map(),
-          state: 'pending', scopes: [], summary: null, requests: [], expires: null,
+          state: 'pending', scopes: [], summary: null, requests: [], ...pendingLimit,
         }
+        resuming = hidden
         clearFields()
         paint()
-        node('session-title').focus()
+        if (!hidden && session) node('session-title').focus()
       } else if (method === 'state') {
         const checked = readSession(value, session)
         if (!checked) { disconnect('lost'); return }
         const connectedNow = session.state === 'pending' && checked.state === 'connected'
-        Object.assign(session, checked)
-        if (suspended || connectedNow) error('')
+        const cap = connectedNow ? limit(1800) : session
+        const expires = Math.min(cap.expires, checked.expires)
+        const until = Math.min(cap.until, performance.now() + Math.max(0, expires - Date.now()))
+        Object.assign(session, checked, { expires, until })
+        if (expired()) return
+        if ((suspended || connectedNow) && warning !== 'uncertain') error('')
         suspended = false
-        resuming = false
-        if (connectedNow) {
+        resuming = hidden
+        if (connectedNow && !hidden) {
           paint()
-          node('session-title').focus()
+          if (session && document.activeElement === document.body) node('session-title').focus()
         }
       } else {
         if (!validId(value?.id) || session.sent.has(value.id)) throw new Error('request')
-        if (session.sent.size >= 64) session.sent.delete(session.sent.keys().next().value)
+        // Match HISTORY in remote/sessions.rs. Do not retain prompts once
+        // their request falls out of the four-item server history.
+        if (session.sent.size >= 4) {
+          const oldest = session.sent.keys().next().value
+          session.sent.delete(oldest)
+          session.requests = session.requests.filter(row => row.id !== oldest)
+        }
         session.sent.set(value.id, data)
         session.requests.push({ ...data, id: value.id, state: 'pending', reply: '' })
         if (data.kind === 'chat') {
           node('prompt').value = ''
           write('count', '0 / 2000')
         }
-        feedback('pending')
+        submitted = true
       }
     } catch {
       if (operation !== task) return
@@ -366,6 +478,9 @@ function mount() {
       if (operation === task) {
         operation = null
         paint()
+        if (submitted && session && !hidden && !resuming && !suspended &&
+            [document.body, node('send'), node('pause'), node('resume')].includes(document.activeElement))
+          node('history-title').focus()
         schedule()
       }
     }
@@ -374,16 +489,35 @@ function mount() {
     if (suspended || resuming || session?.state !== 'connected' ||
         session.requests.some(row => row.state === 'pending' || row.state === 'running')) return
     const payload = proposalData(kind, kind === 'chat' ? node('prompt').value : '', session.scopes)
-    if (!payload) { error('badText'); node('prompt').focus(); return }
+    if (!payload) { issue('prompt', true); return }
     void send('propose', payload)
   }
+  function next(event, id, valid, target) {
+    if (event.key !== 'Enter' || event.isComposing || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return
+    event.preventDefault()
+    if (!issue(id, !valid)) node(target).focus()
+  }
+  node('label').addEventListener('keydown', e => next(e, 'label', validName(node('label').value), 'code'))
+  node('label').addEventListener('input', () => issue('label', false))
+  node('code').addEventListener('keydown', e => next(e, 'code', validId(codeValue(node('code').value)), 'status'))
   node('code').addEventListener('input', () => {
-    const value = node('code').value.replace(/[ -]/g, '')
-    write('code-count', count(value) + ' / 32')
+    issue('code', false)
+    write('code-count', count(codeValue(node('code').value)) + ' / 32')
   })
+  node('reveal').addEventListener('click', () => showCode(node('code').type === 'password'))
+  node('code').parentElement.addEventListener('focusout', e => {
+    if (!node('code').parentElement.contains(e.relatedTarget)) showCode(false)
+  })
+  window.addEventListener('blur', () => showCode(false))
+  node('scopes').addEventListener('change', () => issue('scopes', false))
   node('pair').addEventListener('click', () => {
-    const payload = pairData(node('label').value, node('code').value, scopes.filter(id => node(id).checked))
-    if (!payload) { error('invalid'); node('warning').scrollIntoView({ block: 'nearest' }); return }
+    showCode(false)
+    const wanted = scopes.filter(id => node(id).checked)
+    if (issue('label', !validName(node('label').value)) ||
+        issue('code', !validId(codeValue(node('code').value))) ||
+        issue('scopes', !wanted.length)) return
+    const payload = pairData(node('label').value, node('code').value, wanted)
+    if (!payload) { error('invalid'); return }
     node('code').value = ''
     write('code-count', '0 / 32')
     void send('pair', payload)
@@ -394,18 +528,33 @@ function mount() {
   node('send').addEventListener('click', () => propose('chat'))
   node('pause').addEventListener('click', () => propose('pause'))
   node('resume').addEventListener('click', () => propose('resume'))
-  node('prompt').addEventListener('input', () => write('count', count(node('prompt').value) + ' / 2000'))
+  node('prompt').addEventListener('input', () => {
+    issue('prompt', false)
+    write('count', count(node('prompt').value) + ' / 2000')
+  })
   function visibility() {
     hidden = document.hidden
     document.body.classList.toggle('covered', hidden)
     clearTimeout(timer)
-    if (hidden && session) { resuming = true; paint() }
-    if (!hidden && !operation && session && !suspended) schedule()
+    if (hidden) {
+      showCode(false)
+      if (operation?.method === 'state') interrupt()
+      if (session) { resuming = true; paint() }
+      return
+    }
+    if (expired() || !session) {
+      if (warning === 'timedOut' || warning === 'lost') node('warning').scrollIntoView({ block: 'nearest' })
+      return
+    }
+    paint()
+    if (!operation && !suspended && resuming) void send('state', {})
+    else if (!operation && !suspended) schedule()
   }
   document.addEventListener('visibilitychange', visibility)
   window.addEventListener('pagehide', () => { hidden = true; disconnect('') })
   window.addEventListener('pageshow', event => { if (event.persisted) { clearFields(); visibility(); paint() } })
   write('host', window.location.host)
+  write('verify-host', window.location.host)
   clearFields()
   language()
   visibility()

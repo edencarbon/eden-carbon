@@ -208,6 +208,10 @@ impl Connection {
         headers: &[(String, String)],
     ) -> Result<Value> {
         let notification = method == "notifications/initialized";
+        let first_catalogue = self.modern
+            && method == "tools/list"
+            && self.session.is_none()
+            && params.as_object().is_some_and(|v| v.is_empty());
         let rid = fresh();
         let mut post = client
             .post(self.endpoint.url.clone())
@@ -251,6 +255,9 @@ impl Connection {
             )),
             StatusCode::NOT_FOUND if self.session.is_some() => {
                 bail!(SessionError("Sessione MCP scaduta. Riconnetti il server"))
+            }
+            StatusCode::BAD_REQUEST if first_catalogue => {
+                return super::compatibility::first_catalogue_error(response, &rid).await;
             }
             StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED => {
                 bail!("Richiesta MCP rifiutata. Verifica percorso e versione del protocollo")

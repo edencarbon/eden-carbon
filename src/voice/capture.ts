@@ -4,6 +4,7 @@ import { VoiceGate, captureLimit, type Meter } from './signal'
 type Params = {
   device: string
   autoEnd: boolean
+  authorized: () => boolean
   ready: () => void
   meter: (level: Meter) => void
 }
@@ -26,14 +27,14 @@ export class Capture {
   private closed = false
   private deliver?: (data: Uint8Array | null) => void
   private reject?: (e: Error) => void
-  get capturing() {
-    return !!this.stream && !this.closed
-  }
   private stopDevices() {
     if (this.closed) return
     this.closed = true
     clearTimeout(this.timer)
-    for (const track of this.stream?.getTracks() || []) track.stop()
+    for (const track of this.stream?.getTracks() || []) {
+      track.onended = null
+      track.stop()
+    }
     this.stream = undefined
     if (this.node) {
       this.node.port.onmessage = null
@@ -78,13 +79,13 @@ export class Capture {
       void this.open(params).catch((err) => this.failure(err))
     })
   }
-  private async open({ device, autoEnd, meter, ready }: Params) {
+  private async open({ device, autoEnd, meter, ready, authorized }: Params) {
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw Error('unsupported')
     const context = new AudioContext({ sampleRate: 16000 })
     this.context = context
     if (context.sampleRate !== 16000) throw Error('sample-rate')
     await context.audioWorklet.addModule(processor)
-    if (this.closed) return
+    if (this.closed || !authorized()) return this.stop(true)
     const stream = await navigator.mediaDevices.getUserMedia({
       video: false,
       audio: {
@@ -97,9 +98,9 @@ export class Capture {
     })
     // A system permission prompt may outlive the session. A late stream must
     // be stopped before connecting anything or exposing any samples.
-    if (this.closed) {
+    if (this.closed || !authorized()) {
       for (const track of stream.getTracks()) track.stop()
-      return
+      return this.stop(true)
     }
     this.stream = stream
     const track = stream.getAudioTracks()[0]
@@ -114,7 +115,10 @@ export class Capture {
     this.node = node
     node.onprocessorerror = () => this.failure(new Error('processor'))
     node.port.onmessage = (event: MessageEvent<Int16Array>) => {
-      if (this.closed) return
+      if (this.closed || !authorized()) {
+        if (event.data instanceof Int16Array) event.data.fill(0)
+        return this.stop(true)
+      }
       if (!(event.data instanceof Int16Array) || event.data.length !== 800) {
         this.failure(new Error('pcm'))
         return

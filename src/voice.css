@@ -206,6 +206,57 @@
 .voice-block output span + strong {
   margin-top: 0.45rem;
 }
+.voice-block.voice-devices {
+  border: none;
+  padding: 0;
+  gap: 0.6rem;
+}
+.voice-portbar {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.65rem;
+}
+.voice-ports {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.65rem;
+}
+.voice-ports > label,
+.voice-ports .select,
+.voice-ports select {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.voice-portbar .button.icon {
+  min-height: 2.5rem;
+  width: 2.5rem;
+}
+.voice-devices small[role='alert'] {
+  border-inline-start: 2px solid var(--ink);
+  padding-inline-start: 0.7rem;
+  color: var(--ink);
+}
+.voice-latency {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+}
+.voice-latency div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.55rem;
+  font-size: 0.9rem;
+  color: var(--dim);
+}
+.voice-latency dd {
+  color: var(--ink);
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .voice-record {
   border-bottom: 1px solid var(--line);
   padding-bottom: 1rem;
