@@ -41,7 +41,7 @@ try {
 }
 $jobId=$process.Id
 function Find-CarbonElement {
- param([string]$Label)
+ param([string]$Label,[switch]$Actionable)
  $query=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty,$Label)
  for ($n=0;$n -lt 200;$n++){
   $process.Refresh()
@@ -62,7 +62,7 @@ function Find-CarbonElement {
     }
    }
    $found=$top.FindFirst([Windows.Automation.TreeScope]::Descendants,$query)
-   if ($found){return $found}
+   if ($found -and (!$Actionable -or ($found.Current.IsEnabled -and !$found.Current.IsOffscreen))){return $found}
   }
   Start-Sleep -Milliseconds 140
  }
@@ -70,14 +70,31 @@ function Find-CarbonElement {
 }
 function Invoke-CarbonElement {
  param([string]$Label)
- $entry=Find-CarbonElement $Label
+ $entry=Find-CarbonElement $Label -Actionable
  $action=$null
  if ($entry.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$action)) { $action.Invoke() }
  elseif ($entry.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$action)) { $action.Toggle() }
  else {throw "Unavailable activation pattern for $Label"}
 }
+function Select-CarbonLanguage {
+ # Wait for the complete English dialog before activating the pressed button.
+ # WebView2 can expose the first accessible subtree during initial placement.
+ $null=Find-CarbonElement 'Continue' -Actionable
+ $null=Find-CarbonElement 'Italiano' -Actionable
+ Start-Sleep -Milliseconds 300
+ $entry=Find-CarbonElement 'Italiano' -Actionable
+ $toggle=$null
+ if ($entry.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$toggle)){
+  if ($toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off){throw 'Expected English on first launch'}
+  $toggle.Toggle()
+ } else {
+  Invoke-CarbonElement 'Italiano'
+ }
+ # Verify the result of a single activation. Never advance on an English fallback.
+ $null=Find-CarbonElement 'Continua' -Actionable
+}
 try {
- Invoke-CarbonElement 'Italiano'
+ Select-CarbonLanguage
  Invoke-CarbonElement 'Continua'
  $null=Find-CarbonElement 'Importa GGUF'
  Write-Output 'Installed welcome accessible'
