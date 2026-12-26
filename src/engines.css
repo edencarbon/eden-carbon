@@ -1,4 +1,8 @@
 .twocol.enginesplit{grid-template-columns:minmax(0,1.58fr) minmax(20rem,1fr);align-items:start}
+.enginesplit .service-lead{padding:.8rem 1rem;border-inline-start:3px solid currentColor;background:var(--raised);overflow-wrap:anywhere;line-height:1.55}
+.enginesplit .measuretable .service-archive th{padding-top:1.6rem;padding-bottom:.6rem;font-weight:600;color:var(--dim)}
+.enginesplit .measuretable tr[data-winner=true] th{font-weight:700}
+.enginesplit .measuretable tr[data-included=false]{color:var(--dim)}
 .cloudsetup .kv b,.cloudsetup .grow{min-width:0;overflow-wrap:anywhere;white-space:normal}
 .cloudsetup .adaptergrid .devicechoice{min-width:0;gap:.7rem;padding:.95rem 1rem}
 .cloudsetup .devicechoice small{font-size:.875rem}

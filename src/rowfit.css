@@ -1,0 +1,85 @@
+/* In a scrollable column the buttons must keep their full, wrapped text height.
+   A minimum button size alone allows flex-shrink to squeeze multiline labels. */
+.palette > .list > *,
+.mapgrid .notelist > *,
+.mcp-tools > .button,
+.project-list > .project-item,
+.conversation > aside.column > * {
+  flex-shrink: 0;
+}
+
+/* Keep keyboard focus inside the part of each row that the list can paint. */
+.palette > .list,
+.mapgrid .notelist,
+.mcp-tools,
+.project-list,
+.composearea .suggest > [role=listbox] {
+  scroll-padding-block: .4rem;
+}
+.palette > .list .button:focus-visible,
+.mapgrid .notelist .button:focus-visible,
+.mcp-tools > .button:focus-visible,
+.composearea .suggest .button:focus-visible {
+  outline-offset: -3px;
+}
+.mapgrid .notelist .listrow > :is(strong, small) {
+  max-width: 100%;
+  margin-inline: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Separate pagers for unresolved links and notes share one scrollport.
+   Two sticky controls would cover one another and the focused row. */
+.mapgrid .notelist:has(> .note-pages) { scroll-padding-block-start: 3.2rem }
+.mapgrid .notelist:has(> .note-pages ~ .note-pages) { scroll-padding-block-start: .4rem }
+.mapgrid .notelist > .note-pages:has(~ .note-pages),
+.mapgrid .notelist > .note-pages ~ .note-pages { position: static }
+
+/* The combobox keeps DOM focus while the selected row changes. */
+.palette-match { display: flex }
+.palette [aria-selected=true] > .suggestion,
+.palette [aria-selected=true] .listrow { background: var(--mapgrid) }
+.palette:has(input:focus-visible) [aria-selected=true] > .suggestion,
+.palette:has(input:focus-visible) [aria-selected=true] .listrow {
+  outline: 2px solid var(--emphasis);
+  outline-offset: -3px;
+}
+.palette > [role=status] { margin-top: 1rem }
+
+/* In chat history the end of a title can be the only difference between threads.
+   Do not change the truncation rules of unrelated rows. */
+.dialogbody > .searchbox + .list > .listrow > span.grow {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.palette > .list,
+.composearea .suggest > [role=listbox],
+.dialogbody > .searchbox + .list {
+  container: row-options / inline-size;
+}
+@container row-options (max-width: 29rem) {
+  .suggestion > .button.plain.grow,
+  .listrow:has(> small) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .24rem .65rem;
+    justify-items: start;
+  }
+  .suggestion > .button.plain.grow > small,
+  .listrow > small {
+    grid-column: 2;
+    margin-inline: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+@container row-options (max-width: 23rem) {
+  /* A favorite also has move-up and move-down buttons. Keep the four actions
+     together on the next line instead of leaving just a few letters per line. */
+  .suggestion:has(> .icon ~ .icon) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .suggestion:has(> .icon ~ .icon) > .grow { flex-basis: 100% }
+}

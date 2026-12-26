@@ -742,21 +742,38 @@ mod tests {
         doc["id"] = json!(team);
         doc["rev"] = saved["rev"].clone();
         doc["data"]["goal"] = json!("New plan");
+        doc["data"]["teamBudget"] = json!(600);
         assert_eq!(app.store("object.save", &doc)?["rev"], 2);
         // Historical data only. This never schedules a worker or loads weights.
-        crate::jobs::queue(
+        let prior = crate::jobs::queue(
             &*app.conn()?,
             p,
             None,
             "agent",
             "History",
-            &json!({"step":step,"prompt":"PRIVATE_TEAM_FIXTURE","shared":[new_id()]}),
+            &json!({"step":step,"prompt":"PRIVATE_TEAM_FIXTURE","shared":[new_id()],
+                     "teamBudget":600,"teamReserve":600}),
             "done",
             5,
             Some(team),
         )?;
+        {
+            let db = app.conn()?;
+            db.execute("UPDATE jobs SET attempt=1 WHERE id=?", [&prior])?;
+            db.execute(
+                "INSERT INTO team_usage(job,attempt,reserved,prompt,input_tokens,output_tokens)
+                 VALUES(?,1,120,100,100,4)",
+                [&prior],
+            )?;
+        }
+        let query = json!({"project":p,"id":team,"rev":2,"step":step,"usage":true});
+        assert_eq!(
+            app.dispatch("delegation.jobs", &query)?["budget"]["used"],
+            104
+        );
         let (bundle, _) = plan(&app, &json!({"projects":[p],"weights":[]}))?;
         assert!(!bundle.to_string().contains("PRIVATE_TEAM_FIXTURE"));
+        assert!(!bundle.to_string().contains(&prior));
         let zip = output.path().join("team.zip");
         app.save_bundle(&bundle, &zip)?;
         let ticket = app.backup_inspect(zip)?;
@@ -766,6 +783,10 @@ mod tests {
         assert_eq!(copy.store("object.read", &doc)?["data"], doc["data"]);
         assert_eq!(copy.store("versions", &doc)?[0]["data"], first);
         assert_eq!(copy.snapshot()?["jobs"], json!([]));
+        let restored_usage = copy.dispatch("delegation.jobs", &query)?;
+        assert_eq!(restored_usage["budget"]["remaining"], 600);
+        assert_eq!(restored_usage["budget"]["used"], 0);
+        assert!(!copy.conn()?.has_row("SELECT 1 FROM team_usage", [])?);
         doc["rev"] = json!(2);
         doc["data"]["goal"] = json!("Independent plan");
         assert!(app.store("object.save", &doc).is_err());

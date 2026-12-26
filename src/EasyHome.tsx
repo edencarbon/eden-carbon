@@ -14,17 +14,20 @@ import {
   Search,
 } from 'lucide-react'
 import { Goal } from './launch/Goal'
+import { ManagedHome } from './managed'
+import type { Managed } from './managed/useManaged'
 import { date, getModel, getProject, getSpace, go, open, selectChat, useStateData } from './client'
 import { greet, localTitle, spaceName, tr, userLabel } from './i18n'
 import { pickModel } from './Hub'
 import { Button, PageHead } from './ui'
 import './easy.css'
 
-function StartHere() {
+function StartHere({manager}: {manager: Managed}) {
   const s = useStateData()
   return <>
     <Goal key={s.project}/>
-    {!s.connection?.active && !getModel(s) &&
+    <ManagedHome owner={manager}/>
+    {!s.connection?.active && !getModel(s) && !manager.status?.choices.length &&
       <div className="goal-setup">
         <p>{tr('Scarica un modello sul PC per chattare anche senza Internet. Se ne hai già uno, puoi importarlo.')}</p>
         <div className="actions wrap">
@@ -36,7 +39,7 @@ function StartHere() {
   </>
 }
 
-export default function EasyHome() {
+export default function EasyHome({manager}: {manager: Managed}) {
   const s = useStateData()
   const recent = [
     ...s.chats
@@ -87,7 +90,7 @@ export default function EasyHome() {
           <ChevronDown size={17} />
         </Button>
       </PageHead>
-      <StartHere />
+      <StartHere manager={manager} />
       <div className="easy-columns">
         <section className="easy-links">
           <h2>{tr('Azioni rapide')}</h2>

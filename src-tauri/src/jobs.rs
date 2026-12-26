@@ -8,6 +8,9 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
+#[cfg(test)]
+mod recovery_tests;
+
 #[derive(Clone)]
 pub struct Active {
     pub id: String,
@@ -53,6 +56,30 @@ fn global_stop_queues_cancellation_before_linux_even_on_error() {
         assert_eq!(calls.into_inner(), expected);
     }
 }
+// Called after interrupt_routines has recorded its own terminal events.
+// The worker records active jobs separately. Only waiting rows change here.
+// Keep the original message and job transitions in the same transaction as
+// the log, without loading job specifications or results into a Rust vector.
+fn cancel_waiting(tx: &rusqlite::Transaction<'_>) -> Result<()> {
+    tx.execute(
+        "UPDATE messages SET status='cancelled' WHERE status='queued'
+           OR id IN (SELECT json_extract(spec,'$.message') FROM jobs WHERE status='paused')",
+        [],
+    )?;
+    let at = now();
+    tx.execute(
+        "INSERT INTO events(job,status,at,info)
+         SELECT id,'cancelled',?1,'Interrotto su richiesta' FROM jobs
+         WHERE status IN ('queued','paused')",
+        [at],
+    )?;
+    tx.execute(
+        "UPDATE jobs SET status='cancelled',modified=? WHERE status IN ('queued','paused')",
+        [at],
+    )?;
+    Ok(())
+}
+
 pub(crate) fn record(c: &Connection, j: &str, status: &str, detail: &str) -> Result<()> {
     c.execute(
         "UPDATE jobs SET status=?,modified=? WHERE id=?",
@@ -191,7 +218,7 @@ impl Service {
                 !regenerate
                     && a["connection"] == link["id"]
                     && a["consent"] == true
-                    && !self.offline.load(SeqCst)
+                    && (!self.offline.load(SeqCst) || link["managed"] == true)
                     && !self.paused.load(SeqCst),
                 "Rivedi e conferma i dati da inviare a questo servizio"
             );
@@ -223,7 +250,7 @@ impl Service {
         let attached = self.references(&tx, p, &attachments)?;
         let history = a["history"] == true;
         ensure!(
-            !history || linked && link["cloud"] == true,
+            !history || linked && (link["cloud"] == true || link["managed"] == true),
             "Cronologia non autorizzata"
         );
         if linked {
@@ -288,6 +315,10 @@ impl Service {
                             *service.active.lock().unwrap() = None;
                             if finished.is_err() {
                                 service.paused.store(true, SeqCst);
+                                service.vision.revoke_all();
+                                service.parallel.revoke_all();
+                                service.managed_media.revoke_all();
+                                service.cancel_managed_start();
                                 service.emit(json!({"kind":"error","message":"Salvataggio non riuscito. Coda sospesa, controlla il disco."}));
                             }
                             service.emit(json!({"kind":"refresh"}));
@@ -295,6 +326,10 @@ impl Service {
                         }
                         Err(_) => {
                             service.paused.store(true, SeqCst);
+                            service.vision.revoke_all();
+                            service.parallel.revoke_all();
+                            service.managed_media.revoke_all();
+                            service.cancel_managed_start();
                             service.emit(json!({"kind":"error","message":"Coda sospesa. Impossibile leggere l’archivio."}));
                         }
                         Ok(None) => (),
@@ -502,7 +537,7 @@ impl Service {
         };
         let response = if let Some(model_path) = model_path {
             messages.push(json!({"role":"user","content":prompt}));
-            self.generate(
+            self.generate_checked(
                 Inference {
                     settings: opts,
                     messages,
@@ -511,6 +546,13 @@ impl Service {
                     model_path,
                 },
                 delta,
+                |prompt, max| {
+                    if job["kind"] == "agent" && spec.get("teamBudget").is_some() {
+                        let mut db = self.conn()?;
+                        crate::delegation::budget::admit(&mut db, p, &active.id, prompt, max)?;
+                    }
+                    Ok(())
+                },
             )
         } else {
             self.connector_generate(p, spec, &prompt, previous, &active.flag, delta)
@@ -574,6 +616,12 @@ impl Service {
             .map(|s| parse(&s))
             .unwrap_or_default()
         };
+        if job["kind"] == "agent"
+            && job["spec"].get("teamBudget").is_some()
+            && let Ok(answer) = &res
+        {
+            crate::delegation::budget::settle(&tx, &active.id, &job["spec"], &answer["metrics"])?;
+        }
         let usage = if job["spec"]["connection"].is_string() {
             crate::connectors::interrupted_metrics(&res)
         } else {
@@ -591,6 +639,14 @@ impl Service {
                 partial(),
             ),
             (2, _) => ("cancelled", "Interrotto su richiesta".to_owned(), partial()),
+            (_, Err(e)) if e.is::<crate::delegation::budget::Exhausted>() => {
+                let mut saved = partial();
+                if !saved.is_object() {
+                    saved = json!({});
+                }
+                saved["error"] = json!(crate::delegation::budget::SHORT);
+                ("paused", crate::delegation::budget::SHORT.into(), saved)
+            }
             (_, Ok(v)) if job["kind"] == "benchmark" && v["error"].is_string() => {
                 ("error", string(&v, "error").to_owned(), v)
             }
@@ -669,6 +725,7 @@ impl Service {
                         f.store(1, SeqCst);
                     }
                     self.connections.lock().unwrap().clear();
+                    let _ = self.stop_managed();
                     self.backup.cancel();
                 }
                 self.end_tool_sessions();
@@ -680,8 +737,7 @@ impl Service {
                         if stop {
                             let mut c = self.conn()?;
                             let tx = c.transaction()?;
-                            tx.execute("UPDATE messages SET status='cancelled' WHERE status='queued' OR id IN (SELECT json_extract(spec,'$.message') FROM jobs WHERE status='paused')",[])?;
-                            tx.execute("UPDATE jobs SET status='cancelled',modified=? WHERE status IN ('queued','paused')",[now()])?;
+                            cancel_waiting(&tx)?;
                             tx.commit()?;
                         }
                         Ok(())
@@ -721,8 +777,15 @@ impl Service {
             self.wake();
             return Ok(Value::Null);
         }
-        let msg = string(&parse(&spec), "message").to_owned();
-        if parse(&spec)["connection"].is_string() {
+        let (msg, linked, metered) = {
+            let saved = parse(&spec);
+            (
+                string(&saved, "message").to_owned(),
+                saved["connection"].is_string(),
+                saved.get("teamBudget").is_some(),
+            )
+        };
+        if linked {
             ensure!(
                 action == "cancel",
                 "Una richiesta a un servizio richiede una nuova conferma in chat"
@@ -738,6 +801,9 @@ impl Service {
                 attempt < 3,
                 "Tre tentativi raggiunti. Controlla la richiesta prima di crearne un’altra"
             );
+            if metered {
+                crate::delegation::budget::reserve_again(&tx, p, j, &state)?;
+            }
             record(&tx, j, "queued", "Avvio autorizzato")?;
             tx.execute("UPDATE messages SET status='queued' WHERE id=?", [&msg])?;
         } else {

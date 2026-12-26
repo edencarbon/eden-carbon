@@ -1,0 +1,15 @@
+.noca-plan textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 5.8rem;
+  max-height: 17rem;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.5;
+}
+.noca-plan small {overflow-wrap:anywhere; min-width:0; font-variant-numeric:tabular-nums}
+.noca-plan-result {display:grid; grid-template-columns:minmax(0,1fr); gap:.7rem; border-top:1px solid var(--line); padding-top:1rem}
+.noca-plan-text {white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55; user-select:text}
+.noca-plan .noca-review summary {cursor:pointer; font-weight:550}
+.noca-plan .noca-review details[open] p {margin-top:.65rem}
+.noca-plan .noca-review .noca-plan-text {padding:.85rem 1rem; background:var(--tile); border-radius:.6rem; border:1px solid var(--line)}

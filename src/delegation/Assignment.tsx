@@ -6,7 +6,7 @@ import { localTitle, tr } from '../i18n'
 import { Button, Dialog, Help, Row, Select } from '../ui'
 import type { Job } from '../types'
 import { canShare, ready, toggle } from './plan'
-import type { Step, TeamJob } from './plan'
+import type { Step, TeamJob, TeamUsage } from './plan'
 
 type Props = {
   id: string; rev: number; step: Step; steps: Step[]
@@ -14,7 +14,8 @@ type Props = {
   label: (step: Step) => string; focus: (id: string) => void; refresh: () => void
 }
 type Request = { project: string; id: string; rev: number; step: string; note: string | null; shared: string[] }
-type Review = { request: Request; digest: string; spec: Job['spec']; priority: number; system: string }
+type Review = { request: Request; digest: string; spec: Job['spec'] & {teamReserve?: number}
+  priority: number; system: string; budget: TeamUsage | null }
 
 export function Assignment({ id, rev, step, steps, agents, jobs, label, focus, refresh }: Props) {
   const s = useStateData()
@@ -91,9 +92,14 @@ export function Assignment({ id, rev, step, steps, agents, jobs, label, focus, r
         <Row label={tr('Agente')}>{label(step)}</Row>
         <Row label={tr('Modello locale')}>{reviewedModel?.name || tr('Da scegliere')}</Row>
         <Row label={tr('Risposta massima')}>{tr('{count} token', { count: review.spec.settings.limit })}</Row>
+        {review.budget && review.spec.teamReserve != null && <>
+          <Row label={tr('Disponibili in squadra')}>{tr('{count} token', { count: review.budget.remaining })}</Row>
+          <Row label={tr('Riserva per questo incarico')}>{tr('{count} token', { count: review.spec.teamReserve })}</Row>
+        </>}
         <Row label={tr('Priorità')}>{review.priority}</Row>
         <Row label={tr('Permessi')}>{privacy}</Row>
       </div>
+      {review.budget && <small>{tr('La coda prenota i token alla conferma. Il motore controlla il testo esatto prima di generare.')}</small>}
       <small>{tr('La coda conserva una copia del testo approvato. Le modifiche successive alle note non cambiano la richiesta.')}</small>
       <h3>{tr('Istruzioni')}</h3>
       <pre className="team-text">{review.system}</pre>

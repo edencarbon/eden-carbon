@@ -12,10 +12,26 @@ import { secondaryScenario } from './secondary-scenario.mjs'
 import { dailyScenario } from './daily-scenario.mjs'
 import { desktopBridge } from './desktop-bridge.mjs'
 import { desktopScenario } from './desktop-scenario.mjs'
+import { graphiteScenario } from './graphite-scenario.mjs'
+import { visionScenario } from './vision-scenario.mjs'
 import { flowBridge } from './flow-bridge.mjs'
 import { flowScenario } from './flow-scenario.mjs'
 import { recoveryBridge } from './recovery-bridge.mjs'
 import { recoveryScenario } from './recovery-scenario.mjs'
+import { parallelteamBridge } from './parallelteam-bridge.mjs'
+import { parallelteamScenario } from './parallelteam-scenario.mjs'
+import { managedMediaBridge } from './managed-media-bridge.mjs'
+import { managedMediaScenario } from './managed-media-scenario.mjs'
+import { nocachecksBridge } from './nocachecks-bridge.mjs'
+import { nocachecksScenario } from './nocachecks-scenario.mjs'
+import { managedBridge } from './managed-bridge.mjs'
+import { managedScenario } from './managed-scenario.mjs'
+import { teamusageBridge } from './teamusage-bridge.mjs'
+import { teamusageScenario } from './teamusage-scenario.mjs'
+import { benchguideBridge } from './benchguide-bridge.mjs'
+import { benchguideFixture, benchguideScenario } from './benchguide-scenario.mjs'
+import { rowfitBridge } from './rowfit-bridge.mjs'
+import { rowfitScenario } from './rowfit-scenario.mjs'
 import { shortcutsBridge } from './shortcuts-bridge.mjs'
 import { shortcutsScenario } from './shortcuts-scenario.mjs'
 import { engineguideBridge } from './engineguide-bridge.mjs'
@@ -427,7 +443,7 @@ async function scenario(page,expect,problems) {
 }
 
 async function main() {
-  const cases={'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario}
+  const cases={'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
   const suites=Object.keys(cases)
   const switches=process.argv.slice(2).filter(arg=>suites.includes(arg))
   if(switches.length>1)throw Error('Use one explicit scenario per process.')
@@ -469,9 +485,16 @@ async function main() {
     page.on('download',download=>{problems.push('Download');void download.cancel().catch(()=>{})})
     page.on('filechooser',()=>problems.push('File chooser'))
     if(run===contextScenario)await page.addInitScript(contextBridge,{origin,fixture})
-    else if(run===desktopScenario)await page.addInitScript(desktopBridge,{origin})
+    else if(run===desktopScenario || run===visionScenario)await page.addInitScript(desktopBridge,{origin})
     else if(run===flowScenario)await page.addInitScript(flowBridge,{origin})
     else if(run===recoveryScenario)await page.addInitScript(recoveryBridge,{origin})
+    else if(run===parallelteamScenario)await page.addInitScript(parallelteamBridge,{origin})
+    else if(run===managedMediaScenario)await page.addInitScript(managedMediaBridge,{origin})
+    else if(run===nocachecksScenario)await page.addInitScript(nocachecksBridge,{origin})
+    else if(run===managedScenario)await page.addInitScript(managedBridge,{origin})
+    else if(run===teamusageScenario)await page.addInitScript(teamusageBridge,{origin})
+    else if(run===benchguideScenario)await page.addInitScript(benchguideBridge,{origin,fixture:benchguideFixture})
+    else if(run===rowfitScenario)await page.addInitScript(rowfitBridge,{origin})
     else if(run===shortcutsScenario)await page.addInitScript(shortcutsBridge,{origin})
     else if(run===engineguideScenario)await page.addInitScript(engineguideBridge,{origin,fixture:engineguideFixture})
     else if(run===libraryTagsScenario)await page.addInitScript(libraryTagsBridge,{origin})
@@ -480,7 +503,7 @@ async function main() {
     else if(run===cloudScenario)await page.addInitScript(cloudBridge,{origin,fixture:cloudFixture})
     else if(run===pressureScenario)await page.addInitScript(pressureBridge,{origin})
     else await page.addInitScript(isolatedBridge,{origin,pins,ids,words,
-      firstRun:run===welcome,notesTest:run===notesScenario,secondaryTest:run===secondaryScenario,dailyTest:run===dailyScenario})
+      firstRun:run===welcome||run===graphiteScenario,notesTest:run===notesScenario,secondaryTest:run===secondaryScenario,dailyTest:run===dailyScenario})
     try {
       await page.goto(origin + '/', {waitUntil:'domcontentloaded',timeout:8500})
       await run(page,expect.configure({timeout:5000}),problems,capture)

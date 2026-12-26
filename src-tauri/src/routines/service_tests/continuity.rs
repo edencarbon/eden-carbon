@@ -8,8 +8,8 @@ const BUDGET: u64 = 4096;
 const FOREIGN: &str = "OTHER-WORKSPACE-ONLY-QA-9376";
 const START: &str = "Summarize the attached note in three words.";
 const LONG: &str = "Contesto insufficiente";
-const ARMED: u8 = 1;
-const STREAMING: u8 = 2;
+pub(super) const ARMED: u8 = 1;
+pub(super) const STREAMING: u8 = 2;
 const TIMED_OUT: u8 = 3;
 
 struct Probe {
@@ -24,7 +24,7 @@ struct Probe {
 // The service emits chunks synchronously. Hold only the first nonempty
 // callback of the one armed turn until the ordinary cancel handler returns.
 // The worker still generates real tokens and stores its own terminal state.
-fn stream_gate(gate: Arc<AtomicU8>) -> crate::EmitterFn {
+pub(super) fn stream_gate(gate: Arc<AtomicU8>) -> crate::EmitterFn {
     Box::new(move |event| {
         if event["kind"] != "chunk"
             || string(&event, "text").is_empty()

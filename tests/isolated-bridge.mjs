@@ -318,7 +318,7 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
         const mode = args.value?.mode
         if (!['simple','advanced'].includes(mode)) reject('profile.mode')
         if(firstRun){
-          if(!['en','fr','it','de','es'].includes(args.value.locale)||!['dark','light','system'].includes(args.value.theme))reject('language or theme')
+          if(!['en','fr','it','de','es'].includes(args.value.locale)||!['dark','light','system','graphite'].includes(args.value.theme))reject('language or theme')
           Object.assign(state.profile,args.value)
         }
         state.profile.mode = mode
@@ -370,7 +370,7 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
     },
   }
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
-    faults,calls,model:state.settings.model,api:!!state.connection?.active,mode:state.profile.mode,
+    faults,calls,model:state.settings.model,api:!!state.connection?.active,mode:state.profile.mode,theme:state.profile.theme,
     notesTest:notesTest?{pending:!!release,commits}:undefined,
     secondaryTest:secondary?.report(),
   })})

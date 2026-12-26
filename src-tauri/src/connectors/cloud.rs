@@ -91,6 +91,7 @@ fn session_with_key(a: &Value, raw: &str) -> Result<ConnectionInfo> {
     .context("Formato chiave non valido")?;
     secret.set_sensitive(true);
     Ok(ConnectionInfo {
+        managed: None,
         id: new_id(),
         engine: provider.to_owned(),
         resource: target

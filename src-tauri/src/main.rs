@@ -19,12 +19,16 @@ mod hardware;
 mod hub;
 mod jobs;
 mod library;
+mod loopback;
+mod managed;
 mod mcp;
 mod media;
 mod models;
 mod noca;
 mod notices;
+mod parallel;
 mod projects;
+mod qwenvision;
 mod remote;
 mod research;
 mod routines;
@@ -38,6 +42,7 @@ mod tests;
 mod updates;
 mod util;
 mod vault;
+mod vision;
 mod voice;
 use anyhow::{Context, Result, bail, ensure};
 use rusqlite::Connection;
@@ -63,6 +68,8 @@ struct Service {
     db: Mutex<Connection>,
     _lock: File,
     runtime: runtime::Runtime,
+    managed: managed::Workspace,
+    parallel: parallel::Workspace,
     emergency: AtomicBool,
     paused: AtomicBool,
     offline: AtomicBool,
@@ -80,8 +87,10 @@ struct Service {
     relocate: storage::relocate::Workspace,
     generation: generation::Workspace,
     media: media::Workspace,
+    managed_media: media::question::Workspace,
     voice: voice::Workspace,
     desktop: desktop::Workspace,
+    vision: vision::Workspace,
     remote: remote::Workspace,
     routines: routines::Workspace,
     flow_review: flows::Review,
@@ -115,6 +124,7 @@ impl Service {
         fs2::FileExt::try_lock_exclusive(&lock)
             .context("Archivio già aperto in un’altra finestra di EDEN Carbon")?;
         let db = store::init(&root)?;
+        parallel::init(&db)?;
         let profile = setting(&db, "profile");
         let offline = profile["offline"] == true;
         let (wakeup, rx) = sync_channel(1);
@@ -126,6 +136,8 @@ impl Service {
             db: Mutex::new(db),
             _lock: lock,
             runtime: Default::default(),
+            managed: Default::default(),
+            parallel: Default::default(),
             emergency: false.into(),
             paused: false.into(),
             offline: offline.into(),
@@ -143,8 +155,10 @@ impl Service {
             relocate: Default::default(),
             generation: Default::default(),
             media: Default::default(),
+            managed_media: Default::default(),
             voice: Default::default(),
             desktop: Default::default(),
+            vision: Default::default(),
             remote: Default::default(),
             routines: Default::default(),
             flow_review: Default::default(),
@@ -200,6 +214,10 @@ impl Service {
         self.stop_network_tools();
         self.voice.revoke_all();
         self.desktop.revoke_all();
+        self.vision.revoke_all();
+        self.parallel.revoke_all();
+        self.managed_media.revoke_all();
+        self.cancel_managed_start();
     }
     // An idle worker can upgrade its Weak reference on wake, even during
     // shutdown. Wait for its last possible use of the service, without
@@ -235,6 +253,7 @@ impl Service {
             flag.store(1, SeqCst);
         }
         self.runtime.unload();
+        let _ = self.stop_managed();
         self.stop_owned_noca();
         self.wake();
         if idle {
@@ -275,6 +294,9 @@ impl Service {
             "voice.inventory" | "voice.begin" | "voice.synthesize" | "voice.recognize"
             | "voice.stop" | "voice.revoke" => self.voice_action(method, a),
             m if m.starts_with("desktop.") => self.desktop_action(m, a),
+            m if m.starts_with("vision.") => self.vision_action(m, a),
+            m if m.starts_with("parallel.") => self.parallel_action(m, a),
+            m if m.starts_with("managed.media.") => self.managed_media_action(m, a),
             m if m.starts_with("extension.") => self.extension_action(m, a),
             m if m.starts_with("generation.") => self.generation_action(m, a),
             m if m.starts_with("comfypack.") => self.comfypack_action(m, a),
@@ -308,14 +330,30 @@ impl Service {
             "update.check" | "update.open" | "update.dismiss" | "update.auto" => {
                 self.update_action(method, a)
             }
-            "noca.status" | "noca.setup" | "noca.start" | "noca.agent" | "noca.routes"
-            | "noca.probe" | "noca.models" | "noca.stop" | "noca.windows" => {
-                self.noca_action(method, a)
-            }
+            "noca.status"
+            | "noca.setup"
+            | "noca.start"
+            | "noca.agent"
+            | "noca.routes"
+            | "noca.probe"
+            | "noca.models"
+            | "noca.stop"
+            | "noca.windows"
+            | "noca.capabilities.preview"
+            | "noca.capabilities.run"
+            | "noca.capabilities.cancel"
+            | "noca.plan.preview"
+            | "noca.plan.run"
+            | "noca.plan.cancel"
+            | "noca.basalt.preview"
+            | "noca.basalt.connect"
+            | "noca.basalt.cancel" => self.noca_action(method, a),
             "component.status" | "component.install" | "component.import" | "component.stop"
             | "component.verify" | "component.remove" | "component.folder" => {
                 self.component_action(method, a)
             }
+            "managed.status" | "managed.start" | "managed.attach" | "managed.stop"
+            | "managed.autostart" => self.managed_action(method, a),
             "connection.models"
             | "connection.use"
             | "connection.test"
@@ -325,6 +363,7 @@ impl Service {
             | "connection.saved"
             | "connection.remember"
             | "connection.forget" => self.connector_action(method, a),
+            "engine.select" => self.select_device(a),
             "benchmark.start" => self.start_benchmark(a),
             "benchmark.service" => self.start_service_benchmark(a),
             "engine.devices" | "cuda.import" | "cuda.install" | "cuda.remove" => {
@@ -461,6 +500,16 @@ async fn call(
     tauri::async_runtime::spawn_blocking(move || {
         let mut args = args;
         let result = s.dispatch(&method, &args);
+        if matches!(
+            method.as_str(),
+            "vision.begin" | "vision.analyze" | "managed.media.ask" | "noca.plan.preview"
+        ) {
+            for key in ["rgb", "prompt", "goal"] {
+                if let Some(Value::String(value)) = args.get_mut(key) {
+                    zeroize::Zeroize::zeroize(value);
+                }
+            }
+        }
         if method == "remote.start"
             && let Some(Value::String(password)) = args.get_mut("password")
         {
@@ -539,6 +588,9 @@ fn main() {
                     std::process::exit(1);
                 }
                 return Err(error.into());
+            }
+            if !restored {
+                app.state::<Arc<Service>>().inner().managed_at_open();
             }
             Ok(())
         })

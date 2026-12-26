@@ -28,6 +28,7 @@ fn provider_pin_binds_a_single_session_and_never_becomes_an_attachment() -> Resu
 
 fn catalog() -> ConnectionInfo {
     ConnectionInfo {
+        managed: None,
         id: new_id(),
         engine: "Anthropic".into(),
         resource: String::new(),

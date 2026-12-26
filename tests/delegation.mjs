@@ -3,8 +3,20 @@
 // from this team. No model or IPC is started by this file.
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { blocked, canShare, enabled, newPlan, newStep, outline, ready, removable, toggle } from '../src/delegation/plan.ts'
+import { blocked, canShare, enabled, newPlan, newStep, outline, ready, removable, toggle, validBudget, maxTeamBudget } from '../src/delegation/plan.ts'
 
+assert.equal(newPlan(key => key).teamBudget, undefined)
+const metered = newPlan(key => key, 700)
+metered.goal = 'Budgeted team'
+assert.equal(metered.teamBudget, 700)
+assert(enabled(metered))
+assert(validBudget(1))
+assert(validBudget(maxTeamBudget))
+assert(!validBudget(699, 700))
+assert(validBudget(700, 700))
+for (const teamBudget of [0, -1, 1.5, '20', null, NaN, Infinity, maxTeamBudget + 1]) {
+  assert(!enabled({ ...metered, teamBudget }))
+}
 const draft = newPlan(key => key)
 const [lead, writer, reviewer] = draft.steps
 assert.equal(enabled(draft), false)
@@ -80,7 +92,7 @@ for (const file of readdirSync(dir).filter(name => name.endsWith('.txt'))) {
     const [key, ...translations] = row.split('|')
     assert(!keys.has(key), 'duplicate ' + key)
     keys.add(key)
-    if (file !== 'delegation.txt') continue
+    if (file !== 'delegation.txt' && file !== 'team-budget.txt') continue
     assert.equal(translations.length, 4)
     const fields = s => (s.match(/\{\w+\}/g) || []).sort()
     for (const text of translations) {
@@ -89,7 +101,7 @@ for (const file of readdirSync(dir).filter(name => name.endsWith('.txt'))) {
     }
   }
 }
-for (const name of ['plan.ts', 'TeamBoard.tsx', 'Assignment.tsx']) {
+for (const name of ['plan.ts', 'TeamBoard.tsx', 'Assignment.tsx', 'TeamBudget.tsx']) {
   const source = readFileSync(new URL('../src/delegation/' + name, import.meta.url), 'utf8')
   for (const [, key] of source.matchAll(/\btr\('([^']+)'/g)) assert(keys.has(key), 'missing ' + key)
 }

@@ -1,3 +1,5 @@
+@import './rowfit.css';
+
 /* Native zoom changes CSS viewport size. Use the original window width for the base type size. */
 :root{--native-zoom:1;font-size:clamp(15px,calc(1vw * var(--native-zoom)),18px)}
 :root[data-theme=dark]{--dim:#b7b7ba;--line:#39393a;--subline:#303032}

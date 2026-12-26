@@ -2,7 +2,7 @@
 //! capture devices, shell commands or network operations cross this boundary.
 use crate::{
     Service,
-    util::{ensure_chat, id, new_id, setting, string},
+    util::{ensure_chat, hash, id, new_id, setting, string},
 };
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 
 mod ocr;
 #[cfg(test)]
+mod probe;
+#[cfg(test)]
 mod tests;
 
 const DENIED: &str = "Autorizzazione per l’immagine scaduta";
@@ -23,6 +25,7 @@ const CANCELLED: &str = "Lettura dell’immagine interrotta";
 const INVALID: &str = "Immagine non valida per la lettura";
 const MISSING: &str = "Lingua OCR non disponibile in Windows";
 const UNAVAILABLE: &str = "Riconoscimento OCR non disponibile";
+const CHANGED: &str = "La chat, la bozza o i riferimenti sono cambiati. Controlla la destinazione e conferma di nuovo.";
 const BLOCKED: &str = "Passa alla chat locale per aggiungere il testo";
 const TOO_LONG: &str = "Riduci il testo o libera spazio nella bozza";
 const EMPTY: &str = "Nessun testo trovato in questa area";
@@ -47,6 +50,7 @@ struct Session {
     project: String,
     chat: String,
     phase: Stage,
+    image: Approved,
     end: Instant,
     cancel: Arc<AtomicBool>,
 }
@@ -67,7 +71,7 @@ impl Session {
     }
 }
 impl Workspace {
-    fn ready(&self) -> Result<()> {
+    pub(crate) fn ready(&self) -> Result<()> {
         let mut mta = self.mta.lock().unwrap();
         if mta.is_none() {
             *mta = Some(ocr::Lease::acquire()?)
@@ -77,32 +81,49 @@ impl Workspace {
     pub(crate) fn revoke_all(&self) {
         self.session.lock().unwrap().take();
     }
+    // Called after committing a chat switch, still holding the DB lock. A
+    // switch back cannot resurrect an authorization for a previous visit.
+    pub(crate) fn select_chat(&self, p: &str, ch: &str) {
+        let mut slot = self.session.lock().unwrap();
+        if slot
+            .as_ref()
+            .is_some_and(|s| s.project == p && s.chat != ch)
+        {
+            slot.take();
+        }
+    }
     fn revoke(&self, p: &str, ch: &str, token: &str) {
         let mut slot = self.session.lock().unwrap();
         if slot.as_ref().is_some_and(|s| s.matches(p, ch, token)) {
             slot.take();
         }
     }
-    fn begin(&self, p: &str, ch: &str, a: &Value) -> Result<Value> {
-        ensure!(
-            a["consent"] == true
-                && a["reviewed"] == true
-                && matches!(string(a, "source"), "window" | "file"),
-            DENIED
-        );
+    fn begin(
+        &self,
+        p: &str,
+        ch: &str,
+        a: &Value,
+        live: impl FnOnce() -> Result<()>,
+    ) -> Result<Value> {
+        ensure!(a["consent"] == true && a["reviewed"] == true, DENIED);
+        let image = Approved::parse(a)?;
         let mut slot = self.session.lock().unwrap();
+        // Global stop/close revokes under this same lock. Do not mint a
+        // new permit if the request waited behind that revocation.
+        live()?;
         let token = new_id();
         *slot = Some(Session {
             project: p.into(),
             chat: ch.into(),
             token: token.clone(),
             phase: Stage::Ready,
+            image,
             end: Instant::now() + LIFETIME,
             cancel: Arc::default(),
         });
         Ok(json!({"session":token}))
     }
-    fn start(&self, p: &str, ch: &str, a: &Value) -> Result<Arc<AtomicBool>> {
+    fn start(&self, p: &str, ch: &str, a: &Value) -> Result<Recognition> {
         let mut slot = self.session.lock().unwrap();
         let token = id(a, "session")?;
         let task = slot
@@ -110,7 +131,11 @@ impl Workspace {
             .filter(|s| s.allows(p, ch, token, Stage::Ready) && a["consent"] == true)
             .context(DENIED)?;
         task.phase = Stage::Running;
-        Ok(task.cancel.clone())
+        Ok(Recognition {
+            image: task.image.clone(),
+            end: task.end,
+            cancel: task.cancel.clone(),
+        })
     }
     fn finish(&self, p: &str, ch: &str, token: &str) -> Result<()> {
         let mut slot = self.session.lock().unwrap();
@@ -134,7 +159,68 @@ impl Drop for Frame {
         self.gray.fill(0)
     }
 }
-fn decode(a: &Value) -> Result<Frame> {
+// The ticket holds only dimensions, source kind, language and the hash of
+// the approved grayscale pixels. Never keep a screenshot or path in a session.
+#[derive(Clone)]
+struct Approved {
+    window: bool,
+    width: usize,
+    height: usize,
+    language: String,
+    sha256: String,
+}
+impl Approved {
+    fn parse(a: &Value) -> Result<Self> {
+        let window = match string(a, "source") {
+            "file" => false,
+            "window" => true,
+            _ => bail!(DENIED),
+        };
+        let (width, height, tag) = shape(a)?;
+        let digest = string(a, "sha256");
+        ensure!(
+            digest.len() == 64
+                && digest
+                    .bytes()
+                    .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
+            DENIED
+        );
+        Ok(Self {
+            window,
+            width,
+            height,
+            language: tag.into(),
+            sha256: digest.into(),
+        })
+    }
+}
+struct Recognition {
+    image: Approved,
+    end: Instant,
+    cancel: Arc<AtomicBool>,
+}
+impl Recognition {
+    fn cancelled(&self) -> bool {
+        self.cancel.load(SeqCst) || Instant::now() >= self.end
+    }
+    fn frame(&self, a: &Value) -> Result<Frame> {
+        ensure!(!self.cancelled(), CANCELLED);
+        let approved = &self.image;
+        let (width, height, tag) = shape(a)?;
+        ensure!(
+            width == approved.width
+                && height == approved.height
+                && tag == approved.language
+                && string(a, "source") == if approved.window { "window" } else { "file" },
+            DENIED
+        );
+        let frame = decode(a)?;
+        ensure!(hash(&frame.gray) == approved.sha256, DENIED);
+        ensure!(!self.cancelled(), CANCELLED);
+        Ok(frame)
+    }
+}
+fn shape(a: &Value) -> Result<(usize, usize, &str)> {
     let edge = |k: &str| {
         a[k].as_u64()
             .and_then(|n| usize::try_from(n).ok())
@@ -142,29 +228,42 @@ fn decode(a: &Value) -> Result<Frame> {
             .context(INVALID)
     };
     let (width, height) = (edge("width")?, edge("height")?);
-    let pixels = width * height;
-    let raw = string(a, "gray");
+    ensure!(width * height <= MAX_PIXELS, INVALID);
     let tag = string(a, "language");
-    ensure!(
-        pixels <= MAX_PIXELS && raw.len() == pixels.div_ceil(3) * 4,
-        INVALID
-    );
     ensure!(
         (2..=63).contains(&tag.len())
             && tag.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'),
         MISSING
     );
-    let gray = STANDARD.decode(raw).context(INVALID)?;
-    ensure!(gray.len() == pixels, INVALID);
-    Ok(Frame {
-        gray,
+    Ok((width, height, tag))
+}
+fn decode(a: &Value) -> Result<Frame> {
+    let (width, height, tag) = shape(a)?;
+    let pixels = width * height;
+    let raw = string(a, "gray");
+    ensure!(raw.len() == pixels.div_ceil(3) * 4, INVALID);
+    let frame = Frame {
+        gray: STANDARD.decode(raw).context(INVALID)?,
         width,
         height,
         tag: tag.into(),
-    })
+    };
+    ensure!(frame.gray.len() == pixels, INVALID);
+    Ok(frame)
 }
 fn clean(s: &str) -> String {
-    s.chars().filter(|c|(!c.is_control()||*c=='\n'||*c=='\t')&&!matches!(*c,'\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2060}'..='\u{206f}'|'\u{feff}')).collect::<String>().trim().to_owned()
+    // Normalize every line boundary before adding the quotation prefix.
+    s.replace("\r\n", "\n")
+        .replace(['\r', '\u{0085}', '\u{2028}', '\u{2029}'], "\n")
+        .chars()
+        .filter(|c| {
+            (!c.is_control() || matches!(*c, '\n' | '\t'))
+                && !matches!(*c, '\u{00ad}' | '\u{061c}' | '\u{200b}'..='\u{200f}'
+                    | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+        })
+        .collect::<String>()
+        .trim()
+        .to_owned()
 }
 
 fn quote(a: &Value) -> Result<String> {
@@ -204,19 +303,29 @@ fn scope(db: &Connection, p: &str, ch: &str) -> Result<()> {
     );
     Ok(())
 }
-fn append(db: &Connection, p: &str, ch: &str, snippet: &str) -> Result<()> {
-    let old: String = db.query_row(
-        "SELECT COALESCE(draft,'') FROM chats WHERE project=? AND id=?",
+fn append(db: &Connection, p: &str, ch: &str, expected: &Value, snippet: &str) -> Result<()> {
+    let (title, old, refs): (String, String, String) = db.query_row(
+        "SELECT title,COALESCE(draft,''),COALESCE(refs,'[]') FROM chats WHERE project=? AND id=?",
         params![p, ch],
-        |r| r.get(0),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
+    // Compare the destination as it appeared at confirmation, including the
+    // user's attachments. Treat JSON object key order as insignificant.
+    ensure!(
+        expected["title"] == title
+            && expected["draft"] == old
+            && expected["refs"].is_array()
+            && serde_json::from_str::<Value>(&refs).is_ok_and(|v| v == expected["refs"]),
+        CHANGED
+    );
     let sep = if old.is_empty() { "" } else { "\n\n" };
     ensure!(old.len() + sep.len() + snippet.len() <= 256_000, TOO_LONG);
     let changed = db.execute(
-        "UPDATE chats SET draft=? WHERE project=? AND id=? AND COALESCE(draft,'')=?",
-        params![format!("{old}{sep}{snippet}"), p, ch, old],
+        "UPDATE chats SET draft=? WHERE project=? AND id=? AND title=?
+         AND COALESCE(draft,'')=? AND COALESCE(refs,'[]')=?",
+        params![format!("{old}{sep}{snippet}"), p, ch, title, old, refs],
     )?;
-    ensure!(changed == 1, DENIED);
+    ensure!(changed == 1, CHANGED);
     Ok(())
 }
 
@@ -240,7 +349,7 @@ impl Service {
             let db = self.conn()?;
             scope(&db, p, ch)?;
             if method == "desktop.begin" {
-                return self.desktop.begin(p, ch, a);
+                return self.desktop.begin(p, ch, a, || self.desktop_live());
             }
         }
         match method {
@@ -250,13 +359,12 @@ impl Service {
             }
             "desktop.recognize" => {
                 let token = id(a, "session")?;
-                let cancel = self.desktop.start(p, ch, a)?;
+                let task = self.desktop.start(p, ch, a)?;
                 let result = (|| -> Result<Value> {
-                    let frame = decode(a)?;
+                    let frame = task.frame(a)?;
                     self.desktop.ready()?;
-                    let lines = ocr::read(frame, || {
-                        cancel.load(SeqCst) || self.desktop_live().is_err()
-                    })?;
+                    let lines =
+                        ocr::read(frame, || task.cancelled() || self.desktop_live().is_err())?;
                     self.desktop_live()?;
                     let db = self.conn()?;
                     scope(&db, p, ch)?;
@@ -271,8 +379,9 @@ impl Service {
             "desktop.draft" => {
                 let token = id(a, "session")?;
                 let snippet = quote(a)?;
-                let db = self.conn()?;
-                scope(&db, p, ch)?;
+                let mut db = self.conn()?;
+                let tx = db.transaction()?;
+                scope(&tx, p, ch)?;
                 ensure!(self.connection_info(p)["active"] != true, BLOCKED);
                 let mut slot = self.desktop.session.lock().unwrap();
                 ensure!(
@@ -281,7 +390,9 @@ impl Service {
                     DENIED
                 );
                 self.desktop_live()?;
-                append(&db, p, ch, &snippet)?;
+                append(&tx, p, ch, &a["expected"], &snippet)?;
+                self.desktop_live()?;
+                tx.commit()?;
                 slot.take();
                 Ok(Value::Null)
             }

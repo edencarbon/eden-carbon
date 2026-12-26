@@ -18,7 +18,7 @@ cargo fetch --manifest-path src-tauri/Cargo.toml --locked --target x86_64-pc-win
 npm.cmd run release
 ```
 
-The build uses the locked dependencies and the current source checkout. It runs TypeScript, Vite, offline UI fixtures, package checks, the normal Rust tests, a production build and the bundled license inventory test. NSIS, supplementary license texts and a Microsoft SDK archive may be retrieved with fixed hashes on first use. Check the release script output and the files under `release\test-0.5.3`. The test installer is unsigned. No installer is launched by this command.
+The build uses the locked dependencies and the current source checkout. It runs TypeScript, Vite, offline UI fixtures, package checks, the normal Rust tests, a production build and the bundled license inventory test. NSIS, supplementary license texts and a Microsoft SDK archive may be retrieved with fixed hashes on first use. Check the release script output and the files under `release\test-0.5.5`. The test installer is unsigned. No installer is launched by this command.
 
 Each package is staged separately. An unexpected file or directory in the final output folder stops packaging. On a successful local rebuild, the previous preview is retained in `.local/previous-builds/`. The final file list is limited to the setup program, license inventory and texts, payload manifest, release notes and build report.
 
@@ -47,8 +47,9 @@ Run one optional regression scenario at a time by appending its flag after `--he
 | --- | --- |
 | First launch, storage and chat continuity | `--first-run`, `--secondary`, `--context`, `--recovery` |
 | Provider selection, usage and privacy | `--cloud`, `--vault`, `--activity`, `--shortcuts` |
-| Notes, agents and automations | `--notes`, `--librarytags`, `--flow`, `--daily`, `--desktop` |
-| Memory and local engines | `--pressure`, `--engineguide` |
+| Notes, agents and automations | `--notes`, `--librarytags`, `--flow`, `--teamusage`, `--daily`, `--desktop` |
+| Memory and local engines | `--pressure`, `--engineguide`, `--benchguide` |
+| Keyboard navigation and long lists | `--rowfit` |
 
 These scenarios use synthetic state and block outbound requests. They cannot validate paid provider accounts or GPU hardware.
 

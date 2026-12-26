@@ -1,0 +1,96 @@
+//! Only native code may construct a managed binding. The session token never
+//! enters the persistent connector store, a WebView event or a job payload.
+use super::*;
+use crate::managed::LocalModel;
+use rusqlite::Connection;
+
+#[derive(Clone)]
+pub(super) struct Binding {
+    pub generation: String,
+    pub reasoning: String,
+    pub context: u64,
+}
+
+impl Service {
+    pub(super) fn can_use_owned(&self) -> bool {
+        !self.closing.load(SeqCst) && !self.paused.load(SeqCst) && !self.emergency.load(SeqCst)
+    }
+    pub(super) fn allowed_for(&self, info: &ConnectionInfo) -> bool {
+        if info.managed.is_some() {
+            self.can_use_owned()
+        } else {
+            self.allowed()
+        }
+    }
+    pub(crate) fn is_managed_link(&self, p: &str, generation: &str) -> bool {
+        self.connections.lock().unwrap().get(p).is_some_and(|c| {
+            c.active
+                && c.managed
+                    .as_ref()
+                    .is_some_and(|m| m.generation == generation)
+        })
+    }
+    pub(crate) fn link_managed(
+        &self,
+        db: &Connection,
+        p: &str,
+        model: &LocalModel,
+        reasoning: &str,
+        context: u64,
+        prefs: Value,
+    ) -> Result<()> {
+        let mut slots = self.connections.lock().unwrap();
+        ensure!(
+            !slots.contains_key(p) && self.can_use_owned(),
+            "Scollega il servizio corrente prima di collegare Basalt"
+        );
+        let link = ConnectionInfo {
+            id: new_id(),
+            engine: "Basalt".into(),
+            port: model.port,
+            model: model.id.clone(),
+            resource: String::new(),
+            auth: None,
+            managed: Some(Binding {
+                generation: model.generation.clone(),
+                reasoning: reasoning.into(),
+                context,
+            }),
+            active: true,
+            latency: 0,
+            tested: now(),
+            pending: false,
+            models: vec![],
+        };
+        let tx = db.unchecked_transaction()?;
+        if setting(&tx, "managedBasalt") != prefs {
+            tx.execute("DELETE FROM settings WHERE key GLOB 'managedAuto:*'", [])?;
+        }
+        set(&tx, "managedBasalt", &prefs)?;
+        tx.commit()?;
+        slots.insert(p.to_owned(), link);
+        Ok(())
+    }
+    pub(crate) fn unlink_managed(&self, generation: &str) -> Result<()> {
+        let db = self.conn()?;
+        let links = self
+            .connections
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|(p, c)| {
+                c.managed
+                    .as_ref()
+                    .filter(|b| b.generation == generation)
+                    .map(|_| (p.clone(), c.id.clone()))
+            })
+            .collect::<Vec<_>>();
+        let mut result = Ok(());
+        for (project, id) in links {
+            if let Err(e) = self.revoke_connections(&db, Some((&project, Some(&id)))) {
+                result = Err(e)
+            }
+        }
+        result
+    }
+}

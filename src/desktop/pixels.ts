@@ -168,7 +168,9 @@ export function applyArea(input: ImageFrame, a: Area, operation: 'crop' | 'cover
   discard(canvas)
   return { ...input, canvas: out }
 }
-export function grayPixels(canvas: HTMLCanvasElement, cap: Limits) {
+export async function grayPixels(canvas: HTMLCanvasElement, cap: Limits, signal: AbortSignal) {
+  signal.throwIfAborted()
+  if (!globalThis.crypto?.subtle) throw Error('Riconoscimento OCR non disponibile')
   const size = fitted(canvas, cap)
   let pixels = canvas
   if (size.width !== canvas.width || size.height !== canvas.height) {
@@ -187,10 +189,15 @@ export function grayPixels(canvas: HTMLCanvasElement, cap: Limits) {
         gray[k++] = (77 * values[p] + 150 * values[p + 1] + 29 * values[p + 2] + 128) >> 8
       values.fill(0)
     }
+    // Freeze the exact post-crop, post-cover bytes before requesting a ticket.
+    // Only the fingerprint and shape go to desktop.begin. The pixels follow once.
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', gray))
+    signal.throwIfAborted()
+    const sha256 = Array.from(digest, (n) => n.toString(16).padStart(2, '0')).join('')
     const chunks: string[] = []
     for (let i = 0; i < gray.length; i += 0x6000)
       chunks.push(btoa(String.fromCharCode(...gray.subarray(i, i + 0x6000))))
-    return { ...size, gray: chunks.join('') }
+    return { ...size, sha256, gray: chunks.join('') }
   } finally {
     gray.fill(0)
     if (pixels !== canvas) discard(pixels)

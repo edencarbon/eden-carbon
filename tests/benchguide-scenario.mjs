@@ -1,0 +1,189 @@
+// Optional isolated-UI case. The bridge rejects all sends and starts.
+import {strict as assert} from 'node:assert'
+
+export const benchguideFixture={
+  prompt:'Local measurement fixture.',
+  rows:[
+    ['new','Basalt',90,110],
+    ['other','Strata',80,200],
+    ['old','Basalt',70,340],
+    ['tie','Basalt',70,200],
+    ['earlier','Strata',60,50],
+    ['history','Basalt',56,140,'B'],
+    ['historical','Strata',55,280,'B'],
+    ...['estimated','partial','alias','tokens','median','stopped'].map((fault,i)=>[fault,'Ollama',40-i,30,'A',fault]),
+  ],
+}
+
+export async function benchguideScenario(page,expect,problems,capture){
+  const button=(name,root=page)=>root.getByRole('button',{name,exact:true})
+  const modal=page.locator('dialog[open]').last()
+  const back=()=>button('Back',modal).click()
+  const tab=name=>button(name,page.locator('.tabs')).click()
+  const device=id=>page.locator('[data-device="'+id+'"]')
+  const auto=device('auto'),cuda=device('CUDA0')
+  const row=name=>page.locator('[data-service-job="'+name+'"]')
+  const winner=page.locator('[data-service-job][data-winner="true"]')
+  const reference=page.locator('.enginesplit article select')
+  const command=n=>page.evaluate(name=>window.__benchguideCommand(name),n)
+  const frame=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  const simulate=async n=>{await command(n);await frame()}
+  const report=()=>page.evaluate(()=>window.__isolatedReport())
+  const changes=[]
+  const check=async(active='Strata',backend='CPU')=>{
+    await frame()
+    const result=await report()
+    assert.deepEqual([...result.faults,...problems],[])
+    assert.deepEqual(result.changes,changes)
+    assert.equal(result.permit,'')
+    assert.equal(result.active,active)
+    assert.equal(result.backend,backend)
+  }
+  async function stale(accept,commandName) {
+    await expect(modal).toBeVisible()
+    await simulate(commandName)
+    await button(accept,modal).click()
+    await expect(modal.getByRole('alert')).toContainText('Settings changed. Detect devices again.')
+    await back()
+    await check()
+  }
+  async function inventory(mode) {
+    const initial=(await report()).scan
+    await command(mode)
+    await button('Detect devices').click()
+    await expect(auto).toBeVisible()
+    await frame()
+    assert.ok((await report()).scan>initial)
+  }
+  async function select(name){
+    const value=await reference.locator('option[value^="'+name+':"]').getAttribute('value')
+    assert.ok(value)
+    await reference.selectOption(value)
+    await expect(row(name)).toHaveAttribute('data-reference','true')
+  }
+  const disconnect='Disconnect and continue'
+  await expect(page.locator('html')).toHaveAttribute('lang','en')
+  await expect(cuda).toHaveAttribute('data-recommendation','true')
+  await expect(auto).toBeEnabled()
+  await expect(device('CPU')).toHaveAttribute('aria-pressed','false')
+  await auto.click()
+  await expect(modal).toContainText('Disconnect Strata and switch to GGUF?')
+  for(const name of ['test-alias','Internal GGUF','CUDA0'])await expect(modal).toContainText(name)
+  await back()
+  await check()
+  // Same service, model, and visible label, different session ID.
+  await cuda.click()
+  await stale(disconnect,'invalid-session')
+  await auto.click()
+  await stale(disconnect,'other-project')
+  await simulate('original-project')
+  await simulate('busy')
+  await expect(auto).toBeDisabled()
+  await expect(device('Vulkan0')).toBeDisabled()
+  await simulate('idle')
+  await simulate('no-model')
+  await expect(auto).toBeDisabled()
+  await expect(page.getByText('Choose a GGUF before disconnecting the service.')).toBeVisible()
+  await simulate('model')
+  await expect(auto).toBeEnabled()
+  for(const mode of ['threads','missing','rejected']){
+    await inventory(mode)
+    await expect(auto).toBeDisabled()
+    await expect(page.locator('[data-recommendation="true"]')).toHaveCount(0)
+    await expect(device('Vulkan0')).toBeEnabled()
+  }
+  await inventory('empty')
+  await expect(auto).toContainText('CPU until the first comparison')
+  await expect(auto).toBeEnabled()
+  await expect(page.locator('[data-recommendation="true"]')).toHaveCount(0)
+  await inventory('proved')
+  await expect(cuda).toHaveAttribute('data-recommendation','true')
+  await tab('Comparison')
+  await expect(page.locator('.devicecheck')).toHaveCount(3)
+  await button('Run benchmark').click()
+  await expect(modal).toContainText('CUDA0')
+  await stale('Start comparison','pause')
+  await simulate('resume')
+  await tab('Service benchmarks')
+  await expect(row('new')).toHaveAttribute('data-winner','true')
+  await expect(row('earlier')).toHaveAttribute('data-included','false')
+  await select('old')
+  await expect(row('other')).toHaveAttribute('data-winner','true')
+  await expect(row('new')).toHaveAttribute('data-included','false')
+  await expect(row('old')).toHaveAttribute('data-included','true')
+  await expect(button('Set up Strata')).toHaveCount(0)
+  await expect(page.locator('.service-lead')).toContainText('Strata took 200 ms')
+  await expect(page.locator('.service-lead')).toContainText('140 ms shorter than Basalt')
+  await expect(page.locator('tbody').first().locator('[data-service-job]').first()).toHaveAttribute('data-winner','true')
+  await expect(page.locator('tbody').first().locator('[data-service-job]')).toHaveCount(2)
+  await expect(page.locator('tbody').last().locator('[data-included="true"]')).toHaveCount(0)
+  await capture(page,'benchguide-reference')
+  // An equal timestamp on a second row must not replace the exact reference.
+  await select('tie')
+  await expect(page.locator('.service-lead')).toHaveCount(0)
+  await expect(page.getByText('The fastest services tied on median time. There is no winner.')).toBeVisible()
+  await expect(winner).toHaveCount(0)
+  await expect(page.locator('[data-included="true"]')).toHaveCount(2)
+  await select('history')
+  await expect(winner).toHaveCount(0)
+  await expect(row('historical')).toHaveAttribute('data-included','true')
+  await expect(page.getByText(/These times are for reference only/)).toBeVisible()
+  for(const name of ['estimated','partial','alias','tokens','median','stopped']){
+    await select(name)
+    await expect(winner).toHaveCount(0)
+    await expect(page.locator('[data-included="true"]')).toHaveCount(0)
+  }
+  await select('old')
+  await simulate('arrived')
+  await expect(row('old')).toHaveAttribute('data-reference','true')
+  await expect(row('other')).toHaveAttribute('data-winner','true')
+  await simulate('removed')
+  await expect(row('old')).toHaveCount(0)
+  await expect(winner).toHaveCount(0)
+  await expect(reference).toHaveValue('')
+  await select('new')
+  await expect(row('new')).toHaveAttribute('data-winner','true')
+  await page.getByPlaceholder('Use the same label for the same variant').fill('A')
+  await page.getByPlaceholder('Current version').fill('fixture')
+  await button('Benchmark service').click()
+  await expect(modal).toContainText(benchguideFixture.prompt)
+  await stale('Confirm benchmark','invalid-session')
+  await tab('Engines')
+  await simulate('api')
+  await page.setViewportSize({width:840,height:690})
+  for(const [lang,label] of [['it','Scollega e continua'],['es','Desconectar y continuar'],['fr','Déconnecter et continuer'],['de','Trennen und fortfahren'],['en',disconnect]]){
+    await simulate(lang)
+    await expect(page.locator('html')).toHaveAttribute('lang',lang)
+    await auto.click()
+    await expect(button(label,modal)).toBeVisible()
+    await expect(modal).toContainText('api-fixture')
+    const overflow=await modal.evaluate(d=>Math.max(d.scrollWidth-d.clientWidth,d.getBoundingClientRect().right-innerWidth))
+    assert.ok(overflow<=1,'Device confirmation overflow '+overflow)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await check('Anthropic')
+  }
+  await auto.click()
+  await command('will-fail')
+  await button(disconnect,modal).click()
+  changes.push('failed')
+  await expect(modal.getByRole('alert')).toContainText('Synthetic commit failure')
+  await check('Anthropic')
+  await command('allow-disconnect')
+  await button(disconnect,modal).click()
+  changes.push('select auto')
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await expect(auto).toHaveAttribute('aria-pressed','true')
+  await check(null,'auto')
+  await command('allow-manual')
+  await device('Vulkan0').click()
+  changes.push('select Vulkan0')
+  await expect(device('Vulkan0')).toHaveAttribute('aria-pressed','true')
+  await check(null,'Vulkan0')
+  await tab('Service benchmarks')
+  await button('Set up Basalt').click()
+  await expect(page.locator('[data-adapter="Basalt"]')).toHaveAttribute('aria-pressed','true')
+  await expect(page.getByLabel('Model ID',{exact:true})).toHaveValue('')
+  await expect(button('Test connection')).toBeDisabled()
+  await check(null,'Vulkan0')
+}

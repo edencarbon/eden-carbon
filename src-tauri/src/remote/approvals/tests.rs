@@ -62,6 +62,54 @@ fn local_approval_creates_a_fresh_chat_without_existing_context() {
 }
 
 #[test]
+fn approved_resume_rechecks_the_team_budget_in_the_local_transaction() -> Result<()> {
+    let mut db = fixture();
+    let team = new_id();
+    let step = new_id();
+    let plan = json!({"version":1,"goal":"Synthetic","teamBudget":48,"steps":[
+        {"id":step,"parent":"","agent":"A01","task":"Task","needs":[],"priority":5}
+    ]});
+    db.execute(
+        "INSERT INTO objects VALUES(?1,'a','delegation','Test',?2,1,1)",
+        params![team, plan.to_string()],
+    )?;
+    let spec = json!({"step":step,"teamBudget":48,"settings":{
+        "context":512,"limit":48,"budget":320,"temperature":0.0,"backend":"CPU"
+    }});
+    let job = crate::jobs::queue(
+        &db,
+        "a",
+        None,
+        "agent",
+        "A",
+        &spec,
+        "paused",
+        5,
+        Some(&team),
+    )?;
+    {
+        let tx = db.transaction()?;
+        assert!(queue_action(&tx, "a", &job, Kind::Resume).is_err());
+    }
+    assert!(db.has_row("SELECT 1 FROM jobs WHERE id=? AND status='paused'", [&job])?);
+    assert!(!db.has_row("SELECT 1 FROM team_usage", [])?);
+    db.execute(
+        "UPDATE objects SET data=json_set(data,'$.teamBudget',800) WHERE id=?",
+        [&team],
+    )?;
+    let tx = db.transaction()?;
+    queue_action(&tx, "a", &job, Kind::Resume)?;
+    tx.commit()?;
+    assert!(db.has_row(
+        "SELECT 1 FROM team_usage WHERE job=? AND reserved=320",
+        [&job]
+    )?);
+    queue_action(&db, "a", &job, Kind::Pause)?;
+    assert!(!db.has_row("SELECT 1 FROM team_usage", [])?);
+    Ok(())
+}
+
+#[test]
 fn approval_cannot_start_a_provider_or_redirect_an_agent_to_another_project() {
     let db = fixture();
     assert!(queue_chat(&db, "a", "cloud", "test").is_err());

@@ -1,5 +1,6 @@
 //! A manual team is a project document. Only an explicit, reviewed start
 //! inserts a single ordinary agent job. No background coordinator runs.
+pub(crate) mod budget;
 mod plan;
 #[cfg(test)]
 mod tests;
@@ -179,17 +180,28 @@ impl Service {
         ensure!(prompt.len() <= 256_000, "Riduci le fonti della squadra");
         // Freeze the reviewed text. A queued job or a manual retry must never
         // reread a note replaced since approval or inherit any other reference.
-        let spec = json!({
+        let mut spec = json!({
             "name":name, "agent":step.agent, "step":step.id, "settings":cfg, "refs":[],
             "prompt":prompt, "shared":a["shared"], "noteSource":note, "teamRev":a["rev"]
         });
+        let mut usage = Value::Null;
+        if let Some(cap) = plan.team_budget {
+            let quote = budget::quote(db, p, team, cap, &cfg, None)?;
+            // Freeze the first grant in the reviewed digest. Subsequent
+            // retries keep the original input and acquire their own grant.
+            spec["teamBudget"] = json!(cap);
+            spec["teamReserve"] = json!(quote.1);
+            usage = quote.0;
+        }
         let system = jobs::task_prompt(&cfg);
         let digest = hash(
             json!([p, team, step.priority, spec, system])
                 .to_string()
                 .as_bytes(),
         );
-        Ok(json!({"spec":spec, "digest":digest, "priority":step.priority, "system":system}))
+        Ok(
+            json!({"spec":spec, "digest":digest, "priority":step.priority, "system":system,"budget":usage}),
+        )
     }
 
     pub(crate) fn delegation(&self, method: &str, a: &Value) -> Result<Value> {
@@ -213,7 +225,15 @@ impl Service {
             .find(|s| s.id == step_id)
             .context(CHANGED)?;
         if method == "delegation.jobs" {
-            return history(&tx, p, team, step);
+            let jobs = history(&tx, p, team, step)?;
+            if a["usage"] == true {
+                let budget = plan
+                    .team_budget
+                    .map(|cap| budget::summary(&tx, p, team, cap))
+                    .transpose()?;
+                return Ok(json!({"jobs":jobs, "budget":budget}));
+            }
+            return Ok(jobs);
         }
         ensure!(
             method == "delegation.preview" || (start && a["consent"] == true),
@@ -240,6 +260,9 @@ impl Service {
             step.priority,
             Some(team),
         )?;
+        if plan.team_budget.is_some() {
+            budget::reserve(&tx, &job, 1, spec["teamReserve"].as_u64().context(REVIEW)?)?;
+        }
         tx.commit()?;
         drop(db);
         self.wake();

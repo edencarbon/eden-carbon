@@ -8,7 +8,11 @@ export type Step = {
   needs: string[]
   priority: 3 | 5 | 8
 }
-export type Plan = { version: 1; goal: string; steps: Step[] }
+export type Plan = { version: 1; goal: string; steps: Step[]; teamBudget?: number }
+export type TeamUsage = {
+  limit: number; used: number; input: number; output: number
+  reserved: number; withheld: number; remaining: number; warning: boolean
+}
 export type TeamJob = Job & { spec: Job['spec'] & { step: string; shared: string[] } }
 
 // Reporting lines and prerequisites are separate. A coordinator can wait for
@@ -17,13 +21,15 @@ export function newStep(parent = '', agent = 'A01', task = ''): Step {
   return { id: crypto.randomUUID().replaceAll('-', ''), parent, agent, task, needs: [], priority: 5 }
 }
 
-export function newPlan(tr: (text: string) => string): Plan {
+export function newPlan(tr: (text: string) => string, teamBudget?: number): Plan {
   const lead = newStep('', 'A01', tr('Riassumi le conclusioni e indica i prossimi passi.'))
   const writer = newStep(lead.id, 'A02', tr('Analizza il problema e proponi una soluzione.'))
   const reviewer = newStep(lead.id, 'A05', tr('Verifica la proposta e segnala eventuali lacune.'))
   reviewer.needs = [writer.id]
   lead.needs = [writer.id, reviewer.id]
-  return { version: 1, goal: '', steps: [lead, writer, reviewer] }
+  const plan: Plan = { version: 1, goal: '', steps: [lead, writer, reviewer] }
+  if (teamBudget !== undefined) plan.teamBudget = teamBudget
+  return plan
 }
 
 // Walking the reverse edges once gives the whole set of choices which would
@@ -80,6 +86,12 @@ export function toggle(ids: string[], id: string) {
   return ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]
 }
 
+export const maxTeamBudget = 100_000_000
+
+export function validBudget(amount: number, minimum = 1) {
+  return Number.isSafeInteger(amount) && amount >= minimum && amount <= maxTeamBudget
+}
+
 export function enabled(plan: Plan) {
-  return !!plan.goal.trim() && plan.steps.length > 0 && plan.steps.every(s => !!s.task.trim() && !!s.agent)
+  return (plan.teamBudget === undefined || validBudget(plan.teamBudget)) && !!plan.goal.trim() && plan.steps.length > 0 && plan.steps.every(s => !!s.task.trim() && !!s.agent)
 }

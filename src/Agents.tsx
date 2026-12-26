@@ -8,6 +8,7 @@ import {ConfigBar} from './controls'
 import {RichText} from './Chat'
 import LiveView from './liveview'
 import TeamBoard from './delegation/TeamBoard'
+import ParallelTeam from './parallel'
 import type {State,Job,Ref} from './types'
 export type Agent={id:string;name:string;instructions:string;model:string;rev?:number}
 const base=[['Coordinatore','Piano e dipendenze'],['Ricerca','Analisi delle fonti fornite'],['Codice','Revisione testuale del codice'],['Visione','Solo descrizioni testuali'],['Verifica','Controllo dei risultati'],['Documentazione','Report e sintesi Markdown']]
@@ -68,10 +69,11 @@ export function JobPanel({job}:{job:Job}){
 }
 export default function Agents(){
  const s=useStateData(),r=route.use(),all=agents(s)
- const [tab,T]=useState(r.target==='live'?'Live View':r.target==='team'?'Squadra':r.target?'Lavori':'Profili')
- const [selected,S]=useState(r.target==='team'||r.target==='live'?'':r.target||''),[q,Q]=useState('')
+ const [tab,T]=useState(s.managedInstalled&&r.target==='parallel'?'Squadra parallela':r.target==='live'?'Live View':r.target==='team'?'Squadra':r.target?'Lavori':'Profili')
+ const [selected,S]=useState(r.target==='parallel'||r.target==='team'||r.target==='live'?'':r.target||''),[q,Q]=useState('')
  const job=s.jobs.find(j=>j.id===selected)||s.jobs[0]
  useEffect(()=>{
+  if(s.managedInstalled&&r.target==='parallel'){T('Squadra parallela');return}
   if(r.target==='live'){T('Live View');return}
   if(r.target==='team'){T('Squadra');return}
   if(r.target){S(r.target);Q('');T('Lavori')}
@@ -79,13 +81,14 @@ export default function Agents(){
  function switchTab(next:string){
   if(next===tab)return
   T(next)
-  if(next==='Live View')go('agents','live')
+  if(next==='Squadra parallela')go('agents','parallel')
+  else if(next==='Live View')go('agents','live')
   else if(next==='Squadra')go('agents','team')
   else if(r.target)go('agents')
  }
- return <><PageHead title={tr("Agenti")}><Button onClick={()=>go('automations')}>{tr('Automazioni')}</Button><Button onClick={()=>go('noca')}>NVIDIA NOCA<ArrowRight size={17}/></Button><Button onClick={()=>open('editAgent')}><Plus/>{tr("Nuovo agente")}</Button><Button primary onClick={()=>open('delegate')}><Plus/>{tr("Nuovo lavoro")}</Button></PageHead>{tab!=='Live View'&&<ConfigBar/>}
- <div className="inline spread wrap"><Tabs items={['Profili','Squadra','Lavori','Live View']} value={tab} onChange={switchTab}/><small>{tr('Una generazione locale alla volta · In coda {count}',{count:s.jobs.filter(j=>j.status==='queued').length})}</small></div>
- {tab==='Live View'?<LiveView agentName={jobAgent}/>:tab==='Squadra'?<TeamBoard key={s.project} agents={all} panel={j=><JobPanel key={j.id} job={j}/>}/>:tab==='Profili'?<div className="cards">{all.map(a=><article key={a.id} className="panel column"><div className="inline spread"><Boxes/><small>{a.rev?tr("Personalizzato"):a.id}</small></div>
+ return <><PageHead title={tr("Agenti")}><Button onClick={()=>go('automations')}>{tr('Automazioni')}</Button><Button onClick={()=>go('noca')}>NVIDIA NOCA<ArrowRight size={17}/></Button><Button onClick={()=>open('editAgent')}><Plus/>{tr("Nuovo agente")}</Button><Button primary onClick={()=>open('delegate')}><Plus/>{tr("Nuovo lavoro")}</Button></PageHead>{tab!=='Live View'&&tab!=='Squadra parallela'&&<ConfigBar/>}
+ <div className="inline spread wrap"><Tabs items={['Profili','Squadra',...(s.managedInstalled?['Squadra parallela']:[]),'Lavori','Live View']} value={tab} onChange={switchTab}/>{tab!=='Squadra parallela'&&<small>{tr('Una generazione locale alla volta · In coda {count}',{count:s.jobs.filter(j=>j.status==='queued').length})}</small>}</div>
+ {s.managedInstalled&&tab==='Squadra parallela'?<ParallelTeam key={s.project+':'+s.chat} defaults={all.filter(a=>!a.rev).map(a=>({role:agentLabel(a),context:tr(a.instructions)}))}/>:tab==='Live View'?<LiveView agentName={jobAgent}/>:tab==='Squadra'?<TeamBoard key={s.project} agents={all} panel={j=><JobPanel key={j.id} job={j}/>}/>:tab==='Profili'?<div className="cards">{all.map(a=><article key={a.id} className="panel column"><div className="inline spread"><Boxes/><small>{a.rev?tr("Personalizzato"):a.id}</small></div>
  <h2>{agentLabel(a)}</h2><p className="muted">{a.rev?a.instructions:tr(a.instructions)}</p><div className="actions push">
  <Button onClick={()=>open('delegate',{agent:a.id})}><Plus size={17}/>{tr("Assegna")}</Button>
  {a.rev&&<Button onClick={()=>open('editAgent',a)}>{tr("Modifica")}</Button>}

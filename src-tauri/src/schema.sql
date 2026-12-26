@@ -32,6 +32,35 @@ CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, project TEXT NOT NULL REFER
  result TEXT NOT NULL DEFAULT '{}', attempt INTEGER DEFAULT 0, parent TEXT);
 CREATE INDEX IF NOT EXISTS job_queue ON jobs(status,priority,created);
 CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, job TEXT NOT NULL REFERENCES jobs(id), status TEXT NOT NULL, at INTEGER NOT NULL, info TEXT NOT NULL);
+-- Installation-only accounting. A plan backup carries its ceiling, not
+-- executable jobs, reservations, attempt data or prior authorizations.
+CREATE TABLE IF NOT EXISTS team_usage(
+  job TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  attempt INTEGER NOT NULL CHECK(attempt BETWEEN 1 AND 3),
+  reserved INTEGER NOT NULL CHECK(reserved BETWEEN 0 AND 100000),
+  prompt INTEGER CHECK(prompt BETWEEN 1 AND 100000),
+  input_tokens INTEGER CHECK(input_tokens BETWEEN 1 AND 100000000),
+  output_tokens INTEGER CHECK(output_tokens BETWEEN 0 AND 100000000),
+  CHECK((input_tokens IS NULL AND output_tokens IS NULL) OR
+        (input_tokens IS NOT NULL AND output_tokens IS NOT NULL AND prompt IS NOT NULL AND reserved>0)),
+  PRIMARY KEY(job,attempt)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS team_usage_jobs ON jobs(project,parent) WHERE kind='agent' AND parent IS NOT NULL;
+-- A waiting job never reached inference. Release it even when an older
+-- app marks its queued work interrupted during recovery.
+CREATE TRIGGER IF NOT EXISTS release_team_reservation AFTER UPDATE OF status ON jobs
+WHEN OLD.kind='agent' AND OLD.parent IS NOT NULL AND NEW.status NOT IN ('queued','starting','running')
+BEGIN
+  DELETE FROM team_usage WHERE job=OLD.id AND prompt IS NULL;
+END;
+-- Older launchers do not understand metered plans. Their generic Resume
+-- command must not restart such an assignment without a fresh reservation.
+CREATE TRIGGER IF NOT EXISTS require_team_reservation BEFORE UPDATE OF status ON jobs
+WHEN NEW.status='queued' AND OLD.status<>'queued' AND OLD.kind='agent' AND OLD.parent IS NOT NULL
+ AND json_type(OLD.spec,'$.teamBudget') IS NOT NULL
+ AND NOT EXISTS (SELECT 1 FROM team_usage WHERE job=OLD.id AND attempt=OLD.attempt+1 AND prompt IS NULL AND reserved>0)
+BEGIN
+  SELECT RAISE(ABORT,'Aggiorna EDEN Carbon per riprendere la squadra.');
+END;
 CREATE TABLE IF NOT EXISTS transfers(id TEXT PRIMARY KEY, state TEXT NOT NULL, size INTEGER NOT NULL, done INTEGER NOT NULL, updated INTEGER NOT NULL, reason TEXT NOT NULL, meta TEXT NOT NULL);
 -- The active secondary location is local to this database. Never included in ZIPs.
 CREATE TABLE IF NOT EXISTS model_relocation(slot INTEGER PRIMARY KEY CHECK(slot=1), body TEXT NOT NULL CHECK(length(body)<=524288));

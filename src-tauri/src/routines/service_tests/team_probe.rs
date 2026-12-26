@@ -1,4 +1,7 @@
 //! Two explicit assignments. Hierarchy alone does not grant access to text.
+mod meter;
+mod soak;
+
 use super::{
     cpu_probe::{Trial, exercise},
     *,

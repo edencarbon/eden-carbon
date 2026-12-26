@@ -174,9 +174,15 @@ for(const lang of ['en','it','fr','de','es']){
  render('Modules',{data},['Importa due ZIP','Componenti di calcolo'])
  render('Comparison',{data},['Dispositivi','Misura prestazioni','Temperatura e seed'])
  render('ServiceTests',{data},['Scegli un servizio','Confronto servizi'])
- const good={variant:'Fixture',maxTokens:64,prompt:'Sample',context:4096,hardware:'CPU',version:'1.0',summary:{valid:true,elapsed:100,input:64,tps:640,ttft:15}}
+ const good={variant:'Fixture',maxTokens:64,prompt:data.prompt,context:s.settings.context,model:'fixture',samples:3,temperature:0,version:'1.0',
+   hardware:{cpu:'Synthetic',logicalCores:8,ram:12e9,adapters:data.adapters,os:'Test',app:'fixture'}}
  const completed='Prova completata. Consulta i tempi in Motori e GPU.'
- v.snapshot.set({...s,jobs:['Basalt','Strata'].map((engine,i)=>({...job,id:engine,status:'done',kind:'servicebench',result:{service:{...good,engine,at:i+1,summary:{...good.summary,elapsed:100+i}},text:completed}}))})
+ v.snapshot.set({...s,jobs:['Basalt','Strata'].map((engine,i)=>{
+   const elapsed=100+i, summary={valid:true,elapsed,input:64,tps:64000/elapsed,ttft:15}
+   const runs=Array.from({length:3},()=>({external:true,cloud:false,backend:engine,model:good.model,context:good.context,prompt:64,output:64,total:128,estimated:false,partialUsage:false,duration:elapsed,ttft:15}))
+   const spec={engine,variant:good.variant,version:good.version,prompt:data.prompt,settings:{model:good.model,temperature:0,context:good.context}}
+   return {...job,id:engine,status:'done',kind:'servicebench',spec,result:{service:{...good,engine,at:i+1,summary,runs},text:completed}}
+ })})
  const services=render('ServiceTests',{data},['Più rapido',completed])
  if(lang==='it')assert.match(services,/Più rapido · Basalt/)
  v.snapshot.set(s)

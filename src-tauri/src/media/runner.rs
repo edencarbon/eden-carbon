@@ -15,10 +15,13 @@ const FFPROBE: &str = "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e1773
 const MISSING: &str = "Installa o verifica FFmpeg in Componenti";
 const MALFORMED: &str = "Controlla il formato del file e lo spazio disponibile";
 pub(super) struct Tools {
-    bin: PathBuf,
+    pub(super) bin: PathBuf,
     _locks: [File; 2],
 }
 fn attach(child: &Child) -> Result<OwnedHandle> {
+    attach_with_limit(child, 3 * 1024 * 1024 * 1024)
+}
+pub(super) fn attach_with_limit(child: &Child, bytes: usize) -> Result<OwnedHandle> {
     // SAFETY: the unnamed job is owned exactly once. Child's handle stays valid
     // throughout the assignment, and the Job Object is held until the child exits.
     unsafe {
@@ -30,7 +33,7 @@ fn attach(child: &Child) -> Result<OwnedHandle> {
             | JOB_OBJECT_LIMIT_PROCESS_MEMORY
             | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
         limits.BasicLimitInformation.ActiveProcessLimit = 1;
-        limits.ProcessMemoryLimit = 3 * 1024 * 1024 * 1024;
+        limits.ProcessMemoryLimit = bytes;
         ensure!(
             SetInformationJobObject(
                 raw,

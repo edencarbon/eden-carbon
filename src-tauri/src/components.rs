@@ -221,7 +221,7 @@ impl Service {
         );
         Ok(f)
     }
-    fn import_packages(&self, code: &str, src: &Path) -> Result<Value> {
+    pub(crate) fn import_packages(&self, code: &str, src: &Path) -> Result<Value> {
         let codes = group(code)?;
         let mut loaded = Vec::new();
         for part in codes {

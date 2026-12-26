@@ -692,6 +692,11 @@ impl Service {
                 finish_flow(&tx, p, j, &output)?;
                 ensure!(!self.emergency.load(SeqCst), "Arresto globale attivo");
                 tx.commit()?;
+                self.desktop.select_chat(p, &chat);
+                self.vision.select_chat(p, &chat);
+                self.parallel.select_chat(p, &chat);
+                self.managed_media.select_chat(p, &chat);
+                self.cancel_managed_start();
             } else {
                 let report = dest == "Report Markdown";
                 ensure!(

@@ -1,8 +1,25 @@
-# EDEN Carbon 0.5.3 · Windows x64 development preview
+# EDEN Carbon 0.5.5 · Windows x64 development preview
 
 The repository provides source and documentation. Windows test installers are local and unsigned. Back up your work before trying a new build.
 
 ## New in this preview
+
+- Start a [local assistant](local-assistant.md) with a verified Basalt installation. Choose automatic loading for the current project, stop the process, or reconnect a chat without loading the model again.
+- Ask about a local image or a short silent sample from an MP4. Review the file and question for each request. The source path stays on your PC.
+- Compare several roles in **Parallel team** with individual prompts, reply limits and a shared process. Completed replies remain visible if the team is interrupted.
+- Use [local vision](DESKTOP.md) to describe an image or locate interface controls. The optional components run on the CPU.
+- Connect a managed Windows model to the dedicated [NOCA](NOCA.md) router. Review a proposed task plan or run three independent capability checks. Planning generates text without operating the desktop.
+- Select the Graphite theme in Settings.
+
+## 0.5.4
+
+- Set a [shared token budget](TEAMS.md#set-a-shared-token-budget) for a local team. See which tokens are still available and raise the limit without restarting paused work.
+- Use the keyboard to reach long lists of projects and chats in a narrow window. The selected search result stays in view as you move through the list.
+- Compare service times against a reference run. Only matching measurements count toward the recommendation. Ties are shown without picking a winner.
+- Review a graphics device before switching. If the device list or the current connection changes, EDEN asks for a fresh selection.
+- Keep pause, cancellation and recovery events with the affected job, including after a restart.
+
+## 0.5.3
 
 - Narrow the Library to a project tag, including tags from simple Markdown front matter. The tag browser loads on request. [Using the Library](START.md)
 - Follow separate [Basalt and Strata setup guides](CONNECTIONS.md#set-up-a-local-service) and check a compatible local endpoint before using it. Hardware suggestions remain estimates.
@@ -70,4 +87,4 @@ This is a local unsigned test build. Do not distribute this installer as a stabl
 - Install optional components and set up NVIDIA NOCA in its own WSL2 environment. The launcher recognizes an existing installation, checks the gateway and agent, and suspends the sandbox when you stop NOCA.
 - Check GitHub releases manually or enable periodic checks at startup.
 
-Weights, GPU drivers, API credits, Linux distributions and optional component packages are not bundled. Shut down EDEN before repair. Uninstall keeps user data. Read the installed privacy guide and notices. No code-signing certificate or full clean-machine validation is included. NOCA environment setup, cold restarts and sandbox routing passed on one machine. Other hardware, external runtimes, real vision inference and target workflows remain unverified.
+Weights, GPU drivers, API credits, Linux distributions and optional component packages are not bundled. Shut down EDEN before repair. Uninstall keeps user data. Read the installed privacy guide and notices. No code-signing certificate or full clean-machine validation is included. NOCA environment setup, cold restarts and sandbox routing passed on one machine. Local visual analysis, tool checks and a text plan passed with synthetic inputs on one machine. Other hardware, external runtimes and control of a separate target remain unverified.

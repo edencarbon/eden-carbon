@@ -22,7 +22,7 @@ use std::{
 };
 use windows_sys::Win32::System::JobObjects::*;
 
-fn child_group(child: &Child) -> Result<OwnedHandle> {
+pub(crate) fn child_group(child: &Child) -> Result<OwnedHandle> {
     // SAFETY: the unnamed job is created here, the child handle is borrowed
     // while Child is alive, and OwnedHandle closes the job exactly once.
     unsafe {
@@ -128,6 +128,7 @@ impl Drop for Resident {
 #[derive(Default)]
 pub struct Runtime {
     pub lane: Mutex<()>,
+    pub(crate) choices: crate::connectors::device::Choices,
     child: Mutex<Option<Resident>>,
 }
 impl Runtime {
@@ -181,6 +182,10 @@ impl Runtime {
         flag: &AtomicU8,
     ) -> Result<Endpoint> {
         let dir = &service.engine_dir;
+        ensure!(
+            !service.managed.busy(),
+            "Ferma Basalt prima di caricare un altro modello"
+        );
         let selected = service.resolved_backend(options);
         if let Some(live) = self.child.lock().unwrap().as_mut() {
             if live.model == mid
@@ -433,7 +438,16 @@ impl Service {
     pub fn generate(
         &self,
         run: Inference,
+        delta: impl FnMut(&str, &str) -> Result<()>,
+    ) -> Result<Generation> {
+        self.generate_checked(run, delta, |_, _| Ok(()))
+    }
+
+    pub(crate) fn generate_checked(
+        &self,
+        run: Inference,
         mut delta: impl FnMut(&str, &str) -> Result<()>,
+        admit: impl FnOnce(u64, u64) -> Result<()>,
     ) -> Result<Generation> {
         let Inference {
             settings: v,
@@ -475,6 +489,11 @@ impl Service {
             prompt + max + previous <= budget,
             "Budget insufficiente. Aumenta il budget o riduci la risposta massima"
         );
+        // No completion request until the exact templated input and the
+        // full response allowance are covered by any shared reservation.
+        ensure!(flag.load(Acquire) == 0, "Richiesta interrotta");
+        admit(prompt, max)?;
+        ensure!(flag.load(Acquire) == 0, "Richiesta interrotta");
         let start = Instant::now();
         let bench = v["measurement"] == true;
         let r=ep.post("/v1/chat/completions",&json!({"model":"eden","messages":messages,"max_tokens":max,"temperature":v["temperature"],"stream":true,"stream_options":{"include_usage":true},"seed":v["seed"].as_i64().unwrap_or(-1),"ignore_eos":bench,"cache_prompt":!bench}))?;
@@ -532,7 +551,10 @@ impl Service {
         let total = usage["total_tokens"]
             .as_u64()
             .unwrap_or(prompt + out_tokens.unwrap_or(max));
-        let metrics = json!({"model":mid,"prompt":usage["prompt_tokens"].as_u64().unwrap_or(prompt),"output":out_tokens,"total":total,"estimated":usage["total_tokens"].is_null(),
+        let reported = usage["prompt_tokens"].as_u64();
+        let estimated =
+            reported.is_none() || out_tokens.is_none() || usage["total_tokens"].as_u64().is_none();
+        let metrics = json!({"model":mid,"prompt":reported.unwrap_or(prompt),"output":out_tokens,"total":total,"estimated":estimated,
             "ttft":first,"loadMs":load_ms,"duration":begin.elapsed().as_millis() as u64,"tps":timings["predicted_per_second"],"prefill":timings["prompt_per_second"],"skipped":skipped,"finish":finish,"context":ctx,"engine":"llama.cpp b13665","backend":ep.backend});
         if let Some(r) = self.runtime.child.lock().unwrap().as_mut() {
             r.touched = Instant::now();

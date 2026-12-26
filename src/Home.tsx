@@ -1,6 +1,8 @@
 import {Goal} from './launch/Goal'
 import {contextHistory, fixedPoints, metricHistory, readings, responses} from './launch/metrics'
 import EasyHome from './EasyHome'
+import {ManagedHome} from './managed'
+import {useManaged} from './managed/useManaged'
 import WindowsMemory from './pressure'
 import {useState} from 'react'
 import {MessageSquare,FileText,Folder,Workflow,Box,Activity,Search,ArrowRight,Plus,BookOpen,Monitor,Power,LoaderCircle,Check,ChartSpline,HardDrive} from 'lucide-react'
@@ -88,10 +90,12 @@ function Processes(){
 }
 export default function Home({system=false}:{system?:boolean}){
  const s=useStateData(),[focus,setFocus]=useState(0)
- if(!system&&s.profile.mode!=='advanced')return <EasyHome/>
+ const manager=useManaged(!system)
+ if(!system&&s.profile.mode!=='advanced')return <EasyHome manager={manager}/>
  return <><PageHead title={system?tr('Risorse di sistema'):s.profile.name==='Utente'&&s.profile.greeting==='Bentornato'?tr('Panoramica'):greet(s.profile.greeting)+', '+userLabel(s.profile.name)}><MainActions/></PageHead>
  {!system&&<Goal compact key={s.project}/>}
- <ConfigBar/><Gauges focus={focus} setFocus={setFocus} system={system}/>
+ {!system&&<ManagedHome owner={manager}/>}
+ <ConfigBar managed={manager.status}/><Gauges focus={focus} setFocus={setFocus} system={system}/>
  {system&&<WindowsMemory/>}
  <div className="homegrid">{system?<Processes/>:<Quick/>}<MeterPanel focus={focus}/></div></>
 }

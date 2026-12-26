@@ -217,24 +217,35 @@ impl Service {
         if !s.is_empty() && s != "auto" {
             return s.into();
         }
-        let key = self.benchmark_key(v);
+        let threads = self.threads();
+        let key = self.benchmark_key_for(v, threads);
         let winner = self
             .conn()
             .ok()
             .map(|c| setting(&c, &key))
             .unwrap_or_default();
-        winner["best"].as_str().unwrap_or("CPU").to_owned()
+        crate::connectors::device::verified_advice(
+            v,
+            &winner,
+            &json!(self.machine().adapters),
+            threads,
+            None,
+        )
+        .unwrap_or_else(|| "CPU".into())
     }
     pub fn backend(&self, v: &Value) -> Result<Backend> {
         let id = self.resolved_backend(v);
         ensure!(is_local_backend(&id), "Scegli un motore disponibile");
         self.device_module(&id)
     }
-    fn benchmark_key(&self, v: &Value) -> String {
+    pub(crate) fn benchmark_key(&self, v: &Value) -> String {
+        self.benchmark_key_for(v, self.threads())
+    }
+    fn benchmark_key_for(&self, v: &Value, threads: usize) -> String {
         let key = json!([
             v["model"],
             v["context"],
-            self.threads(),
+            threads,
             self.machine().adapters,
             "b13665-fit1024-v2",
             self.cuda_dir().is_ok_and(|p| p.is_dir())
@@ -322,6 +333,9 @@ impl Service {
                 data["advice"] = self.advice(&cfg)?;
                 data["prompt"] = json!(crate::benchmark::PROMPT);
                 data["effective"] = json!(self.resolved_backend(&cfg));
+                if a["forSelection"] == true {
+                    self.prepare_device_choice(p, &cfg, &mut data)?;
+                }
                 Ok(data)
             }
             "cuda.import" | "cuda.install" => {

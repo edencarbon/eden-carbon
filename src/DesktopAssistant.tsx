@@ -6,17 +6,19 @@ import {
   FileImage,
   LockKeyhole,
   RefreshCw,
+  ScanEye,
   ScanText,
   ShieldCheck,
   Square,
   Trash2,
 } from 'lucide-react'
 import { api, current, getChat, go, notify, refresh, useStateData } from './client'
-import { language, localTitle, regional, tr } from './i18n'
+import { language, regional, tr } from './i18n'
 import { Button, Dialog, PageHead, Select } from './ui'
 import type { State } from './types'
 import ImagePanel from './desktop/ImagePanel'
-import Review from './desktop/Review'
+import Vision, { type VisionFrame } from './desktop/vision'
+import Review, { changedDestination, matchesDestination, type Destination } from './desktop/Review'
 import {
   applyArea,
   discard,
@@ -58,6 +60,8 @@ function Workspace({ s }: { s: State }) {
   const [image, show] = useState<ImageFrame>()
   const [area, select] = useState<Area | null>(null)
   const [lines, result] = useState<string[]>()
+  const [vision, setVision] = useState(false)
+  const [frame, setFrame] = useState<VisionFrame>()
   const [checked, consent] = useState(false)
   const [stage, busy] = useState<Running>()
   const [error, warn] = useState('')
@@ -80,6 +84,8 @@ function Workspace({ s }: { s: State }) {
   }
   function clear(reason = '') {
     dispose()
+    setVision(false)
+    setFrame(undefined)
     show(undefined)
     result(undefined)
     select(null)
@@ -172,14 +178,21 @@ function Workspace({ s }: { s: State }) {
       finish(task)
     }
   }
+  function switchMode(next: boolean) {
+    if (stage || lines || paused || next === vision) return
+    consent(false)
+    warn('')
+    setFrame(undefined)
+    setVision(next)
+  }
   function edit(selection: Area | null) {
-    if (stage || lines) return
+    if (stage || lines || frame) return
     select(selection)
     consent(false)
     warn('')
   }
   function apply(action: 'cover' | 'crop') {
-    if (!image || !area || stage || lines) return
+    if (!image || !area || stage || lines || frame) return
     const next = applyArea(image, area, action)
     owner.current.canvas = next.canvas
     show(next)
@@ -192,15 +205,17 @@ function Workspace({ s }: { s: State }) {
     consent(false)
   }
   async function recognize() {
-    if (!image || !limits || area || !checked || !locale || lines || stage) return
+    if (vision || !image || !limits || area || !checked || !locale || lines || stage) return
     const task = start('ocr')
     if (!task) return
     consent(false)
     try {
+      const { gray, width, height, sha256 } = await grayPixels(image.canvas, limits, task.signal)
+      if (!active(task)) return
+      const approved = { ...scope, source: image.source, language: locale, width, height, consent: true }
       const { session } = await api<{ session: string }>('desktop.begin', {
-        ...scope,
-        source: image.source,
-        consent: true,
+        ...approved,
+        sha256,
         reviewed: true,
       })
       if (!active(task)) {
@@ -209,11 +224,9 @@ function Workspace({ s }: { s: State }) {
       }
       owner.current.session = session
       const { lines } = await api<{ lines: string[] }>('desktop.recognize', {
-        ...scope,
+        ...approved,
         session,
-        consent: true,
-        language: locale,
-        ...grayPixels(image.canvas, limits),
+        gray,
       })
       if (active(task)) result(lines)
     } catch (e) {
@@ -225,13 +238,21 @@ function Workspace({ s }: { s: State }) {
       finish(task)
     }
   }
-  async function save(text: string) {
+  async function save(text: string, expected: Destination) {
     const session = owner.current.session
     if (!session || !lines || stage || !text.trim() || current().connection?.active) return
     const task = start('save')
     if (!task) return
     try {
-      await api('desktop.draft', { ...scope, session, confirm: true, text, locale: language() })
+      if (!matchesDestination(expected, getChat(current()))) throw Error(changedDestination)
+      try {
+        await api('desktop.draft', { ...scope, session, confirm: true, text, locale: language(), expected })
+      } catch (e) {
+        // A title, draft or attachment can change after the last React render.
+        // Refresh for a new review. Never retry a write on the user's behalf.
+        if (active(task)) await refresh().catch(() => {})
+        throw e
+      }
       if (!active(task)) return
       owner.current.session = undefined
       clear()
@@ -246,20 +267,21 @@ function Workspace({ s }: { s: State }) {
     }
   }
   const ready = !!limits?.languages.length && !loading
-  const notes = ['Scegli una sola immagine', 'Copri i dati riservati', 'Controlla il testo']
+  const notes = ['Scegli una sola immagine', 'Copri i dati riservati', vision ? 'Controlla il risultato' : 'Controlla il testo']
+  const processing = stage || frame?.phase === 'preparing' || frame?.phase === 'running'
   let scaled
   if (image && limits && ready)
     try {
       scaled = fitted(image.canvas, limits)
     } catch {}
-  const step = lines ? 2 : image ? 1 : 0
+  const step = lines || frame?.phase === 'result' ? 2 : image ? 1 : 0
   return (
     <>
       <PageHead title={tr('Assistente desktop')}>
         {(image || stage) && (
           <Button disabled={stage === 'save'} data-desk-clear="" onClick={() => clear()}>
-            {stage ? <Square /> : <Trash2 />}
-            {tr(stage ? 'Interrompi e cancella' : 'Cancella anteprima')}
+            {processing ? <Square /> : <Trash2 />}
+            {tr(processing ? 'Interrompi e cancella' : 'Cancella anteprima')}
           </Button>
         )}
       </PageHead>
@@ -289,16 +311,17 @@ function Workspace({ s }: { s: State }) {
             {tr(labels[stage])}
           </div>
         )}
-        <div className="desk-layout">
+        <div className="desk-layout" data-vision-phase={frame?.phase}>
           {!image ? (
             <section className="desk-card desk-start">
               <div className="desk-glyph" aria-hidden="true">
                 <ScanText />
               </div>
-              <h2>{tr('Leggi il testo da un’immagine')}</h2>
+              <h2>{tr(vision ? 'Esamina un’immagine sul PC' : 'Leggi il testo da un’immagine')}</h2>
               <p>
-                {tr(
-                  'Apri un’immagine o scegli una finestra. Vedrai l’anteprima prima di avviare il riconoscimento su questo PC.',
+                {tr(vision
+                  ? 'Scegli una foto o una singola finestra. Potrai ritagliare l’immagine e coprire i dati riservati prima dell’analisi.'
+                  : 'Apri un’immagine o scegli una finestra. Vedrai l’anteprima prima di avviare il riconoscimento su questo PC.',
                 )}
               </p>
               <div className="desk-actions">
@@ -371,20 +394,40 @@ function Workspace({ s }: { s: State }) {
             </section>
           ) : (
             <ImagePanel
-              image={image}
-              selection={area}
+              image={frame?.image || image}
+              selection={frame ? frame.mark : area}
               choose={edit}
               apply={apply}
-              editable={!stage && !lines}
+              editable={!stage && !lines && !frame}
             />
           )}
           <aside className="desk-card desk-side">
-            {lines ? (
+            {!lines && (
+              <div className="vision-modes" role="group" aria-label={tr('Come esaminare l’immagine')}>
+                <Button data-vision-ocr="" aria-pressed={!vision} disabled={paused || !!stage} onClick={() => switchMode(false)}>
+                  <ScanText aria-hidden />OCR
+                </Button>
+                <Button data-vision-open="" aria-pressed={vision} disabled={paused || !!stage} onClick={() => switchMode(true)}>
+                  <ScanEye aria-hidden />{tr('Visione locale')}
+                </Button>
+              </div>
+            )}
+            {vision && !paused ? (
+              <Vision
+                project={project}
+                chat={chat}
+                image={image}
+                selecting={!!area}
+                busy={!!stage}
+                frame={frame}
+                show={setFrame}
+              />
+            ) : lines ? (
               <Review
                 lines={lines}
                 connected={!!s.connection?.active}
                 busy={!!stage}
-                title={localTitle(getChat(s).title)}
+                destination={getChat(s)}
                 revise={revise}
                 save={save}
               />

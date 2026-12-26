@@ -1,0 +1,1 @@
+Lavoro interrotto alla chiusura precedente.|The job was interrupted when the app last closed.|El trabajo se interrumpió al cerrar la aplicación por última vez.|La tâche a été interrompue à la dernière fermeture de l’application.|Der Auftrag wurde beim letzten Schließen der App unterbrochen.

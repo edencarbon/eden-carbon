@@ -1,12 +1,13 @@
-import {useEffect,useState} from 'react'
-import {Moon,Sun,Monitor,Check,ArrowRight,ArrowLeft,HardDrive,Plug,Download,FolderOpen,ShieldCheck} from 'lucide-react'
-import {api,change,fail,go,telemetry,useStateData} from './client'
+import {useEffect,useRef,useState} from 'react'
+import {Moon,Sun,Monitor,Gem,Check,ArrowRight,ArrowLeft,HardDrive,Plug,Download,FolderOpen,ShieldCheck} from 'lucide-react'
+import {api,change,current,fail,go,telemetry,useStateData} from './client'
 import {Button,Dialog,Select} from './ui'
 import {languages,tr,language} from './i18n'
 import type {Profile,View} from './types'
 import {ModeSwitch} from './ModeSwitch'
 import {pickModel} from './Hub'
 import './appearance.css'
+import './graphite.css'
 function Flag({code}:{code:string}){
  const field=(color:string,x=0,y=0,width=36,height=24)=><rect x={x} y={y} width={width} height={height} fill={color}/>
  return <svg width="36" height="24" className="langflag" viewBox="0 0 36 24" aria-hidden="true">
@@ -16,13 +17,39 @@ function Flag({code}:{code:string}){
 export function LanguageList({select}:{select:(value:string)=>unknown}){
  return <div className="languagegrid" role="group" aria-label={tr('Lingua')}>{languages.map(([code,label])=><Button lang={code} key={code} aria-pressed={language()===code} onClick={()=>select(code)}><Flag code={code}/><span>{label}</span>{language()===code&&<Check size={18}/>}</Button>)}</div>
 }
+const themes=[
+ ['dark','Scuro',Moon],
+ ['light','Chiaro',Sun],
+ ['system','Come Windows',Monitor],
+ ['graphite','Graphite',Gem],
+] as const
+const themeId=(value?:string)=>themes.find(([id])=>id===value)?.[0]??'dark'
 export function ThemeList({value,onChange}:{value?:string;onChange:(name:string)=>unknown}){
- return <div className="themegrid" role="group" aria-label={tr('Tema')}>{([['dark','Scuro',Moon],['light','Chiaro',Sun],['system','Come Windows',Monitor]] as const).map(([v,name,Icon])=><Button key={v} aria-pressed={v===(value||'dark')} onClick={()=>onChange(v)}><Icon size={18}/>{tr(name)}</Button>)}</div>
+ const selected=themeId(value)
+ const [busy,setBusy]=useState(false)
+ const detail=tr('Fondi scuri per OLED, selezioni ciano e dettagli viola per gli agenti.')
+ async function choose(id:string){
+  if(busy||id===selected)return
+  setBusy(true)
+  try{await onChange(id)}finally{setBusy(false)}
+ }
+ return <div className="theme-options">
+  <div className="themegrid" role="group" aria-label={tr('Tema')} aria-busy={busy||undefined}>
+   {themes.map(([id,name,Icon])=><Button key={id} data-theme-choice={id}
+     aria-pressed={id===selected} aria-disabled={busy} title={id==='graphite'?detail:undefined}
+     onClick={()=>{void choose(id).catch(fail)}}>
+    {id===selected?<Check size={18} strokeWidth={2.6} aria-hidden="true"/>:<Icon size={18} aria-hidden="true"/>}
+    <span>{tr(name)}</span>
+   </Button>)}
+  </div>
+  {selected==='graphite'&&<small>{detail}</small>}
+ </div>
 }
 export function applyAppearance(p:Profile,systemLight=window.matchMedia('(prefers-color-scheme: light)').matches) {
  const html=document.documentElement
  html.style.setProperty('--scale','1')
- html.dataset.theme=p.theme==='system'?(systemLight?'light':'dark'):p.theme||'dark'
+ const choice=themeId(p.theme)
+ html.dataset.theme=choice==='system'?(systemLight?'light':'dark'):choice
  html.classList.toggle('compact',p.density==='compact')
  html.classList.toggle('reduce',p.motion===false)
 
@@ -43,12 +70,19 @@ export function Energy({profile,set}:{profile:Profile;set:(v:Partial<Profile>)=>
 }
 export function Intro(){
  const s=useStateData(),[next,show]=useState(false),[name,N]=useState(s.profile.name==='Utente'?'':s.profile.name)
- const update=(patch:Partial<Profile>)=>change('profile',{value:{...s.profile,...patch}})
+ const pending=useRef(Promise.resolve())
+ // Merge successive language and theme changes with the latest saved profile.
+ const update=(patch:Partial<Profile>)=>{
+  const write=pending.current.then(async()=>{await change('profile',{value:{...current().profile,...patch}})})
+  pending.current=write.catch(()=>{})
+  return write
+ }
  async function finish(v:View,target?:string){
-  await api('profile',{value:{...s.profile,name:name.trim()||'Utente'}})
+  await pending.current
+  await api('profile',{value:{...current().profile,name:name.trim()||'Utente'}})
   await change('preferences',{key:'intro',value:true});go(v,target)
  }
- return <Dialog wide title="EDEN Carbon" onClose={()=>{void finish('home').catch(fail)}} footer={next?<><Button className="plain" onClick={()=>show(false)}><ArrowLeft size={17}/>{tr('Indietro')}</Button><Button onClick={()=>finish('home')}>{tr('Salta per ora')}</Button></>:<Button primary onClick={()=>show(true)}>{tr('Continua')}<ArrowRight size={17}/></Button>}>
+ return <Dialog wide title="EDEN Carbon" onClose={()=>{void finish('home').catch(fail)}} footer={next?<><Button className="plain" onClick={()=>show(false)}><ArrowLeft size={17}/>{tr('Indietro')}</Button><Button onClick={()=>finish('home')}>{tr('Salta per ora')}</Button></>:<Button primary onClick={async()=>{await pending.current;show(true)}}>{tr('Continua')}<ArrowRight size={17}/></Button>}>
  <div className="setup column">
  <div className="setupstep"><span>{tr('Configurazione')} · {next?2:1} / 2</span><progress max={2} value={next?2:1}/></div>
  {!next?<><div><h1>{tr('Scegli la lingua')}</h1><p className="muted">{tr('Puoi cambiarla in Impostazioni.')}</p></div>

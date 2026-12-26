@@ -1,4 +1,5 @@
-// Optional isolated browser scenario. No host paths, media or clipboard APIs.
+// Optional isolated browser scenario. In-memory canvas only, with no host
+// paths, actual media devices, screen capture, clipboard reads or selectors.
 // The runner installs desktopBridge before the first script on the mock page.
 import {strict as assert} from 'node:assert'
 
@@ -104,7 +105,7 @@ export async function desktopScenario(page,expect,problems,capture){
   await expect(desk('paste')).toHaveValue('')
   await expect(canvas).toHaveCount(0)
 
-  // Only our inert, preinstalled fake can be reached. It cannot supply a frame.
+  // Both of these preinstalled negative cases are inert and have no frames.
   await desk('window').click()
   await expect(dialog).toHaveAccessibleName('Scegli una finestra')
   await button('Annulla',dialog).click()
@@ -183,6 +184,38 @@ export async function desktopScenario(page,expect,problems,capture){
   assert.equal((await report()).commits,0)
   console.log('PASS language reset, revoked delayed token, pause, stale reading, revised image and chat switch')
 
+  // A positive source selection uses the page's own detached, synthetic canvas.
+  // The video track must already be stopped before showing a preview.
+  assert.equal((await report()).armed,true)
+  await command('syntheticWindow')
+  await desk('window').click()
+  await desk('allow').click()
+  await expect(canvas).toBeVisible()
+  await expect(canvas).toHaveAttribute('width','288')
+  await expect(canvas).toHaveAttribute('height','144')
+  assert.equal((await report()).synthetic,'ended')
+  const marker=()=>canvas.evaluate(c=>[...c.getContext('2d').getImageData(270,120,1,1).data])
+  const before=await marker()
+  assert.ok(before[0]>before[1]+70,'The synthetic lower field must be visible before covering it')
+  await coords(0,112,288,32)
+  await desk('cover').click()
+  assert.deepEqual(await marker(),[17,17,17,255])
+  await command('holdResult')
+  await scan()
+  await pending('recognize')
+  assert.equal((await report()).approved,'window')
+  await command('stop')
+  await expect(desk('open')).toBeDisabled()
+  await expect(canvas).toHaveCount(0)
+  await page.waitForFunction(()=>window.__isolatedReport().revocations===5)
+  await command('release')
+  await command('resume')
+  await expect(desk('open')).toBeEnabled()
+  await expect(lang).toHaveValue('it-IT')
+  await expect(lines).toHaveCount(0)
+  assert.equal((await report()).commits,0)
+  console.log('PASS synthetic single frame, stopped stream, full opaque cover, global stop and stale result')
+
   await command('light')
   await expect(page.locator('html')).toHaveAttribute('data-theme','light')
   await sample(true)
@@ -257,6 +290,21 @@ export async function desktopScenario(page,expect,problems,capture){
   await expect(dialog).toContainText('Riepilogo aggiornato')
   await expect(confirm).not.toBeChecked()
   await expect(save).toBeDisabled()
+  // Same title and item counts are insufficient. Any edit to the current
+  // draft or attachment identity requires a new check, even after undo.
+  for(const action of ['editDraft','swapRef']){
+    await confirm.check()
+    await expect(save).toBeEnabled()
+    await command(action)
+    await expect(confirm).not.toBeChecked()
+    await expect(dialog).toContainText('Controlla la destinazione e conferma di nuovo.')
+    await expect(save).toBeDisabled()
+    await command('restoreDraft')
+    await settle()
+    await expect(editor).toHaveValue(edited)
+    await expect(confirm).not.toBeChecked()
+    await expect(save).toBeDisabled()
+  }
   await fit(520,700)
   await capture(page,'desktop-review')
   assert.equal((await report()).commits,0)
@@ -278,14 +326,14 @@ export async function desktopScenario(page,expect,problems,capture){
   assert.equal(end.messages,0)
   assert.equal(end.session,'')
   assert.equal(end.pending,'')
-  assert.equal(end.requested,2)
-  assert.equal(end.ended,2)
-  assert.equal(end.revocations,4)
-  assert.equal(end.masked,4)
-  assert.equal(await count('desktop.begin'),5)
-  assert.equal(await count('desktop.recognize'),4)
+  assert.equal(end.requested,3)
+  assert.equal(end.ended,3)
+  assert.equal(end.revocations,5)
+  assert.equal(end.masked,5)
+  assert.equal(await count('desktop.begin'),6)
+  assert.equal(await count('desktop.recognize'),5)
   assert.equal(await count('desktop.draft'),1)
   assert.deepEqual(end.faults,[])
   assert.deepEqual(problems,[])
-  console.log('PASS separate reapproval after connection and title changes, one local quoted draft with references, zero sends')
+  console.log('PASS reapproval on connection, title, draft and attachment changes, one local quoted draft, zero sends')
 }

@@ -31,12 +31,12 @@ const natural = (n: unknown): n is number => n === 0 || positive(n)
 const present = (s: unknown): s is string => typeof s === 'string' && s.length <= 2048 && !!s.trim()
 const local = (id: string) => typeof id === 'string' && /^(?:CPU|(?:CUDA|Vulkan)\d{1,2})$/.test(id)
 
-function adapterKey(adapters: Hardware['adapters']) {
+export function adapterKey(adapters: Hardware['adapters'], allowMissingDriver=false) {
   if (!Array.isArray(adapters) || adapters.length > 32) return
   const indices = new Set<number>()
   const identity = []
   for (const card of adapters) {
-    if (!card || !present(card.name) || !present(card.vendor) || !present(card.driver)
+    if (!card || !present(card.name) || !present(card.vendor) || ((!allowMissingDriver || card.driver != null) && !present(card.driver))
       || !natural(card.index) || indices.has(card.index) || !natural(card.dedicated)
       || !natural(card.shared) || (card.compute != null && !present(card.compute))) return
     indices.add(card.index)
@@ -46,7 +46,7 @@ function adapterKey(adapters: Hardware['adapters']) {
   return JSON.stringify(identity)
 }
 
-function median(values: number[]) {
+export function median(values: number[]) {
   const sorted = values.slice().sort((a,b) => a-b)
   const i = Math.floor(sorted.length / 2)
   return sorted.length % 2 ? sorted[i] : (sorted[i-1] + sorted[i]) / 2

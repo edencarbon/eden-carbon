@@ -3,7 +3,9 @@ mod activity;
 mod checks;
 mod cloud;
 mod credits;
+pub(crate) mod device;
 mod history;
+mod managed;
 mod reply;
 pub(crate) use history::completed_turns;
 #[cfg(test)]
@@ -26,6 +28,7 @@ const PROBE: &str = "Reply with the single word OK.";
 const CAP: usize = 4 * 1024 * 1024;
 #[derive(Clone)]
 pub struct ConnectionInfo {
+    managed: Option<managed::Binding>,
     id: String,
     engine: String,
     resource: String,
@@ -71,6 +74,7 @@ impl ConnectionInfo {
             Some(secret)
         };
         Ok(Self {
+            managed: None,
             id: new_id(),
             engine: engine.into(),
             resource: String::new(),
@@ -92,7 +96,8 @@ impl ConnectionInfo {
     }
     fn describe(&self) -> Value {
         json!({"cloud":self.port==0,"host":self.origin(),"resource":self.resource,"models":self.models,"engine":self.engine,"port":self.port,"model":self.model,"id":self.id,"active":self.active,
-        "latency":self.latency,"tested":self.tested,"pending":self.pending,"authenticated":self.auth.is_some()})
+        "latency":self.latency,"tested":self.tested,"pending":self.pending,"authenticated":self.auth.is_some() || self.managed.is_some(),
+        "managed":self.managed.is_some(),"residentContext":self.managed.as_ref().map(|b|b.context)})
     }
     fn url(&self) -> Result<String> {
         if self.port == 0 {
@@ -109,7 +114,11 @@ impl ConnectionInfo {
         }
         let mut body = json!({"model":self.model,"messages":[{"role":"user","content":text}],"max_tokens":limit,"stream":true,"temperature":temp});
         if self.engine == "Basalt" {
-            body["reasoning_effort"] = json!("none");
+            body["reasoning_effort"] = json!(
+                self.managed
+                    .as_ref()
+                    .map_or("none", |b| b.reasoning.as_str())
+            );
         }
         body
     }
@@ -198,6 +207,8 @@ impl Service {
     }
     pub fn forget_connection(&self, p: &str) {
         self.connections.lock().unwrap().remove(p);
+        self.parallel.revoke_project(p);
+        self.managed_media.revoke_project(p);
     }
     fn allowed(&self) -> bool {
         !self.closing.load(SeqCst)
@@ -230,7 +241,10 @@ impl Service {
             }
         }
         ensure!(
-            self.allowed(),
+            self.allowed()
+                || (method == "connection.preview"
+                    && self.connection_info(p)["managed"] == true
+                    && self.can_use_owned()),
             "Modalità offline o pausa attiva. Le connessioni ad altri programmi sono sospese"
         );
         match method {
@@ -312,7 +326,10 @@ impl Service {
                 let refs = self.references(&c, p, &attachments)?;
                 let mut body = reference_prompt(prompt, &refs);
                 if a["history"] == true {
-                    ensure!(info["cloud"] == true, "Cronologia non disponibile");
+                    ensure!(
+                        info["cloud"] == true || info["managed"] == true,
+                        "Cronologia non disponibile"
+                    );
                     body = include_history(&c, id(a, "chat")?, i64::MAX, &body)?;
                 }
                 let opts = crate::store::options(&c, p);
@@ -341,7 +358,7 @@ impl Service {
             .cloned()
             .context("Connessione scaduta. Ricollega il servizio e invia di nuovo")?;
         ensure!(
-            info.active && info.id == spec["connection"] && self.allowed(),
+            info.active && info.id == spec["connection"] && self.allowed_for(&info),
             "Servizio scollegato o sostituito"
         );
         ensure!(
@@ -376,7 +393,7 @@ impl Service {
         mut delta: impl FnMut(&str, &str) -> Result<()>,
     ) -> Result<Generation> {
         let permitted = || {
-            self.allowed()
+            self.allowed_for(info)
                 && flag.load(SeqCst) == 0
                 && self
                     .connections
@@ -389,6 +406,10 @@ impl Service {
         let limit = settings["limit"].as_u64().context("Limite assente")?;
         let context = settings["context"].as_u64().context("Contesto assente")?;
         let reserve = checks::reserve(&info.engine, text, settings, previous)?;
+        ensure!(
+            info.managed.as_ref().is_none_or(|b| reserve <= b.context),
+            "Il testo supera il contesto della sessione Basalt"
+        );
         let mut request = info.request(text, limit, settings["temperature"].as_f64().unwrap_or(0.));
         if settings["measurement"] == true {
             request["stream_options"] = json!({"include_usage":true});
@@ -399,6 +420,26 @@ impl Service {
             .build()?;
         let mut output = Stream::default();
         let transfer = async {
+            if let Some(binding) = &info.managed {
+                let model = self.managed_basalt()?;
+                ensure!(
+                    binding.generation == model.generation
+                        && info.port == model.port
+                        && info.model == model.id
+                        && permitted(),
+                    "Sessione Basalt cambiata"
+                );
+                return tokio::time::timeout(Duration::from_secs(600), async {
+                    let res = crate::managed::post(&model, &request)
+                        .await
+                        .context("Basalt non risponde")?;
+                    output
+                        .read_reply(res, info, began, &permitted, &mut delta)
+                        .await
+                })
+                .await
+                .context("Tempo di risposta di Basalt scaduto")?;
+            }
             let client = Client::builder()
                 .no_proxy()
                 .retry(reqwest::retry::never())

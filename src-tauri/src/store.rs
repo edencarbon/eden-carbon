@@ -64,9 +64,27 @@ pub fn init(root: &Path) -> Result<Connection> {
         "UPDATE messages SET status='interrupted' WHERE status IN ('queued','streaming')",
         [],
     )?;
-    tx.execute("UPDATE jobs SET status='interrupted', modified=? WHERE status IN ('running','queued','starting')",[now()])?;
+    // Record recovery once, before the state update makes these rows
+    // ineligible. A repeated open cannot produce a second interruption.
+    let at = now();
+    let writing = "Salvataggio interrotto. Verifica la destinazione prima di ripetere.";
+    tx.execute(
+        "INSERT INTO events(job,status,at,info)
+         SELECT id,'interrupted',?1,
+                CASE WHEN status='writing' THEN ?2 ELSE 'Lavoro interrotto alla chiusura precedente.' END
+         FROM jobs WHERE status IN ('running','queued','starting','writing')",
+        params![at, writing],
+    )?;
+    tx.execute(
+        "UPDATE jobs SET status='interrupted', modified=? WHERE status IN ('running','queued','starting')",
+        [at],
+    )?;
     tx.execute("UPDATE transfers SET state='paused', reason='Interrotto alla chiusura' WHERE state IN ('running','queued','checking')",[])?;
-    tx.execute("UPDATE jobs SET status='interrupted',result=json_set(coalesce(result,'{}'),'$.error','Salvataggio interrotto. Verifica la destinazione prima di ripetere.') WHERE status='writing'",[])?;
+    tx.execute(
+        "UPDATE jobs SET status='interrupted',result=json_set(coalesce(result,'{}'),'$.error',?)
+         WHERE status='writing'",
+        [writing],
+    )?;
     tx.commit()?;
     Ok(db)
 }
@@ -195,6 +213,8 @@ impl Service {
             .to_owned();
         ensure_chat(&c, &p, &ch)?;
         let mut result = json!({
+            "managedInstalled":self.managed_installed(),
+            "managedBusy":self.managed.busy(),
             "restored":setting(&c,"restored"),"profile":setting(&c,"profile"),"update":crate::updates::snapshot(&c),"intro":setting(&c,"intro"),"project":p,"chat":ch,
             "downloads":self.downloads.view(),"hubFavorites":setting(&c,"hubFavorites"),"connection":self.connection_info(&p),"settings":options(&c,&p),"favorites":setting(&c,"favorites"),"recent":setting(&c,"recent"),
             "spaces":rows(&c,"SELECT id,name,icon,private FROM spaces WHERE id NOT IN(SELECT space FROM space_bin) ORDER BY rowid",[])?,
@@ -255,7 +275,10 @@ impl Service {
                     "Modalità interfaccia non valida"
                 );
                 ensure!(
-                    matches!(string(&v, "theme"), "" | "system" | "light" | "dark"),
+                    matches!(
+                        string(&v, "theme"),
+                        "" | "system" | "light" | "dark" | "graphite"
+                    ),
                     "Tema non disponibile"
                 );
                 ensure!(
@@ -544,6 +567,22 @@ impl Service {
             _ => bail!("Operazione non disponibile"),
         }
         tx.commit()?;
+        match method {
+            "chat.select" | "chat.new" => {
+                let chat = if method == "chat.new" {
+                    string(&out, "id")
+                } else {
+                    string(a, "chat")
+                };
+                self.desktop.select_chat(p, chat);
+                self.vision.select_chat(p, chat);
+                self.parallel.select_chat(p, chat);
+                self.managed_media.select_chat(p, chat);
+                self.cancel_managed_start();
+            }
+            "profile" => self.vision.revoke_all(),
+            _ => {}
+        }
         if switching {
             self.end_tool_sessions();
         }
@@ -561,6 +600,7 @@ impl Service {
             if offline {
                 self.stop_network_tools();
                 let revoked = self.revoke_connections(&db, None);
+                drop(db);
                 self.stop_owned_noca();
                 revoked?;
             }

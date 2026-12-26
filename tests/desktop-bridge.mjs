@@ -1,5 +1,6 @@
 // Serialized into a single isolated synthetic page before Vite starts.
-// No media, clipboard, OCR, chooser, native IPC, filesystem, services or network.
+// One synthetic canvas stream only. No display, device, clipboard, native OCR,
+// chooser, native IPC, filesystem, external service or network access.
 export function desktopBridge({origin}){
   if(location.origin!==origin || window!==window.top)return
   const faults=[],calls=[],events=new Map(),callbacks=new Map()
@@ -36,13 +37,46 @@ export function desktopBridge({origin}){
     hold=''
     return new Promise(resolve=>{pending={key,release:()=>resolve(value)}})
   }
-  // These are plain objects. No stream, frame, canvas capture or player is created.
-  // The fake window descriptor is delivered ONLY after Stop has aborted the request.
+  let syntheticTrack=null
+  function syntheticWindow(){
+    // The only stream producer is this detached canvas drawn from constants.
+    // Exercise the real video-loaded event and track teardown with no picker.
+    check(!syntheticTrack,'second synthetic stream')
+    const canvas=document.createElement('canvas')
+    canvas.width=288
+    canvas.height=144
+    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+    const paint=()=>{
+      ctx.fillStyle='white'
+      ctx.fillRect(0,0,288,144)
+      ctx.fillStyle='black'
+      ctx.fillRect(4,4,8,8)
+      ctx.font='bold 20px Arial'
+      ctx.fillText('ORDINE 74',16,40)
+      ctx.fillStyle='#f68'
+      ctx.fillRect(0,112,288,32)
+      ctx.fillStyle='black'
+      ctx.fillText('CAMPO FITTIZIO 991',16,136)
+    }
+    paint()
+    const stream=canvas.captureStream(10)
+    const track=stream.getVideoTracks()[0]
+    syntheticTrack=track
+    const settings=track.getSettings.bind(track)
+    Object.defineProperty(track,'getSettings',{value:()=>({...settings(),displaySurface:'window'})})
+    for(const ms of [65,250])setTimeout(()=>{if(track.readyState==='live')paint()},ms)
+    return stream
+  }
+  // The two negative picker cases use inert descriptors without a frame.
   async function fakePicker(hints){
-    check(['monitor','lateWindow'].includes(picker) && hints?.video?.displaySurface==='window' &&
+    check(['monitor','lateWindow','syntheticWindow'].includes(picker) && hints?.video?.displaySurface==='window' &&
       hints.audio===false && hints.systemAudio==='exclude' && hints.windowAudio==='exclude' &&
       hints.monitorTypeSurfaces==='exclude' && hints.surfaceSwitching==='exclude','unapproved display source')
     requested++
+    if(picker==='syntheticWindow'){
+      picker=''
+      return syntheticWindow()
+    }
     const late=picker==='lateWindow'
     picker=''
     const track={readyState:'live',stop(){if(track.readyState!=='ended')ended++;track.readyState='ended'},
@@ -77,7 +111,7 @@ export function desktopBridge({origin}){
   function command(name){
     switch(name){
       case 'languages':installed=true;return
-      case 'monitor':case 'lateWindow':
+      case 'monitor':case 'lateWindow':case 'syntheticWindow':
         check(!picker && !pending && !hold,'unexpected picker mode')
         picker=name
         if(name==='lateWindow')hold='window'
@@ -92,7 +126,8 @@ export function desktopBridge({origin}){
         pending=null
         return
       case 'pause':state.paused=true;break
-      case 'resume':state.paused=false;break
+      case 'stop':state.stopped=true;state.paused=true;break
+      case 'resume':state.paused=false;state.stopped=false;break
       case 'other':state.chat=other;break
       case 'original':state.chat=chat;break
       case 'external':
@@ -104,6 +139,9 @@ export function desktopBridge({origin}){
         state.connection=null
         break
       case 'rename':original.title='Riepilogo aggiornato';break
+      case 'editDraft':original.draft='X'+prior.slice(1);break
+      case 'swapRef':original.refs=[{...ref,id:id(79)}];break
+      case 'restoreDraft':original.draft=prior;original.refs=[ref];break
       case 'light':state.profile.theme='light';break
       default:reject('unknown simulation')
     }
@@ -111,16 +149,20 @@ export function desktopBridge({origin}){
   }
   // Inspect only the 288 × 144 synthetic grayscale payload sent by this page.
   // Redaction must replace every pixel of the last 32 rows, not draw an overlay.
-  function inspect(a){
+  async function inspect(a){
     check(a.width===288 && a.height===144 && a.language==='it-IT' &&
       typeof a.gray==='string' && a.gray.length===55296,'unexpected frame')
     const pixels=atob(a.gray)
-    check(pixels.length===288*144 && pixels.charCodeAt(0)===255,'unexpected grayscale data')
+    const isWindow=a.source==='window'
+    check(pixels.length===288*144 && pixels.charCodeAt(0)>=(isWindow?248:255),'unexpected grayscale data')
     for(let i=112*288;i<pixels.length;i++)check(pixels.charCodeAt(i)===17,'unmasked pixel')
-    check(pixels.slice(0,112*288).includes('\0'),'visible content missing')
+    check(isWindow?pixels.charCodeAt(8*288+8)<10:pixels.slice(0,112*288).includes('\0'),'visible content missing')
+    const bytes=Uint8Array.from(pixels,c=>c.charCodeAt(0))
+    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
+    check(session.sha256===Array.from(digest,x=>x.toString(16).padStart(2,'0')).join(''),'unapproved pixel bytes')
     masked++
   }
-  function call(method,a){
+  async function call(method,a){
     calls.push(method)
     if(method==='snapshot')return state
     if(method==='system')return system
@@ -140,19 +182,27 @@ export function desktopBridge({origin}){
         fields()
         return {edge:4096,pixels:8388608,languages:installed?['it-IT','en-US']:[]}
       case 'desktop.begin':
-        fields('consent','reviewed','source')
-        check(!session && installed && a.source==='file' && a.reviewed===true && a.consent===true,'unapproved scan')
-        session={chat:a.chat,token:id(1000+(++revision)),stage:'ready'}
+        fields('consent','reviewed','source','width','height','language','sha256')
+        check(a.width===288 && a.height===144 && a.language==='it-IT' &&
+          /^[a-f0-9]{64}$/.test(a.sha256),'missing approved metadata')
+        check(!session && installed && ['file','window'].includes(a.source) &&
+          a.reviewed===true && a.consent===true,'unapproved scan')
+        if(a.source==='window')check(syntheticTrack?.readyState==='ended','stream left open during OCR')
+        session={chat:a.chat,token:id(1000+(++revision)),stage:'ready',sha256:a.sha256,source:a.source}
         return deliver('begin',{session:session.token})
       case 'desktop.recognize':
-        fields('session','language','consent','width','height','gray')
+        fields('session','language','consent','width','height','gray','source')
+        check(a.source===session?.source,'unexpected source change')
         check(session && session.token===a.session && session.chat===a.chat &&
           session.stage==='ready' && a.consent===true,'unauthorized or repeated scan')
-        inspect(a)
+        await inspect(a)
         session.stage='recognized'
         return deliver('recognize',{lines:hold==='recognize'?['RISULTATO TARDIVO']:rows})
       case 'desktop.draft':{
-        fields('session','text','locale','confirm')
+        fields('session','text','locale','confirm','expected')
+        check(exact(a.expected,['title','draft','refs']) && a.expected.title===original.title &&
+          a.expected.draft===original.draft && JSON.stringify(a.expected.refs)===JSON.stringify(original.refs),
+          'unexpected review destination')
         check(!commits && !state.connection?.active && a.chat===chat && session && session.chat===chat &&
           session.token===a.session && session.stage==='recognized' && a.confirm===true &&
           a.locale==='it' && a.text===edited,'unreviewed or duplicate draft')
@@ -194,7 +244,8 @@ export function desktopBridge({origin}){
   Object.defineProperty(window,'__desktopCommand',{value:command})
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
     faults,calls,armed:navigator.mediaDevices===media && media.getDisplayMedia===fakePicker,
-    pending:pending?.key||'',session:session?.stage||'',requested,ended,revocations,masked,commits,
+    pending:pending?.key||'',session:session?.stage||'',requested,ended:ended+Number(syntheticTrack?.readyState==='ended'),
+    synthetic:syntheticTrack?.readyState||'',approved:session?.source||'',revocations,masked,commits,
     chat:state.chat===chat?'original':'other',draft:original.draft,sibling:sibling.draft,
     refs:original.refs.map(r=>r.name),messages:state.messages.length,
   })})

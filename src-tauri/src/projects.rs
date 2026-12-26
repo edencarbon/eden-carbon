@@ -105,7 +105,7 @@ fn purge(c: &Connection, p: &str) -> Result<()> {
         "DELETE FROM assets WHERE project=?",
         "DELETE FROM objects WHERE project=?",
         "DELETE FROM chats WHERE project=?",
-        "DELETE FROM settings WHERE key='chat:'||?1 OR key='options:'||?1",
+        "DELETE FROM settings WHERE key='chat:'||?1 OR key='options:'||?1 OR key='managedAuto:'||?1",
         "DELETE FROM projects WHERE id=? AND archived=2",
     ] {
         c.execute(sql, [p])?;

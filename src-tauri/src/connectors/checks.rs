@@ -54,7 +54,12 @@ pub(crate) fn preflight(
 ) -> Result<u64> {
     crate::store::validate_options(settings)?;
     let (previous, _) = chat_usage(db, chat)?;
-    reserve(string(link, "engine"), text, settings, previous)
+    let tokens = reserve(string(link, "engine"), text, settings, previous)?;
+    ensure!(
+        link["managed"] != true || tokens <= link["residentContext"].as_u64().unwrap_or(0),
+        "Il testo supera il contesto della sessione Basalt"
+    );
+    Ok(tokens)
 }
 
 pub(super) fn require_idle(db: &Connection, project: &str, connection: &str) -> Result<()> {
@@ -139,6 +144,10 @@ impl Service {
         };
         if revoked.is_empty() {
             return Ok(());
+        }
+        for (project, _) in &revoked {
+            self.parallel.revoke_project(project);
+            self.managed_media.revoke_project(project);
         }
         let active = self.active.lock().unwrap().clone();
         let tx = db.unchecked_transaction()?;

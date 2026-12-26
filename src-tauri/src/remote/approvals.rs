@@ -65,6 +65,9 @@ fn queue_action(db: &Connection, project: &str, target: &str, kind: Kind) -> Res
         Kind::Resume => ("paused", "queued"),
         Kind::Chat => bail!(JOB),
     };
+    if from == "paused" {
+        crate::delegation::budget::reserve_again(db, project, target, from)?;
+    }
     // Conditional UPDATE prevents a stale confirmation from pausing a task
     // that has already started, or resuming one that has already finished.
     let updated = db.execute(

@@ -1,7 +1,7 @@
 [package]
 name = "eden-carbon"
 default-run = "eden-carbon"
-version = "0.5.3"
+version = "0.5.5"
 description = "EDEN Carbon"
 edition = "2024"
 publish = false
@@ -19,11 +19,13 @@ uuid = { version = "1", features = ["v4","serde"] }
 reqwest = { version = "=0.12.28", default-features = false, features = ["native-tls","stream","json","blocking"] }
 getrandom = "=0.4.4"
 httparse = "=1.10.1"
+hyper = { version = "=1.13.1", features = ["client","http1"] }
+hyper-util = { version = "=0.1.22", features = ["tokio"] }
 rustls = { version = "=0.23.49", default-features=false, features=["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 rustls-cng = { version = "=0.8.0", default-features=false, features=["aws-lc-rs", "tls12"] }
 schannel = "=0.1.31"
 zeroize = "=1.9.2"
-tokio = { version = "1", features = ["sync","rt-multi-thread","time","io-util","process","macros","fs"] }
+tokio = { version = "1", features = ["sync","rt-multi-thread","time","io-util","process","macros","fs","net"] }
 futures-util = "0.3"
 sha2 = "0.10"
 rfd = { version = "=0.18.0", default-features = false, features = ["common-controls-v6"] }
@@ -42,7 +44,7 @@ percent-encoding = "=2.3.2"
 png = "=0.18.1"
 windows = {version = "=0.62.2", features = ["Win32_Graphics_Dxgi","Win32_Graphics_Dxgi_Common","Win32_System_SystemInformation","Win32_Media_Speech","Win32_Media_Audio","Win32_System_Com","Win32_System_Com_StructuredStorage","Win32_System_Ole","Win32_System_Variant","Media_Ocr","Graphics_Imaging","Globalization","Storage_Streams","Win32_System_WinRT"]}
 nvml-wrapper = "=0.13.0"
-windows-sys = { version="0.61", features=["Win32_Foundation","Win32_System_JobObjects","Win32_System_Threading","Win32_Security","Win32_System_ProcessStatus","Win32_System_SystemInformation","Win32_System_Memory","Win32_Storage_FileSystem","Win32_System_Performance","Win32_System_RemoteDesktop","Win32_Security_Cryptography","Win32_Security_Credentials","Win32_UI_Shell","Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version="0.61", features=["Win32_Foundation","Win32_NetworkManagement_IpHelper","Win32_Networking_WinSock","Win32_System_JobObjects","Win32_System_Threading","Win32_Security","Win32_System_ProcessStatus","Win32_System_SystemInformation","Win32_System_Memory","Win32_Storage_FileSystem","Win32_System_Performance","Win32_System_RemoteDesktop","Win32_Security_Cryptography","Win32_Security_Credentials","Win32_UI_Shell","Win32_UI_WindowsAndMessaging"] }
 
 [features]
 default = ["custom-protocol"]

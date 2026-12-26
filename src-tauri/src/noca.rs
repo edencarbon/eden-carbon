@@ -1,4 +1,6 @@
 //! Optional NVIDIA NOCA operator. This module has no target-registration or arbitrary command API.
+mod bridge;
+mod capabilities;
 mod session;
 use super::{
     Service,
@@ -39,12 +41,15 @@ pub(crate) struct Workspace {
     operation: Mutex<()>,
     stops: AtomicUsize,
     tracked: Mutex<Tracked>,
+    bridge_review: Mutex<Option<bridge::Review>>,
 }
 
 #[derive(Default)]
 struct Tracked {
     session: Session,
     keeper: Option<Child>,
+    lease: Option<bridge::Lease>,
+    bridge: Option<bridge::Link>,
 }
 
 impl Tracked {
@@ -168,13 +173,33 @@ fn dir_only(path: &Path) -> Result<()> {
 }
 impl Instance {
     fn locate(service: &Service, create: bool) -> Result<Option<Self>> {
+        let borrowed = service
+            .noca
+            .tracked
+            .lock()
+            .unwrap()
+            .lease
+            .as_ref()
+            .is_some_and(|l| l.borrowed);
+        if borrowed {
+            ensure!(!create, bridge::STOP_FIRST);
+            return Self::borrowed(service);
+        }
         let base = service.root.parent().context("Profilo non disponibile")?;
+        Self::at_base(base, create)
+    }
+
+    fn at_base(base: &Path, create: bool) -> Result<Option<Self>> {
         let root = base.join("NOCA");
         if !root.try_exists()? && !create {
             return Ok(None);
         }
         dir_only(base)?;
-        directory(base, "NOCA")?;
+        if create {
+            directory(base, "NOCA")?;
+        } else {
+            dir_only(&root)?;
+        }
         let marker = root.join("instance.id");
         if !marker.try_exists()? {
             ensure!(
@@ -439,11 +464,15 @@ impl Instance {
     }
     // This local-only path must also work during application exit and when
     // network access has been revoked. Do not start a new session to stop one.
-    fn suspend(&self, agent: bool) -> Result<()> {
+    fn suspend(&self, agent: bool, managed: bool) -> Result<()> {
         let mut child = self
             .linux_command(
                 OPERATOR,
-                &["suspend", if agent { "agent" } else { "gateway" }],
+                &[
+                    "suspend",
+                    if agent { "agent" } else { "gateway" },
+                    if managed { "managed" } else { "standard" },
+                ],
             )?
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -553,11 +582,21 @@ impl Service {
     // The operation lock is held, but no DB or tracked-session lock is held
     // while waiting for Linux. Never start a new Linux session just to stop it.
     fn stop_locked_noca(&self, graceful: bool) -> Result<bool> {
-        let target = {
+        self.noca.bridge_review.lock().unwrap().take();
+        let (target, link, managed) = {
             let mut tracked = self.noca.tracked.lock().unwrap();
             tracked.refresh();
-            tracked.session.begin_stop()
+            (
+                tracked.session.begin_stop(),
+                tracked.bridge.take(),
+                tracked.lease.as_ref().is_some_and(|l| l.managed),
+            )
         };
+        // Release the pipes and the temporary router before touching the
+        // ordinary gateway. Retain the identity lease through termination.
+        if let Some(link) = link {
+            link.close();
+        }
         let Some((id, can_suspend, agent)) = target else {
             return Ok(false);
         };
@@ -567,7 +606,7 @@ impl Service {
                 inst.id == id && inst.registered()?,
                 "Ambiente WSL non gestito da EDEN"
             );
-            let clean = graceful && can_suspend && inst.suspend(agent).is_ok();
+            let clean = graceful && can_suspend && inst.suspend(agent, managed).is_ok();
             self.noca.tracked.lock().unwrap().release();
             // The request is to end the dedicated distribution even if an
             // individual Linux service did not acknowledge suspension.
@@ -579,6 +618,9 @@ impl Service {
         tracked
             .session
             .stopped(result.is_ok(), matches!(&result, Ok(true)));
+        if result.is_ok() {
+            tracked.lease.take();
+        }
         result.map(|clean| !clean)
     }
 
@@ -603,13 +645,34 @@ impl Service {
             .transpose()?
             .unwrap_or(false);
         let instance = app.as_ref().filter(|_| registered);
-        let record = match instance {
+        let mut record = match instance {
             Some(inst) => inst.record(self)?,
             None => json!({}),
         };
         let mut tracked = self.noca.tracked.lock().unwrap();
         tracked.refresh();
-        let live = tracked.session.view(instance.map(|inst| inst.id.as_str()));
+        let registered_id = instance.map(|inst| inst.id.as_str());
+        let mut live = tracked.session.view(registered_id);
+        if let Some(link) = tracked.bridge.as_ref() {
+            let link = link.clone();
+            let verified =
+                registered_id.is_some_and(|id| tracked.session.verified(id, &link.route()));
+            if verified {
+                tracked.session.trial.status(&mut live);
+            }
+            drop(tracked);
+            link.describe(self, verified, &mut live, &mut record);
+            return Ok(json!({
+                "host":host, "registered":registered, "record":record,
+                "session":live["phase"] == "open", "owned":true,
+                "live":live, "image":&IMAGE[..12], "version":NOCA_VERSION,
+            }));
+        }
+        if let (Some(id), Ok(saved)) = (registered_id, routes(&record)) {
+            if tracked.session.verified(id, &saved) {
+                tracked.session.trial.status(&mut live);
+            }
+        }
         Ok(json!({
             "host":host, "registered":registered, "record":record,
             "session":live["phase"] == "open", "owned":tracked.session.owner().is_some(),
@@ -617,7 +680,13 @@ impl Service {
         }))
     }
 
-    fn start_noca(&self, inst: &Instance, mut stored: Value, repair: bool) -> Result<Value> {
+    fn start_noca(
+        &self,
+        inst: &Instance,
+        mut stored: Value,
+        repair: bool,
+        managed: Option<bool>,
+    ) -> Result<Value> {
         let active = {
             let mut tracked = self.noca.tracked.lock().unwrap();
             tracked.refresh();
@@ -627,6 +696,13 @@ impl Service {
                 "Ferma la sessione NOCA prima di riavviare."
             );
             active
+        };
+        // Every EDEN profile, including the default, must hold the same
+        // cross-process lease while operating this distribution.
+        let mut lease = if active {
+            None
+        } else {
+            Some(bridge::Lease::acquire(inst, managed)?)
         };
         if !repair {
             ensure!(
@@ -644,16 +720,26 @@ impl Service {
                     !self.stop_locked_noca(true)?,
                     "Sospensione NOCA non confermata."
                 );
+                lease = Some(bridge::Lease::acquire(inst, None)?);
             }
         }
         self.check_noca()?;
         ensure!(inst.registered()?, "Installa prima Ubuntu per EDEN");
-        self.noca.tracked.lock().unwrap().session.claim(&inst.id)?;
+        {
+            let mut tracked = self.noca.tracked.lock().unwrap();
+            tracked.session.claim(&inst.id)?;
+            tracked.lease = lease;
+        }
         let result = (|| -> Result<Value> {
             let resumed = if repair {
                 inst.setup(self)?
             } else {
-                inst.linux(self, "APT", DEPS, &[], None, "EDEN_DEPS")?;
+                if managed.is_some() {
+                    let script = format!("test -f /var/lib/eden-deps-1 || exit 29\n{DEPS}");
+                    inst.linux(self, "APT", &script, &[], None, "EDEN_DEPS")?;
+                } else {
+                    inst.linux(self, "APT", DEPS, &[], None, "EDEN_DEPS")?;
+                }
                 inst.gateway(self)?
             };
             self.check_noca()?;
@@ -661,8 +747,10 @@ impl Service {
             if resumed {
                 stored["agent"] = stored["gateway"].clone();
             }
-            inst.save_receipt(&stored)?;
-            set(&*self.conn()?, "nocaSetup", &stored)?;
+            if managed.is_none() {
+                inst.save_receipt(&stored)?;
+                set(&*self.conn()?, "nocaSetup", &stored)?;
+            }
             self.check_noca()?;
             let mut tracked = self.noca.tracked.lock().unwrap();
             tracked.session.opened(&inst.id, resumed)?;
@@ -743,6 +831,15 @@ impl Service {
         if method == "noca.status" {
             return self.noca_status(host_status());
         }
+        if method.starts_with("noca.basalt.") {
+            return self.noca_bridge_action(method, a);
+        }
+        if method.starts_with("noca.plan.") {
+            return self.noca_plan_action(method, a);
+        }
+        if method.starts_with("noca.capabilities.") {
+            return self.noca_capability_action(method, a);
+        }
         ensure!(a["consent"] == true, "Conferma prima di procedere");
         if method == "noca.stop" {
             return Ok(json!({"forced":self.request_noca_stop()?}));
@@ -750,6 +847,7 @@ impl Service {
         let _step = self.begin_installer("NOCA")?;
         self.check_noca()?;
         if method == "noca.windows" {
+            ensure!(self.noca_bridge_link().is_none(), bridge::STOP_FIRST);
             return confirm_windows(a);
         }
         let _operation = self
@@ -758,6 +856,10 @@ impl Service {
             .try_lock()
             .map_err(|_| anyhow::anyhow!("Arresto NOCA in corso."))?;
         self.check_noca()?;
+        if let Some(response) = self.noca_bridge_active(method, a)? {
+            return Ok(response);
+        }
+        self.noca.bridge_review.lock().unwrap().take();
         ensure!(
             host_status()["ready"] == true,
             "WSL2 non pronto. Controlla la virtualizzazione e il riavvio di Windows"
@@ -770,7 +872,7 @@ impl Service {
             json!({})
         };
         if matches!(method, "noca.setup" | "noca.start") {
-            self.start_noca(&inst, stored, method == "noca.setup")
+            self.start_noca(&inst, stored, method == "noca.setup", None)
         } else {
             self.run_noca_check(&inst, method, a, stored)
         }

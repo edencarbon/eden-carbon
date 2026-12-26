@@ -98,7 +98,8 @@ case "$2" in
         elif [[ ${3:-} == agent ]]; then
             clean=0
         fi
-        noca router stop || clean=0
+        # A temporary foreground router was already reaped by the bridge.
+        if [[ ${4:-} != managed ]]; then noca router stop || clean=0; fi
         noca gateway stop || clean=0
         [[ $clean == 1 ]]
         echo EDEN_SUSPENDED

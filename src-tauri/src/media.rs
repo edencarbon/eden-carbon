@@ -16,6 +16,7 @@ use std::sync::{
 pub(crate) mod generated;
 mod local;
 mod plan;
+pub(crate) mod question;
 mod runner;
 #[cfg(test)]
 mod tests;

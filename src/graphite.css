@@ -1,0 +1,135 @@
+/* One shared picker for the welcome dialog and the General settings column. */
+.theme-options {
+  container: theme-options / inline-size;
+  min-width: 0;
+  width: 100%;
+}
+.theme-options .themegrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.theme-options .themegrid > .button {
+  min-width: 0;
+  gap: .55rem;
+  padding-inline: .62rem;
+  text-wrap: balance;
+}
+.theme-options .themegrid > .button > svg { flex: none; }
+.theme-options .themegrid > .button:last-child { grid-column: auto; }
+.theme-options > small { display: block; margin-top: .65rem; line-height: 1.5; }
+@container theme-options (max-width: 52rem) {
+  .theme-options .themegrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container theme-options (max-width: 20rem) {
+  .theme-options .themegrid { grid-template-columns: 1fr; }
+}
+
+/* Preserve the standard theme when the profile or its theme is absent. */
+:root[data-theme='graphite'] {
+  color-scheme: dark;
+  --bg: #05070a;
+  --darker: #0a1015;
+  --panel: #10151b;
+  --tile: #161e27;
+  --raised: #172129;
+  --soft: #1a2530;
+  --subtle: #1d2832;
+  --hover: #243340;
+  --over: #2e4050;
+  --subline: #293844;
+  --line: #364858;
+  --track: #748ea1;
+  --edge-strong: #aabed0;
+  --ink: #eef5fb;
+  --dim: #becfde;
+  --quiet: #b1c2d4;
+  --slate: #d4e5ee;
+  --inverse: #03161b;
+  --muted-inverse: #16434e;
+  --track-on: #183942;
+  --silver: #9de8ef;
+  --accent: #b5e9f2;
+  --emphasis: #e5fcff;
+  --mapgrid: #344752;
+  --mapedge: #829daf;
+  --meter-on: #032229;
+  --meter-off: #4f8990;
+  --graphite-cyan: #7eeaf5;
+  --graphite-active: #0b343f;
+  --graphite-violet: #c9b8ff;
+  --graphite-agent: #2b2243;
+  accent-color: var(--graphite-cyan);
+}
+:root[data-theme='graphite'] ::selection {
+  color: var(--inverse);
+  background: var(--graphite-cyan);
+}
+:root[data-theme='graphite'] :is(input, textarea, select, .select, .searchbox) {
+  color: var(--ink);
+  border-color: var(--track);
+}
+:root[data-theme='graphite'] :is(input, textarea)::placeholder { color: var(--quiet); opacity: 1; }
+:root[data-theme='graphite'] :focus-visible { outline-color: var(--graphite-cyan); }
+:root[data-theme='graphite'] :is(.goal-field, .composer, .searchbox):focus-within {
+  border-color: var(--graphite-cyan);
+  outline: 2px solid var(--graphite-cyan);
+  outline-offset: 2px;
+}
+:root[data-theme='graphite'] :is(.button.primary, .question) { transition-property: box-shadow; }
+:root[data-theme='graphite'] .question:hover { color: var(--inverse); }
+:root[data-theme='graphite'] .button.primary:not(:disabled) {
+  background: var(--graphite-cyan);
+  color: var(--inverse);
+}
+:root[data-theme='graphite'] .button.primary:not(:disabled):hover { background: var(--emphasis); }
+:root[data-theme='graphite'] .button.primary small,
+:root[data-theme='graphite'] .project-layout .spacecard span:first-child small { color: inherit; opacity: 1; }
+:root[data-theme='graphite'] :is(button, select):disabled {
+  opacity: 1;
+  color: var(--quiet);
+  cursor: not-allowed;
+}
+:root[data-theme='graphite'] .button:disabled:not(.icon, .plain) {
+  background: var(--soft);
+  color: var(--quiet);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* Dark fills keep the larger selected surfaces subdued. */
+:root[data-theme='graphite'] :is(.themegrid,.languagegrid,.prefsnav,.goal-modes,.mode-switch,.project-tabs,.rt-templates) .button[aria-pressed='true'],
+:root[data-theme='graphite'] .button:is(.navitem,.listrow).selected,
+:root[data-theme='graphite'] .tabs .button.selected,
+:root[data-theme='graphite'] .button.settingsbtn[aria-current='page'],
+:root[data-theme='graphite'] .suggestion[aria-selected='true'],
+:root[data-theme='graphite'] .modelitem.active,
+:root[data-theme='graphite'] .button:is(.gauge,.spacecard).active {
+  background: var(--graphite-active);
+  border-color: var(--graphite-cyan);
+  color: var(--graphite-cyan);
+  box-shadow: inset 0 0 0 1px var(--graphite-cyan);
+}
+:root[data-theme='graphite'] :is(.themegrid,.languagegrid,.prefsnav,.goal-modes,.mode-switch,.project-tabs,.rt-templates) .button[aria-pressed='true']:hover,
+:root[data-theme='graphite'] .button:is(.navitem,.listrow).selected:hover,
+:root[data-theme='graphite'] .tabs .button.selected:hover,
+:root[data-theme='graphite'] .button:is(.gauge,.spacecard).active:hover {
+  background: var(--over);
+  color: var(--ink);
+}
+:root[data-theme='graphite'] .gauge.active > span,
+:root[data-theme='graphite'] .spacecard.active span svg { color: var(--dim); }
+:root[data-theme='graphite'] .gauge.active b { background: var(--line); }
+:root[data-theme='graphite'] .gauge.active b.on { background: var(--graphite-cyan); }
+
+/* Violet is confined to the agent icon and sequence markers. */
+:root[data-theme='graphite'] .navitem:is([data-view='agents'],[data-view='automations']) > svg,
+:root[data-theme='graphite'] .goal-modes .lucide-network { color: var(--graphite-violet); }
+:root[data-theme='graphite'] .rt-sequence li:first-child .rt-index {
+  background: var(--graphite-agent);
+  border-color: var(--graphite-violet);
+  color: var(--graphite-violet);
+}
+@media (forced-colors: active) {
+  :root[data-theme='graphite'] :focus-visible,
+  :root[data-theme='graphite'] :is(.goal-field, .composer, .searchbox):focus-within { outline-color: Highlight; }
+  :root[data-theme='graphite'] .button:is([aria-pressed='true'],[aria-current='page'],.selected,.active) {
+    border-color: Highlight;
+    text-decoration: underline;
+  }
+}

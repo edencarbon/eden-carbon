@@ -1,4 +1,6 @@
 import CloudSetup from './Cloud'
+import {ManagedPanel} from './managed'
+import {useManaged} from './managed/useManaged'
 import Activity from './cloud/Activity'
 import {tr} from './i18n'
 import {useEffect,useState,useRef} from 'react'
@@ -19,6 +21,10 @@ const adapters=[
 ]
 export function Adapters(){
  const s=useStateData(),target=route.use().target,requested=engineName(target),info=s.connection
+ if(info?.managed&&!info.cloud)return <section className="panel column">
+ <h2>{tr('Basalt sul PC')}</h2>
+ <p>{tr('Scollega la chat da Basalt prima di configurare un servizio manuale.')}</p>
+ <Button onClick={()=>go('connections','managed')}>{tr('Gestisci Basalt')} <ArrowRight size={17}/></Button></section>
  if(requested&&info&&info.engine!==requested)return <ServiceSwitch info={info} requested={requested}/>
  // The destination and the session own this form, including its optional key.
  return <AdapterForm key={JSON.stringify([s.project,target,info?.tested?info.id:null])} target={target}/>
@@ -95,9 +101,12 @@ function AdapterForm({target}:{target?:string}){
 export default function Connections(){
  const s=useStateData(),{target}=route.use()
  const activity=target==='activity',cloud=target==='api'||!target&&!!s.connection?.cloud
+ const manager=useManaged()
+ const managed=target==='managed'||!target&&!!s.connection?.managed&&!cloud
  return <><PageHead title={tr("Connessioni")}><Button onClick={()=>go('extensions','mcp')}>MCP <ArrowRight size={16}/></Button><Button onClick={()=>go('bench')}>{tr("Motori e GPU")} <ArrowRight size={16}/></Button></PageHead><div className="tabs">
- <Button aria-pressed={!cloud&&!activity} className={!cloud&&!activity?'selected':''} onClick={()=>{if(cloud||activity)go('connections','local')}}>{tr('Servizi locali')}</Button>
+ <Button aria-pressed={!cloud&&!activity&&!managed} className={!cloud&&!activity&&!managed?'selected':''} onClick={()=>{if(cloud||activity||managed)go('connections','local')}}>{tr('Servizi locali')}</Button>
+ {manager.status&&<Button data-managed="tab" aria-pressed={managed} className={managed?'selected':''} onClick={()=>go('connections','managed')}>Basalt</Button>}
  <Button aria-pressed={cloud} className={cloud?'selected':''} onClick={()=>go('connections','api')}>{tr('Chiavi API')}</Button>
  <Button data-cloud-tab="activity" aria-pressed={activity} className={activity?'selected':''} onClick={()=>go('connections','activity')}>{tr('Utilizzo API')}</Button>
- </div>{activity?<Activity key={s.project}/>:cloud?<CloudSetup key={s.project}/>:<Adapters key={s.project}/>}</>
+ </div>{managed?<ManagedPanel owner={manager}/>:activity?<Activity key={s.project}/>:cloud?<CloudSetup key={s.project}/>:<Adapters key={s.project}/>}</>
 }

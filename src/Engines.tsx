@@ -7,7 +7,8 @@ import {ConfigBar} from './controls'
 import type {Benchmark,DeviceList,Job} from './types'
 import {MemoryDetails,ServiceTests,trialCSV} from './BenchExtras'
 import BenchHistory from './benchview'
-import {benchmarkPanel} from './benchview/history'
+import {measuring,reviewedPanel,useBenchReview} from './benchview/review'
+import type {ReviewedList} from './benchview/review'
 import {Adapters} from './Connections'
 import './engines.css'
 
@@ -20,26 +21,35 @@ function Results({result}:{result:Benchmark}){
  const model=s.models.find(x=>x.id===result.model)
  const items=result.rows.slice().sort((x,y)=>(x.elapsed??Infinity)-(y.elapsed??Infinity))
  const max=Math.max(1,...items.map(x=>x.tps||0))
+ const [first,second]=items.filter(row=>!row.error)
+ const tied=!!second&&first.elapsed>0&&first.elapsed===second.elapsed
  return <article className="panel column">
  <div className="inline spread wrap"><h2>{result.best?tr('Più veloce')+' · '+compact(result.best):tr("Misure locali")}</h2><div className="actions wrap"><Button onClick={()=>exportText(trialCSV(result),'csv')}>CSV</Button><Button onClick={()=>exportText(JSON.stringify(result,null,2),'json')}><Download size={18}/>{tr("Esporta JSON")}</Button></div></div>
  <span className="muted">{model?.name||result.model.slice(0,12)} · {result.engine} · {tr('Contesto · {size}',{size:kilo(result.context)})} · {tr('Thread · {count}',{count:result.threads})} · {date(result.at)}</span>
  <div className="measuretable"><table><thead><tr><th>{tr("Dispositivo")}</th><th>{tr("Token/s")}</th><th>{tr("Primo token")}</th><th>{tr("64 token")}</th><th>{tr("Caricamento")}</th></tr></thead><tbody>
  {items.map(row=><tr key={row.id}><th>{row.id===result.best&&<Check size={17}/>} {row.id}</th>{row.error?<td colSpan={4}>{tr(row.error)}</td>:<><td><strong>{num(row.tps)}</strong><i style={{width:(row.tps/max*100)+'%'}}/></td><td>{num(row.ttft)} ms</td><td>{num(row.elapsed)} ms</td><td>{num(row.coldMs)} ms</td></>}</tr>)}
  </tbody></table></div>
- <small className="muted">{tr('Vince il tempo mediano più basso per {count} token dopo il riscaldamento. Il caricamento a freddo è indicato a parte.',{count:result.maxTokens})} {result.best?tr("Il risultato vale per questa configurazione."):tr("Per assegnare un vincitore servono due prove valide.")}</small>
+ <small className="muted">{tr('Vince il tempo mediano più basso per {count} token dopo il riscaldamento. Il caricamento a freddo è indicato a parte.',{count:result.maxTokens})} {result.best?tr("Il risultato vale per questa configurazione."):tied?tr("Stesso tempo mediano per i dispositivi più veloci. Nessun vincitore."):tr("Per assegnare un vincitore servono due prove valide.")}</small>
  <MemoryDetails result={result}/>
  <details><summary>{tr("Metodo e richiesta di prova")}</summary><p>{tr('{samples} ripetizioni per dispositivo · temperatura 0 · seed {seed} · {used} token in totale.',{samples:result.samples,seed:result.seed,used:result.used})}</p><p>{result.prompt}</p></details>
  </article>
 }
 
-function Comparison({data,job}:{data:DeviceList;job?:Job}){
+function Comparison({data,job}:{data:ReviewedList;job?:Job}){
  const s=useStateData(),model=getModel(s),[skip,exclude]=useState<string[]>([]),live=chunks.use()
  const ids=data.items.filter(x=>!skip.includes(x.id)).map(x=>x.id)
  const working=job&&inProgress(job)
  const threads=telemetry.use().at(-1)?.threadProfiles?.[s.profile.energy]
- const {result}=benchmarkPanel(s.settings,data,job?.result?.benchmark,threads)
+ const {result,ready}=reviewedPanel(s,data,job?.result?.benchmark,threads), review=useBenchReview(data)
+ const canStart=ready&&!!model&&ids.length>0&&ids.length<=12&&!measuring(s)&&!s.stopped&&!s.paused&&s.settings.limit>=64
  function start(){
-  confirmAction(tr("Avvia il confronto?"),tr('Proverò {devices} in sequenza sul file {model}. Ogni prova usa una richiesta fissa, un riscaldamento da 8 token e tre risposte da 64 token. Libererò la memoria del modello tra le prove. Il PC potrebbe scaldarsi e il consumo verrà conteggiato nel progetto. Con Automatico userò il vincitore delle prove valide.',{devices:ids.join(', '),model:model?.name||''}),tr("Avvia confronto"),()=>change('benchmark.start',{devices:ids,consent:true},'Confronto aggiunto alla coda'))
+  if(!canStart)return
+  const verify=review()
+  confirmAction(tr("Avvia il confronto?"),tr('Proverò {devices} in sequenza sul file {model}. Ogni prova usa una richiesta fissa, un riscaldamento da 8 token e tre risposte da 64 token. Libererò la memoria del modello tra le prove. Il PC potrebbe scaldarsi e il consumo verrà conteggiato nel progetto. Con Automatico userò il vincitore delle prove valide.',{devices:ids.join(', '),model:model?.name||''}),tr("Avvia confronto"),()=>{
+   verify()
+   return change('benchmark.start',{project:s.project,chat:s.chat,devices:ids,consent:true,
+     review:{model:s.settings.model,context:s.settings.context,limit:s.settings.limit,budget:s.settings.budget}},'Confronto aggiunto alla coda')
+  })
  }
  return <div className="twocol enginesplit">
  <section className="column">
@@ -51,7 +61,8 @@ function Comparison({data,job}:{data:DeviceList;job?:Job}){
  <aside className="panel column"><h2>{tr("Dispositivi")}</h2><p className="muted">{model?.name||tr("Seleziona un GGUF per la prova")} · {tr('Contesto · {size}',{size:kilo(s.settings.context)})}</p>
  {data.items.map(d=><label className="devicecheck" key={d.id}><input type="checkbox" checked={!skip.includes(d.id)} disabled={working} onChange={()=>exclude(ids.includes(d.id)?[...skip,d.id]:skip.filter(i=>i!==d.id))}/><span><strong>{d.id}</strong><small>{d.id==='CPU'&&d.name==='Processore'?tr(d.name):d.name}</small></span></label>)}
  {data.items.length<2&&<p>{tr("Al momento puoi misurare soltanto la CPU. Verifica moduli e driver per aggiungere una GPU.")}</p>}
- {model?<Button primary disabled={!ids.length||working||s.stopped||s.paused} onClick={start}><ChartNoAxesCombined size={19}/>{working?tr("Prova in corso"):tr("Misura prestazioni")}</Button>:<Button primary onClick={()=>go('hub')}>{tr("Scegli modello")}</Button>}
+ {model?<Button primary disabled={!canStart} onClick={start}><ChartNoAxesCombined size={19}/>{working?tr("Prova in corso"):tr("Misura prestazioni")}</Button>:<Button primary onClick={()=>go('hub')}>{tr("Scegli modello")}</Button>}
+ {s.settings.limit<64&&<small>{tr("Imposta almeno 64 token di risposta")}</small>}
  {(s.stopped||s.paused)&&<small>{tr("Riprendi la coda per avviare il confronto.")}</small>}</aside>
  </div>
 }
@@ -79,22 +90,50 @@ function Modules({data,reload}:{data:DeviceList;reload:()=>void}){
  <Button onClick={()=>go('downloads')}>{tr("Centro Download")} <ArrowRight size={17}/></Button><Button onClick={()=>go('system')}>{tr("Gestisci memoria")}</Button>
  </aside></div>
 }
-function Devices({data}:{data:DeviceList}){
- const s=useStateData(),choice=s.settings.backend||'auto'
+function Devices({data,reload}:{data:ReviewedList;reload?:()=>void}){
+ const s=useStateData(),choice=s.settings.backend||'auto',connection=s.connection
  const model=getModel(s),sys=telemetry.use().at(-1)
- const {winner}=benchmarkPanel(s.settings,data,undefined,sys?.threadProfiles?.[s.profile.energy])
- const unavailable=!!data.advice?.best&&!winner
+ const {winner,ready,automatic}=reviewedPanel(s,data,undefined,sys?.threadProfiles?.[s.profile.energy])
+ const review=useBenchReview(data), [saving,setSaving]=useState(false)
+ const unavailable=!!data.advice&&!winner
+ const occupied=!!connection&&s.jobs.some(j=>j.spec?.connection===connection.id&&inProgress(j))
+ const blocked=saving||!ready||s.paused||s.stopped||occupied||measuring(s)
+   ||!!connection&&(!connection.id||connection.pending||!connection.tested||!model||model.context<s.settings.context)
  const items=[{id:'auto',kind:'Auto',name:unavailable?tr('Non disponibile'):winner?tr('Usa il più veloce misurato'):tr('CPU fino al primo confronto'),free:undefined,total:undefined},...data.items]
- const choose=async(id:string)=>{if(s.connection)await change('connection.disable');await setSettings({backend:id});notify('Scelta salvata per le prossime richieste del progetto')}
- const missing=!items.some(d=>d.id===data.effective)
+ function choose(id:string) {
+  const offer=data.selection
+  if(!offer||blocked||(id==='auto'&&!automatic)||!items.some(item=>item.id===id))return
+  const verify=review()
+  const save=async()=>{
+   verify()
+   setSaving(true)
+   try{
+    await change('engine.select',{project:s.project,chat:s.chat,ticket:offer.ticket,backend:id,
+      connection:connection?.id??null,active:!!connection?.active,disconnect:!!connection,consent:true},
+      'Scelta salvata per le prossime richieste del progetto')
+    // A changed backend already invalidates the probe key in Engines.
+    if(id===choice)reload?.()
+   }finally{setSaving(false)}
+  }
+  if(!connection)return save()
+  const device=id==='auto'?tr("Automatico")+' · '+offer.automatic:compact(id)
+  confirmAction(tr('Scollegare {service} e passare al GGUF?',{service:tr(connection.engine)}),
+    tr('Terminerai la sessione di {service} con {model} in questo progetto. Il GGUF {file} userà {device} alla prossima richiesta. Le chiavi salvate restano invariate. Ora non verrà avviato alcun modello.',
+      {service:tr(connection.engine),model:connection.model,file:model?.name||'',device}),tr('Scollega e continua'),save)
+ }
+ const missing=!data.items.some(d=>d.id===data.effective)
  return <div className="twocol enginesplit"><section className="panel column">
  <div className="inline spread wrap"><h2>{tr("Motore per i GGUF")}</h2><span className="muted">llama.cpp · b13665</span></div>
  {s.connection?.active&&<p className="callout">{tr('La chat usa {engine}. Scegli un dispositivo qui per tornare al GGUF locale.',{engine:tr(s.connection.engine)})}</p>}
+ {connection&&!model&&<p role="status">{tr("Scegli un GGUF prima di scollegare il servizio.")}</p>}
+ {occupied&&<p role="status">{tr("Completa o interrompi le richieste del servizio prima di cambiare modello")}</p>}
+ {(s.stopped||s.paused)&&<p role="status">{tr("Riprendi la coda per cambiare dispositivo.")}</p>}
+ {measuring(s)&&<p role="status">{tr("Attendi la fine del confronto prima di cambiare dispositivo.")}</p>}
  <div className="devicechoices">{items.map(d=>{
  const Icon=d.id==='auto'?SlidersHorizontal:d.id==='CPU'?Cpu:Gpu
- return <Button key={d.id} disabled={d.id==='auto'&&unavailable} aria-pressed={choice===d.id} primary={choice===d.id} className="devicechoice" onClick={()=>choose(d.id)}>
+ return <Button key={d.id} data-device={d.id} data-recommendation={winner===d.id} disabled={blocked||d.id==='auto'&&!automatic} aria-pressed={!connection?.active&&choice===d.id} primary={!connection?.active&&choice===d.id} className="devicechoice" onClick={()=>choose(d.id)}>
  <Icon size={25}/><span className="grow"><strong>{d.id==='auto'?tr("Automatico"):compact(d.id)}{winner===d.id&&' · '+tr('Consigliato')}</strong>
- <small>{d.id==='CPU'&&d.name==='Processore'?tr(d.name):d.name}{d.free!=null?' · '+tr('{free} liberi su {total}',{free:memory(d.free),total:memory(d.total)}):''}</small></span>{choice===d.id&&<Check size={21}/>}</Button>})}</div>
+ <small>{d.id==='CPU'&&d.name==='Processore'?tr(d.name):d.name}{d.free!=null?' · '+tr('{free} liberi su {total}',{free:memory(d.free),total:memory(d.total)}):''}</small></span>{!connection?.active&&choice===d.id&&<Check size={21}/>}</Button>})}</div>
  {missing&&<p role="alert">{tr("Il dispositivo selezionato non è disponibile. Scegline un altro prima di inviare.")}</p>}
  {data.issues.map(x=><p className="muted" key={x}>{x.split(' · ').map(part=>tr(part)).join(' · ')}</p>)}
  <div className="rows"><Row label={tr("Prossima richiesta GGUF")}>{missing?tr("Non disponibile"):data.effective}</Row><Row label={tr("Caricato in memoria")}>{sys?.engine?.backend||tr("Nessuno")}</Row></div>
@@ -103,7 +142,7 @@ function Devices({data}:{data:DeviceList}){
  <aside className="panel column"><h2>{winner?tr('Consigliato')+' · '+winner:tr("Quale conviene?")}</h2>
  <p>{unavailable?tr('Il vincitore dell’ultimo confronto non è disponibile per questa configurazione. Scegli un dispositivo o ripeti il confronto.'):winner?tr("Questo dispositivo ha completato 64 token nel minor tempo mediano sul modello e con il contesto selezionati."):tr("Prova i dispositivi sullo stesso modello per misurare il più veloce. Finché manca un confronto valido, Automatico usa la CPU.")}</p>
  <div className="rows"><Row label={tr("Modello")} onClick={()=>go('hub')}>{model?.name||tr("Scegli un GGUF")}</Row>
- {data.advice?.rows.filter(x=>x.id===winner).map(row=><Row key={row.id} label={tr("Tempo mediano")}>{num(row.elapsed)} ms · {num(row.tps)} {tr('Token/s')}</Row>)}</div>
+ {winner&&data.advice?.rows.filter(x=>x.id===winner).map(row=><Row key={row.id} label={tr("Tempo mediano")}>{num(row.elapsed)} ms · {num(row.tps)} {tr('Token/s')}</Row>)}</div>
  {data.adapters.map((d,i)=><div className="detectedgpu" key={i}><Gpu size={24}/><div><strong>{d.name}</strong><small>{tr('{memory} dedicati',{memory:memory(d.dedicated)})}{d.compute?' · Compute '+d.compute:''}{d.driver?' · Driver '+d.driver:''}</small></div></div>)}
  {!data.cuda&&data.adapters.some(x=>/nvidia/i.test(x.name))&&<Button onClick={()=>go('bench','Moduli')}>{tr("Aggiungi CUDA")}</Button>}
  <Button primary className="push" onClick={()=>go('bench','Confronto')}><ChartNoAxesCombined size={19}/>{winner?tr("Vedi confronto"):tr("Confronta sul tuo PC")}</Button>
@@ -111,17 +150,17 @@ function Devices({data}:{data:DeviceList}){
 }
 export default function Engines(){
  const s=useStateData(),target=route.use().target||tabs[0],job=s.jobs.find(j=>j.kind==='benchmark')
- const key=JSON.stringify([s.project,s.settings.model,s.settings.backend,s.settings.context,s.profile.energy])
- const [loaded,setLoaded]=useState<{key:string;value:DeviceList}>(),[error,setError]=useState(''),[nonce,setNonce]=useState(0),[busy,setBusy]=useState(false)
+ const [loaded,setLoaded]=useState<{key:string;value:ReviewedList}>(),[error,setError]=useState(''),[nonce,setNonce]=useState(0),[busy,setBusy]=useState(false)
+ const key=JSON.stringify([s.project,s.settings.model,s.settings.backend,s.settings.context,s.profile.energy,nonce,job?.result?.benchmark?.at])
  const data=loaded?.key===key?loaded.value:undefined
  const reload=()=>setNonce(n=>n+1)
  useEffect(()=>{
   let stale=false
   setBusy(true);setError('')
-  api<DeviceList>('engine.devices').then(d=>{if(!stale)setLoaded({key,value:d})}).catch(e=>{if(!stale)setError(String(e))}).finally(()=>{if(!stale)setBusy(false)})
+  api<ReviewedList>('engine.devices',{forSelection:true}).then(d=>{if(!stale)setLoaded({key,value:d})}).catch(e=>{if(!stale)setError(String(e))}).finally(()=>{if(!stale)setBusy(false)})
   return ()=>{stale=true}
- },[key,nonce,job?.result?.benchmark?.at])
+ },[key])
  return <><PageHead title={tr("Motori e GPU")}><Button onClick={reload} disabled={busy}><RefreshCw size={17} className={busy?'spin':''}/>{tr("Rileva")}</Button><Button primary onClick={()=>go('chat')}>{tr("Apri chat")} <ArrowRight size={18}/></Button></PageHead>
  <ConfigBar/><Tabs items={tabs} value={target} onChange={v=>go('bench',v)}/>
- {error?<Empty icon={Cpu} title={tr("Rilevamento interrotto")} action={<Button onClick={reload}>{tr("Riprova")}</Button>}>{tr(error)}</Empty>:!data?<p role="status">{tr("Rilevamento dei dispositivi locali…")}</p>:target==='Confronto'?<><Comparison data={data} job={job}/><BenchHistory data={data} key={[s.project,s.settings.model,s.settings.context,s.profile.energy].join('/')}/></>:target==='Moduli'?<Modules data={data} reload={reload}/>:target==='Misure servizi'?<ServiceTests data={data} key={s.project}/>:target==='Servizi locali'?<Adapters key={s.project}/>:<Devices data={data}/>}</>
+ {error?<Empty icon={Cpu} title={tr("Rilevamento interrotto")} action={<Button onClick={reload}>{tr("Riprova")}</Button>}>{tr(error)}</Empty>:!data?<p role="status">{tr("Rilevamento dei dispositivi locali…")}</p>:target==='Confronto'?<><Comparison data={data} job={job}/><BenchHistory data={data} key={[s.project,s.settings.model,s.settings.context,s.profile.energy].join('/')}/></>:target==='Moduli'?<Modules data={data} reload={reload}/>:target==='Misure servizi'?<ServiceTests data={data} key={JSON.stringify([s.project,s.connection?.id])}/>:target==='Servizi locali'?<Adapters key={s.project}/>:<Devices data={data} reload={reload}/>}</>
 }

@@ -9,14 +9,16 @@ import type { Agent } from '../Agents'
 import { blocked, enabled, newPlan, newStep, outline, ready, removable, toggle } from './plan'
 import type { Plan, Step, TeamJob } from './plan'
 import { Assignment } from './Assignment'
+import { BudgetField, BudgetSummary } from './TeamBudget'
+import type { TeamUsage } from './plan'
 import './team.css'
 
 type Props = { agents: Agent[]; panel: (job: Job) => ReactNode }
 type Draft = { id?: string; rev?: number; name: string; data: Plan }
-type History = { key: string; rows: TeamJob[]; error?: string }
+type History = { key: string; rows: TeamJob[]; budget?: TeamUsage | null; error?: string }
 type Label = (step: Step) => string
 
-const fresh = (): Draft => ({ name: '', data: newPlan(tr) })
+const fresh = (budget: number): Draft => ({ name: '', data: newPlan(tr, budget) })
 const agentName = (profile: Agent) => profile.rev ? profile.name : tr(profile.name)
 
 function EditStep({ steps, step, agents, label, update, remove, advanced }: {
@@ -77,9 +79,10 @@ function firstAvailable(plan: Plan, jobs: Map<string, TeamJob>) {
 export default function TeamBoard({ agents, panel }: Props) {
   const s = useStateData()
   const teams = listObjects<Plan>(s, 'delegation')
+  const create = () => fresh(s.settings.budget)
   const [picked, pick] = useState(teams[0]?.id || '')
   const team: ObjectRow<Plan> | undefined = teams.find(t => t.id === picked)
-  const [draft, edit] = useState<Draft | null>(() => teams.length ? null : fresh())
+  const [draft, edit] = useState<Draft | null>(() => teams.length ? null : create())
   const active = draft || team
   const [target, focus] = useState('')
   const [history, setHistory] = useState<History>()
@@ -97,18 +100,21 @@ export default function TeamBoard({ agents, panel }: Props) {
   // The main snapshot only holds the most recent 150 jobs. A selected team
   // must still find older results and must never suggest running them again.
   useEffect(() => {
-    if (!id || !savedStep) return
+    // Saving refreshes the snapshot before the draft is replaced. Do not
+    // request the old revision while the new plan is already in storage.
+    if (!id || !savedStep || saving) return
     let stale = false
-    api<TeamJob[]>('delegation.jobs', { project: s.project, id, rev, step: savedStep.id })
-      .then(rows => { if (!stale) setHistory({ key, rows }) })
+    api<{jobs: TeamJob[]; budget: TeamUsage | null}>('delegation.jobs', {
+      project: s.project, id, rev, step: savedStep.id, usage: true
+    }).then(({jobs, budget}) => { if (!stale) setHistory({ key, rows: jobs, budget }) })
       .catch(error => { if (!stale) setHistory({ key, rows: [], error: String(error) }) })
     return () => { stale = true }
-  }, [key, s.jobs, tick])
+  }, [key, s.jobs, tick, saving])
 
   const changeTeam = (value: string) => { pick(value); focus(''); edit(null) }
   if (!active || !plan || !step) return <div className="actions wrap">
     {teams.length > 0 && <Button onClick={() => changeTeam(teams[0].id)}>{tr('Riapri squadra')}</Button>}
-    <Button onClick={() => edit(fresh())}>{tr('Nuova squadra')}</Button>
+    <Button onClick={() => edit(create())}>{tr('Nuova squadra')}</Button>
   </div>
 
   const current = history?.key === key ? history : undefined
@@ -136,12 +142,16 @@ export default function TeamBoard({ agents, panel }: Props) {
         project: s.project, kind: 'delegation', id: draft.id, rev: draft.rev, name, data: draft.data,
       }, 'Piano salvato')
       changeTeam(result.id)
-      focus(firstAvailable(draft.data, jobs).id)
+      focus(draft.id && step && jobs.get(step.id)?.status === 'paused'
+        ? step.id : firstAvailable(draft.data, jobs).id)
     } finally { saveBusy(false) }
   }
   const locked = !!job || !!current?.error || waiting
+  const minimum = jobs.size ? team?.data.teamBudget ?? 1 : 1
   const canSave = enabled(plan) && steps.every(x => names.has(x.agent)) && !current?.error
-  const copy = () => edit({ name: tr('{name} · copia', { name: active.name }).slice(0, 48), data: plan })
+    && (plan.teamBudget === undefined || plan.teamBudget >= minimum)
+  const copy = () => edit({ name: tr('{name} · copia', { name: active.name }).slice(0, 48),
+    data: { ...plan, teamBudget: plan.teamBudget ?? s.settings.budget } })
   const next = firstAvailable(plan, jobs)
   return <div className="team-board">
     <section className="panel team-goal">
@@ -154,7 +164,7 @@ export default function TeamBoard({ agents, panel }: Props) {
           {id && <Button disabled={saving} onClick={copy}><Copy size={16}/>{tr('Crea copia')}</Button>}
           <Button primary disabled={!canSave || waiting || saving} onClick={save}><Check size={17}/>{tr('Salva piano')}</Button>
         </div> : <div className="actions wrap">
-          <Button onClick={() => { edit(fresh()); focus('') }}><Plus size={16}/>{tr('Nuova squadra')}</Button>
+          <Button onClick={() => { edit(create()); focus('') }}><Plus size={16}/>{tr('Nuova squadra')}</Button>
           <Button onClick={copy}><Copy size={16}/>{tr('Crea copia')}</Button>
           <Button disabled={waiting || !!current?.error} onClick={() => edit(active)}>{tr('Modifica')}</Button>
           <Button className="icon" label={tr('Aggiorna')} onClick={() => reload(tick + 1)}><RefreshCw size={17}/></Button>
@@ -171,12 +181,17 @@ export default function TeamBoard({ agents, panel }: Props) {
               onChange={e => setPlan({ goal: e.target.value })} placeholder={tr('Quale risultato vuoi ottenere?')}/>
           </label>
         </div>
+        <BudgetField value={plan.teamBudget} minimum={minimum} started={!!jobs.size}
+          disabled={saving || waiting || !!current?.error} initial={s.settings.budget}
+          update={teamBudget => setPlan({ teamBudget })}/>
         <small>{jobs.size ? tr('Per cambiare l’obiettivo o un incarico già avviato, crea una copia.') :
           tr('Bozza non salvata. Completa l’obiettivo e le responsabilità prima di uscire.')}</small>
       </> : <>
         <div className="team-fields"><Select label={tr('Squadra')} value={picked} items={teams.map(t => [t.id, t.name])} onChange={changeTeam}/>
           <p className="team-text">{plan.goal}</p>
         </div>
+        {current && !current.error && <BudgetSummary usage={current.budget}
+          output={s.settings.limit} edit={() => edit(active)}/>}
         {current && !current.error && <div className="inline wrap spread">
           <small role="status">{tr('{done} incarichi completati su {total}', { done: progress, total: steps.length })}</small>
           {next.id !== step.id && ready(next, jobs) && <Button className="plain small" onClick={() => focus(next.id)}>

@@ -1,21 +1,38 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, FilePenLine, ShieldAlert } from 'lucide-react'
 import { Button, Dialog } from '../ui'
-import { tr } from '../i18n'
+import { localTitle, tr } from '../i18n'
+import type { Chat } from '../types'
+
+export type Destination = Pick<Chat, 'title' | 'draft' | 'refs'>
+export const changedDestination = 'La chat, la bozza o i riferimenti sono cambiati. Controlla la destinazione e conferma di nuovo.'
+export function matchesDestination(a: Destination, b: Destination) {
+  return a.title === b.title && a.draft === b.draft && JSON.stringify(a.refs) === JSON.stringify(b.refs)
+}
 
 type Props = {
   lines: string[]
-  title: string
+  destination: Destination
   connected: boolean
   busy: boolean
   revise: () => void
-  save: (text: string) => Promise<void>
+  save: (text: string, expected: Destination) => Promise<void>
 }
-export default function Review({ lines, title, connected, busy, revise, save }: Props) {
+export default function Review({ lines, destination, connected, busy, revise, save }: Props) {
+  const title = localTitle(destination.title)
   const [chosen, setChosen] = useState<Set<number>>(() => new Set())
   const [draft, setDraft] = useState<string>()
-  const [safe, checked] = useState(false)
-  useEffect(() => { checked(false) }, [connected, title])
+  const [approval, approve] = useState<{ text: string; expected: Destination }>()
+  const [changed, warn] = useState(false)
+  const safe = !!approval && approval.text === draft && !connected && matchesDestination(approval.expected, destination)
+  // Invalidate synchronously during render, then release the old snapshot.
+  // Switching away and back must not silently restore a checkmark.
+  useEffect(() => {
+    if (approval && !safe) {
+      if (!matchesDestination(approval.expected, destination)) warn(true)
+      approve(undefined)
+    }
+  }, [safe, approval, destination])
   const limit = draft !== undefined && new TextEncoder().encode(draft).length > 32_000
   function toggle(i: number) {
     const next = new Set(chosen)
@@ -23,7 +40,8 @@ export default function Review({ lines, title, connected, busy, revise, save }: 
     setChosen(next)
   }
   function open() {
-    checked(false)
+    approve(undefined)
+    warn(false)
     setDraft(lines.filter((_, i) => chosen.has(i)).join('\n'))
   }
   return (
@@ -73,7 +91,14 @@ export default function Review({ lines, title, connected, busy, revise, save }: 
                 data-desk-save=""
                 disabled={!safe || !draft.trim() || limit || busy || connected}
                 onClick={async () => {
-                  await save(draft)
+                  if (!safe || !approval) return
+                  approve(undefined)
+                  try {
+                    await save(approval.text, approval.expected)
+                  } catch (e) {
+                    if ((e instanceof Error ? e.message : String(e)) !== changedDestination) throw e
+                    warn(true)
+                  }
                 }}
               >
                 {tr('Aggiungi alla bozza')}
@@ -85,7 +110,10 @@ export default function Review({ lines, title, connected, busy, revise, save }: 
           {connected ? <p role="alert">{tr('Passa alla chat locale per aggiungere il testo')}</p> : <p>
             <strong>{tr('Chat locale')} · </strong>
             <bdi>{title}</bdi>
+            <br />
+            <small>{tr('Riferimenti')} · {destination.refs.length}</small>
           </p>}
+          {changed && !connected && <p role="status">{tr(changedDestination)}</p>}
           <div className="desk-warning">
             <ShieldAlert aria-hidden="true" />
             <p>
@@ -107,7 +135,7 @@ export default function Review({ lines, title, connected, busy, revise, save }: 
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value)
-              checked(false)
+              approve(undefined)
             }}
           />
           {limit && <small role="alert">{tr('Riduci il testo o libera spazio nella bozza')}</small>}
@@ -119,9 +147,14 @@ export default function Review({ lines, title, connected, busy, revise, save }: 
           <label className="desk-check">
             <input
               type="checkbox"
-              checked={safe && !connected}
+              checked={safe}
               disabled={busy || connected}
-              onChange={(e) => checked(e.target.checked)}
+              onChange={(e) => {
+                if (!e.target.checked || connected || draft === undefined) return approve(undefined)
+                const { title, draft: existing, refs } = destination
+                warn(false)
+                approve({ text: draft, expected: { title, draft: existing, refs: structuredClone(refs) } })
+              }}
             />
             {tr('Ho controllato il testo e rimosso i dati sensibili.')}
           </label>

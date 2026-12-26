@@ -12,6 +12,7 @@ PAPERS = (
     "src-tauri/cuda.json",
     "docs/AUTOMATIONS.md", "docs/BUILD.md", "docs/CONNECTIONS.md", "docs/DELEGATION.md", "docs/DESIGN.md",
     "docs/DESKTOP.md", "docs/EXTENSIONS.md", "docs/FAQ.md", "docs/GENERATION.md",
+    "docs/local-assistant.md", "docs/local-assistant.it.md",
     "docs/NOCA.md", "docs/RELEASE-NOTES.md", "docs/REMOTE.md", "docs/START.it.md",
     "docs/START.md", "docs/TEAMS.md", "docs/art/eden-carbon.svg", "docs/art/local-path.svg",
     "docs/extensions/SKILL.md", "docs/extensions/brief-summary.json",

@@ -1,8 +1,9 @@
-import {useEffect,useRef,useState} from 'react'
-import {ArrowRight,Plus,ChevronRight,Check,LockKeyhole,Globe,Star,Folder,Copy,ShieldCheck,ArrowUp,ArrowDown,MessageSquare,Notebook,Settings2,Download} from 'lucide-react'
-import {Button,Dialog,Mark,Row,Select,Field,SearchBox,Help} from './ui'
-import {api,change,go,close,dismiss,modal,open,notify,getChat,getSpace,getProject,current,refresh,route,chooseProject,setSettings,selectChat,useStateData,favorite,listObjects,date,exportText,fail} from './client'
-import {pages,registry,searchCommands,runCommand} from './registry'
+import {useState} from 'react'
+import {ArrowRight,Plus,ChevronRight,Check,LockKeyhole,Globe,Folder,Copy,ShieldCheck,Notebook,Settings2,Download} from 'lucide-react'
+import {Button,Dialog,Mark,Row,Select,Field,Help} from './ui'
+import {api,change,go,close,dismiss,modal,open,notify,getChat,getSpace,getProject,current,refresh,route,chooseProject,setSettings,useStateData,listObjects,date,exportText,fail} from './client'
+import {pages,registry} from './registry'
+import Palette from './Palette'
 import {DownloadDialog,ImportDialog,pickModel} from './Hub'
 import {Delegate,EditAgent} from './Agents'
 import {HistoryDialog} from './Chat'
@@ -88,29 +89,6 @@ function PresetsDialog(){
  <Button className="icon" label={tr('Duplica {name}',{name:presetLabel(n)})} onClick={async()=>{await change('object.save',{name:n+' · '+(saved.length+1),kind:'preset',data:{...s.settings,...values}})}}><Copy size={17}/></Button>
  <Button className="icon" label={tr('Esporta {name}',{name:presetLabel(n)})} onClick={()=>exportText(JSON.stringify({name:n,settings:values},null,2),'json')}><Download size={17}/></Button></div>)}</div><input value={name} onChange={e=>N(e.target.value)} placeholder={tr("Nome del nuovo preset")} maxLength={64}/></Dialog>
 }
-function Palette({guide=false}:{guide?:boolean}){
- const s=useStateData(),[q,Q]=useState(''),[idx,I]=useState(0),el=useRef<HTMLDivElement>(null)
- const projects=s.projects.filter(p=>!p.archived&&p.id!==s.project&&!s.spaces.find(x=>x.id===p.space)?.private&&localTitle(p.name).toLowerCase().includes(q.toLowerCase()))
- const chats=s.chats.filter(c=>localTitle(c.title).toLowerCase().includes(q.toLowerCase()))
- const commands=searchCommands(s,q,s.profile.mode!=='advanced')
- const favs=s.favorites||[]
- useEffect(()=>{el.current?.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})},[idx])
- async function pick(i:number){const c=commands[i];if(!c)return;if(guide||c.disabled)open('help',{title:tr(c.name),text:tr(c.help)});else{dismiss();await runCommand(c)}}
- function move(id:string,delta:number){const f=[...favs],n=f.indexOf(id);const k=Math.max(0,Math.min(f.length-1,n+delta));f.splice(n,1);f.splice(k,0,id);return change('preferences',{key:'favorites',value:f})}
- return <Dialog title={guide?tr("Guida offline"):tr("Cerca comandi, chat e progetti")}><div ref={el} className="palette" onKeyDown={e=>{
- if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();I((idx+(e.key==='ArrowDown'?1:-1)+commands.length)%Math.max(1,commands.length))}
- if(e.key==='Enter'&&e.target instanceof HTMLInputElement){e.preventDefault();void pick(idx).catch(fail)}
- }}><SearchBox autoFocus value={q} onChange={v=>{Q(v);I(0)}} placeholder={guide?tr("Cerca nella guida…"):tr("Cerca…")}/>
- <div className="list" role="listbox">
- {!guide&&q&&chats.map(c=><Button className="listrow" key={c.id} onClick={()=>selectChat(c.id)}><MessageSquare size={18}/>{localTitle(c.title)}<small>{tr("Chat")}</small></Button>)}
- {!guide&&q&&projects.map(p=><Button className="listrow" key={p.id} onClick={()=>chooseProject(p.id)}><Folder size={18}/>{localTitle(p.name)}<small>{tr("Progetto")}</small></Button>)}
- {commands.map((c,i)=><div key={c.id} role="option" aria-selected={idx===i} className="suggestion">
- <Button className="plain grow" onClick={()=>pick(i)}><c.icon size={18}/>{tr(c.name)}<small>/{c.id}</small></Button>
- {favs.includes(c.id)&&<><Button className="icon" label={tr("Sposta su")} onClick={()=>move(c.id,-1)}><ArrowUp size={15}/></Button><Button className="icon" label={tr("Sposta giù")} onClick={()=>move(c.id,1)}><ArrowDown size={15}/></Button></>}
- {!guide&&<Button className="icon" label={tr("Preferito")} onClick={()=>favorite(c.id)}><Star size={15} fill={favs.includes(c.id)?'currentColor':'none'}/></Button>}
- <Help topic={tr(c.name)} text={tr(c.help)}/></div>)}
- {!commands.length&&!chats.length&&!projects.length&&<p>{tr("Nessun risultato.")}</p>}</div></div></Dialog>
-}
 function BasicForm({name,data}:DialogData){
  const [origin]=useState<string>(()=>data?.project||current().project)
  const s=useStateData(),[value,V]=useState<string>(name==='renameChat'?getChat(s).title:data?.title?.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,80)||''),[space,S]=useState(data?.space||getSpace(s).id)
@@ -144,8 +122,8 @@ function OneDialog(d:DialogData){
  case 'profile':return <ProfileDialog/>
  case 'settings':return <SettingsDialog/>
  case 'presets':return <PresetsDialog/>
- case 'palette':return <Palette/>
- case 'guide':return <Palette guide/>
+ case 'palette':return <Palette key={s.project}/>
+ case 'guide':return <Palette key={s.project} guide/>
  case 'history':return <HistoryDialog/>
  case 'import':return <ImportDialog item={data}/>
  case 'download':return <DownloadDialog item={data}/>

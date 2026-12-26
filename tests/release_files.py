@@ -45,6 +45,8 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("docs\\START.it.md", files)
         self.assertIn("docs\\CONNECTIONS.md", files)
         self.assertIn("docs\\START.md", files)
+        self.assertIn("docs\\local-assistant.md", files)
+        self.assertIn("docs\\local-assistant.it.md", files)
         self.assertIn("src-tauri\\Cargo.lock", files)
         self.assertNotIn("](src-tauri/src/", files["README.md"].read_text("utf8"))
         self.assertFalse(any(x.endswith((".mjs", ".ts", ".rs", ".gguf")) for x in files))

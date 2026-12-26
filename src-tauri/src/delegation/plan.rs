@@ -22,6 +22,8 @@ pub(super) struct Step {
 #[serde(deny_unknown_fields)]
 pub(super) struct Plan {
     version: u8,
+    #[serde(default, rename = "teamBudget")]
+    pub team_budget: Option<u64>,
     pub goal: String,
     pub steps: Vec<Step>,
 }
@@ -41,6 +43,13 @@ impl Plan {
             "Piano della squadra troppo grande"
         );
         let plan: Plan = serde_json::from_value(value.clone()).context(INVALID)?;
+        ensure!(
+            value.get("teamBudget").is_none()
+                || plan
+                    .team_budget
+                    .is_some_and(|n| (1..=100_000_000).contains(&n)),
+            "Budget di squadra non valido."
+        );
         ensure!(
             plan.version == 1
                 && text(&plan.goal)
@@ -135,6 +144,16 @@ pub(crate) fn check_save(db: &Connection, p: &str, team: &str, data: &Value) -> 
         |r| r.get(0),
     )?;
     let old = Plan::from(&parse(&previous))?;
+    // Attaching a ceiling halfway through an unmetered plan would omit
+    // earlier attempts. Never lower or discard an active reservation.
+    ensure!(
+        match (old.team_budget, plan.team_budget) {
+            (None, None) => true,
+            (Some(before), Some(after)) => after >= before,
+            _ => false,
+        },
+        "Per cambiare il tipo di budget o ridurlo, crea una copia della squadra."
+    );
     let locked: HashSet<_> = recorded.iter().map(|row| string(row, "step")).collect();
     let after: HashMap<_, _> = plan.steps.iter().map(|s| (s.id.as_str(), s)).collect();
     ensure!(

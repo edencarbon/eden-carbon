@@ -1,5 +1,5 @@
 //! Volatile evidence for this launcher session. No historical timestamp grants access.
-use super::routes;
+use super::{capabilities::Trial, routes};
 use anyhow::{Result, bail, ensure};
 use serde_json::{Value, json};
 
@@ -23,6 +23,7 @@ pub(super) struct Session {
     route: Option<Vec<String>>,
     models: bool,
     probe: bool,
+    pub(super) trial: Trial,
 }
 
 #[derive(Debug)]
@@ -40,6 +41,28 @@ impl Session {
 
     pub fn active(&self, id: &str) -> bool {
         self.phase == Phase::Open && self.owner() == Some(id)
+    }
+
+    pub(super) fn verified(&self, id: &str, saved: &[String]) -> bool {
+        self.active(id) && self.models && self.route.as_deref() == Some(saved)
+    }
+
+    pub(super) fn set_managed(&mut self, id: &str, route: Vec<String>) -> Result<()> {
+        ensure!(self.active(id), "Sessione NOCA non disponibile.");
+        self.route = Some(route);
+        self.models = true;
+        self.probe = false;
+        self.trial = Trial::default();
+        Ok(())
+    }
+
+    pub(super) fn managed_probe(&mut self, id: &str, route: &[String]) -> Result<()> {
+        ensure!(
+            self.verified(id, route) && self.agent,
+            "Verifica l’agente in questa sessione."
+        );
+        self.probe = false;
+        Ok(())
     }
 
     pub fn claim(&mut self, id: &str) -> Result<()> {
@@ -70,6 +93,7 @@ impl Session {
         self.route = None;
         self.models = false;
         self.probe = false;
+        self.trial = Trial::default();
     }
 
     pub fn observe(&mut self, keeper_alive: bool) {
@@ -147,6 +171,7 @@ impl Session {
                 self.route = None;
                 self.probe = false;
                 self.models = false;
+                self.trial = Trial::default();
                 Ok(Check::Apply(next))
             }
             "noca.models" | "noca.probe" => {
@@ -173,6 +198,7 @@ impl Session {
                     Ok(Check::Probe)
                 } else {
                     self.models = false;
+                    self.trial = Trial::default();
                     Ok(Check::Models(saved))
                 }
             }

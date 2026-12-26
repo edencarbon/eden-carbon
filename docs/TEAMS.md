@@ -15,6 +15,14 @@ Start with a short note that describes a fictional film shoot. Use a project wit
 5. After it finishes, open the review assignment. Read the result and choose **Include this result** if it should be shared. Confirm the preview. Repeat for the coordinator, selecting the results needed for the final list.
 6. Read the final answer and save a report as a note. Your source note stays unchanged.
 
+## Set a shared token budget
+
+When you create a team, EDEN copies the current project budget into **Team budget in tokens**. You can edit that total before saving. It covers the inputs and replies of every assignment, including retries. Each assignment also keeps its own limit.
+
+Open the totals on the team page to see how many tokens the model reported, how many EDEN has reserved for queued or running work and how many it is holding after an incomplete or inconsistent count. For instance, if 603 tokens were measured and 167 are held, a budget of 900 leaves 130 available.
+
+Before generation, EDEN counts the full input with the local tokenizer and checks that the maximum reply will fit. If a team lacks tokens, wait for a reservation to clear or select **Raise budget** and save. Select **Resume** separately to restart a paused job. After work has started, create a copy to use a lower limit. Existing teams without a shared budget keep their individual limits. Copy a team that has already run to start tracking a fresh total.
+
 ## Make changes safely
 
 - Save edits before leaving the view. If the note or input changes between preview and confirmation, review the new text. A confirmed task keeps a copy of the input it received.

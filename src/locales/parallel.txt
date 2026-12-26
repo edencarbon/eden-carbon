@@ -1,0 +1,37 @@
+Il budget non copre tutti i ruoli. Riduci il testo o i limiti di risposta.|The budget does not cover every role. Shorten the text or lower the reply limits.|El presupuesto no cubre todos los roles. Acorta el texto o reduce los límites de respuesta.|Le budget ne couvre pas tous les rôles. Raccourcissez le texte ou réduisez les limites de réponse.|Das Budget reicht nicht für alle Rollen. Kürze den Text oder senke die Antwortlimits.
+Collega Basalt al progetto prima di continuare.|Connect Basalt to this project first.|Conecta Basalt a este proyecto antes de continuar.|Connectez d’abord Basalt à ce projet.|Verbinde Basalt zuerst mit diesem Projekt.
+È già in corso una squadra locale.|A local team is already running.|Ya hay un equipo local en ejecución.|Une équipe locale est déjà en cours d’exécution.|Es läuft bereits ein lokales Team.
+L’anteprima è scaduta. Rivedi le richieste.|The preview has expired. Review the requests again.|La vista previa ha caducado. Vuelve a revisar las solicitudes.|L’aperçu a expiré. Vérifiez à nouveau les requêtes.|Die Vorschau ist abgelaufen. Prüfe die Anfragen erneut.
+Operazione non completata. Aggiorna lo stato e verifica la squadra.|Couldn’t complete the action. Refresh and check your team.|No se pudo completar la acción. Actualiza el estado y revisa el equipo.|L’opération a échoué. Actualisez l’état et vérifiez l’équipe.|Aktion fehlgeschlagen. Aktualisiere den Status und prüfe dein Team.
+Annullato|Cancelled|Cancelado|Annulé|Abgebrochen
+Controlla le richieste|Check the requests|Comprueba las solicitudes|Vérifiez les requêtes|Anfragen prüfen
+Ogni ruolo riceve solo il testo mostrato qui. Nessun accesso a file, strumenti o cronologia.|Each role receives only the text shown here. Files, tools and chat history are unavailable.|Cada rol recibe solo el texto mostrado aquí. Sin acceso a archivos, herramientas ni historial.|Chaque rôle reçoit uniquement le texte indiqué ici. Aucun accès aux fichiers, outils ou à l’historique.|Jede Rolle erhält nur den hier gezeigten Text. Kein Zugriff auf Dateien, Werkzeuge oder den Verlauf.
+Token riservati|Reserved tokens|Tokens reservados|Jetons réservés|Reservierte Tokens
+Il progetto conserva richieste e risultati su questo PC. Se cambi chat o metti in pausa, la squadra si ferma.|This project saves requests and results on this PC. Switching chats or pausing stops the team.|El proyecto guarda las solicitudes y los resultados en este PC. Cambiar de chat o pausar detiene al equipo.|Le projet enregistre les requêtes et les résultats sur ce PC. Changer de discussion ou mettre en pause arrête l’équipe.|Das Projekt speichert Anfragen und Ergebnisse auf diesem PC. Ein Chatwechsel oder eine Pause stoppt das Team.
+Conferma e avvia la squadra|Confirm and start team|Confirmar e iniciar equipo|Confirmer et lancer l’équipe|Bestätigen und Team starten
+Solo testo locale|Local text only|Solo texto local|Texte local uniquement|Nur lokaler Text
+Quale risultato vuoi ottenere dalla squadra?|What should the team deliver?|¿Qué resultado esperas del equipo?|Quel résultat attendez-vous de l’équipe ?|Welches Ergebnis soll das Team liefern?
+Ruoli e istruzioni|Roles and instructions|Roles e instrucciones|Rôles et consignes|Rollen und Anweisungen
+Aggiungi ruolo|Add role|Añadir rol|Ajouter un rôle|Rolle hinzufügen
+Ruolo {n}|Role {n}|Rol {n}|Rôle {n}|Rolle {n}
+Ruolo|Role|Rol|Rôle|Rolle
+Istruzioni del ruolo {n}|Instructions for role {n}|Instrucciones del rol {n}|Consignes du rôle {n}|Anweisungen für Rolle {n}
+Istruzioni facoltative|Optional instructions|Instrucciones opcionales|Consignes facultatives|Optionale Anweisungen
+Rimuovi ruolo {n}|Remove role {n}|Eliminar rol {n}|Retirer le rôle {n}|Rolle {n} entfernen
+In parallelo|At once|En paralelo|En parallèle|Gleichzeitig
+Fino a {n} per questo avvio|Up to {n} in this session|Hasta {n} en esta sesión|Jusqu’à {n} pour cette session|Bis zu {n} in dieser Sitzung
+Budget squadra|Team budget|Presupuesto del equipo|Budget de l’équipe|Teambudget
+Controlla ruoli, lunghezza dei testi e budget.|Check the roles, text lengths and budget.|Comprueba los roles, la longitud de los textos y el presupuesto.|Vérifiez les rôles, la longueur des textes et le budget.|Prüfe Rollen, Textlängen und Budget.
+Rivedi le richieste|Review requests|Revisar solicitudes|Examiner les requêtes|Anfragen kontrollieren
+Risultati della squadra|Team results|Resultados del equipo|Résultats de l’équipe|Teamergebnisse
+Risposte completate|Completed replies|Respuestas completadas|Réponses terminées|Fertige Antworten
+Token usati|Tokens used|Tokens usados|Jetons utilisés|Verwendete Tokens
+Risposta parziale|Partial reply|Respuesta parcial|Réponse partielle|Teilantwort
+Squadra in corso|Team running|Equipo en ejecución|Équipe en cours d’exécution|Team arbeitet
+Ferma squadra|Stop team|Detener equipo|Arrêter l’équipe|Team stoppen
+Più ruoli, un solo modello|Multiple roles, one model|Varios roles, un solo modelo|Plusieurs rôles, un modèle|Mehrere Rollen, ein Modell
+Ogni agente risponde allo stesso obiettivo con le proprie istruzioni. Puoi controllare tutte le richieste prima di partire.|Each agent works toward the same goal with its own instructions. Review every request before starting.|Cada agente sigue sus instrucciones para un objetivo común. Puedes revisar todas las solicitudes antes de empezar.|Chaque agent suit ses consignes pour un objectif commun. Vérifiez toutes les requêtes avant de commencer.|Jeder Agent arbeitet mit eigenen Anweisungen am gemeinsamen Ziel. Prüfe alle Anfragen vor dem Start.
+Squadra parallela|Parallel team|Equipo en paralelo|Équipe parallèle|Paralleles Team
+Sessioni disponibili|Available sessions|Sesiones disponibles|Sessions disponibles|Verfügbare Sitzungen
+Un solo caricamento in memoria. Ogni ruolo usa un contesto separato.|The model loads once. Each role uses its own context.|El modelo se carga una sola vez. Cada rol usa su propio contexto.|Le modèle est chargé une seule fois. Chaque rôle utilise son propre contexte.|Das Modell wird einmal geladen. Jede Rolle nutzt einen eigenen Kontext.
+Qui troverai le risposte salvate per questo progetto.|Replies saved for this project will appear here.|Aquí aparecerán las respuestas guardadas para este proyecto.|Les réponses enregistrées pour ce projet apparaîtront ici.|Hier erscheinen die in diesem Projekt gespeicherten Antworten.

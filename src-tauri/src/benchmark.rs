@@ -18,7 +18,7 @@ fn median(mut values: Vec<f64>) -> f64 {
     values.sort_by(f64::total_cmp);
     values[values.len() / 2]
 }
-fn summarize(samples: &[Value]) -> Result<Value> {
+pub(crate) fn summarize(samples: &[Value]) -> Result<Value> {
     ensure!(samples.len() == RUNS, "Campione incompleto");
     let metric = |key: &str| -> Result<f64> {
         Ok(median(
@@ -52,6 +52,41 @@ fn summarize(samples: &[Value]) -> Result<Value> {
         json!({"ttft":ttft,"tps":rate,"prefill":metric("prefill").ok(),"elapsed":ms,"input":samples[0]["prompt"],"output":OUTPUT,"runs":samples}),
     )
 }
+// An exact tie at the precision recorded by the runtime cannot name a winner.
+// Errors are kept for display but cannot be used to break a tie.
+pub(crate) fn fastest(rows: &[Value]) -> Option<&str> {
+    let mut measurements = rows
+        .iter()
+        .filter(|row| row["error"].is_null())
+        .map(|r| Some((r["elapsed"].as_f64()?, r["id"].as_str()?)))
+        .collect::<Option<Vec<_>>>()?;
+    measurements.sort_by(|a, b| a.0.total_cmp(&b.0));
+    (measurements.len() >= 2 && measurements[0].0 > 0. && measurements[0].0 < measurements[1].0)
+        .then(|| measurements[0].1)
+}
+
+fn current_scope(db: &rusqlite::Connection, project: &str, a: &Value, cfg: &Value) -> Result<()> {
+    const STALE: &str = "La configurazione è cambiata. Rileva di nuovo i dispositivi.";
+    ensure_project(db, project)?;
+    ensure!(setting(db, "project") == project, STALE);
+    if a.get("chat").is_some() {
+        ensure!(
+            setting(db, &format!("chat:{project}")) == id(a, "chat")?,
+            STALE
+        );
+    }
+    if let Some(review) = a.get("review") {
+        ensure!(
+            review.is_object()
+                && ["model", "context", "limit", "budget"]
+                    .iter()
+                    .all(|&key| review.get(key).is_some_and(|value| value == &cfg[key])),
+            STALE
+        );
+    }
+    Ok(())
+}
+
 impl Service {
     pub fn start_benchmark(&self, a: &Value) -> Result<Value> {
         ensure!(
@@ -61,8 +96,9 @@ impl Service {
         let p = id(a, "project")?;
         let cfg = {
             let db = self.conn()?;
-            ensure_project(&db, p)?;
-            store::options(&db, p)
+            let cfg = store::options(&db, p);
+            current_scope(&db, p, a, &cfg)?;
+            cfg
         };
         self.check_model(&cfg)?;
         ensure!(
@@ -91,7 +127,18 @@ impl Service {
             json!({"name":"Benchmark","devices":selected,"settings":cfg,"prompt":PROMPT,"refs":[]});
         let mut c = self.conn()?;
         let tx = c.transaction()?;
-        ensure!(!tx.has_row("SELECT 1 FROM jobs WHERE kind='benchmark' AND status IN ('queued','running','starting')",[])?,"Un confronto è già in corso");
+        // Device discovery happens outside the transaction. Recheck before
+        // queuing so a later project or configuration cannot inherit consent.
+        let current = store::options(&tx, p);
+        current_scope(&tx, p, a, &current)?;
+        ensure!(
+            current == cfg
+                && !self.emergency.load(SeqCst)
+                && !self.paused.load(SeqCst)
+                && !self.closing.load(SeqCst),
+            "La configurazione è cambiata. Rileva di nuovo i dispositivi."
+        );
+        ensure!(!tx.has_row("SELECT 1 FROM jobs WHERE kind IN ('benchmark','servicebench') AND status IN ('queued','running','starting')",[])?,"Un confronto è già in corso");
         let j = queue(
             &tx,
             p,
@@ -114,8 +161,6 @@ impl Service {
         let devices = spec["devices"].as_array().context("Elenco assente")?;
         let mut totals = Vec::new();
         let mut used = 0;
-        let mut best = f64::INFINITY;
-        let mut winner = None;
         let threads = self.threads();
         let stopped = || active.flag.load(SeqCst) != 0 || self.emergency.load(SeqCst);
         let progress = |info: &str| -> Result<()> {
@@ -181,10 +226,6 @@ impl Service {
             match data {
                 Ok(row) => {
                     let elapsed = row["elapsed"].as_f64().unwrap();
-                    if elapsed < best {
-                        best = elapsed;
-                        winner = Some(dev)
-                    }
                     progress(&format!(
                         "{dev} · {:.1} token/s · {:.0} ms",
                         row["tps"].as_f64().unwrap(),
@@ -205,15 +246,27 @@ impl Service {
             }
         }
         let successes = totals.iter().filter(|x| x["error"].is_null()).count();
-        let best = if successes >= 2 { winner } else { None };
+        let best = fastest(&totals);
         let summary = json!({"at":now(),"hardware":self.benchmark_hardware(),"fitMiB":1024,"model":cfg["model"],"threads":threads,"context":cfg["context"],"engine":"llama.cpp b13665","seed":42,"samples":RUNS,"maxTokens":OUTPUT,"prompt":PROMPT,"rows":totals,"best":best,"used":used});
-        if best.is_some() && self.threads() == threads {
-            self.save_advice(cfg, &summary)?;
+        if successes >= 2 && self.threads() == threads {
+            // Clear only this configuration's advice on a tie. Manual device
+            // preferences and other GGUF/context combinations are independent.
+            self.save_advice(
+                cfg,
+                if best.is_some() {
+                    &summary
+                } else {
+                    &Value::Null
+                },
+            )?;
         }
         let text = match best {
             Some(dev) => format!(
                 "Il tempo mediano più basso per 64 token è di {dev}. Apri Motori per i risultati."
             ),
+            None if successes >= 2 => {
+                "Stesso tempo mediano per i dispositivi più veloci. Nessun vincitore.".into()
+            }
             None if successes == 1 => {
                 "Una sola misura riuscita. Servono due dispositivi per un confronto.".into()
             }
@@ -257,14 +310,17 @@ impl Service {
         );
         let mut c = self.conn()?;
         let tx = c.transaction()?;
-        ensure_project(&tx, p)?;
+        let mut cfg = store::options(&tx, p);
+        current_scope(&tx, p, a, &cfg)?;
         let link = self.connection_info(p);
         ensure!(
-            link["active"] == true && link["cloud"] != true && a["connection"] == link["id"],
+            link["active"] == true
+                && link["pending"] != true
+                && link["cloud"] != true
+                && a["connection"] == link["id"],
             "Prima verifica e seleziona un servizio"
         );
         ensure!(!tx.has_row("SELECT 1 FROM jobs WHERE kind IN ('benchmark','servicebench') AND status IN ('queued','running','starting')",[])?,"Un confronto è già in corso");
-        let mut cfg = store::options(&tx, p);
         ensure!(
             cfg["limit"].as_u64().unwrap_or_default() >= OUTPUT,
             "Imposta almeno 64 token di risposta"
@@ -369,6 +425,47 @@ fn service_summary(runs: &[Value]) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn benchmark_review_is_scoped_to_the_current_chat_and_limits() -> Result<()> {
+        let c = rusqlite::Connection::open_in_memory()?;
+        c.execute_batch(
+            "CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);
+            CREATE TABLE projects(id TEXT PRIMARY KEY,archived INTEGER DEFAULT 0);",
+        )?;
+        let p = new_id();
+        c.execute("INSERT INTO projects(id) VALUES(?)", [&p])?;
+        let cfg = json!({"model":"fixture","context":4096,"limit":512,"budget":9999});
+        let a = json!({"chat":new_id(),"review":cfg});
+        set(&c, "project", &json!(p))?;
+        set(&c, &format!("chat:{p}"), &a["chat"])?;
+        current_scope(&c, &p, &a, &cfg)?;
+        for field in ["model", "context", "limit", "budget"] {
+            let mut changed = cfg.clone();
+            changed[field] = Value::Null;
+            assert!(current_scope(&c, &p, &a, &changed).is_err());
+        }
+        set(&c, &format!("chat:{p}"), &json!(new_id()))?;
+        assert!(current_scope(&c, &p, &a, &cfg).is_err());
+        set(&c, &format!("chat:{p}"), &a["chat"])?;
+        set(&c, "project", &json!(new_id()))?;
+        assert!(current_scope(&c, &p, &a, &cfg).is_err());
+        Ok(())
+    }
+    #[test]
+    fn exact_ties_are_never_resolved_by_device_order() {
+        let mut rows = vec![
+            json!({"id":"CPU","elapsed":200.0}),
+            json!({"id":"Vulkan0","elapsed":200.0}),
+            json!({"id":"CUDA0","error":"fixture"}),
+        ];
+        assert_eq!(fastest(&rows), None);
+        rows.reverse();
+        assert_eq!(fastest(&rows), None);
+        rows[1]["elapsed"] = json!(199.0);
+        assert_eq!(fastest(&rows), Some("Vulkan0"));
+        rows[2] = json!({"id":"CPU","error":"fixture"});
+        assert_eq!(fastest(&rows), None);
+    }
     #[test]
     fn measured_services_reject_unequal_outputs_and_estimates() {
         let mut rows =

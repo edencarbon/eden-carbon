@@ -1,0 +1,26 @@
+.noca-proof,.noca-check-results,.noca-review{min-width:0;overflow-wrap:anywhere}
+.noca-proof:not(.panel),.noca-check-results,.noca-review{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem}
+.noca-proof h3,.noca-review p{margin:0}
+.noca-proof h3{font-size:1.13rem;line-height:1.35}
+.noca-proof small,.noca-review small{color:var(--dim);line-height:1.5}
+.noca-proof .button{max-width:100%;height:auto;white-space:normal}
+.noca-proof>.button,.noca-check-results>.button{justify-self:start}
+.noca-proof dl,.noca-review dl{display:grid;min-width:0;gap:0;margin:0;font-variant-numeric:tabular-nums}
+.noca-proof dl>div,.noca-review dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:baseline;gap:1rem;padding:.76rem 0;border-top:1px solid var(--line);line-height:1.4}
+.noca-proof dl dt,.noca-review dl dt{color:var(--dim)}
+.noca-proof dd,.noca-review dd{margin:0;min-width:0;text-align:right;font-weight:550}
+.noca-check-results,.noca-review{container-type:inline-size}
+.noca-check-results [data-check] dd{display:flex;align-items:center;justify-content:flex-end;gap:.45rem}
+.noca-check-results [data-check] svg{flex:none}
+.noca-check-results [data-check]:not([data-result]) dd{font-weight:400;color:var(--dim)}
+.noca-review{gap:1rem}
+.noca-review dl>div{grid-template-columns:minmax(0,1fr) minmax(0,1.75fr);padding:.66rem 0}
+.noca-review dl>div:last-child{border-bottom:1px solid var(--line)}
+.noca-grid .noca-review .noca-borrow{display:flex;align-items:flex-start;gap:.75rem;line-height:1.45;margin-top:.85rem;cursor:pointer}
+.noca-grid .noca-review .noca-borrow input{flex:0 0 auto;width:1.18rem;min-height:0;height:1.18rem;margin:.13rem 0 0;accent-color:var(--ink)}
+.noca-proof dialog footer fieldset{flex-wrap:wrap}
+@container (max-width:26rem){
+  .noca-proof dl>div,.noca-review dl>div{grid-template-columns:minmax(0,1fr);gap:.25rem}
+  .noca-proof dd,.noca-review dd{text-align:left}
+  .noca-check-results [data-check] dd{justify-content:flex-start}
+}

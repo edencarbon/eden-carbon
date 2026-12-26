@@ -14,6 +14,14 @@ Apri **Agenti → Squadra** nel progetto corrente. Una squadra è un piano salva
 6. Dopo il completamento apri l'incarico di verifica. Espandi ogni risultato che vuoi leggere, poi usa **Includi questo risultato** per i contributi utili. Puoi anche lasciare tutte le caselle vuote. Ripeti l'anteprima e la conferma per la verifica e per la sintesi.
 7. Nel lavoro completato usa **Salva report** per preparare una nota. Verifica il testo prima di salvarla. Le note usate come fonti rimangono inalterate.
 
+## Impostare un budget di squadra
+
+Quando crei una squadra, il campo **Budget di squadra in token** parte dal valore del progetto. Puoi cambiarlo prima di salvare. Il totale comprende le domande e le risposte di tutti gli incarichi, inclusi i nuovi tentativi. Ogni incarico conserva anche il proprio limite.
+
+Apri il riepilogo per distinguere i token misurati dal modello, quelli prenotati dai lavori in coda o in corso e quelli trattenuti in caso di conteggio incompleto o incoerente. Per esempio, con un budget di 900 token, 603 misurati e 167 trattenuti, ne restano 130.
+
+Prima di generare, il motore conta il testo completo e controlla che ci sia spazio anche per la risposta massima. Se mancano token, attendi la fine di un altro lavoro oppure scegli **Aumenta budget** e salva. Per riavviare un incarico in pausa scegli **Riprendi**. Per ridurre il limite a lavori avviati, crea una copia. Le squadre esistenti senza budget condiviso conservano i limiti per incarico. Se hanno già eseguito lavori, creane una copia per iniziare un conteggio nuovo.
+
 ## Controllo e riservatezza
 
 - **Pausa**, **Riprendi** e **Interrompi** agiscono sulla voce selezionata della coda. La ripresa rigenera la risposta dalla richiesta salvata. Restano validi il limite nativo di tre tentativi e l'arresto globale dalla barra o con **Ctrl+Maiusc+X**. Il registro del lavoro riporta gli eventi del servizio.
@@ -24,7 +32,7 @@ Apri **Agenti → Squadra** nel progetto corrente. Una squadra è un piano salva
 
 ## Limiti e verifiche previste
 
-Questa modalità è manuale. Un profilo non crea subagenti autonomamente. L'albero, i collegamenti numerati e il registro descrivono i lavori. Non ci sono una cronologia grafica globale, esecuzioni parallele o un bilancio aggregato per squadra. Per evitare richieste troppo grandi, il servizio limita il documento a 512.000 byte e il testo in coda a 256.000 byte. Il contesto del modello può imporre un limite inferiore.
+Questa modalità è manuale. Un profilo non crea subagenti autonomamente. L'albero, i collegamenti numerati e il registro descrivono i lavori. Gli incarichi vengono eseguiti uno alla volta. La cronologia resta organizzata per incarico. Per evitare richieste troppo grandi, il servizio limita il documento a 512.000 byte e il testo in coda a 256.000 byte. Il contesto del modello può imporre un limite inferiore.
 
 Per verificare l'integrazione usare un progetto temporaneo con dati sintetici e inferenza locale autorizzata.
 

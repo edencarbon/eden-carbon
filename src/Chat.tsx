@@ -19,6 +19,7 @@ import {commandRoute,draftShortcut,type Opening} from './launch/intent'
 import {openDraft} from './launch/open'
 import {draftIssue} from './routines/handoff'
 import SendDraft from './routines/SendDraft'
+import {useManagedMedia} from './managed/media'
 export function RichText({text}:{text:string}){
  return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} components={{
   img:({alt})=><span className="muted">{alt||tr("Immagine esterna non caricata")}</span>,
@@ -111,6 +112,8 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  const latest=useRef({text,refs}),dirty=useRef(false),tail=useRef(Promise.resolve())
  const theRoute=route.use()
  const linked=s.connection?.active?s.connection:null
+ const managed=!!linked?.managed&&!linked.cloud
+ const suspended=managed&&(s.paused||s.stopped)
  const active=activeChat(s),model=linked||getModel(s)
  const [tools,showTools]=useState(false)
  const [transfer,reviewTransfer]=useState<{kind:Opening,text:string}>()
@@ -131,7 +134,7 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  useLayoutEffect(()=>{
    setPreview(null)
    return ()=>{reviewEpoch.current++}
- },[linked?.id,linked?.model,s.chat,s.project,s.settings.limit,s.settings.context,s.settings.temperature,s.settings.budget,text,refs,withHistory])
+ },[linked?.id,linked?.model,managed,suspended,s.chat,s.project,s.settings.limit,s.settings.context,s.settings.temperature,s.settings.budget,text,refs,withHistory])
  const items:Suggestion[]=trigger?(trigger.mode==='/'?searchCommands(s,trigger.search,s.profile.mode!=='advanced').map(c=>({id:c.id,name:tr(c.name),icon:c.icon,category:tr(c.category),command:c})):refsOf(s).filter(r=>r.name.toLowerCase().includes(trigger.search.toLowerCase()))).slice(0,60):[]
  function persist(){
   window.clearTimeout(timer.current)
@@ -236,6 +239,7 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
    return
   }
   if(!approved&&shortcut)return transferDraft(shortcut)
+  if(suspended)return notify('Riprendi la coda prima di inviare la richiesta a Basalt.',true)
   if(stalePin)return notify('Il servizio è cambiato. Rimuovi il riferimento per sceglierne un altro.',true)
   if(!model){await persist();go('hub');return}
   if(!text.trim()){input.current?.focus();return}
@@ -244,14 +248,15 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
   try{
    await persist()
    if(epoch!==reviewEpoch.current)return
+   if(managed&&(current().paused||current().stopped||!current().connection?.managed||current().connection?.id!==linked?.id))return
    if(linked&&!approved){
-     const result=await api<{text:string;digest:string;bytes:number;reserve?:number}>('connection.preview',{...key.current,text,refs,connection:linked.id,history:!!linked.cloud&&withHistory})
+     const result=await api<{text:string;digest:string;bytes:number;reserve?:number}>('connection.preview',{...key.current,text,refs,connection:linked.id,history:(!!linked.cloud||managed)&&withHistory})
      if(epoch!==reviewEpoch.current||current().connection?.id!==linked.id)return
      setPreview({...result,connection:linked.id})
      return
    }
    if(approved&&(!preview||preview.connection!==linked?.id))throw Error('Servizio cambiato. Riapri la richiesta.')
-   await change('chat.send',{...key.current,text,refs,...(approved?{consent:true,history:!!linked?.cloud&&withHistory,digest:preview?.digest,connection:linked?.id}:{})})
+   await change('chat.send',{...key.current,text,refs,...(approved?{consent:true,history:(!!linked?.cloud||managed)&&withHistory,digest:preview?.digest,connection:linked?.id}:{})})
    setPreview(null)
    H(false);T('');R([]);latest.current={text:'',refs:[]};dirty.current=false;setTrigger(null)
   }finally{sending.current=false;B(false);requestAnimationFrame(()=>input.current?.focus())}
@@ -307,7 +312,10 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
    return true
   }finally{sending.current=false;B(false)}
  }
+ const media=useManagedMedia(s,busy||!!active||!!preview||!!transfer||tools||!!recovery||!!service,()=>setTrigger(null))
+ const connectionTag=linked&&<Button className="plain small connection-tag" onClick={()=>go('connections',managed?'managed':undefined)}><span>{tr(linked.engine)} · {linked.model} · {linked.cloud?tr('Servizio online'):managed?tr('Gestito da EDEN'):tr('Solo questo messaggio e gli allegati')}</span><ArrowRight size={15}/></Button>
  return <>
+ {media.dialog}
  {recovery&&<RecoveryDialog key={recovery.message} item={recovery} occupied={!!text.length||!!refs.length}
   close={closeRecovery} submit={restore}/>}
  <div className="composearea" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)void attempt(()=>attach(f))}}>
@@ -324,15 +332,15 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  {stalePin&&<small role="alert">{tr('Il servizio è cambiato. Rimuovi il riferimento per sceglierne un altro.')}</small>}
  {service?.extra&&<small role="alert">{tr('Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.')}</small>}
  {shortcut&&<small role="status">{tr('Si apre una bozza. Gli allegati restano nella chat.')}</small>}
- {linked&&<Button className="plain small connection-tag" onClick={()=>go('connections')}><span>{tr(linked.engine)} · {linked.model} · {linked.cloud?tr('Servizio online'):tr('Solo questo messaggio e gli allegati')}</span><ArrowRight size={15}/></Button>}
- {linked?.cloud&&!!s.messages.length&&<label className="check"><input type="checkbox" checked={withHistory} onChange={e=>H(e.target.checked)}/>{tr('Includi gli ultimi 8 messaggi completati')}</label>}
+ {media.button?<div className="managed-chat-row">{connectionTag}{media.button}</div>:connectionTag}
+ {(linked?.cloud||managed)&&!!s.messages.length&&<label className="check"><input type="checkbox" checked={withHistory} onChange={e=>H(e.target.checked)}/>{tr('Includi gli ultimi 8 messaggi completati')}</label>}
  {preview&&linked&&preview.connection===linked.id&&<Dialog title={tr('Invia a {service}?',{service:tr(linked.engine)})} wide onClose={()=>setPreview(null)} submit={()=>send(true)} footer={<><Button onClick={()=>setPreview(null)}>{tr("Annulla")}</Button><Button primary type="submit">{tr("Conferma invio")}</Button></>}>
  <p>{linked.cloud?linked.host:'127.0.0.1 · '+tr('Porta')+' '+linked.port} · {linked.model}</p>
  {linked.engine==='OpenRouter'&&<p>{tr('OpenRouter inoltra il testo a un fornitore del modello scelto. EDEN disattiva i tentativi su altri fornitori.')}</p>}
  <pre className="connection-preview">{preview.text}</pre>
  {linked.cloud&&<small>{preview.reserve!=null&&tr('Stima per il budget della chat · {count} token',{count:preview.reserve.toLocaleString(regional())})+' · '}{tr('Costo API')} · {tr('Non disponibile')}</small>}
- <small>{formatBytes(preview.bytes)} {tr("di testo · Massimo")} {s.settings.limit.toLocaleString(regional())} {tr('token di risposta')}{!linked.cloud&&' · '+tr('Temperatura')+' '+s.settings.temperature.toLocaleString(regional())} · {linked.authenticated?tr("Con chiave di accesso"):tr("Senza chiave")}</small>
- {linked.cloud?<p>{tr('Controlla testo e allegati in anteprima. I costi e la conservazione dei dati dipendono dal servizio.')} {tr('Interrompere la ricezione potrebbe non interrompere i costi.')}</p>:<p>{tr("Il servizio riceve il testo qui sopra con i parametri del modello e può inoltrarlo. La cronologia della chat resta esclusa. Interrompi chiude la ricezione, ma il server può proseguire il calcolo.")}</p>}</Dialog>}
+ <small>{formatBytes(preview.bytes)} {tr("di testo · Massimo")} {s.settings.limit.toLocaleString(regional())} {tr('token di risposta')}{!linked.cloud&&' · '+tr('Temperatura')+' '+s.settings.temperature.toLocaleString(regional())} · {managed?tr('Gestito da EDEN'):linked.authenticated?tr("Con chiave di accesso"):tr("Senza chiave")}</small>
+ {linked.cloud?<p>{tr('Controlla testo e allegati in anteprima. I costi e la conservazione dei dati dipendono dal servizio.')} {tr('Interrompere la ricezione potrebbe non interrompere i costi.')}</p>:managed?<p data-managed="preview">{tr('Basalt riceverà su questo PC il testo mostrato e i parametri della richiesta. Se hai incluso messaggi precedenti, verificali qui sopra. Il calcolo può proseguire dopo l’interruzione.')}</p>:<p>{tr("Il servizio riceve il testo qui sopra con i parametri del modello e può inoltrarlo. La cronologia della chat resta esclusa. Interrompi chiude la ricezione, ma il server può proseguire il calcolo.")}</p>}</Dialog>}
  <div className="composer">
  <input hidden ref={file} type="file" accept=".txt,.md,.csv,.tsv,.json,.js,.ts,.rs,.py,.html,.css,.xml,.log,.diff,.patch,.yaml,.toml,.lua,.luau,.cpp,.h,.sql" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void attempt(()=>attach(f))}}/>
  <div className="attachbuttons">
@@ -341,7 +349,7 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  <Button className="icon" label={tr("Riferimenti")} onClick={()=>insert('@')}><AtSign size={17}/></Button>
  <Button className="icon" data-chat-tool="open" disabled={busy||!!service} label={tr('Strumenti della chat')} onClick={()=>{setTrigger(null);showTools(true)}}><Blocks size={17}/></Button></div>
  <textarea aria-label={tr("Messaggio")} role="combobox" aria-controls={trigger?'suggestions':undefined} aria-expanded={!!trigger} aria-activedescendant={trigger&&items[index]?'suggest-'+index:undefined} rows={1} placeholder={tr("Scrivi un messaggio…")} ref={input} value={text} readOnly={busy} onChange={e=>update(e.target.value,refs,e.target.selectionStart)} onClick={e=>setTrigger(triggerAt(text,e.currentTarget.selectionStart))} onKeyDown={keyDown}/>
- {active?<Button primary onClick={stop}>{active.status==='paused'?tr("Riprendi"):tr("Interrompi")}<Square size={15}/></Button>:<Button primary onClick={()=>send()} disabled={busy||!!service?.extra||(!service&&(s.stopped||(!text.trim()&&!!model)))} hint={s.stopped&&!service?tr("Riabilita le richieste dalla barra in alto"):shortcutLabel||(model?tr("Invio per inviare"):tr("Scegli il modello prima di inviare"))}>{shortcutLabel||(linked?tr("Anteprima"):model?tr("Invia"):tr("Modello"))}<ArrowUp size={19}/></Button>}
+ {active?<Button primary onClick={stop}>{active.status==='paused'?tr("Riprendi"):tr("Interrompi")}<Square size={15}/></Button>:<Button primary onClick={()=>send()} disabled={busy||!!service?.extra||(!service&&(s.stopped||suspended&&!shortcut||(!text.trim()&&!!model)))} hint={s.stopped&&!service?tr("Riabilita le richieste dalla barra in alto"):shortcutLabel||(model?tr("Invio per inviare"):tr("Scegli il modello prima di inviare"))}>{shortcutLabel||(linked?tr("Anteprima"):model?tr("Invia"):tr("Modello"))}<ArrowUp size={19}/></Button>}
  </div></div></>
 }
 function Thread(){
