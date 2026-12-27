@@ -1,8 +1,10 @@
-# EDEN Carbon
+![EDEN Carbon. La tua IA sul tuo PC.](docs/art/eden-carbon-it.svg)
+
+**[Compila per Windows](docs/BUILD.md)** · [English](README.md) · [Licenza](LICENSE)
 
 [Primi passi](docs/FIRST-STEPS.it.md) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
 
-EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi [trasformare una nota in un piano di lavoro](docs/AUTOMATIONS.md#dalla-riunione-al-piano-di-lavoro), chattare in locale, collegare un’API o generare immagini e brevi video con ComfyUI. [Read in English](README.md).
+EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi [trasformare una nota in un piano di lavoro](docs/AUTOMATIONS.md#dalla-riunione-al-piano-di-lavoro), chattare in locale, collegare un’API o generare immagini e brevi video con ComfyUI.
 
 **Anteprima per Windows x64.** Il repository contiene sorgenti e documentazione. L’installer di prova viene generato in locale ed è privo di firma. Non è distribuita una release binaria pubblica.
 
