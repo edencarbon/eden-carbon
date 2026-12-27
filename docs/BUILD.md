@@ -18,11 +18,21 @@ cargo fetch --manifest-path src-tauri/Cargo.toml --locked --target x86_64-pc-win
 npm.cmd run release
 ```
 
-The build uses the locked dependencies and the current source checkout. It runs TypeScript, Vite, offline UI fixtures, package checks, the normal Rust tests, a production build and the bundled license inventory test. NSIS, supplementary license texts and a Microsoft SDK archive may be retrieved with fixed hashes on first use. Check the release script output and the files under `release\test-0.5.5`. The test installer is unsigned. No installer is launched by this command.
+The build uses the locked dependencies and the current source checkout. It runs TypeScript, Vite, offline UI fixtures, package checks, the normal Rust tests, a production build and the bundled license inventory test. NSIS, supplementary license texts and a Microsoft SDK archive may be retrieved with fixed hashes on first use. The command creates an unsigned test installer without running it.
+
+The output folder is `release\test-<version>`, using the version in `package.json`. After a successful build, run these commands from the repository root to locate the installer and compare its hash with the matching line in `SHA256SUMS`.
+
+```powershell
+$version = (Get-Content -Raw -LiteralPath 'package.json' | ConvertFrom-Json).version
+$outputDir = Join-Path 'release' "test-$version"
+$installer = Join-Path $outputDir "EDEN-Carbon-Setup-$version-x64.exe"
+Get-FileHash -LiteralPath $installer -Algorithm SHA256
+Get-Content -LiteralPath (Join-Path $outputDir 'SHA256SUMS')
+```
 
 Each package is staged separately. An unexpected file or directory in the final output folder stops packaging. On a successful local rebuild, the previous preview is retained in `.local/previous-builds/`. The final file list is limited to the setup program, license inventory and texts, payload manifest, release notes and build report.
 
-The build report identifies the revision, local changes, tools, successful steps and signature status. SHA256SUMS covers the output files other than itself. Compare a hash with `Get-FileHash -LiteralPath <file> -Algorithm SHA256`. A local checksum verifies consistency only. It does not authenticate a publisher.
+The build report identifies the revision, local changes, tools, successful steps and signature status. `SHA256SUMS` covers the output files other than itself. A local checksum verifies consistency only. It does not authenticate a publisher.
 
 For missing prerequisites consult the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and [Microsoft C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) pages. Never bypass a failed hash check. Refresh the pinned version and review its license before rebuilding.
 
@@ -41,11 +51,12 @@ node tests/window.mjs --fresh
 
 After `npm.cmd run build`, `npm.cmd run test:workspace` checks the production UI with synthetic data using a headless installation of Microsoft Edge. Use `node --experimental-strip-types tests/isolated-ui.mjs --headless --chromium` to use a preinstalled Playwright Chromium instead. The test intercepts all page requests, serves the local build in memory, and rejects unexpected host calls. It does not launch the desktop app. These checks complement the separate WebView2 tests.
 
-Run one optional regression scenario at a time by appending its flag after `--headless` or `--headless --chromium`.
+Run one optional regression scenario per process. For example, use `npm.cmd run test:workspace -- --library-view` with Edge, or append `--library-view` after `--headless --chromium` in the Node command above.
 
 | Focus | Flags |
 | --- | --- |
 | First launch, storage and chat continuity | `--first-run`, `--secondary`, `--context`, `--recovery` |
+| Models, download history and connections | `--library-view`, `--history-view`, `--connection-guide`, `--managed` |
 | Provider selection, usage and privacy | `--cloud`, `--vault`, `--activity`, `--shortcuts` |
 | Notes, agents and automations | `--notes`, `--librarytags`, `--flow`, `--teamusage`, `--daily`, `--desktop` |
 | Memory and local engines | `--pressure`, `--engineguide`, `--benchguide` |
@@ -53,15 +64,35 @@ Run one optional regression scenario at a time by appending its flag after `--he
 
 These scenarios use synthetic state and block outbound requests. They cannot validate paid provider accounts or GPU hardware.
 
-Run the same command with one extra flag at a time. Use `--first-run` for language choices and responsive sizing, `--context` for chat excerpts, revocation and delayed responses, `--notes` for revision review, drafts and a large graph, or `--secondary` for GGUF copy and return controls. Run each scenario in a fresh process. The default suite exercises the main workspace and handoffs to tools.
+Use `--first-run` for language choices and responsive sizing, `--context` for chat excerpts, revocation and delayed responses, `--notes` for revision review, drafts and a large graph, or `--secondary` for GGUF copy and return controls. The default suite exercises the main workspace and handoffs to tools.
 
 The `--daily` scenario exercises summary permissions and report drafts. The `--desktop` scenario draws test pixels in memory, checks their redaction and simulates revocation. Neither test starts background tasks, takes a screenshot of the user’s desktop or calls an AI service.
 
-Use `--flow` to test simulation, a one-use review, source and project changes, expiry and retries in both themes. This UI fixture uses a synthetic service. The optional native probes `reviewed_note_to_report_cpu` and `reviewed_team_dependency_cpu` exercise actual local inference with an approved test model.
-
-Use `--recovery` to test restoring the latest failed local request without copying references, sending a message or replacing a draft. The optional native probe `saturated_local_chat_cpu` uses a 512-token window and synthetic projects to exercise context overflow, transcript recovery, cancellation and three restarts. It rejects models outside the two pinned fixtures. Run one native probe per process, with `--exact --ignored --test-threads=1`. See `src-tauri/src/routines/service_tests.rs` for the expected environment and model paths.
+Use `--flow` to test simulation, a one-use review, source and project changes, expiry and retries in both themes. Use `--recovery` to test restoring the latest failed local request without copying references, sending a message or replacing a draft.
 
 Use `--pressure` for the memory panel and the GPU preference. The `--cloud`, `--vault` and `--activity` scenarios use synthetic providers, simulated credential metadata and offline chat usage, respectively. Their browser fixtures refuse unexpected native calls. No account or real key is required.
+
+### Optional native CPU tests
+
+These tests run actual inference on one CPU thread in a temporary workspace. Complete the build first. Use an authorized copy of `qwen2.5-0.5b-instruct-q4_k_m.gguf` or `smollm2-360m-instruct-q8_0.gguf` already inside the checkout’s `.local` folder. The checks in `src-tauri/src/routines/service_tests.rs` require a regular file, reject links and junctions, and check the model against the catalog.
+
+Run one test per process. Use a fresh PowerShell session in the repository root, adjust the model path, and set `$probe` to one complete name from the table. Confirm that Cargo reports exactly one test passed. Close this session before running other tests so the model settings stay isolated.
+
+| What the test exercises | Exact test name |
+| --- | --- |
+| Reviewed note-to-report workflow | `routines::service_tests::flow_probe::reviewed_note_to_report_cpu` |
+| Two assignments with a dependency | `routines::service_tests::team_probe::reviewed_team_dependency_cpu` |
+| 512-token context overflow, recovery, cancellation and three restarts | `routines::service_tests::continuity::saturated_local_chat_cpu` |
+
+```powershell
+. .\tools\env.ps1
+$env:EDEN_ROUTINE_CPU_TEST = '1'
+$env:EDEN_TEST_MODEL = '.local\qwen2.5-0.5b-instruct-q4_k_m.gguf'
+$probe = 'routines::service_tests::flow_probe::reviewed_note_to_report_cpu'
+cargo test --manifest-path src-tauri/Cargo.toml --locked --release --bin eden-carbon $probe -- --exact --ignored --test-threads=1
+```
+
+### Windows app and installer checks
 
 The diagnostic build is a separate instrumented executable. It uses a temporary WebView debugging port bound to loopback. Run only on a trusted test account. Rebuild normally before packaging. The package script refuses the instrumented build.
 

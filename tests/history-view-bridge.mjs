@@ -73,7 +73,7 @@ export function historyViewBridge({origin}) {
       return
     }
     if (msg==='capped') state.downloads.settings={mbps:2,binary:false,parallel:1,defer:false}
-    else if (['empty-standard','empty-personal','empty-restored','original'].includes(msg)) profileView=msg
+    else if (['empty-standard','empty-personal','empty-restored','original','idle'].includes(msg)) profileView=msg
     else if (msg==='offline' || msg==='online') state.profile.offline=msg==='offline'
     else if (['en','it','de','es','fr'].includes(msg)) state.profile.locale=msg
     else if (msg==='finish-check') {
@@ -97,6 +97,9 @@ export function historyViewBridge({origin}) {
     }
   }
   function call(method,args) {
+    if (method==='snapshot' && profileView==='idle') return {
+      ...state, transfers:[paused,failed,orphan], downloads:{active:[],waiting:[]},
+    }
     if (method==='snapshot') return profileView==='original'?state:{
       ...state, personalProfile:profileView==='empty-personal', restored:profileView==='empty-restored',
       models:[], transfers:[], settings:{...state.settings,model:''}, downloads:{active:[],waiting:[]},

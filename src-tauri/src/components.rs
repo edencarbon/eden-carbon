@@ -48,6 +48,21 @@ pub fn pin(code: &str) -> Result<&'static Value> {
         .context("Pacchetto non disponibile")
 }
 const RUNTIMES: [&str; 4] = ["python", "torch-cpu", "torch-cu130", "ffmpeg"];
+const IMPORT_PARTIAL: &str = "Pacchetto parziale presente. In Download completa il trasferimento o annullalo prima di importare. Se lo hai nascosto, apri File parziali da recuperare.";
+const IMPORT_BLOCKED: &str =
+    "Destinazione occupata o non accessibile. Controlla i file locali e riprova.";
+
+// Component downloads use the pinned destination with the .part extension.
+// Only confirmed absence permits replacing the transfer receipt. A link,
+// including a dangling one, must never be treated as an empty slot.
+fn require_no_partial(dest: &Path) -> Result<()> {
+    match dest.with_extension("part").symlink_metadata() {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Ok(m) if m.is_file() && m.file_attributes() & 0x400 == 0 => bail!(IMPORT_PARTIAL),
+        _ => bail!(IMPORT_BLOCKED),
+    }
+}
+
 pub fn group(code: &str) -> Result<Vec<&str>> {
     if code == "whisper" {
         return Ok(vec!["whisper", "whisper-tiny"]);
@@ -294,10 +309,27 @@ impl Service {
                 !self.transfers.lock().unwrap().contains_key(mid),
                 "Attendi il download in corso"
             );
-            if !dest.try_exists()? {
-                if !path.try_exists()? {
+            let existing = dest.try_exists()?;
+            if !existing && !path.try_exists()? {
+                continue;
+            }
+            let _pins =
+                crate::storage::relocate::pin_directories(dest.parent().context(IMPORT_BLOCKED)?)
+                    .context(IMPORT_BLOCKED)?;
+            if existing {
+                self.verified_package(part)?;
+                // Checking a dependency already on disk is not a new
+                // transfer. Keep its original (possibly cleared) history.
+                if self.conn()?.has_row(
+                    "SELECT 1 FROM transfers WHERE id=? AND state='done' AND size=done",
+                    [mid],
+                )? {
+                    loaded.push(part);
                     continue;
                 }
+            }
+            require_no_partial(&dest)?;
+            if !existing {
                 checked_file(&path)?;
                 let size = item["bytes"].as_u64().unwrap();
                 ensure!(path.metadata()?.len() == size, "Dimensione file errata");
@@ -313,19 +345,10 @@ impl Service {
                     "SHA-256 diverso dalla fonte ufficiale"
                 );
                 self.check_installer(false)?;
+                // A large local archive can take time to copy and hash.
+                require_no_partial(&dest)?;
                 tmp.persist_noclobber(&dest)
                     .context("Importazione non riuscita")?;
-            } else {
-                self.verified_package(part)?;
-                // Checking a dependency already on disk is not a new
-                // transfer. Keep its original (possibly cleared) history.
-                if self.conn()?.has_row(
-                    "SELECT 1 FROM transfers WHERE id=? AND state='done' AND size=done",
-                    [mid],
-                )? {
-                    loaded.push(part);
-                    continue;
-                }
             }
             self.transfer_update(
                 item,
@@ -538,6 +561,77 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn component_import_preserves_paused_and_hidden_partials() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let source = tmp.path().join("incoming");
+        fs::create_dir(&source)?;
+        let app = Service::open(
+            tmp.path().join("Data"),
+            tmp.path().join("unused"),
+            true,
+            Box::new(|_| {}),
+        )?;
+        app.offline.store(true, SeqCst);
+        let item = pin("ffmpeg")?;
+        let mid = string(item, "id");
+        let dest = app.download_path(item)?;
+        let partial = dest.with_extension("part");
+        let incoming = source.join(string(item, "file"));
+        fs::write(&partial, b"saved")?;
+        app.transfer_update(item, 5, "paused", "", 0.)?;
+        let attempt = || {
+            app.import_packages("ffmpeg", &source)
+                .unwrap_err()
+                .to_string()
+        };
+        // An absent candidate does not conflict or create a new receipt.
+        assert_eq!(attempt(), "Nessun file con il nome previsto");
+        fs::write(&incoming, b"source")?;
+        assert_eq!(attempt(), IMPORT_PARTIAL);
+        assert!(app.conn()?.has_row(
+            "SELECT 1 FROM transfers WHERE id=? AND state='paused' AND done=5",
+            [mid],
+        )?);
+        app.transfer_update(item, 5, "error", "interrupted", 0.)?;
+        let db = app.conn()?;
+        db.execute("DELETE FROM download_history WHERE id=?", [mid])?;
+        let before = rows(&db, "SELECT * FROM transfers", [])?;
+        drop(db);
+        assert_eq!(attempt(), IMPORT_PARTIAL);
+        assert_eq!(rows(&*app.conn()?, "SELECT * FROM transfers", [])?, before);
+        assert!(!app.conn()?.has_row("SELECT 1 FROM download_history", [])?);
+        assert_eq!(fs::read(&partial)?, b"saved");
+        assert_eq!(fs::read(&incoming)?, b"source");
+        assert!(!dest.exists());
+        // After explicit cancellation the normal source checks run again.
+        app.dispatch("download.cancel", &json!({"id":mid}))?;
+        assert_eq!(attempt(), "Dimensione file errata");
+        assert!(!partial.exists() && !dest.exists());
+        assert!(!app.conn()?.has_row("SELECT 1 FROM download_history", [])?);
+        app.close();
+        ensure!(app.wait_for_worker_exit(Duration::from_secs(5)));
+        Ok(())
+    }
+
+    #[test]
+    fn component_import_never_follows_a_dangling_partial_link() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let dest = dir.path().join("package.zip");
+        let part = dest.with_extension("part");
+        require_no_partial(&dest)?;
+        fs::create_dir(&part)?;
+        assert!(require_no_partial(&dest).is_err());
+        fs::remove_dir(&part)?;
+        // Creating symbolic links requires Developer Mode on some hosts.
+        if std::os::windows::fs::symlink_file(dir.path().join("missing"), &part).is_ok() {
+            assert!(require_no_partial(&dest).is_err());
+            assert!(part.symlink_metadata()?.file_type().is_symlink());
+        }
+        Ok(())
+    }
+
     #[test]
     fn component_status_checks_only_completed_pins_without_changing_history() -> Result<()> {
         let tmp = tempfile::tempdir()?;
@@ -761,8 +855,14 @@ mod tests {
                 let id = string(pin("python")?, "id");
                 svc.conn()?
                     .execute("DELETE FROM download_history WHERE id=?", [id])?;
+                // A verified, registered dependency is reused unchanged
+                // even if an unrelated leftover .part exists beside it.
+                let part = svc.download_path(pin("python")?)?.with_extension("part");
+                fs::write(&part, b"leftover")?;
                 let error = svc.import_packages("torch-cpu", empty.path()).unwrap_err();
                 assert_eq!(error.to_string(), "Nessun file con il nome previsto");
+                assert_eq!(fs::read(&part)?, b"leftover");
+                fs::remove_file(&part)?;
                 assert!(
                     !svc.conn()?
                         .has_row("SELECT 1 FROM download_history WHERE id=?", [id])?

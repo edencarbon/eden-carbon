@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ListChecks, Play } from 'lucide-react'
+import { Link2, ListChecks, Play } from 'lucide-react'
 import { change, close, current, getProject, go, modal, useStateData } from '../client'
 import { localTitle, regional, tr } from '../i18n'
 import { Button, Dialog, Select } from '../ui'
@@ -18,19 +18,19 @@ type Inputs = (locked:boolean,onGoal?:(goal:string)=>void)=>ReactNode
 
 // Keep the same review, one-time confirmation and project history as a full
 // team. No references, conversation history or remote credentials are copied.
-function BasaltTask({agent,prompt,inputs,priority}:{agent:Agent; prompt:string; inputs:Inputs;priority:string}){
+function BasaltTask({agent,prompt,inputs,priority,switching}:{agent:Agent; prompt:string; inputs:Inputs;priority:string;switching:boolean}){
   const s=useStateData()
   const c=useParallel([{role:agentLabel(agent),context:description(agent)}],{
     task:{goal:prompt,onStarted:id=>go('agents',parallelDestination(s,id))}
   })
-  const locked=!!c.working
+  const locked=switching||!!c.working
   const blocked=s.stopped||s.paused
   const ready=c.enabled&&!c.state?.active
   const label=tr('Nuovo lavoro')
   return <Dialog title={label} wide onClose={()=>{if(!locked)close()}}
     footer={!c.grant&&<>
       <Button disabled={locked} onClick={close}>{tr('Annulla')}</Button>
-      {c.state?.active?<Button primary onClick={()=>go('agents','parallel')}>{tr('Squadra in corso')}</Button>:
+      {c.state?.active?<Button primary disabled={locked} onClick={()=>go('agents','parallel')}>{tr('Squadra in corso')}</Button>:
        c.state&&!c.enabled&&!blocked?<Button disabled={locked}
          onClick={()=>setupElsewhere(s,agent.id,prompt,priority,'connection')}>{tr('Gestisci Basalt')}</Button>:
        <Button primary data-parallel="review" disabled={locked||!ready||!c.valid} onClick={()=>c.act('review')}>
@@ -76,6 +76,10 @@ export function Delegate({data}:Props){
   const first=offerBasalt(s,agent.model,refs.length)
   const model=localModel(s,agent.model)
   const sample=example(agent)
+  // An installed GGUF remains available even when the user has not picked
+  // it yet. Offer the connection separately and only for a text-only task.
+  const alternative=active==='gguf'&&!linked&&s.managedInstalled&&!!s.models.length&&!hasPin&&!refs.length
+  const connect=()=>{choose('basalt');configure(true)}
   const inputs:Inputs=(locked,onGoal)=>{
     const update=(text:string)=>{write(text);onGoal?.(text)}
     return <>
@@ -89,6 +93,8 @@ export function Delegate({data}:Props){
         <div><span>{tr('Modello')}</span>
           <ModelPicker engine={active} choose={choose} agent={agent} busy={locked} setBusy={setBusy} references={refs.length}
             openHubForTask={()=>setupElsewhere(s,agent.id,prompt,priority,'gguf',refs)}/>
+          {alternative&&<Button className="small" data-agent="setup" disabled={locked||s.stopped}
+            onClick={connect}><Link2 size={16} aria-hidden/>{tr('Collega Basalt')}</Button>}
           {!hasPin&&!first&&!s.models.length&&(!linked||!!refs.length)&&!!(prompt||refs.length)&&
             <small>{tr('Se apri un’altra sezione, torna in Agenti e scegli Riprendi incarico nella stessa chat.')}</small>}
         </div>
@@ -103,10 +109,10 @@ export function Delegate({data}:Props){
     </>
   }
   if(active==='basalt'&&!linked&&setup&&s.managedInstalled)return <ConnectTask
-    agent={agent.id} prompt={prompt} priority={priority} back={()=>configure(false)}/>
+    agent={agent.id} prompt={prompt} priority={priority} back={()=>{configure(false);choose('gguf')}}/>
   if(active==='basalt'&&linked)return <BasaltTask
     key={JSON.stringify([s.project,s.chat,linked.id,agent.id,agent.rev,s.profile.locale])}
-    agent={agent} prompt={prompt} inputs={inputs} priority={priority}/>
+    agent={agent} prompt={prompt} inputs={inputs} priority={priority} switching={busy}/>
 
   const candidates:Ref[]=[
     ...s.notes.filter(n=>!n.archived&&!n.excluded).map(n=>({id:n.id,name:n.title,type:'note' as const})),
@@ -130,7 +136,7 @@ export function Delegate({data}:Props){
     <Button disabled={busy} onClick={close}>{tr('Annulla')}</Button>
     {!first&&<Button disabled={!allowed} onClick={()=>create(false)}>{tr('Salva bozza')}</Button>}
     {first||disconnected&&s.managedInstalled?<Button primary data-agent="setup" disabled={busy||s.stopped}
-      onClick={()=>{choose('basalt');configure(true)}}>{tr('Collega Basalt')}</Button>:
+      onClick={connect}>{tr('Collega Basalt')}</Button>:
       <Button primary type="submit" disabled={!allowed||s.stopped}><Play size={16}/>{tr('Avvia')}</Button>}
   </>}>
     {inputs(busy)}

@@ -33,7 +33,7 @@ export function ConnectTask({back,agent,prompt,priority}:Props){
       </div>:<ManagedPanel owner={owner}/>}
       {!owner.action&&<div className="agent-away">
         {prompt.trim()&&<small>{tr('Se apri un’altra sezione, torna in Agenti e scegli Riprendi incarico nella stessa chat.')}</small>}
-        <Button className="plain small" disabled={s.stopped} onClick={()=>leave('gguf')}>{tr('Scegli un modello GGUF')}</Button>
+        {!s.models.length&&<Button className="plain small" disabled={s.stopped} onClick={()=>leave('gguf')}>{tr('Scegli un modello GGUF')}</Button>}
       </div>}
     </div>
   </Dialog>

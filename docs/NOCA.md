@@ -2,9 +2,11 @@
 
 **Experimental · Windows x64**
 
-EDEN prepares a Linux sandbox for [NVIDIA-Labs Open Computer Agent (NOCA)](https://github.com/NVIDIA/NOCA/releases/tag/v0.0.2) and checks its routing. When you connect an EDEN-managed Basalt model, you can review a text goal and ask for a plan. Optional tests can send three synthetic requests to a model service. This integration cannot control a desktop. For local chat, [teams](TEAMS.md) or [automations](AUTOMATIONS.md), skip this setup.
+EDEN prepares a Linux sandbox for [NVIDIA-Labs Open Computer Agent (NOCA)](https://github.com/NVIDIA/NOCA/releases/tag/v0.0.2). With a Basalt model managed by EDEN, you can review a goal and request a written plan. You decide which steps to carry out. NOCA cannot see or control the desktop. The three optional model tests use synthetic inputs.
 
-Open **Components → NVIDIA NOCA** or search with **Ctrl+K**. Viewing status does not start the environment.
+You can skip NOCA for [one agent](AGENTS-GUIDE.md), [several roles sharing a model](local-assistant.md#compare-answers-from-several-roles), [automations](AUTOMATIONS.md) or a [screen preview](DESKTOP.md#screens).
+
+Open **Agents → Profiles → NVIDIA NOCA** or search with **Ctrl+K**. Follow **Next step**. Checking status does not start a session. If you see **View connection**, skip to [Basalt for NOCA](#basalt-for-noca-on-windows).
 
 ## Prepare the workspace
 
@@ -21,7 +23,12 @@ Choose **Basalt for NOCA** for a Windows model managed by EDEN, or **Models in L
 ### Basalt for NOCA on Windows
 
 1. Use **Manage Basalt** to start a model in EDEN. Return here and select **Refresh**. A managed Basalt installation, an authenticated local process and an existing EDEN Ubuntu environment are required. No model will load just by opening this page.
-2. If the Linux session is open, select **Stop NOCA**. Select **Review connection**. Check the Windows loopback port and the model ID. Both NOCA roles will use this model. If the current profile lacks its own NOCA environment, a separate checkbox can authorize use of the default profile’s dedicated environment for this session. Its availability is checked after confirmation. The profiles retain their own EDEN databases.
+2. If a manual Linux session is open, select **Stop NOCA**. Select **Review connection**. Check the Windows loopback port and the model ID. Both NOCA roles use this model.
+
+   A personal profile without its own installation may offer **Use the default profile’s NOCA environment for this session**. Select it only if you want to reserve that environment until you stop NOCA. EDEN checks availability after you confirm. The profiles keep separate databases. The default profile and restored copies cannot borrow an environment.
+
+   To create your own instead, choose **Cancel** and open **Installation and maintenance**. If EDEN reports a missing or incomplete environment, choose **View setup**.
+
 3. Choose **Connect and start NOCA**. EDEN checks the local model catalog, opens the dedicated Linux session and starts a temporary NOCA router on port `8090`. The gateway may access the network and resume an installed sandbox. The Basalt credential stays in Windows. The private bridge accepts an approved text plan or synthetic checks. It does not expose a general Windows model endpoint to the LAN.
 4. Proceed to **Plan a task with NOCA** for a text plan or **Model capabilities** to test the model. Each requires a separate review. Connecting alone does not run inference. To release the environment or return to manual routes, choose **Stop NOCA**. The Windows model remains running until you stop it separately.
 

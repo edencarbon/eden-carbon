@@ -68,7 +68,8 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant}:P
  const [appStep,showStep]=useState(false)
  const requested=useRef(false),switcher=useRef<HTMLDivElement>(null)
  const preview=useRef<HTMLDivElement>(null)
- const instruction=useId()
+ const instruction=useId(),windowsId=useId()
+ const windowTitle=useRef<HTMLHeadingElement>(null)
  const chosen=screens.find(m=>m.id===active)
  const scope={project,chat}
  function here(){
@@ -141,6 +142,19 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant}:P
    row?.focus({preventScroll:true})
    row?.scrollIntoView({block:'center',inline:'nearest'})
  },[appStep,busy,sharing,paused])
+ // Wait for the confirmation dialog to return focus. Announce the display
+ // without selecting an app or interrupting a user who has moved elsewhere.
+ useEffect(()=>{
+   if(!list||busy||sharing||paused)return
+   const frame=requestAnimationFrame(()=>{
+     const title=windowTitle.current,focused=document.activeElement
+     if(!title||lease.current!==list||!here()||!document.hasFocus()||document.querySelector('dialog[open]'))return
+     if(focused!==document.body&&focused!==title.closest('.screen-devices')?.querySelector('[data-screen="windows"]'))return
+     title.focus({preventScroll:true})
+     if(document.activeElement===title)title.scrollIntoView({block:'center',inline:'nearest'})
+   })
+   return ()=>cancelAnimationFrame(frame)
+ },[list,busy,sharing,paused])
  // These events carry no pixels and never open a picker. Do not disturb
  // an active preview or a reviewed list for an ordinary browser resize.
  useEffect(()=>{
@@ -249,8 +263,8 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant}:P
            {tr('In questa sessione puoi spostare EDEN solo su uno schermo secondario.')}
          </small>}
        </div>}
-       {list&&<section className="screen-windows">
-         <header><h3>{tr('Passa a una finestra')}</h3>
+       {list&&chosen&&<section className="screen-windows" aria-labelledby={windowsId}>
+         <header><h3 id={windowsId} ref={windowTitle} tabIndex={-1}>{tr('Finestre su {screen}',{screen:describe(chosen)})}</h3>
            <Button className="plain small" onClick={revoke}>{tr('Chiudi')}</Button>
          </header>
          {!list.windows.length&&<p role="status">{tr('Nessuna finestra disponibile su questo schermo.')}</p>}

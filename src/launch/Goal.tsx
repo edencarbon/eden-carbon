@@ -42,6 +42,9 @@ export function Goal({ compact = false }: { compact?: boolean }) {
   const startWithChat = !local && !!(s.managedInstalled || api)
   const mode = choice || (text.trim() ? hint : startWithChat ? 'chat' : 'automations')
   const team = mode==='automations' && !local && !!managed && !service
+  // The compact Home bar names the connected chat service. A sequential
+  // plan defaults to the project's GGUF, which individual roles can override.
+  const planModel = compact && mode === 'automations' && api && !service ? local : undefined
   const prompt = destinationText(mode,text)
   const valid = service ? !service.extra : team ? new TextEncoder().encode(prompt).length<=4000 : fits(mode, prompt)
   const ready = !!local || !!api
@@ -109,13 +112,18 @@ export function Goal({ compact = false }: { compact?: boolean }) {
             void next()
           }
         }}/>
-      <Button primary disabled={!valid || busy || team&&(s.paused||s.stopped)} onClick={next}>
+      <Button primary aria-describedby={planModel ? detail : undefined} disabled={!valid || busy || team&&(s.paused||s.stopped)} onClick={next}>
         {tr(service?.command.name || (team ? 'Prepara la squadra' : mode === 'chat' && !text.trim() ? 'Nuova chat' : modes[mode].action))}
         <ArrowRight size={17}/>
       </Button>
     </div>
     <div className="goal-info">
-      <small id={detail} role="status">{tr(helper)}</small>
+      <small id={detail} role="status">
+        {tr(helper)}
+        {planModel && <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
+          {tr('GGUF selezionato')} · <bdi>{planModel.name}</bdi>
+        </strong>}
+      </small>
       {team&&<Button className="small plain goal-model" disabled={!fits('automations',prompt)||busy}
         onClick={()=>openDraft('automations',s.project,prompt)}>
         <Network size={15}/><span>{tr('Piano in sequenza con GGUF')}</span><ArrowRight size={14}/>

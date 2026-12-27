@@ -157,8 +157,10 @@ function DownloadHistory({items}: {items:Transfer[]}) {
   // Only an explicit navigation may replace filters or move focus. Progress
   // messages and subsequent snapshots must leave the current selection alone.
   useLayoutEffect(()=>{
-    if (visit.view!=='downloads' || visit.target!=='errors' || !items.some(t=>t.state==='error')) return
-    setQuery(''); setType(''); setState('error')
+    if (visit.view!=='downloads') return
+    const errors = visit.target==='errors'
+    if (errors ? !items.some(t=>t.state==='error') : visit.target!=='history') return
+    setQuery(''); setType(''); setState(errors?'error':'')
     const frame = requestAnimationFrame(()=>revealHistory(section.current))
     return ()=>cancelAnimationFrame(frame)
   },[visit])

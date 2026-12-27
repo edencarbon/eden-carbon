@@ -71,8 +71,24 @@ export async function screensScenario(page,expect,problems,capture){
     await check()
   }
   async function focusWorkshop(edenDisplay){
+    const before=await check()
     await review(windows,'list',2,true)
     await expect(focus).toHaveCount(2)
+    const title=page.locator('.screen-windows').getByRole('heading',{name:'Windows on Screen 2',exact:true})
+    await expect(title).toBeFocused()
+    await expect(title).toBeInViewport({ratio:.99})
+    await expect(focus.first()).toBeInViewport({ratio:.99})
+    if(page.viewportSize()?.width===410){
+      await fit(410,800)
+      await capture(page,'screens-windows-narrow')
+    }
+    // A repeated Enter after confirmation must never activate the first app.
+    await page.keyboard.press('Enter')
+    const listed=await check()
+    assert.equal(listed.leased,true)
+    assert.equal(listed.display,edenDisplay,'Listing windows must not move Carbon')
+    assert.deepEqual(listed.calls.slice(before.calls.length).filter(m=>m.startsWith('desktop.')),
+      ['desktop.screens.list'],'Listing windows must not switch apps')
     await command({action:'focus',display:2,name:'Workshop Tasks'})
     grants.push('focus:2')
     await focus.filter({hasText:'Workshop Tasks'}).click()

@@ -1,7 +1,7 @@
 import {Component,lazy,Suspense,useEffect,useRef,useState} from 'react'
 import type {ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Search,ChevronRight,Pause,Play,Square,Ellipsis,ArrowRight,Download,AlertTriangle,LoaderCircle,Settings2,X,Menu} from 'lucide-react'
+import {Search,ChevronRight,Pause,Play,Square,Ellipsis,ArrowRight,Download,History,AlertTriangle,LoaderCircle,Settings2,X,Menu} from 'lucide-react'
 import {activeChat,api,action,change,bootError,go,modal,open,route,snapshot,start,toast,useStateData,fail,current,notify} from './client'
 import {Avatar,Dialogs,helpText} from './Dialogs'
 import {useAppearance} from './Appearance'
@@ -121,11 +121,17 @@ function Navigation({view}:{view:View}){
 }
 function StatusFooter(){
  const s=useStateData(),{active,paused,failed}=downloadStatus(s.transfers)
- const icon=failed?<AlertTriangle size={15}/>:paused&&!active?<Pause size={15}/>:<Download size={15}/>
+ // With the queue idle every transfer is finished. Match downloadLists:
+ // only an explicit null means that its history record has been hidden.
+ const idle=!failed&&!active&&!paused
+ const history=idle&&s.transfers.some(t=>t.historyEntry!==null)
+ const icon=failed?<AlertTriangle size={15}/>:paused&&!active?<Pause size={15}/>:history?<History size={15}/>:<Download size={15}/>
  const label=failed?tr('Download da controllare · {n}',{n:failed}):
-   active?tr('Download in corso · {n}',{n:active}):paused?tr('Download in pausa · {n}',{n:paused}):tr('Nessun download attivo')
+   active?tr('Download in corso · {n}',{n:active}):paused?tr('Download in pausa · {n}',{n:paused}):
+   history?tr('Cronologia download'):tr('Apri download')
  return <footer className="statusfooter"><span>EDEN Carbon <span className="minor">· {s.portable?tr('Portatile'):'Windows'} · {s.connection?.active&&s.connection.cloud?s.connection.engine+' · API':s.profile.offline?tr("Solo locale"):tr("Inferenza locale")}</span></span>
- <Button className="plain" data-transfer-status="" onClick={()=>go('downloads',failed?'errors':undefined)}>
+ <Button className="plain" data-transfer-status="" hint={idle?tr('Nessun download attivo'):undefined}
+   onClick={()=>go('downloads',failed?'errors':history?'history':undefined)}>
    {icon}{label}
  </Button><Button className="question" label={tr("Guida offline")} onClick={()=>open('guide')}>?</Button></footer>
 }

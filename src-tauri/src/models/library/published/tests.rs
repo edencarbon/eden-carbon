@@ -179,6 +179,130 @@ fn discarding_a_hidden_partial_keeps_it_hidden_until_a_new_attempt() -> Result<(
 }
 
 #[test]
+fn locked_partial_survives_cancel_clear_and_reopen_for_active_and_paused() -> Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+    let (dir, s, _) = setup()?;
+    let bytes = b"synthetic partial download";
+    let active = item(bytes, "Basalt");
+    let paused = item(&synthetic(44), "GGUF");
+    let hidden = "SELECT 1 FROM transfers t LEFT JOIN download_history h USING(id)
+                  WHERE t.id=?1 AND t.state='error' AND t.reason=?2 AND t.done=4 AND h.entry IS NULL";
+    for (model, state) in [(&active, "running"), (&paused, "paused")] {
+        let mid = string(model, "id");
+        let part = s.partial_path(model)?;
+        fs::write(&part, &bytes[..4])?;
+        // A reader allows inspection but denies Windows DELETE sharing. The
+        // last progress event lags behind the actual bytes on disk.
+        let held = fs::File::options()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&part)?;
+        s.transfer_update(model, 2, state, "", 0.)?;
+        let args = json!({"id":mid});
+        let err = if state == "running" {
+            let flag = Arc::new(AtomicU8::new(0));
+            s.transfers.lock().unwrap().insert(mid.into(), flag.clone());
+            s.dispatch("download.cancel", &args)?;
+            assert_eq!(flag.load(SeqCst), 2);
+            let result = s.record_transfer_failure(
+                model,
+                flag.load(SeqCst),
+                None,
+                anyhow::anyhow!("stopped"),
+            );
+            s.transfers.lock().unwrap().remove(mid);
+            result.unwrap_err()
+        } else {
+            s.dispatch("download.cancel", &args).unwrap_err()
+        };
+        assert_eq!(err.to_string(), PARTIAL_BUSY);
+        let entry: i64 = s.conn()?.query_row(
+            "SELECT entry FROM download_history WHERE id=?",
+            [mid],
+            |row| row.get(0),
+        )?;
+        s.dispatch(
+            "download.clearHistory",
+            &json!({"entries":[entry],"consent":true}),
+        )?;
+        assert!(s.conn()?.has_row(hidden, [mid, PARTIAL_BUSY])?);
+        assert!(s.dispatch("download.cancel", &args).is_err());
+        assert!(s.conn()?.has_row(hidden, [mid, PARTIAL_BUSY])?);
+        drop(held);
+        assert_eq!(fs::read(&part)?, &bytes[..4]);
+    }
+    s.close();
+    ensure!(s.wait_for_worker_exit(Duration::from_secs(8)));
+    drop(s);
+
+    let s = Service::open(
+        dir.path().join("Data"),
+        PathBuf::new(),
+        false,
+        Box::new(|_| {}),
+    )?;
+    s.offline.store(true, SeqCst);
+    for (model, discard) in [(&active, false), (&paused, true)] {
+        let mid = string(model, "id");
+        let target = s.download_path(model)?;
+        let part = s.partial_path(model)?;
+        assert!(s.conn()?.has_row(hidden, [mid, PARTIAL_BUSY])?);
+        assert_eq!(
+            s.prepare_model_transfer(model, Intent::Resume, &target, &part)?,
+            (4, None),
+        );
+        if discard {
+            s.dispatch("download.cancel", &json!({"id":mid}))?;
+            assert!(!part.exists() && !target.exists());
+            assert!(s.conn()?.has_row(
+                "SELECT 1 FROM transfers t LEFT JOIN download_history h USING(id)
+                 WHERE t.id=? AND t.state='cancelled' AND t.done=0 AND h.entry IS NULL",
+                [mid],
+            )?);
+        } else {
+            // Supply the remaining bytes locally and force real offline
+            // verification. No HTTP request or external model is needed.
+            OpenOptions::new()
+                .append(true)
+                .open(&part)?
+                .write_all(&bytes[4..])?;
+            s.dispatch("download.recheck", &json!({"id":mid,"consent":true}))?;
+            idle(&s, mid)?;
+            assert!(!part.exists());
+            assert_eq!(fs::read(&target)?, bytes);
+            assert!(s.conn()?.has_row(
+                "SELECT 1 FROM transfers WHERE id=? AND state='done' AND done=size",
+                [mid],
+            )?);
+        }
+    }
+    s.close();
+    Ok(())
+}
+
+#[test]
+fn ordinary_cancel_refuses_a_link_to_the_published_model() -> Result<()> {
+    let (_dir, s, _) = setup()?;
+    let bytes = b"published file";
+    let model = item(bytes, "Basalt");
+    let mid = string(&model, "id");
+    let target = s.download_path(&model)?;
+    let part = s.partial_path(&model)?;
+    fs::write(&target, bytes)?;
+    fs::hard_link(&target, &part)?;
+    s.transfer_update(&model, bytes.len() as u64, "paused", "", 0.)?;
+    let args = json!({"id":mid});
+    assert!(s.dispatch("download.cancel", &args).is_err());
+    assert_eq!(fs::read(&target)?, bytes);
+    assert_eq!(fs::read(&part)?, bytes);
+    fs::remove_file(&part)?;
+    s.dispatch("download.cancel", &args)?;
+    assert_eq!(fs::read(&target)?, bytes);
+    s.close();
+    Ok(())
+}
+
+#[test]
 fn cancelled_model_needs_an_intact_final_file_even_after_clearing_history() -> Result<()> {
     let (_dir, s, scope) = setup()?;
     for (bytes, kind) in [(synthetic(45), "GGUF"), (b"published".to_vec(), "Basalt")] {

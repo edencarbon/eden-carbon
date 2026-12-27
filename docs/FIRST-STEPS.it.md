@@ -64,6 +64,8 @@ Per un piano scritto nell’ambiente Linux dedicato apri **Agenti → Profili �
 
 ## Pulisci la cronologia dei download
 
+Quando i trasferimenti sono terminati, premi **Cronologia download** in fondo alla finestra. Puoi anche aprire **Download** e scorrere fino a **Cronologia**.
+
 Se un download si interrompe, apri **Download → Mostra errori**. Controlla il motivo e premi **Riprova**. Per un trasferimento in pausa premi **Riprendi**. Se hai già il file completo, usa **Verifica copia locale** quando disponibile.
 
 Per pulire la lista, scorri sotto **Coda download** o premi **Cronologia** se visibile.

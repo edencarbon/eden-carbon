@@ -284,9 +284,22 @@ export async function historyViewScenario(page,expect,problems,capture) {
   await expect(button(restored,'Show file')).toBeVisible()
   await check([18],true,true)
   assert.deepEqual((await report()).checks,['check-incomplete','check-final'])
+  // The idle shortcut goes directly to all visible records. Hidden partials
+  // alone must not advertise a history or restore cleared records.
+  await expect(footerStatus).toHaveText('Active downloads · 2')
+  await command('idle')
+  await expect(footerStatus).toHaveText('Download history')
+  await search.fill('no-such-item')
+  await expect(clear).toBeDisabled()
+  await footerStatus.click()
+  await expect(history).toBeFocused()
+  await expect(search).toHaveValue('')
+  await clearUnobstructed()
+  await expect(history.locator('.transfer')).toHaveCount(1)
   await button(restored,'Remove from history').click()
   await approve([18])
   await expect(history).toContainText('No download history')
+  await expect(footerStatus).toHaveText('Open downloads')
   await check([],true,true)
 
   // Neither empty-history link should land in recommendations when another

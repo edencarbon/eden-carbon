@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   ArrowUpRight, BadgeCheck, Braces, Copy, FileText, FolderTree, Layers,
   ListChecks, Monitor, Pencil, Search, UserRound, Users, Workflow, type LucideIcon
@@ -102,8 +101,7 @@ export function Guide({all,tab,engine,choose,busy,setBusy}:Props){
   </div>
 }
 
-export function TeamModel(){
-  const [busy,setBusy]=useState(false)
+export function TeamModel({busy,setBusy}:Pick<Props,'busy'|'setBusy'>){
   return <section className="panel agent-setup agent-team-model">
     <div>
       <h2>{tr('Piano di lavoro')}</h2>

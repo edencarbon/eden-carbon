@@ -10,6 +10,8 @@ File non disponibile alla fonte. Controlla il catalogo.|The file is unavailable 
 Il server non ha accettato il download. Riprova più tardi.|The server declined the download. Try again later.|El servidor rechazó la descarga. Vuelve a intentarlo más tarde.|Le serveur a refusé le téléchargement. Réessayez plus tard.|Der Server hat den Download abgelehnt. Versuche es später erneut.
 Download da controllare · {n}|Downloads to review · {n}|Descargas por revisar · {n}|Téléchargements à vérifier · {n}|Downloads prüfen · {n}
 Download in pausa · {n}|Paused downloads · {n}|Descargas en pausa · {n}|Téléchargements en pause · {n}|Pausierte Downloads · {n}
+Cronologia download|Download history|Historial de descargas|Historique des téléchargements|Downloadverlauf
+Apri download|Open downloads|Abrir descargas|Ouvrir les téléchargements|Downloads öffnen
 Mostra errori|Show errors|Ver errores|Afficher les erreurs|Fehler anzeigen
 Download interrotto. Apri Download per controllare e riprovare.|Download interrupted. Open Downloads to review and retry.|Descarga interrumpida. Abre Descargas para revisar y reintentar.|Téléchargement interrompu. Ouvrez Téléchargements pour vérifier et réessayer.|Download unterbrochen. Öffne Downloads, um ihn zu prüfen und erneut zu versuchen.
 Interrotto alla chiusura|Interrupted when EDEN closed|Interrumpido al cerrar EDEN|Interrompu à la fermeture d’EDEN|Beim Beenden von EDEN unterbrochen

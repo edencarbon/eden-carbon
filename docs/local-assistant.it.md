@@ -54,12 +54,20 @@ Gli strumenti visivi facoltativi lavorano sulla CPU. Controlla l’area visibile
 
 ## Confronta più ruoli
 
-Con Basalt collegato, vai in **Agenti → Squadra parallela**. Indica un obiettivo, modifica ruoli e istruzioni e scegli quanti agenti lavorano contemporaneamente. I ruoli condividono una sola copia del modello e ricevono richieste separate. Il budget del progetto deve coprire tutte le richieste e i rispettivi limiti di risposta.
+Per [una risposta](AGENTS-GUIDE.md#il-tuo-primo-agente-locale), apri **Agenti → Profili** e premi **Assegna** accanto a un ruolo. Per confrontare più risposte, collega Basalt tramite EDEN e apri **Agenti → Squadra parallela**. La squadra usa un solo modello e ogni ruolo riceve una richiesta separata. NOCA è facoltativo.
 
-Controlla le richieste prima di avviare la squadra. I ruoli non leggono i file o la cronologia della chat. La pausa e il cambio di chat interrompono i lavori in corso. Le risposte completate restano nel progetto. Puoi riaprire un’esecuzione per consultare i risultati o salvare un report.
+1. Scrivi l’**Obiettivo comune**. Scegli **Tutti i ruoli** per usare i sei ruoli predefiniti oppure seleziona un gruppo più piccolo. Modifica le istruzioni se serve.
+2. Apri **Sessioni e limiti di risposta**. Alla voce **In parallelo** scegli quanti ruoli lavorano contemporaneamente. Puoi usare tutti e sei i ruoli anche con meno sessioni disponibili. Il budget del progetto deve coprire ogni richiesta e il relativo limite di risposta.
+3. Premi **Rivedi le richieste**. Espandi ogni ruolo per leggere il testo che riceverà. I ruoli non leggono i file o la cronologia della chat. Scegli **Modifica** o **Conferma e avvia la squadra**.
+
+Trovi le risposte completate in **Esecuzioni recenti**. La pausa e il cambio di chat interrompono i lavori in corso. Puoi riaprire un’esecuzione per confrontare i risultati o salvare un report.
 
 ## Prepara un piano con NOCA
 
-L’[ambiente NVIDIA NOCA](NOCA.md) è facoltativo e separato. Quando l’ambiente Linux dedicato è pronto, apri **Componenti → NVIDIA NOCA → Basalt per NOCA**. Controlla il collegamento e scegli **Collega e avvia NOCA**. Se l’ambiente appartiene a un altro profilo, verifica prima l’accesso temporaneo esclusivo.
+Apri **Agenti → Profili → NVIDIA NOCA**. Segui **Prossima azione** per preparare l’[ambiente Linux dedicato](NOCA.md) e avviare un modello Basalt da EDEN. Scegli **Esamina collegamento** e controlla il modello.
 
-In **Piano di lavoro con NOCA** scrivi un obiettivo breve, scegli **Esamina obiettivo** e conferma. Leggi il testo ottenuto prima di agire. La pianificazione produce solo una proposta. Le prove facoltative dei modelli usano dati sintetici. **Ferma NOCA** libera il collegamento temporaneo. Puoi continuare a usare il modello su Windows.
+Solo un profilo personale senza un’installazione propria può chiedere di usare l’ambiente standard. Le copie ripristinate non possono farlo. Se compare **Usa l’ambiente NOCA del profilo standard per questa sessione**, spunta la casella solo se vuoi riservare quell’ambiente. Se preferisci crearne uno per il tuo profilo, scegli **Annulla** e apri **Installazione e manutenzione**.
+
+Per procedere con il collegamento, scegli **Collega e avvia NOCA**. Se manca l’ambiente, premi **Vai alla configurazione**.
+
+Premi **Scrivi un obiettivo**, inserisci una richiesta breve e scegli **Esamina obiettivo → Genera un piano**. Decidi tu quali passaggi eseguire. NOCA non vede né controlla il desktop. Le prove facoltative dei modelli usano dati sintetici. **Ferma NOCA** libera l’ambiente e lascia attivo il modello su Windows.

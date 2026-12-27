@@ -19,8 +19,9 @@ use std::{
     time::{Duration, Instant},
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
-    GetFileInformationByHandle,
+    BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT, FILE_DISPOSITION_INFO,
+    FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FileDispositionInfo,
+    GetFileInformationByHandle, SetFileInformationByHandle,
 };
 
 mod library;
@@ -30,6 +31,8 @@ mod network_tests;
 const INSTALLER_UNAVAILABLE: &str =
     "Installer non disponibile. Controlla il pacchetto in Componenti e riprova.";
 const INSTALLER_CHANGED: &str = "Il file non corrisponde all’installer ufficiale. Non eseguirlo. Controlla il pacchetto in Componenti.";
+const PARTIAL_BUSY: &str =
+    "Copia parziale non rimossa. Chiudi i file in uso e controlla la cartella.";
 
 const TIMED_OUT: &str = "Tempo scaduto. Controlla la connessione e premi Riprova.";
 const UNREACHABLE: &str = "Connessione non riuscita. Controlla la rete e premi Riprova.";
@@ -76,16 +79,7 @@ fn partial_length(path: &Path) -> Result<u64> {
     Ok(m.len())
 }
 
-fn partial_writer(path: &Path, requested: u64, offset: u64) -> Result<fs::File> {
-    // The local file can change while we wait for the response. Confirm its
-    // length on the open handle, including before restarting after HTTP 200.
-    let mut file = OpenOptions::new()
-        .create(requested == 0)
-        .read(true)
-        .write(true)
-        .share_mode(0)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(path)?;
+fn single_partial_len(file: &fs::File) -> Result<u64> {
     let m = file.metadata()?;
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: this open file owns its handle and info is an initialized output buffer.
@@ -97,8 +91,21 @@ fn partial_writer(path: &Path, requested: u64, offset: u64) -> Result<fs::File> 
             && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0,
         "Collegamenti e percorsi speciali non ammessi"
     );
+    Ok(m.len())
+}
+
+fn partial_writer(path: &Path, requested: u64, offset: u64) -> Result<fs::File> {
+    // The local file can change while we wait for the response. Confirm its
+    // length on the open handle, including before restarting after HTTP 200.
+    let mut file = OpenOptions::new()
+        .create(requested == 0)
+        .read(true)
+        .write(true)
+        .share_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
     ensure!(
-        m.len() == requested && (offset == 0 || offset == requested),
+        single_partial_len(&file)? == requested && (offset == 0 || offset == requested),
         "Ripresa non valida. Annulla e ricomincia"
     );
     if offset == 0 && requested > 0 {
@@ -106,6 +113,51 @@ fn partial_writer(path: &Path, requested: u64, offset: u64) -> Result<fs::File> 
     }
     file.seek(SeekFrom::Start(offset))?;
     Ok(file)
+}
+
+// Paths come only from partial_path. Pin the directory, then delete the
+// inspected handle itself so a swapped link cannot redirect cancellation.
+fn remove_ordinary_partial(path: &Path, expected: u64) -> Result<()> {
+    ensure!(
+        path.extension().is_some_and(|ext| ext == "part") && expected > 0,
+        PARTIAL_BUSY
+    );
+    let _pins = crate::storage::relocate::pin_directories(path.parent().context(PARTIAL_BUSY)?)?;
+    const DELETE_ACCESS: u32 = 0x0001_0000;
+    let file = match fs::File::options()
+        .read(true)
+        .access_mode(FILE_READ_ATTRIBUTES | DELETE_ACCESS)
+        .share_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+    {
+        Ok(file) => file,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.into()),
+    };
+    ensure!(single_partial_len(&file)? <= expected, PARTIAL_BUSY);
+    let disposition = FILE_DISPOSITION_INFO {
+        DeleteFile: true.into(),
+    };
+    // SAFETY: the checked exclusive handle is live and the disposition
+    // points to the initialized structure of the specified size.
+    ensure!(
+        unsafe {
+            SetFileInformationByHandle(
+                file.as_raw_handle(),
+                FileDispositionInfo,
+                std::ptr::from_ref(&disposition).cast(),
+                std::mem::size_of::<FILE_DISPOSITION_INFO>() as u32,
+            )
+        } != 0,
+        PARTIAL_BUSY
+    );
+    drop(file);
+    ensure!(
+        matches!(path.symlink_metadata(), Err(e) if e.kind() == ErrorKind::NotFound),
+        PARTIAL_BUSY
+    );
+    Ok(())
 }
 
 pub fn catalog() -> Value {
@@ -525,14 +577,7 @@ impl Service {
             )?,
             "Download già terminato"
         );
-        let path = self.partial_path(&item)?;
-        if comfypack::managed(&item) {
-            self.discard_comfy_partial(&item, &path)?;
-        } else if path.try_exists()? {
-            checked_file(&path)?;
-            fs::remove_file(&path)?;
-        }
-        self.record_discard(&item, 0, "cancelled", "Annullato")?;
+        self.discard_partial(&item)?;
         Ok(Value::Null)
     }
 
@@ -546,19 +591,38 @@ impl Service {
         )?;
         if updated == 0 {
             // A queued, running or paused attempt still needs its first result.
-            return self.transfer_update(item, n, state, reason, 0.);
+            self.transfer_update(item, n, state, reason, 0.)?;
+            if state != "error" {
+                return Ok(());
+            }
         }
-        // A generic progress event would temporarily reset historyEntry.
+        // A failed cancel has no success refresh from the UI. Load the
+        // actual history entry (including null for an already hidden row).
         self.emit(json!({"kind":"refresh"}));
         Ok(())
     }
 
-    fn discard_comfy_partial(&self, item: &Value, path: &Path) -> Result<()> {
-        let result = comfypack::discard(item, path);
-        if let Err(e) = &result {
-            let size = item["bytes"].as_u64().unwrap_or_default();
-            let n = comfypack::observed_bytes(path, size)
-                .or_else(|| comfypack::observed_bytes(&self.download_path(item).ok()?, size))
+    fn discard_partial(&self, item: &Value) -> Result<()> {
+        let size = item["bytes"].as_u64().unwrap_or_default();
+        let managed = comfypack::managed(item);
+        let path = self.partial_path(item).ok();
+        let result = path.as_deref().context(PARTIAL_BUSY).and_then(|path| {
+            if managed {
+                comfypack::discard(item, path)
+            } else {
+                remove_ordinary_partial(path, size).context(PARTIAL_BUSY)
+            }
+        });
+        if let Err(e) = result {
+            let n = path
+                .as_deref()
+                .and_then(|p| comfypack::observed_bytes(p, size))
+                .or_else(|| {
+                    if !managed {
+                        return None;
+                    }
+                    comfypack::observed_bytes(&self.download_path(item).ok()?, size)
+                })
                 .unwrap_or_else(|| {
                     // An exclusive external handle may even deny metadata reads.
                     // Retain the last recorded count instead of reporting deletion.
@@ -577,8 +641,9 @@ impl Service {
                         .min(size)
                 });
             self.record_discard(item, n, "error", &cut(&e.to_string(), 220))?;
+            return Err(e);
         }
-        result
+        self.record_discard(item, 0, "cancelled", "Annullato")
     }
 
     pub(crate) fn enqueue_file(
@@ -724,6 +789,11 @@ impl Service {
         local: Option<LocalCopy>,
         error: anyhow::Error,
     ) -> Result<()> {
+        // Only a successful discard may mark the transfer cancelled. A
+        // stopped local check preserves both final and partial bytes.
+        if state == 2 && local.is_none() {
+            return self.discard_partial(item);
+        }
         let path = if local == Some(LocalCopy::Published) {
             self.download_path(item)
         } else {
@@ -732,20 +802,6 @@ impl Service {
         let Ok(path) = path else {
             return self.transfer_update(item, 0, "error", "Destinazione non raggiungibile", 0.);
         };
-        // Stopping a local check preserves both final and partial bytes. A
-        // subsequent explicit cancellation of the paused row removes a .part.
-        let state = if local.is_some() && state == 2 {
-            1
-        } else {
-            state
-        };
-        if state == 2 {
-            if comfypack::managed(item) {
-                self.discard_comfy_partial(item, &path)?;
-            } else {
-                let _ = fs::remove_file(&path);
-            }
-        }
         let n = if comfypack::managed(item) {
             let size = item["bytes"].as_u64().unwrap_or_default();
             comfypack::observed_bytes(&path, size).unwrap_or_default()
@@ -753,8 +809,7 @@ impl Service {
             path.metadata().map(|m| m.len()).unwrap_or_default()
         };
         let (status, reason) = match state {
-            1 => ("paused", "In pausa".into()),
-            2 => ("cancelled", "Annullato".into()),
+            1 | 2 => ("paused", "In pausa".into()),
             _ => {
                 let message = if let Some(source) = error.downcast_ref::<reqwest::Error>() {
                     request_failure(source).into()

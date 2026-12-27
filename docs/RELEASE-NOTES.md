@@ -16,7 +16,9 @@ Start with the short walkthrough in [English](FIRST-STEPS.md) or [Italian](FIRST
 - Recover a removed Qwen image projector or OmniParser detector in **Local vision** when the current profile has a matching download record. Review each file before downloading it again.
 - **Generate** offers a first-time guide for image and video models, plus a connection check for people who already run ComfyUI. The Windows guide can copy the launch command with your chosen port.
 - **Components** separates the Strata installer from the running server. EDEN verifies the installer before revealing it in File Explorer.
-- Select a model and a role in Agents. Basalt can use a parallel team without a second GGUF. A separate service connection stays in place.
+- **Agents → Parallel team** shares one managed Basalt model across roles and requires no GGUF. Choosing a GGUF for a local job leaves the existing chat connection in place.
+- If you open Model Hub from **Assign**, return to **Agents → Profiles → Resume task** in the same chat. EDEN keeps the unfinished text and project references in memory.
+- In **NVIDIA NOCA**, follow **Next step** to install a missing environment. A personal profile can request temporary use of the default profile’s environment with separate consent. Restored copies cannot borrow it.
 - Open [Screens](DESKTOP.md) to choose a monitor, move Carbon, switch to a visible application or preview a window. Switching to an app or sending one frame to the local crop and masking editor stops the preview. Agents do not get your live feed.
 - The [agent guide](AGENTS-GUIDE.md) explains when to use one role, a parallel team, a workflow or NVIDIA NOCA.
 - The [MCP guide](MCP.md) covers reviewed connections. Local note recall uses the optional E5 CPU model. Voice input still requires review before text can reach chat.

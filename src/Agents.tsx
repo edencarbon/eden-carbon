@@ -10,7 +10,7 @@ import TeamBoard from './delegation/TeamBoard'
 import ParallelTeam from './parallel'
 import {Guide,TeamModel} from './agents-guide/Guide'
 import {agents,agentLabel,description,type Agent} from './agents-guide/profiles'
-import {agentPage,initialEngine,managedSession,resultId,type AgentEngine} from './agents-guide/routing'
+import {agentPage,initialEngine,localModel,managedSession,resultId,type AgentEngine} from './agents-guide/routing'
 import type {Job} from './types'
 export type {Agent} from './agents-guide/profiles'
 export {Delegate} from './agents-guide/Delegate'
@@ -62,6 +62,9 @@ export default function Agents(){
   const [busy,setBusy]=useState(false)
   const preference=picked?.scope===scope?picked.engine:initialEngine(s,'',0)
   const engine=preference==='basalt'&&managedSession(s)?'basalt':'gguf'
+  // The sequential team's picker changes the project GGUF, not the
+  // independent Profiles preference or the service attached to chat.
+  const taskEngine=tab==='Squadra'&&localModel(s)?'gguf':engine
   const result=resultId(s,r.target)
   const [query,filter]=useState(''),[selected,select]=useState(r.target)
   useEffect(()=>{filter('');select(r.target)},[s.project,r.target])
@@ -75,7 +78,7 @@ export default function Agents(){
   return <>
     <PageHead title={tr('Agenti')}>
       {tab==='Profili'&&<Button disabled={busy} onClick={()=>open('editAgent')}><Plus size={17}/>{tr('Nuovo agente')}</Button>}
-      <Button primary disabled={busy} onClick={()=>open('delegate',{engine})}><Plus size={17}/>{tr('Nuovo lavoro')}</Button>
+      <Button primary disabled={busy} onClick={()=>open('delegate',{engine:taskEngine})}><Plus size={17}/>{tr('Nuovo lavoro')}</Button>
     </PageHead>
     <div className="inline spread wrap agent-nav">
       <Tabs items={['Profili','Squadra',...(s.managedInstalled?['Squadra parallela']:[]),'Lavori','Live View']} value={tab} onChange={switchTab}/>
@@ -90,7 +93,7 @@ export default function Agents(){
       defaults={all.filter(a=>!a.rev).map(a=>({role:agentLabel(a),context:description(a)}))}/>}
     {tab==='Live View'&&<LiveView agentName={jobAgent}/>}
     {tab==='Squadra'&&<>
-      <TeamModel/>
+      <TeamModel busy={busy} setBusy={setBusy}/>
       <TeamBoard key={s.project} agents={all} panel={j=><JobPanel key={j.id} job={j}/>}/>
     </>}
     {tab==='Lavori'&&<div className="twocol">

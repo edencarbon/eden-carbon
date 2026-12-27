@@ -45,7 +45,7 @@ EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY
 - **[Local assistant](docs/local-assistant.md)** can start a verified Basalt model for one project, compare independent roles on one instance and answer questions about an image or short video. Optional local vision can describe a reviewed region or locate interface controls.
 - **[Connections](docs/CONNECTIONS.md)** supports compatible local endpoints such as Basalt, Strata and Ollama. For optional hosted text chat, choose Anthropic, OpenAI, Google Gemini, OpenRouter or Azure OpenAI. Keep a key in the session or explicitly save it in Windows. Review each outgoing message. The provider may charge for use.
 - **[API usage](docs/CONNECTIONS.md#review-token-usage)** shows project totals by model and provider. Review reported tokens, estimates and gaps in the saved history while offline. Press **Ctrl+K** and type *API usage* to open it.
-- **[NVIDIA NOCA](docs/NOCA.md)** has a separate experimental setup. It requires WSL2, an isolated Linux distribution, Docker, OpenShell, additional downloads, and a suitable tools and vision endpoint. Setup, relaunch and sandbox routing have been tested on one Windows machine. EDEN does not attach a desktop or run screen tasks. The router probe checks connectivity without calling a model. Choose a service in Linux on a free loopback port other than 8080 and 8090, then enter its planning and vision model IDs. Use **Stop NOCA** to suspend the workspace before closing WSL.
+- **[NVIDIA NOCA](docs/NOCA.md)** can draft a written plan with a Basalt model managed by EDEN. You decide which steps to carry out. NOCA cannot see or control your desktop. This experimental setup requires WSL2, a dedicated Linux distribution, Docker, OpenShell and additional downloads. Manual Linux routing and model capability tests are optional. Setup, restart and sandbox routing have been tested on one Windows PC. Choose **Stop NOCA** before closing WSL.
 
 ## From a first draft to a report
 
@@ -53,7 +53,8 @@ EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY
 | --- | --- | --- |
 | Find a downloaded model | [My models](docs/MODELS.md) | Check the profile and local files. Recover a verified download or pick it for the right task. |
 | Clear past downloads | [Downloads](docs/DOWNLOADS.md) | Remove a record, a filtered selection or the whole history while keeping the files. |
-| Ask one local agent | [Agents](docs/AGENTS-GUIDE.md) | Pick a model, assign a role, review the goal and approve the request. |
+| Ask one local agent | [Agents → Profiles](docs/AGENTS-GUIDE.md) | Check the model, select **Assign** beside a role and describe the result you want. |
+| Compare several answers to one question | [Agents → Parallel team](docs/local-assistant.md#compare-answers-from-several-roles) | Review each role’s instructions. All roles share one managed Basalt model and reply separately. |
 | Work across monitors | [Screens](docs/DESKTOP.md#screens) | Move Carbon, switch to a visible app or choose a local preview. Only a separate, reviewed still can go to OCR or local vision. |
 | Dictate a question or listen to a reply | Local voice | Review a transcription before sending. Dictation uses the optional local Whisper package. Playback uses a Windows voice. |
 | Read text from a screenshot | [Desktop assistant](docs/DESKTOP.md) | Crop and redact the image before Windows OCR reads it. Review which lines go into the draft. |

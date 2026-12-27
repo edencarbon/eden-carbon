@@ -54,12 +54,20 @@ The optional vision tools run on the CPU. Review the visible pixels and the ques
 
 ## Compare answers from several roles
 
-Open **Agents → Parallel team** with Basalt connected. Set one goal, then edit each role and its instructions. Choose how many can work simultaneously. One process shares the model weights, while each role receives its own prompt. The project budget must cover all prompts and reply limits.
+For [one reply](AGENTS-GUIDE.md), choose **Agents → Profiles → Assign** beside a role. To compare several answers, connect Basalt through EDEN and open **Agents → Parallel team**. The team shares one model. Each role receives a separate request. NOCA is optional.
 
-Review the requests before starting. Roles cannot read your files or chat history. Pausing or changing chat interrupts unfinished work. Completed responses remain in the project. Open a previous run to review the individual results or save a report.
+1. Write a **Shared goal**. Choose **All roles** for the six built-in roles or select a smaller group. Edit the instructions as needed.
+2. Open **Sessions and reply limits**. Set **At once** to the number of roles that can work together. You can use six roles even with fewer available sessions. The project budget must cover every request and its reply limit.
+3. Select **Review requests**. Expand each role to see exactly what it will receive. Roles cannot read your files or chat history. Choose **Edit** or **Confirm and start team**.
+
+Find completed replies under **Recent runs**. Pausing or switching chats interrupts unfinished work. You can reopen a run to compare results or save a report.
 
 ## Plan a task with NOCA
 
-The [optional NVIDIA NOCA environment](NOCA.md) is separate. With its dedicated Linux environment ready, open **Components → NVIDIA NOCA → Basalt for NOCA**. Review the connection and choose **Connect and start NOCA**. If the environment belongs to another profile, review the temporary exclusive access first.
+Open **Agents → Profiles → NVIDIA NOCA**. Follow **Next step** to prepare the [dedicated Linux environment](NOCA.md) and start a Basalt model in EDEN. Choose **Review connection** and check the model.
 
-Open **Plan a task with NOCA**, type a short goal, choose **Review goal** and confirm. Read the resulting text before taking action. This operation creates a plan only. The optional model checks use synthetic data. **Stop NOCA** releases the temporary connection. You can continue using the Windows model.
+Only a personal profile without its own installation can request the default environment. Restored copies cannot borrow it. If you see **Use the default profile’s NOCA environment for this session**, check it only if you want to reserve that environment. To create your own instead, choose **Cancel** and open **Installation and maintenance**.
+
+To proceed with the connection, choose **Connect and start NOCA**. If the environment is missing, choose **View setup**.
+
+Choose **Enter a goal**, type a short request, then select **Review goal → Generate a plan**. You decide which steps to carry out. NOCA cannot see or control the desktop. The optional model checks use synthetic data. **Stop NOCA** releases the environment and leaves the Windows model running.

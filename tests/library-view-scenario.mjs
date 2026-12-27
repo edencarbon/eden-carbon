@@ -186,6 +186,25 @@ export async function libraryViewScenario(page, expect, problems, capture) {
   await expect(dialog.locator('.model-picker-list')).toContainText('Recovered model')
   await expect(dialog.locator('.model-picker-list')).toContainText('Strata')
   await expect(dialog.locator('.model-picker-list')).toContainText('Glimmer NVFP4')
+  // With multiple engines the picker still searches the receipt, even when
+  // the registered name or the server alias differs from the original file.
+  const filter = dialog.getByRole('textbox')
+  const choices = dialog.locator('.model-picker-list button.listrow')
+  for (const [term, result] of [
+    ['Q4_K_M', 'Qwen3-VL example'],
+    ['Qwen/Qwen3-VL-4B-Instruct-GGUF', 'Qwen3-VL example'],
+    ['Glimmer 1.5 nvfp4', 'Glimmer NVFP4'],
+    ['Strata example', 'fixture'],
+  ]) {
+    await filter.fill(term)
+    await expect(choices.filter({hasText: result})).toHaveCount(1)
+  }
+  await filter.fill('mmproj')
+  await expect(choices).toHaveCount(0)
+  await expect(dialog).toContainText('No matching models')
+  await filter.clear()
+  await expect(choices.filter({hasText: 'Recovered model'})).toHaveCount(1)
+  assert.equal((await report()).selected, digest(3), 'search changed the chat model')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await command('disconnect')

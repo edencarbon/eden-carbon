@@ -2,6 +2,8 @@
 
 The **Download queue** shows files waiting, transferring, being verified or paused. Move a waiting item with the arrows. Pause keeps the partial file. Resume continues the transfer. Cancel asks for confirmation before removing a partial copy.
 
+When no transfer is in progress or paused and no error needs review, choose **Download history** at the bottom of EDEN to see all visible entries. If the list is empty, the shortcut reads **Open downloads**.
+
 **History** shows the last result for each file. Search by name, filename or repository and filter by type and status.
 
 If a transfer stops, select **Downloads to review** at the bottom of EDEN or **Show errors** above the queue. Both open History with the error filter applied. EDEN shows the cause and how much is saved. Check your connection or access to the original file, then choose **Retry**. If the source cannot continue from the saved position, EDEN reports that the download restarted from the beginning.
@@ -15,9 +17,13 @@ To keep bandwidth available for other apps, open **Limits**. For example, choose
 
 To discard the partial file, choose **Delete partial file** and confirm with **Cancel download**. If you already hid the entry, expand **Unfinished files** below the queue to retry or discard the partial download. Network limits and the speed unit are under **Limits**. Advanced mode also shows network traffic and confirmed writes.
 
+If Windows cannot remove a partial file, close the app using it and try again. A folder import will stop at a package that still has a partial transfer. Finish or cancel that transfer in **Downloads**, then repeat the import.
+
 ## Download in italiano
 
 **Coda download** mostra le voci in attesa, in corso, in verifica e in pausa. Usa le frecce per cambiare l’ordine. **Pausa** conserva la copia parziale e **Riprendi** continua il download. **Annulla download** chiede conferma prima di scartare la copia parziale.
+
+Se la coda è vuota e non ci sono errori da controllare, premi **Cronologia download** in fondo alla finestra per vedere tutte le voci visibili. Quando la cronologia è vuota trovi **Apri download**.
 
 **Cronologia** mostra l’ultimo esito di ciascun file. Puoi cercare per nome, file o repository e filtrare per tipo e stato.
 
@@ -31,6 +37,8 @@ Per limitare il traffico mentre giochi, apri **Limiti**, scegli un download alla
 - I file restano sul PC e i modelli restano disponibili. La coda e i componenti rimangono invariati. Per liberare spazio gestisci i file in **Model Hub → Installati**.
 
 Per scartare la copia parziale premi **Elimina file parziale** e conferma con **Annulla download**. Se hai già nascosto la voce, apri **File parziali da recuperare** sotto la coda per riprendere il download o scartare la copia. **Limiti** regola le velocità e i download simultanei. La modalità Avanzata mostra anche il grafico di rete e delle scritture confermate.
+
+Se Windows non riesce a rimuovere un file parziale, chiudi l’app che lo sta usando e riprova. L’importazione da una cartella si ferma se trova un pacchetto con un trasferimento incompleto. Completa o annulla il trasferimento in **Download**, poi ripeti l’importazione.
 
 ## Storage and verification
 

@@ -94,9 +94,18 @@ export function parallelteamBridge({origin}) {
       case 'detach':state.connection=null;break
       case 'manual':state.connection={active:true,managed:false,cloud:false,pending:false,
         model:'Other service',engine:'Ollama',port:11434,id:id(++serial),authenticated:false,latency:1,tested:now};break
+      case 'strata':
+        check(!active&&!allow&&!grant&&state.settings.model==='local-gguf','expected a selected project GGUF')
+        state.connection={active:true,managed:false,cloud:false,pending:false,
+          model:'Local service',engine:'Strata',port:8080,id:id(++serial),authenticated:false,latency:1,tested:now}
+        break
       case 'gguf':
         state.models=[{id:'local-gguf',name:'Local fixture',bytes:1000,context:8192,architecture:'fixture',
           source:'fixture',installed:now,tested:now}]
+        break
+      case 'second-gguf':
+        check(state.models.length===1&&state.connection?.managed,'expected a managed session and one GGUF')
+        state.models.push({...state.models[0],id:'second-gguf',name:'Second local model'})
         break
       case 'attach':bind();break
       case 'pause':revoke();state.paused=true;break
@@ -147,19 +156,28 @@ export function parallelteamBridge({origin}) {
         context:16384,parallel:sessions,reasoning:'medium',choices:[{id:'managed',name:model,bytes:1024}]}
     }
     if(method==='managed.start'){
-      claim('connect')
-      check(state.managedInstalled&&!state.connection&&!state.models.length&&!state.paused&&!state.stopped&&
+      const {mode}=claim('connect')
+      const expected=mode==='with-gguf'?state.models.length===1&&state.settings.model==='local-gguf':!state.models.length
+      check(state.managedInstalled&&!state.connection&&expected&&!state.paused&&!state.stopped&&
         exact(a,scope+' id context parallel reasoning consent')&&a.id==='managed'&&a.context===16384&&
         a.parallel===sessions&&a.reasoning==='medium'&&a.consent===true,
         'connecting Basalt must not submit a task, use credentials or override an existing connection')
       bind()
       return call('managed.status',{project:a.project,chat:a.chat})
     }
+    if(method==='connection.disable'){
+      claim('detach-strata')
+      check(state.connection?.engine==='Strata'&&state.connection.active&&a.id===state.connection.id&&
+        exact(a,scope+' id'),'only disconnect Strata following an explicit action')
+      state.connection=null
+      return null
+    }
     if(method==='model.use'){
-      claim('pick-gguf')
-      check(ready&&exact(a,scope+' id scope')&&a.scope==='routine'&&a.id===state.models[0]?.id,
+      const {mode}=claim('pick-gguf')
+      check(ready&&exact(a,scope+' id scope')&&a.scope==='routine'&&a.id===state.models[mode==='delayed'?1:0]?.id,
         'changing an agent model must preserve the attached chat service')
       state.settings.model=a.id
+      if(mode==='delayed'||mode==='team-delayed')return delay('pick-gguf',state.settings)
       return state.settings
     }
     if(method==='job.create'){

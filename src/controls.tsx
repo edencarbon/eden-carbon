@@ -7,7 +7,7 @@ import {ManagedPicker,managedLabel} from './managed'
 import {useManaged} from './managed/useManaged'
 import type {Status} from './managed/logic'
 import {tr,regional,spaceName,localTitle} from './i18n'
-import {engineChoices, matchesModel} from './model-library/logic'
+import {engineChoices, library, matchesModel, type Entry} from './model-library/logic'
 import './model-library/style.css'
 export const tasks=['Chat','Analisi file','Studio','Codice','Ricerca','Sintesi','Traduzione','Scrittura']
 export const presets:Record<string,Partial<Settings>>={
@@ -102,10 +102,14 @@ function EasyBar({model,basalt}:{model?:string;basalt?:Status}){
  // A single managed weight appears only in the Basalt button. Include it in search results.
  const single=basalt?.choices.length===1?basalt.choices[0]:undefined
  const engines=visible?engineChoices(s.transfers,basalt).filter(item=>!item.managed||!single):[]
- const models=visible?s.models.filter(m=>matchesModel({...m,model:m,format:'GGUF',kind:'chat'},query)):[]
- const services=engines.filter(item=>matchesModel({...item,kind:'engine',bytes:0,format:item.engine},query))
- const matchesPicker=!query.trim()||single&&matchesModel({...single,kind:'engine',format:'Basalt',
-   meta:s.transfers.find(t=>t.id===single.id)?.meta},query)
+ // Search the current profile's file names, repositories and quantizations,
+ // just like Installed. Only chat choices are eligible, including their aliases.
+ const entries=visible&&query.trim()?new Map(library(s).map(entry=>[entry.id,entry])):undefined
+ const matches=(item:Entry)=>!entries||matchesModel(entries.get(item.id)??item,query,item.name)
+ const models=visible?s.models.filter(m=>matches({...m,model:m,format:'GGUF',kind:'chat'})):[]
+ const services=engines.filter(item=>matches({...item,kind:'engine',bytes:0,format:item.engine}))
+ const matchesPicker=!entries||single&&matches({...single,kind:'engine',format:'Basalt',
+   meta:s.transfers.find(t=>t.id===single.id)?.meta})
  const picker=matchesPicker?basalt:undefined
  const searchable=s.models.length+engines.length+(single?1:0)>5||!!query
  const searchBox=visible&&searchable&&<SearchBox placeholder={tr('Cerca modelli…')} value={query} onChange={search}/>

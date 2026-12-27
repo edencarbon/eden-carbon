@@ -315,6 +315,23 @@ export async function managedScenario(page, expect, problems, capture) {
   await capture(page, 'managed-context-long')
   await command('short-label')
   await expect(bar).toContainText('Sample B')
+  // On advanced Home the toolbar still describes chat. The plan's local
+  // default must be readable without selecting a GGUF and disconnecting it.
+  await home.click()
+  const goal = page.locator('.goal-compact')
+  const gguf = /Selected GGUF · Available local sample/
+  await expect(combo('Model')).toHaveValue('linked')
+  await expect(combo('Model').locator('option:checked')).toContainText('Sample B')
+  await goal.getByRole('button', {name:'Automate', exact:true}).click()
+  await expect(goal.getByRole('status')).toContainText(gguf)
+  await expect(goal.getByRole('textbox')).toHaveAccessibleDescription(gguf)
+  await expect(goal.getByRole('button', {name:'Build a plan', exact:true})).toHaveAccessibleDescription(gguf)
+  await fit(520)
+  await goal.getByRole('button', {name:'Chat', exact:true}).click()
+  await expect(goal).not.toContainText(gguf)
+  await expect(combo('Model')).toHaveValue('linked')
+  assert.equal((await check()).managed, true)
+  await page.locator('nav [data-view="chat"]').click()
   await command('simple')
   await expect(page.locator('.easy-bar')).toBeVisible()
   await command('clear-local')
