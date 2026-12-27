@@ -1,9 +1,10 @@
 import {tr,regional} from './i18n'
 import {UseModel,useModelChoice,usePreparation} from './continuity'
 import {continuity} from './continuity/session'
-import {useEffect,useState} from 'react'
+import {agentVisit,useAgentVisit} from './agents-guide/modelVisit'
+import {useEffect,useRef,useState} from 'react'
 import {Box,Plus,Download,Star,ShieldCheck,FolderOpen,Trash2,FilePlus2} from 'lucide-react'
-import {api,change,open,go,getModel,route,snapshot,formatBytes,notify,importProgress,confirmAction,close,telemetry,useStateData,favorite} from './client'
+import {api,change,open,go,getModel,route,snapshot,formatBytes,notify,importProgress,confirmAction,close,telemetry,useStateData,favorite,modal,refresh} from './client'
 import {Button,Dialog,PageHead,Row,Tabs,Empty,SearchBox} from './ui'
 import CatalogSearch,{CatalogMemory,destination,memoryLabel} from './Catalog'
 import ModelLibrary from './model-library'
@@ -12,24 +13,60 @@ import {catalogPreset} from './engineguide/logic'
 import type {Catalog,Model,Transfer} from './types'
 export type Candidate={ticket:string;name:string;bytes:number;arch:string;context:number;checkExisting?:boolean}
 export async function pickModel(){
- const page=route.get(), project=snapshot.get()?.project, trip=continuity.current()
+ const page=route.get(), from=snapshot.get(), trip=continuity.current(), agent=agentVisit(), dialogs=modal.get()
  const picked=await api<Candidate|null>('model.pick')
- if(picked && route.get()===page && snapshot.get()?.project===project && continuity.current()===trip){
+ const now=snapshot.get()
+ if(picked && from && now && route.get()===page && now.profile.id===from.profile.id && now.project===from.project &&
+    now.chat===from.chat && continuity.current()===trip && agentVisit()===agent && dialogs===modal.get()){
   importProgress.set(0);open('import',picked)
  }
 }
+type Imported=Pick<Model,'id'> & {reused?:boolean}
 export function ImportDialog({item}:{item:Candidate}){
- const value=importProgress.use(), {choose,routine}=useModelChoice()
- return <Dialog title={tr("Importa GGUF")} submit={async()=>{
- const model=await change<Model & {reused?: boolean}>('model.import',{ticket:item.ticket,consent:true})
- await choose(model.id)
- notify(model.reused?'Copia locale verificata e selezionata.':'Modello importato e selezionato')
- }} footer={<><Button onClick={close}>{tr("Annulla")}</Button><Button primary type="submit">{routine?tr('Importa per il piano'):tr("Importa e usa")}</Button></>}>
+ return <ImportForm key={item.ticket} item={item}/>
+}
+function ImportForm({item}:{item:Candidate}){
+ const value=importProgress.use(), choice=useModelChoice(), s=useStateData()
+ const [origin]=useState(()=>choice), spent=useRef(false)
+ const [saved,remember]=useState<Imported>(), [failed,setFailed]=useState(false)
+ const live=()=>origin.valid() && modal.get().at(-1)?.data===item
+ async function submit(){
+   if(!live())throw Error(tr('La selezione è cambiata. Scegli di nuovo il modello.'))
+   let model=saved
+   try{
+     if(!model){
+       if(spent.current)return
+       spent.current=true
+       // The native ticket is single-use. Keep the receipt even when the
+       // following refresh or service switch fails.
+       model=await api<Imported>('model.import',{ticket:item.ticket,consent:true})
+       await refresh()
+     }
+     if(!live()){remember(model);return}
+     if(await origin.choose(model.id))notify(model.reused?'Copia locale verificata e selezionata.':'Modello importato e selezionato')
+   }catch(error){
+     if(model)remember(model)
+     else setFailed(true)
+     throw error
+   }
+ }
+ return <Dialog title={tr("Importa GGUF")} submit={submit} footer={<>
+   {saved?<Button disabled={!origin.valid()} onClick={()=>{if(live())go('hub','installed:'+saved.id)}}>{tr('Vedi in Installati')}</Button>:
+     <Button onClick={close}>{tr("Annulla")}</Button>}
+   {failed?<Button primary disabled={!origin.valid()} onClick={()=>{if(live()){close();return pickModel()}}}>{tr('Seleziona un altro file')}</Button>:
+    <Button primary type="submit" disabled={!origin.valid()}>{saved?tr('Riprova selezione'):origin.agent?tr('Importa per gli agenti'):
+       origin.routine?tr('Importa per il piano'):tr("Importa e usa")}</Button>}
+ </>}>
  <h3>{item.name}</h3>
+ {!origin.valid()?<p role="alert">{tr('La selezione è cambiata. Scegli di nuovo il modello.')}</p>:
+ saved?<p role="status">{tr('Il modello è già in Installati. Puoi riprovare la selezione senza importarlo di nuovo.')}</p>:<>
  <div className="rows"><Row label={tr("Sorgente")}>{tr("File locale")}</Row><Row label={tr(item.checkExisting?'Dimensione':'Spazio per la copia')}>{formatBytes(item.bytes)}</Row><Row label={tr("Architettura")}>{item.arch}</Row><Row label={tr("Contesto dichiarato")}>{item.context.toLocaleString(regional())}</Row></div>
  {item.checkExisting&&<p>{tr('EDEN verifica prima la copia locale. Se i file sono identici, non usa altro spazio.')}</p>}
  <p>{tr("Usa solo modelli di provenienza attendibile. EDEN Carbon controlla l’intestazione e calcola l’hash della copia, senza alterare l’originale. Compatibilità e qualità vanno provate alla prima risposta.")}</p>
- {value>0&&<progress value={value} max={1}/>}</Dialog>
+ {!failed&&value>0&&<progress value={value} max={1}/>}</>}
+ {!failed&&origin.valid()&&!origin.agent&&!origin.routine&&s.connection?.active&&
+   <small>{tr('Scegliendo un GGUF scolleghi la chat da {name}.',{name:s.connection.engine})}</small>}
+ </Dialog>
 }
 export function DownloadDialog({item}:{item:Catalog}){
  const sys=telemetry.use().at(-1)
@@ -60,7 +97,8 @@ export default function Hub(){
  const saved=local&&s.transfers.some(t=>t.id===local.id&&registeredFile(t))
  const transfer=s.transfers.find(t=>t.id===chosen?.id&&['running','checking','paused','queued'].includes(t.state))
  const installed=!s.connection?.active&&getModel(s)?.id===local?.id,hard=s.profile.mode==='advanced'
- const trip=usePreparation()
+ const assignment=useAgentVisit()
+ const trip=usePreparation()??assignment
  // The palette can target an installed file while another Hub tab is open.
  useEffect(()=>{
    if(target==='installed'||target?.startsWith('installed:')){

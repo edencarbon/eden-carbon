@@ -33,6 +33,8 @@ import { parallelteamScenario } from './parallelteam-scenario.mjs'
 import { managedMediaBridge } from './managed-media-bridge.mjs'
 import { managedMediaScenario } from './managed-media-scenario.mjs'
 import { nocachecksBridge } from './nocachecks-bridge.mjs'
+import { nocaScreensBridge } from './noca-screens-bridge.mjs'
+import { nocaScreensScenario } from './noca-screens-scenario.mjs'
 import { nocachecksScenario } from './nocachecks-scenario.mjs'
 import { managedBridge } from './managed-bridge.mjs'
 import { managedScenario } from './managed-scenario.mjs'
@@ -255,7 +257,7 @@ async function scenario(page,expect,problems) {
     await expect(choice).toHaveAttribute('aria-pressed','true')
     await button(goal,cta).click()
   }
-  async function verifyComfy(nested, port='8188') {
+  async function verifyComfy(nested, port='8188', openGenerator=false) {
     const pack = page.locator('.cpk-overlay dialog[open]')
     await expect(pack).toHaveAccessibleName('Prepara ComfyUI')
     await expect(page.locator('dialog[open]')).toHaveCount(nested ? 2 : 1)
@@ -267,9 +269,20 @@ async function scenario(page,expect,problems) {
     await button(pack,'Guida di avvio').click()
     await expect(button(pack,'Guida di avvio')).toHaveAttribute('aria-pressed','true')
     await expect(pack.locator('.cpk-guide')).toContainText('Genera → Prima volta → Pesi per ComfyUI')
+    await expect(pack.locator('.cpk-guide')).toContainText('Avvia da EDEN')
+    await expect(pack.locator('.cpk-guide')).toContainText('Servizio già avviato')
     await expect(pack.locator('.cpk-guide pre')).toContainText('--listen 127.0.0.1 --port '+port+' ')
     await expect(button(pack,'Copia comando')).toBeVisible()
-    await page.keyboard.press('Escape')
+    const shortcut=button(pack,'Apri Genera')
+    if(await view('components').isVisible())await expect(shortcut).toBeEnabled()
+    else await expect(shortcut).toHaveCount(0)
+    if(openGenerator){
+      assert.equal(nested,false)
+      await expect.poll(()=>pack.evaluate(el=>Math.max(...[el,...el.querySelectorAll('.cpk-guide,pre,.cpk-footer,.cpk-footer button')]
+        .map(row=>row.scrollWidth-row.clientWidth)))).toBeLessThanOrEqual(1)
+      await shortcut.click()
+      await expect(view('studio')).toBeVisible()
+    }else await page.keyboard.press('Escape')
     await expect(pack).toHaveCount(0)
     await expect(page.locator('dialog[open]')).toHaveCount(nested ? 1 : 0)
     await expect(page.locator('.win-caption:visible')).toHaveCount(1)
@@ -492,6 +505,29 @@ async function scenario(page,expect,problems) {
       await expect(button(setup,'Scegli models e verifica')).toBeDisabled()
       await button(setup,'Annulla').click()
       await expect(page.locator('.gen-prompt textarea').first()).toHaveValue(text)
+      // Use the package guide's own shortcut with a non-default draft and port.
+      // The image branch above still covers Escape and the separate return bar.
+      assert.equal((await report()).calls.filter(c=>c.method==='comfypack.info').length,4)
+      await nav('components')
+      await expect(page.locator('[data-setup-return="video"]')).toBeVisible()
+      const previous=page.viewportSize()
+      try{
+        await page.setViewportSize({width:410,height:800})
+        await page.locator('.pkg-shortcuts .cpk-shortcut').click()
+        await verifyComfy(false,'8192',true)
+        await expect(button(page.locator('.studio-views'),'Genera')).toHaveAttribute('aria-pressed','true')
+        await expect(button(page.locator('.gen-editor .gen-switch'),'Video')).toHaveAttribute('aria-pressed','true')
+        await expect(page.locator('.gen-prompt textarea').first()).toHaveValue(text)
+        await expect(page.locator('.gen-owned,.gen-check,.gen-pending,[data-setup-return]')).toHaveCount(0)
+        await running.click()
+        await expect(setup.locator('.gen-port input')).toHaveValue('8192')
+        await expect(trust).not.toBeChecked()
+        await expect(button(setup,'Scegli models e verifica')).toBeDisabled()
+        await button(setup,'Annulla').click()
+      }finally{
+        if(previous)await page.setViewportSize(previous)
+      }
+      await check('Components guide restores video, prompt and port at 410px without starting or approving a service')
     }
     await check('Home to Genera / ' + label + (label==='Immagine' ? ' with nested Escape and cleared consent' : ''))
   }
@@ -548,9 +584,9 @@ async function scenario(page,expect,problems) {
   await expect(page.locator('.easy-home .goal')).toBeVisible()
   await expect(page.locator('.config.panel')).toHaveCount(0)
   const calls = await check('Back to Essential mode without any external action')
-  assert.equal(calls.filter(c=>c.method==='comfypack.info').length,4)
+  assert.equal(calls.filter(c=>c.method==='comfypack.info').length,5)
   assert.deepEqual(calls.filter(c=>/^(generation|comfypack|weightkit)\./.test(c.method)
-    && c.method!=='generation.catalog' && c.method!=='comfypack.info'),[])
+    && c.method!=='generation.catalog' && c.method!=='generation.portable.status' && c.method!=='comfypack.info'),[])
   assert.equal(calls.filter(c=>c.method==='chat.new').length,1)
   assert.equal(calls.filter(c=>c.method==='profile').length,2)
   assert.equal(calls.filter(c=>c.method==='model.use').length,1)
@@ -559,7 +595,7 @@ async function scenario(page,expect,problems) {
 
 async function main() {
   const generationScenario = async (...args) => (await import('./generation-scenario.mjs')).generationScenario(...args)
-  const cases={'--generation':generationScenario,'--connection-guide':connectionGuideScenario,'--screens':screensScenario,'--library-view':libraryViewScenario,'--recall':recallScenario,'--history-view':historyViewScenario,'--voice':voiceScenario,'--phone':phoneScenario,'--mcpguide':mcpguideScenario,'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
+  const cases={'--generation':generationScenario,'--connection-guide':connectionGuideScenario,'--screens':screensScenario,'--library-view':libraryViewScenario,'--recall':recallScenario,'--history-view':historyViewScenario,'--voice':voiceScenario,'--phone':phoneScenario,'--mcpguide':mcpguideScenario,'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--noca-screens':nocaScreensScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
   const suites=Object.keys(cases)
   const switches=process.argv.slice(2).filter(arg=>suites.includes(arg))
   if(switches.length>1)throw Error('Use one explicit scenario per process.')
@@ -616,6 +652,7 @@ async function main() {
     else if(run===historyViewScenario)await page.addInitScript(historyViewBridge,{origin})
     else if(run===managedMediaScenario)await page.addInitScript(managedMediaBridge,{origin})
     else if(run===nocachecksScenario)await page.addInitScript(nocachecksBridge,{origin})
+    else if(run===nocaScreensScenario)await page.addInitScript(nocaScreensBridge,{origin})
     else if(run===managedScenario)await page.addInitScript(managedBridge,{origin})
     else if(run===teamusageScenario)await page.addInitScript(teamusageBridge,{origin})
     else if(run===benchguideScenario)await page.addInitScript(benchguideBridge,{origin,fixture:benchguideFixture})

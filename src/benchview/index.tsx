@@ -1,3 +1,4 @@
+import { modelNames } from '../model-library/labels'
 import {useId, useMemo, useState} from 'react'
 import {telemetry, useStateData} from '../client'
 import {regional, tr} from '../i18n'
@@ -95,7 +96,8 @@ export default function BenchHistory({data}: {data: DeviceList}) {
   const active = series.filter(matches)
   const group = series.find(g => g.sessions.some(session => session.id === reference))
     ?? active.find(comparable) ?? active[0] ?? series.find(comparable) ?? series[0]
-  const name = (g: Series) => s.models.find(model => model.id === g.model)?.name || g.model.slice(0,12)
+  const names = modelNames(s.models)
+  const name = (g: Series) => names.get(g.model) || g.model.slice(0,12)
   const context = (g: Series) => tr('Contesto · {size}',{size:g.context.toLocaleString(regional())})
   const date = new Intl.DateTimeFormat(regional(),{dateStyle:'short',timeStyle:'medium'})
   const separate = series.reduce((n,g) => g === group ? n : n + g.sessions.length, 0)

@@ -1,3 +1,4 @@
+import { labeledModels } from './model-library/labels'
 import { AgentDraft, FlowDraft } from './toolbridge'
 import {tr,localTitle} from './i18n'
 import {useEffect,useState} from 'react'
@@ -24,7 +25,7 @@ export function EditAgent({agent}:{agent?:Agent}){
  }} footer={<><Button onClick={close}>{tr("Annulla")}</Button><Button primary type="submit" disabled={missing}>{tr("Salva agente")}</Button></>}>
  <label>{tr("Nome")}<input data-focus required maxLength={70} value={name} onChange={e=>N(e.target.value)}/></label>
  <label>{tr("Istruzioni")}<textarea required maxLength={3000} rows={5} value={instructions} onChange={e=>I(e.target.value)}/></label>
- <label>{tr("Modello")}<Select label={tr("Modello agente")} items={[[ '',tr('Eredita dal progetto')],...(missing?[[model,tr('Il modello di questo agente non è più disponibile.')] as [string,string]]:[]),...s.models.map(m=>[m.id,'GGUF · '+m.name] as [string,string])]} value={model} onChange={M}/></label>
+ <label>{tr("Modello")}<Select label={tr("Modello agente")} items={[[ '',tr('Eredita dal progetto')],...(missing?[[model,tr('Il modello di questo agente non è più disponibile.')] as [string,string]]:[]),...labeledModels(s.models).map(m=>[m.id,'GGUF · '+m.name] as [string,string])]} value={model} onChange={M}/></label>
  {missing&&<small role="alert">{tr('Il modello di questo agente non è più disponibile.')}</small>}
  <small>{tr('Per usare Basalt, lascia che l’agente erediti il modello dal progetto.')}</small>
  <small>{tr("Questo agente riceve solo il testo e i riferimenti autorizzati. Nessun accesso al desktop, alla shell o al web.")}</small></Dialog>
@@ -57,7 +58,7 @@ export function JobPanel({job}:{job:Job}){
 export default function Agents(){
   const s=useStateData(), r=route.use(), all=agents(s)
   const tab=agentPage(r.target,s.managedInstalled)
-  const scope=s.project+':'+s.chat
+  const scope=JSON.stringify([s.profile.id,s.project,s.chat])
   const [picked,pick]=useState<{scope:string;engine:AgentEngine}>()
   const [busy,setBusy]=useState(false)
   const preference=picked?.scope===scope?picked.engine:initialEngine(s,'',0)
@@ -75,17 +76,18 @@ export default function Agents(){
     const target:Record<string,string>={'Squadra parallela':'parallel','Live View':'live','Squadra':'team','Lavori':'jobs'}
     go('agents',target[next])
   }
+  const projectPicker=<Button className="plain small agent-project" hint={tr('Scegli spazio e progetto')} disabled={busy}
+    onClick={()=>open('chooseProject')}>
+    <Folder size={16}/><bdi>{localTitle(getProject(s).name)}</bdi><ChevronDown size={16}/>
+  </Button>
   return <>
     <PageHead title={tr('Agenti')}>
-      {tab==='Profili'&&<Button disabled={busy} onClick={()=>open('editAgent')}><Plus size={17}/>{tr('Nuovo agente')}</Button>}
-      <Button primary disabled={busy} onClick={()=>open('delegate',{engine:taskEngine})}><Plus size={17}/>{tr('Nuovo lavoro')}</Button>
+      {tab==='Profili'?projectPicker:
+        <Button primary disabled={busy} onClick={()=>open('delegate',{engine:taskEngine})}><Plus size={17}/>{tr('Nuovo lavoro')}</Button>}
     </PageHead>
     <div className="inline spread wrap agent-nav">
       <Tabs items={['Profili','Squadra',...(s.managedInstalled?['Squadra parallela']:[]),'Lavori','Live View']} value={tab} onChange={switchTab}/>
-      <Button className="plain small agent-project" hint={tr('Scegli spazio e progetto')} disabled={busy}
-        onClick={()=>open('chooseProject')}>
-        <Folder size={16}/><bdi>{localTitle(getProject(s).name)}</bdi><ChevronDown size={16}/>
-      </Button>
+      {tab!=='Profili'&&projectPicker}
     </div>
     {tab==='Profili'&&<Guide all={all} tab={switchTab} engine={engine}
       choose={engine=>pick({scope,engine})} busy={busy} setBusy={setBusy}/>}

@@ -2,7 +2,9 @@
 
 [English](TEAMS.md) · [Dati e riservatezza](../PRIVACY.md)
 
-Apri **Agenti → Squadra** nel progetto corrente. Una squadra è un piano salvato nel progetto. L'app esegue un solo incarico per ogni conferma. Puoi usare gli agenti predefiniti e i profili locali personalizzati anche senza NOCA.
+Apri **Agenti → Squadra** per gli incarichi che dipendono l’uno dall’altro. Scegli quale avviare, controlla il testo e decidi quali risultati passare agli altri agenti. Per una sola risposta parti da [Agenti → Profili](AGENTS-GUIDE.md#il-tuo-primo-agente-locale). Entrambe le opzioni funzionano anche senza NVIDIA NOCA.
+
+In **Piano di lavoro** scegli un GGUF per il progetto. Il servizio della chat rimane collegato. Puoi salvare il piano anche prima di scegliere un modello. Premi **Nuova squadra** per creare il piano. **Nuovo lavoro** apre un incarico separato.
 
 ## Prima prova
 

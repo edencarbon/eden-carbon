@@ -78,7 +78,7 @@ function FileChoices({hit,items,format,onInstalled}:{hit:Hit;items:Catalog[];for
   :installed?f.external?<><p>{tr('Un GGUF installato ha già lo stesso SHA-256.')}</p>{showCopy}</>:<UseModel id={f.id}/>
   :t&&samePackage(f,t)?<><PackageActions t={t}/>{listed&&weightEngine(t)&&showCopy}</>
   :listed?showCopy
-  :t?.state==='done'&&t.meta.component==='cuda'?<Button onClick={()=>go('bench','Moduli')}>{tr('Motori e GPU')}</Button>
+  :t?.state==='done'&&t.meta.component==='cuda'?<Button onClick={()=>go('components','cuda')}>{tr('Apri componenti')}</Button>
   :t?.state==='done'&&t.meta.component?<Button onClick={()=>go('components',t.meta.component==='comfypack'?'comfypack:'+t.id:t.meta.code)}>{tr('Apri componenti')}</Button>
   :t?.state==='done'&&t.historyEntry===null?<p>{tr('La registrazione di questo file è incompleta. Controlla i file locali in Installati.')}</p>
   :t&&['running','checking','paused','queued','error','done'].includes(t.state)?<Button primary onClick={()=>go('downloads')}>{tr("Download")} · {statusLabel(t.state)} <ArrowRight size={18}/></Button>:<>

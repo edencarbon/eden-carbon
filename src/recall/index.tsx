@@ -1,11 +1,12 @@
 import {useId,useLayoutEffect,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {BookOpenText,Check,ChevronDown,Database,Download,FolderOpen,LoaderCircle,Plus,RefreshCw,Search,Square,Trash2} from 'lucide-react'
-import {date,formatBytes,getProject,go,useStateData} from '../client'
+import {current,date,formatBytes,getProject,go,route,useStateData} from '../client'
 import {regional,tr} from '../i18n'
 import {Button,Dialog,Select} from '../ui'
 import {hasSearch,size,validQuery,type Scope,type Summary} from './model'
 import {useRecall} from './useRecall'
+import {memoryRoute,takeMemory} from './access'
 import './style.css'
 
 type Props={
@@ -15,23 +16,31 @@ type Props={
 type Recall=ReturnType<typeof useRecall>
 const count=(n:number)=>n.toLocaleString(regional())
 export function RecallButton(props:Props){
-  const [opened,setOpen]=useState('')
-  const s=useStateData()
+  const [opened,setOpen]=useState<{scope:string;index:boolean}>()
+  const s=useStateData(),page=route.use()
   const disabled=props.disabled || s.paused || s.stopped
-  const scope=JSON.stringify([s.project,s.chat,props.identity])
-  useLayoutEffect(()=>{if(disabled || scope!==opened)setOpen('')},[disabled,scope,opened])
+  const scope=JSON.stringify([s.profile.id,s.project,s.chat,props.identity])
+  useLayoutEffect(()=>{if(disabled || scope!==opened?.scope)setOpen(undefined)},[disabled,scope,opened])
+  useLayoutEffect(()=>{
+    if(props.roles||page.view!=='chat'||page.target!==memoryRoute)return
+    let live=true
+    queueMicrotask(()=>{
+      if(live&&route.get()===page&&takeMemory(page,current())&&!disabled)setOpen({scope,index:true})
+    })
+    return ()=>{live=false}
+  },[page,scope,disabled,!!props.roles])
   return <>
     <Button className="small recall-open" data-recall="open" disabled={disabled}
-      onClick={()=>setOpen(scope)} label={tr('Memoria del progetto')} aria-haspopup="dialog">
+      onClick={()=>setOpen({scope,index:false})} label={tr('Memoria del progetto')} aria-haspopup="dialog">
       <BookOpenText aria-hidden size={17}/><span>{tr('Memoria')}</span>
     </Button>
-    {opened===scope && !disabled && createPortal(
-      <Reader {...props} scope={{project:s.project,chat:s.chat}} close={()=>setOpen('')}/>,
+    {opened?.scope===scope && !disabled && createPortal(
+      <Reader {...props} showIndex={opened.index} scope={{project:s.project,chat:s.chat}} close={()=>setOpen(undefined)}/>,
       document.body)}
   </>
 }
 
-function IndexPanel({c,summary}:{c:Recall;summary:Summary}){
+function IndexPanel({c,summary,showIndex}:{c:Recall;summary:Summary;showIndex:boolean}){
   const {item,index:i,ready}=summary
   const s=useStateData()
   const transfer=s.transfers.find(t=>t.id===item.id)
@@ -42,7 +51,7 @@ function IndexPanel({c,summary}:{c:Recall;summary:Summary}){
   const locked=!!c.busy
   const complete=i.bytes>0 && i.covered===i.bytes
   const term=tr('Durata dei nuovi dati')
-  return <details className="recall-index" data-recall="settings">
+  return <details className="recall-index" data-recall="settings" open={showIndex||undefined}>
     <summary>
       <Database aria-hidden size={17}/>
       <span>{tr('Indice semantico')}<small>{ready?tr('Note indicizzate · {done}/{total}',{done:count(i.complete),total:count(i.eligible)}):tr('Facoltativo · CPU locale')}</small></span>
@@ -105,7 +114,7 @@ function IndexPanel({c,summary}:{c:Recall;summary:Summary}){
   </details>
 }
 
-function Reader({scope,roles,initialQuery,insert,close}:Props & {scope:Scope;close:()=>void}){
+function Reader({scope,roles,initialQuery,insert,close,showIndex}:Props & {scope:Scope;close:()=>void;showIndex:boolean}){
   const s=useStateData()
   const c=useRecall(scope,{insert,close},initialQuery)
   const [recipient,choose]=useState('')
@@ -140,7 +149,7 @@ function Reader({scope,roles,initialQuery,insert,close}:Props & {scope:Scope;clo
           <span>{tr('Non ci sono note attive da cercare. Crea una nota nella Biblioteca o riattivane una.')}</span>
           {!roles && <Button onClick={()=>{c.close();go('library')}}>{tr('Apri Biblioteca')}</Button>}
         </div>}
-        <IndexPanel c={c} summary={summary}/>
+        <IndexPanel c={c} summary={summary} showIndex={showIndex}/>
       </>}
       {c.error && <div className="callout" data-recall="error" role="alert">
         {tr(c.error)}{!summary && <Button disabled={locked} onClick={c.load}>{tr('Riprova')}</Button>}

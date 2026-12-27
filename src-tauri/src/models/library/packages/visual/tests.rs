@@ -142,6 +142,67 @@ fn removed_detector_uses_one_reviewed_queue_entry_after_history_clear() -> Resul
 }
 
 #[test]
+fn completed_detector_requires_confirmed_absence_before_requeue() -> Result<()> {
+    let (_dir, s, scope) = setup()?;
+    let data = asset(DETECTOR_ID);
+    let old = cleared(&s, &scope, &data)?;
+    let mut req = old.clone();
+    req["review"]["missing"] = json!(true);
+    let dest = s.model_package_path(&data)?;
+    s.conn()?.execute(
+        "UPDATE transfers SET state='done',done=size WHERE id=?",
+        [DETECTOR_ID],
+    )?;
+    // The disk scan must identify the missing file, not just the SQL row.
+    assert!(s.vision_restores(&[])?.is_empty());
+    let result = s.dispatch("model.inventory", &scope)?;
+    assert_eq!(result["missing"], json!([DETECTOR_ID]));
+    assert_eq!(result["restoreVision"][0]["id"], DETECTOR_ID);
+    assert_eq!(result["restoreVision"][0]["missing"], true);
+    assert_eq!(result["restoreVision"][0]["updated"], old["updated"]);
+    assert!(!dest.parent().unwrap().exists());
+    assert!(s.dispatch("model.restorePackage", &req).is_err());
+    assert!(!dest.parent().unwrap().exists());
+
+    s.downloads.enqueue("barrier");
+    s.offline.store(false, SeqCst);
+    // Same digest and update stamp, different reviewed state.
+    assert!(s.restore_record(&*s.conn()?, &old).is_err());
+    assert_eq!(s.restore_record(&*s.conn()?, &req)?, data);
+    let partial = s.partial_path(&data)?;
+    for path in [&dest, &partial] {
+        fs::write(path, b"preserve")?;
+        assert!(s.dispatch("model.inventory", &scope)?["restoreVision"].is_null());
+        assert!(s.dispatch("model.restorePackage", &req).is_err());
+        assert_eq!(fs::read(path)?, b"preserve");
+        fs::remove_file(path)?;
+    }
+    let mut changed = req.clone();
+    changed["review"]["license"] = json!("mit");
+    assert!(s.dispatch("model.restorePackage", &changed).is_err());
+    assert!(s.transfers.lock().unwrap().is_empty());
+    assert_eq!(s.dispatch("model.restorePackage", &req)?["id"], DETECTOR_ID);
+    assert!(s.dispatch("model.restorePackage", &req).is_err());
+    assert_eq!(
+        s.downloads.view()["waiting"],
+        json!(["barrier", DETECTOR_ID])
+    );
+    assert!(!s.conn()?.has_row("SELECT 1 FROM download_history", [])?);
+    s.offline.store(true, SeqCst);
+    let started = Instant::now();
+    while s.transfers.lock().unwrap().contains_key(DETECTOR_ID) {
+        ensure!(
+            started.elapsed() < Duration::from_secs(8),
+            "fixture timed out"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!dest.exists() && !partial.exists());
+    s.close();
+    Ok(())
+}
+
+#[test]
 fn projector_requires_registered_text_and_its_exact_revision() -> Result<()> {
     let (_dir, s, scope) = setup()?;
     let data = asset(PROJECTOR_ID);
@@ -166,8 +227,26 @@ fn projector_requires_registered_text_and_its_exact_revision() -> Result<()> {
     s.offline.store(false, SeqCst);
     assert_eq!(s.restore_record(&*s.conn()?, &req)?, data);
     assert!(s.dispatch("model.restorePackage", &req).is_err());
+    // The same prerequisite applies to an externally removed projector.
+    s.conn()?.execute(
+        "UPDATE transfers SET state='done',done=size WHERE id=?",
+        [PROJECTOR_ID],
+    )?;
+    let mut missing = req.clone();
+    missing["review"]["missing"] = json!(true);
+    let absent = [PROJECTOR_ID.to_owned()];
+    assert_eq!(s.vision_restores(&absent)?[0]["missing"], true);
+    assert!(s.dispatch("model.inventory", &scope)?["restoreVision"].is_null());
+    assert!(s.dispatch("model.restorePackage", &missing).is_err());
+    assert!(s.restore_record(&*s.conn()?, &req).is_err());
     text["revision"] = json!("b".repeat(40));
     s.transfer_update(&text, bytes, "done", "", 0.)?;
+    assert!(s.vision_restores(&absent)?.is_empty());
+    assert!(s.restore_record(&*s.conn()?, &missing).is_err());
+    s.conn()?.execute(
+        "UPDATE transfers SET state='removed',done=0 WHERE id=?",
+        [PROJECTOR_ID],
+    )?;
     assert!(s.vision_restores(&[])?.is_empty());
     assert!(s.restore_record(&*s.conn()?, &req).is_err());
     assert!(s.transfers.lock().unwrap().is_empty());
@@ -176,7 +255,7 @@ fn projector_requires_registered_text_and_its_exact_revision() -> Result<()> {
 }
 
 #[test]
-fn vision_restores_are_limited_to_exact_removed_receipts() -> Result<()> {
+fn vision_restores_are_limited_to_exact_receipts() -> Result<()> {
     let (_dir, s, scope) = setup()?;
     let data = asset(DETECTOR_ID);
     let _req = cleared(&s, &scope, &data)?;
@@ -191,6 +270,7 @@ fn vision_restores_are_limited_to_exact_removed_receipts() -> Result<()> {
         ("container", json!("GGUF")),
         ("file", json!("other/model.onnx")),
         ("blocked", json!("restricted")),
+        ("component", json!("package")),
         ("weightkit", json!(true)),
         ("license", json!("")),
         ("license", json!("mit")),
@@ -201,12 +281,23 @@ fn vision_restores_are_limited_to_exact_removed_receipts() -> Result<()> {
             "UPDATE transfers SET meta=? WHERE id=?",
             params![modified.to_string(), DETECTOR_ID],
         )?;
-        assert!(removed(&db, DETECTOR_ID).is_err(), "{key}");
+        assert!(receipt(&db, DETECTOR_ID, false).is_err(), "{key}");
+        db.execute(
+            "UPDATE transfers SET state='done',done=size WHERE id=?",
+            [DETECTOR_ID],
+        )?;
+        assert!(receipt(&db, DETECTOR_ID, true).is_err(), "{key}");
+        db.execute(
+            "UPDATE transfers SET state='removed',done=0 WHERE id=?",
+            [DETECTOR_ID],
+        )?;
     }
     for (state, done) in [
         ("paused", 0),
         ("error", 0),
         ("cancelled", 0),
+        ("done", 0),
+        ("done", 116_430_054),
         ("done", 116_430_055),
         ("removed", 1),
     ] {
@@ -214,7 +305,11 @@ fn vision_restores_are_limited_to_exact_removed_receipts() -> Result<()> {
             "UPDATE transfers SET meta=?,state=?,done=? WHERE id=?",
             params![data.to_string(), state, done, DETECTOR_ID],
         )?;
-        assert!(removed(&db, DETECTOR_ID).is_err(), "{state}");
+        assert!(receipt(&db, DETECTOR_ID, false).is_err(), "{state}");
+        assert_eq!(
+            receipt(&db, DETECTOR_ID, true).is_ok(),
+            state == "done" && done == 116_430_055
+        );
     }
     assert!(!supported(TEXT_ID) && !supported(&"f".repeat(64)));
     drop(db);

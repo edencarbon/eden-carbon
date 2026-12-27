@@ -21,15 +21,25 @@ Review a passage before copying it into a draft or an agent's context. Clearing 
 
 ## Desktop assistant
 
-Opening **Screens** reads the positions and sizes of your monitors. The display map contains no screenshots. **Show windows** requires confirmation and briefly lists eligible app names on the selected monitor. Windows process and window identity checks are local. EDEN keeps temporary identifiers in memory, reads no document titles and can bring a window to the front only when you select it. It sends no simulated mouse clicks or keyboard input.
+Opening **Screens** with `/screens` reads the positions and sizes of your Windows monitors. The display map contains no screenshots. **Show windows** requires confirmation and briefly lists eligible app names on the selected monitor. Windows process and window identity checks are local. EDEN keeps temporary identifiers in memory, reads no document titles and can bring a window to the front only when you select it. The Windows preview sends no simulated mouse clicks or keyboard input to other applications.
 
-**Choose what to show** requests one silent preview through the Windows picker. Anyone looking at the Carbon window can see the chosen source. Hide notifications and sensitive information first. The preview stays on this PC and ends when you stop it, hide Carbon, leave the view, change chat or project, or reach ten minutes. **Use a still frame** stops the stream and copies one frame to the editor. NOCA, agents and cloud services receive no live frames.
+**Choose what to show** requests one silent preview through the Windows picker. Anyone looking at the Carbon window can see the chosen source. Hide notifications and sensitive information first. The preview stays on this PC and ends when you stop it, hide Carbon, leave the view, change chat or project, or reach ten minutes. Choosing **Read text**, **Ask a question** or **Find buttons** under **Use a still frame** stops the stream and copies one frame to the editor. Analysis requires separate approval. NOCA, agents and cloud services receive no live frames.
 
 Changing focus alone can leave a preview running. Carbon stops sharing before its minimize button acts. While you are choosing or viewing a source, Carbon also checks whether Windows has minimized its window and stops sharing as soon as it detects this. A late picker result is discarded. Restoring the window does not restart the preview. The system may take a moment to release its indicator.
 
 [Desktop assistant](docs/DESKTOP.md) reads one image at a time. Open a file, paste a screenshot, or use the optional Windows picker to choose a single window. The preview stays on this PC. Crop and redact sensitive areas before you approve a scan. Windows OCR receives the edited image in grayscale. You can stop a scan or dismiss the tool. A system picker may stay open after you stop, but EDEN discards its late result.
 
 Review the recognized lines before adding them to a draft. That second confirmation saves the text in the project like any other unencrypted draft. Sending the message is a separate action. An image can contain misleading instructions. Check the text before sending it to a model or sharing it with a service.
+
+## NOCA commands and temporary Linux desktops
+
+The [NOCA commands](docs/NOCA-CONTROLS.md) open local controls. EDEN excludes the command and its goal from chat history and sends neither to the chat provider. **Review goal** prepares a local preview. Only **Generate a plan** sends the reviewed text and instructions through the NOCA router in WSL to the selected managed Basalt model. EDEN attaches no chat history, project files or screen images. The router and model service may have their own logs.
+
+Enter `/noca screens` to open **NOCA virtual screens** and see the controls for temporary Linux desktops. Setup downloads files from Docker and Ubuntu to build a shared image. The running desktop containers share the WSL kernel and have no network connection or Windows drive mounts. The surrounding Linux services can still use the network. Avoid entering passwords or private data.
+
+Starting a desktop, viewing it and enabling mouse and keyboard input are separate actions. Previews show Linux desktop images locally. When control is enabled, EDEN forwards supported input to that desktop only. Press **Esc** or click outside the desktop to release control. Windows and Linux clipboards stay separate. Opening a desktop gives agents no view or control of Linux or Windows.
+
+**Hide previews** leaves desktops running. Stopping a desktop or NOCA, switching projects or closing EDEN discards the affected desktops’ files. The shared image and installed WSL environment can remain on disk. Treat temporary storage as unsuitable for secrets or anything you need to keep.
 
 ## Voice, plugins and skills
 
@@ -45,7 +55,9 @@ A local team plan records the objective, responsibilities and dependencies. A co
 
 Drafts on Home can persist for the current app session, separately for each project. Routines keep the instructions, source material needed for the run, results and usage in the local workspace. A suggestion request uses the goal and coordinator instructions. A saved routine template contains a goal and agent tasks and may be included in a project backup. Never paste passwords or keys into those fields. Text copied from an external tool can include misleading instructions. Read it before using it as a new draft.
 
-**Components → ComfyUI** optionally downloads a portable Windows archive from GitHub after approval. GitHub and its file hosts receive your IP address and the requested file. EDEN stores the archive locally, checks its SHA-256 against its built-in list and can copy it to a folder you choose. This exported copy remains when you remove the cached download. You control extraction and startup. Review the external program’s network and data settings before use.
+**Components → ComfyUI** optionally downloads a portable Windows archive from GitHub after approval. GitHub and its file hosts receive your IP address and the requested file. EDEN stores the archive locally, checks its SHA-256 against its built-in list and can copy it to a folder you choose. This exported copy remains when you remove the cached download. You extract the archive yourself. Review the external program’s network and data settings before use.
+
+**Start from EDEN** is optional. The folder picker checks the portable Python executable and ComfyUI entry script. Only your separate confirmation starts Python. EDEN rechecks those files and supervises the process until you stop it, switch projects or exit EDEN. It runs with your Windows permissions and can access files and the network. Choose only a trusted installation. You can also start the service yourself and use **Service already running**.
 
 The experimental [Generate](docs/GENERATION.md) panel can request specific model files from Hugging Face after approval. The service and its download hosts receive the file requests and the network address. Copies placed in the selected ComfyUI models folder are separate from EDEN's files. Connection checks use loopback on this PC. After approval, generation sends the prompt and settings to your separate ComfyUI process. That service may keep images and prompt history. Turning off metadata does not clear its history. Review that service’s configuration and storage separately.
 
@@ -79,6 +91,14 @@ Closing a chat or uninstalling the app keeps its data. A note can have older rev
 For issues, use the [project tracker](https://github.com/edencarbon/eden-carbon/issues) with a minimal synthetic example. Reports are public. Do not attach real workspace files, personal paths or secrets.
 
 ## Sintesi in italiano
+
+In **Chat**, `/schermi` mostra la mappa dei monitor Windows. Per vedere una finestra o uno schermo scegli la sorgente nel selettore di Windows. L’anteprima resta sul PC, senza audio, e non invia clic o tasti alle app. L’analisi di un fotogramma richiede una conferma separata.
+
+I [comandi NOCA](docs/NOCA-CONTROLS.md#comandi-e-schermi-noca) aprono controlli locali. Comando e obiettivo restano fuori dalla cronologia e dal servizio della chat. **Esamina obiettivo** prepara l’anteprima. Solo **Genera un piano** invia testo e istruzioni al modello Basalt scelto tramite il router NOCA in WSL. EDEN esclude cronologia, file e immagini dello schermo. Router e servizio possono conservare registri propri.
+
+Con `/noca schermi` puoi aprire i controlli dei desktop Linux temporanei. Durante la configurazione EDEN scarica da Docker e Ubuntu i file per l’immagine condivisa. I contenitori dei desktop condividono il kernel WSL e non hanno rete né dischi Windows montati. I servizi Linux circostanti possono usare la rete. Evita password e dati riservati.
+
+Avvio, visualizzazione e controllo sono scelte separate. **Attiva controllo** inoltra clic e tasti supportati solo al desktop Linux selezionato. **Esc** o un clic all’esterno rilasciano il controllo. Gli appunti restano separati. Gli agenti non ricevono accesso a Linux o Windows. **Nascondi anteprime** lascia i desktop attivi. Perdi i file temporanei quando fermi il desktop o NOCA, cambi progetto o chiudi EDEN. L’immagine condivisa e l’ambiente WSL possono restare sul disco.
 
 La ricerca per parole funziona senza un modello aggiuntivo. Se crei l’indice semantico, E5 usa la CPU e salva nel progetto rappresentazioni numeriche dei passaggi, riferimenti e scadenze. Puoi scegliere 7, 30 o 90 giorni oppure conservare i nuovi dati fino alla cancellazione. Le modifiche, l’archiviazione e le esclusioni rendono indisponibili i vecchi passaggi. Cancellare l’indice lascia intatte le note, le copie di sicurezza e le citazioni già inserite. Trovi i comandi nella [guida locale](docs/local-assistant.it.md).
 

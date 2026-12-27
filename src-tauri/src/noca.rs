@@ -1,6 +1,7 @@
 //! Optional NVIDIA NOCA operator. This module has no target-registration or arbitrary command API.
 mod bridge;
 mod capabilities;
+mod screens;
 mod session;
 use super::{
     Service,
@@ -41,6 +42,7 @@ pub(crate) struct Workspace {
     operation: Mutex<()>,
     stops: AtomicUsize,
     tracked: Mutex<Tracked>,
+    screens: screens::Desk,
     bridge_review: Mutex<Option<bridge::Review>>,
 }
 
@@ -330,7 +332,7 @@ impl Instance {
         tag: &str,
         stage: &str,
         seconds: u64,
-    ) -> Result<bool> {
+    ) -> Result<()> {
         s.check_noca()?;
         s.install_stage(stage);
         let mut child = cmd.spawn().context("Avvio di WSL2 non riuscito")?;
@@ -374,10 +376,10 @@ impl Instance {
         };
         let stdout = out.join().unwrap_or_default();
         let stderr = err.join().unwrap_or_default();
-        let resumed = String::from_utf8_lossy(&stdout)
-            .lines()
-            .any(|line| line.trim() == "EDEN_AGENT_RESUMED");
         let data = String::from_utf8_lossy(&[stdout, stderr].concat()).replace('\0', "");
+        if data.contains("EDEN_LOCAL_AGENT_MISSING") {
+            bail!("Agente locale non disponibile. Controlla l’installazione in Componenti.")
+        }
         let normalized = data.to_ascii_lowercase();
         let hint = if normalized.contains("hcs_e_service_not_available")
             || normalized.contains("0x80370102")
@@ -408,7 +410,7 @@ impl Instance {
             status.code().unwrap_or(-1)
         );
         s.check_noca()?;
-        Ok(resumed)
+        Ok(())
     }
     fn import(&self, s: &Service) -> Result<()> {
         if self.registered()? {
@@ -499,7 +501,7 @@ impl Instance {
         args: &[&str],
         input: Option<File>,
         tag: &str,
-    ) -> Result<bool> {
+    ) -> Result<()> {
         let mut c = self.linux_command(script, args)?;
         if let Some(f) = input {
             c.stdin(Stdio::from(f));
@@ -527,7 +529,7 @@ impl Instance {
         self.import(s)
     }
 
-    fn setup(&self, s: &Service) -> Result<bool> {
+    fn setup(&self, s: &Service) -> Result<()> {
         self.linux(s, "WSL", PREPARE, &[], None, "EDEN_PREPARED")?;
         self.terminate()?;
         // Restart only this distribution to apply its systemd, automount and interop settings.
@@ -545,8 +547,8 @@ impl Instance {
         }
         self.gateway(s)
     }
-    fn gateway(&self, s: &Service) -> Result<bool> {
-        let resumed = self.linux(s, "OpenShell", OPERATOR, &["gateway"], None, "EDEN_GATEWAY")?;
+    fn gateway(&self, s: &Service) -> Result<()> {
+        self.linux(s, "OpenShell", OPERATOR, &["gateway"], None, "EDEN_GATEWAY")?;
         s.check_noca()?;
         // A systemd service alone does not keep a WSL session open. Hold a
         // read-only stdin pipe for the lifetime of the explicitly started session.
@@ -570,10 +572,20 @@ impl Instance {
         ensure!(child.try_wait()?.is_none(), "Sessione WSL non disponibile");
         s.noca.tracked.lock().unwrap().keeper = Some(child);
         s.check_noca()?;
-        Ok(resumed)
+        Ok(())
     }
 }
 impl Service {
+    // A timed-out WSL operator may require terminating the distribution.
+    // The operation lock excludes new desktop starts through the command.
+    fn protect_virtual_desktops(&self) -> Result<()> {
+        ensure!(
+            !self.has_running_virtual_desktops(),
+            "Termina prima il lavoro sui desktop Linux e fermali per continuare."
+        );
+        Ok(())
+    }
+
     fn check_noca(&self) -> Result<()> {
         ensure!(self.noca.stops.load(SeqCst) == 0, "Arresto NOCA in corso.");
         self.check_installer(true)
@@ -582,6 +594,7 @@ impl Service {
     // The operation lock is held, but no DB or tracked-session lock is held
     // while waiting for Linux. Never start a new Linux session just to stop it.
     fn stop_locked_noca(&self, graceful: bool) -> Result<bool> {
+        self.close_virtual_desktops();
         self.noca.bridge_review.lock().unwrap().take();
         let (target, link, managed) = {
             let mut tracked = self.noca.tracked.lock().unwrap();
@@ -649,10 +662,18 @@ impl Service {
             Some(inst) => inst.record(self)?,
             None => json!({}),
         };
+        let desktops = self.has_running_virtual_desktops();
         let mut tracked = self.noca.tracked.lock().unwrap();
         tracked.refresh();
         let registered_id = instance.map(|inst| inst.id.as_str());
         let mut live = tracked.session.view(registered_id);
+        live["desktops"] = json!(desktops);
+        let owner = tracked.lease.as_ref().is_some_and(|lease| !lease.borrowed);
+        if let Some(ticket) =
+            registered_id.and_then(|id| tracked.session.resume_offer(id, owner, &record))
+        {
+            live["agentTicket"] = json!(ticket);
+        }
         if let Some(link) = tracked.bridge.as_ref() {
             let link = link.clone();
             let verified =
@@ -714,6 +735,7 @@ impl Service {
             }
         } else {
             // Validate packages before disrupting an already working session.
+            self.protect_virtual_desktops()?;
             inst.prepare_setup(self)?;
             if active {
                 ensure!(
@@ -731,7 +753,7 @@ impl Service {
             tracked.lease = lease;
         }
         let result = (|| -> Result<Value> {
-            let resumed = if repair {
+            if repair {
                 inst.setup(self)?
             } else {
                 if managed.is_some() {
@@ -744,16 +766,13 @@ impl Service {
             };
             self.check_noca()?;
             stored["gateway"] = json!(now());
-            if resumed {
-                stored["agent"] = stored["gateway"].clone();
-            }
             if managed.is_none() {
                 inst.save_receipt(&stored)?;
                 set(&*self.conn()?, "nocaSetup", &stored)?;
             }
             self.check_noca()?;
             let mut tracked = self.noca.tracked.lock().unwrap();
-            tracked.session.opened(&inst.id, resumed)?;
+            tracked.session.opened(&inst.id)?;
             tracked.refresh();
             ensure!(
                 tracked.session.active(&inst.id),
@@ -774,6 +793,7 @@ impl Service {
         args: &Value,
         mut stored: Value,
     ) -> Result<Value> {
+        self.protect_virtual_desktops()?;
         let check = {
             let mut tracked = self.noca.tracked.lock().unwrap();
             tracked.refresh();
@@ -828,6 +848,9 @@ impl Service {
     }
 
     pub fn noca_action(&self, method: &str, a: &Value) -> Result<Value> {
+        if let Some(op) = method.strip_prefix("noca.screens.") {
+            return self.desk_action(op, a);
+        }
         if method == "noca.status" {
             return self.noca_status(host_status());
         }
@@ -856,6 +879,10 @@ impl Service {
             .try_lock()
             .map_err(|_| anyhow::anyhow!("Arresto NOCA in corso."))?;
         self.check_noca()?;
+        if method == "noca.agent" && (a.get("resumeOnly").is_some() || a.get("ticket").is_some()) {
+            self.protect_virtual_desktops()?;
+            return self.resume_local_noca(a);
+        }
         if let Some(response) = self.noca_bridge_active(method, a)? {
             return Ok(response);
         }
@@ -882,6 +909,18 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn operator_gateway_and_local_resume_have_separate_permissions() {
+        let (_, actions) = OPERATOR.split_once("case \"$2\" in").unwrap();
+        let (gateway, tail) = actions.split_once("    resume)").unwrap();
+        let (local, install) = tail.split_once("    agent)").unwrap();
+        assert!(gateway.contains("suspend_agent"));
+        assert!(!gateway.contains("resume_agent") && !gateway.contains("sandbox_transition start"));
+        assert!(local.contains("docker image inspect") && local.contains("resume_agent"));
+        assert!(!local.contains("sandbox create") && !local.contains("pull"));
+        assert!(install.contains("sandbox create --name eden-carbon"));
+    }
+
     #[test]
     fn noca_routes_and_consent_are_closed() -> Result<()> {
         let good = json!({"port":8081,"planning":"local/qwen:14B","general":"vision-1.0"});

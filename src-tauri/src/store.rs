@@ -248,6 +248,9 @@ impl Service {
         let p = string(a, "project");
         let switching = matches!(method, "space.create" | "project.create")
             || (method == "project.select" && setting(&tx, "project") != p);
+        if switching {
+            self.check_desktop_project_change()?;
+        }
         if !matches!(
             method,
             "space.create" | "project.create" | "project.select" | "profile" | "preferences"
@@ -576,6 +579,7 @@ impl Service {
                 } else {
                     string(a, "chat")
                 };
+                self.revoke_virtual_views();
                 self.desktop.select_chat(p, chat);
                 self.vision.select_chat(p, chat);
                 self.parallel.select_chat(p, chat);

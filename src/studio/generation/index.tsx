@@ -3,7 +3,7 @@ import { ArrowRight, Clapperboard, Dices, Image, ShieldCheck, SlidersHorizontal,
 import { initialText } from '../../launch/open'
 import { useSetupSource } from '../../continuity'
 import { continuity, mediaCard, recoverMedia } from '../../continuity/session'
-import { api, formatBytes, go, notify, route, useStateData } from '../../client'
+import { api, formatBytes, go, notify, open, route, useStateData } from '../../client'
 import { regional, tr } from '../../i18n'
 import { Button, Dialog, Select } from '../../ui'
 import { generating } from './handoff'
@@ -11,6 +11,8 @@ import { errorText, Session } from './session'
 import { dimension, draft, forbidden, length, modelBytes, randomSeed, validate } from './recipe'
 import type { Catalog, Draft, Recipe, Stage } from './recipe'
 import { Starter } from './Starter'
+import WeightKit from '../weightkit'
+import { PortableLaunch, PortableStatus, usePortable } from './Portable'
 import { Review, Setup, duration } from './Review'
 import { Output, Placeholder } from './Preview'
 import './generation.css'
@@ -29,13 +31,14 @@ type ComponentStatus = {
   installed: { ffmpeg?: unknown }
   items: { code: string; license: string; bytes: number }[]
 }
-function Pending({ session }: { session: Session }) {
+function Pending({ session, managed }: { session: Session; managed: boolean }) {
   const { job } = session.get()
   if (!job) return null
   const p = job.progress
   const percentage = p && p.total > 0 ? Math.min(100, Math.floor(p.done * 100 / p.total)) : undefined
   const initial = job.method === 'save' ? 'Salvataggio in corso' :
-    job.method === 'run' ? 'Verifica dei nodi ComfyUI' : 'Scegli la cartella models'
+    job.method === 'run' ? 'Verifica dei nodi ComfyUI' :
+    managed ? 'Verifica dei file del modello' : 'Scegli la cartella models'
   const phase = job.cancelling ? 'Interruzione in corso' : p && p.stage !== 'choose' ? phases[p.stage] : initial
   return <div className="gen-pending">
     <div role="status">{tr(phase)}{percentage !== undefined && !job.cancelling && <b>{percentage}%</b>}</div>
@@ -117,8 +120,9 @@ function Controls({ recipe, value, patch, advanced }: {
   </>
 }
 
-function Workspace({ catalog, project, components, advanced, blocked }: {
+function Workspace({ catalog, project, components, advanced, blocked, offline }: {
   catalog: Catalog; project: string; components?: ComponentStatus; advanced: boolean; blocked: string
+  offline: boolean
 }) {
   const ffmpeg = !!components?.installed?.ffmpeg
   const info = components?.items?.find(item => item.code === 'ffmpeg')
@@ -139,7 +143,10 @@ function Workspace({ catalog, project, components, advanced, blocked }: {
   }))
   const [selected, select] = useState(recovered?.selected ?? requested)
   const [port, setPort] = useState(recovered?.port ?? '8188')
-  const [modal, show] = useState<'setup' | 'review' | 'remove' | ''>('')
+  const [modal, show] = useState<'setup' | 'owned' | 'launch' | 'review' | 'remove' | ''>('')
+  const portable = usePortable(project, !!blocked)
+  const managed = portable.managed
+  const ready = managed?.state === 'ready'
   const close = () => show('')
   const recipe = catalog.recipes[selected]
   const value = forms[selected]
@@ -171,8 +178,17 @@ function Workspace({ catalog, project, components, advanced, blocked }: {
   useEffect(() => {
     if (modal === 'review' && !check) show('')
   }, [check, modal])
+  useEffect(() => {
+    if (managed && managed.state !== 'ready' && session.get().check) session.clear()
+    if (!ready && modal === 'owned') show('')
+    if (managed && (modal === 'setup' || modal === 'launch')) show('')
+  }, [managed, modal, ready, session])
   return <div className="gen-workspace">
     <section className="gen-editor" aria-label={tr('Generazione')}>
+      {!!blocked && <div className="gen-warning inline wrap">
+        <span className="grow" role="status">{tr(blocked)}</span>
+        {offline && <Button className="small" onClick={() => open('profile')}>{tr('Profilo')}</Button>}
+      </div>}
       <fieldset disabled={locked} className="gen-controls">
         <div role="group" aria-label={tr('Formato di uscita')} className="gen-switch">
           {catalog.recipes.map((item, index) => {
@@ -192,10 +208,19 @@ function Workspace({ catalog, project, components, advanced, blocked }: {
         <Controls recipe={recipe} value={value} patch={patch} advanced={advanced}/>
       </fieldset>
       <div className="gen-submit">
-        {!!blocked && <p className="gen-warning" role="status">{tr(blocked)}</p>}
+        {portable.failure && <>
+          <Warning message={portable.failure}/>
+          <Button className="small" onClick={() => portable.sync()}>{tr('Riprova')}</Button>
+        </>}
+        {portable.other && <p className="gen-warning" role="status">{tr('ComfyUI è attivo in un altro progetto. Fermalo lì prima di avviare un’altra copia.')}</p>}
+        {managed && <PortableStatus key={managed.session} service={managed} stop={async () => {
+          await portable.stop(managed)
+          const current = session.get()
+          if (current.check || (current.job && current.job.method !== 'save')) session.clear()
+        }}/>}
         {error && <Warning message={error}/>}
         {notice && <small role="status">{tr(notice)}</small>}
-        {job ? <Pending session={session}/> : result ?
+        {job ? <Pending session={session} managed={!!managed}/> : result ?
           <Button onClick={() => show('remove')}>{tr('Nuova generazione')}</Button> :
           check ? <>
             <div className="gen-check">
@@ -208,7 +233,14 @@ function Workspace({ catalog, project, components, advanced, blocked }: {
             {!valid.ok ? <small role="status">{tr(valid.reason)}</small> :
               <small>{tr('La verifica vale per un solo invio entro 10 minuti.')}</small>}
           </> : <>
-            <Starter recipe={recipe} version={catalog.version} port={port} setPort={setPort} setup={() => show('setup')}/>
+            {managed ? ready && <>
+              <Button primary disabled={!!blocked || !!portable.failure} onClick={() => show('owned')}>
+                <ShieldCheck size={18}/>{tr('Verifica modello')}
+              </Button>
+              <WeightKit key={recipe.recipe} recipe={recipe}/>
+            </> : <Starter recipe={recipe} version={catalog.version} port={port} setPort={setPort}
+              blocked={!!blocked || portable.other || !!portable.failure}
+              launch={() => show('launch')} setup={() => show('setup')}/>}
             {!valid.ok && !!value.prompt && <small role="status">{tr(valid.reason)}</small>}
             {video && !ffmpeg && <div className="gen-ffmpeg">
               <small>{tr('Puoi salvare i fotogrammi in ZIP. Per WebM installa FFmpeg prima di iniziare.')}
@@ -229,7 +261,13 @@ function Workspace({ catalog, project, components, advanced, blocked }: {
           <Button primary onClick={() => { close(); session.clear() }}>{tr('Scarta anteprima')}</Button></>}>
         <p>{tr('EDEN rilascia l’anteprima. Le copie esportate e i file in ComfyUI rimangono sul disco.')}</p>
       </Dialog>}
-    {modal === 'setup' && !locked && !check &&
+    {modal === 'launch' && !managed && !blocked && !locked && !check &&
+      <PortableLaunch project={project} port={port} setPort={setPort} version={catalog.version} close={close}
+        started={value => { setPort(String(value.port)); portable.sync(value); close() }}/>}
+    {modal === 'owned' && managed && ready && !locked && !check &&
+      <Setup key={managed.session} catalog={catalog} recipe={recipe} port={String(managed.port)} setPort={setPort} blocked={blocked} close={close} managed
+        inspect={verified => { close(); void session.inspect(recipe.recipe, verified, managed.session) }}/>}
+    {modal === 'setup' && !managed && !locked && !check &&
       <Setup catalog={catalog} recipe={recipe} port={port} setPort={setPort} blocked={blocked} close={close}
         inspect={verified => { close(); void session.inspect(recipe.recipe, verified) }}/>}
     {modal === 'review' && check && valid.ok && !blocked &&
@@ -259,5 +297,6 @@ export default function Generation() {
     <Button onClick={() => retry(n => n + 1)}>{tr('Riprova')}</Button></div>
   if (!catalog) return <div role="status">{tr('Apertura…')}</div>
   return <Workspace key={state.project} project={state.project} catalog={catalog} components={components}
-    advanced={state.profile.mode === 'advanced'} blocked={forbidden(state)}/>
+    advanced={state.profile.mode === 'advanced'} blocked={forbidden(state)}
+    offline={state.profile.offline && !state.stopped && !state.paused}/>
 }

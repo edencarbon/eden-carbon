@@ -1,12 +1,12 @@
 ![EDEN Carbon. La tua IA sul tuo PC.](docs/art/eden-carbon-it.svg)
 
-**[Compila per Windows](docs/BUILD.md)** · [English](README.md) · [Licenza](LICENSE)
+**[Compila per Windows](docs/BUILD.md)** · [Cronologia delle versioni](CHANGELOG.md#cronologia-delle-versioni) · [English](README.md) · [Licenza](LICENSE)
 
 [Primi passi](docs/FIRST-STEPS.it.md) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
 
 EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi [trasformare una nota in un piano di lavoro](docs/AUTOMATIONS.md#dalla-riunione-al-piano-di-lavoro), chattare in locale, collegare un’API o generare immagini e brevi video con ComfyUI.
 
-**Anteprima per Windows x64.** Il repository contiene sorgenti e documentazione. L’installer di prova viene generato in locale ed è privo di firma. Non è distribuita una release binaria pubblica.
+> **[Anteprima 0.5.9 per Windows x64](docs/RELEASE-NOTES.md).** Il repository contiene sorgenti e documentazione. L’installer di prova si genera in locale, è privo di firma e non è distribuito al pubblico. I modelli si scaricano separatamente dopo averne controllato le licenze.
 
 ## Prima chat
 
@@ -22,11 +22,12 @@ EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi
 - Il pacchetto di prova include llama.cpp per CPU e il modulo Vulkan. Il caricamento dipende da RAM, memoria video, driver e compatibilità. Inizia con un modello testuale piccolo e un contesto breve.
 - In **Motori e GPU** misura le prestazioni sul tuo PC. Mantieni modello, contesto e richiesta uguali tra le prove. Il consiglio vale per il carico misurato. CUDA è facoltativo e richiede hardware e driver adatti.
 - Da **Impostazioni → Motori e componenti** puoi spegnere **Monitoraggio GPU**. Restano visibili i dati di CPU e memoria. Il rilevamento dei motori e i benchmark possono ancora interrogare la scheda.
-- Apri **Componenti** per i pacchetti opzionali. Python, PyTorch per CPU e FFmpeg possono essere installati in un ambiente separato. Leggi origine, condizioni e spazio richiesto. Per alcuni pacchetti serve il programma di installazione del produttore.
+- In **Chat** digita `/componenti` per aprire **[Componenti](docs/DOWNLOADS.md#download-in-italiano)**. Cerca lo strumento e apri **Dettagli** per controllare fonte, dimensioni e licenza. Usa **Scarica e configura** per gli strumenti compatibili oppure **Importa cartella** se hai già i file. Per Basalt scegli **Gestito da EDEN** o **Solo ZIP**. Strata usa il proprio installer per Windows.
 - Con l’**[assistente locale](docs/local-assistant.it.md)** puoi caricare un modello Basalt verificato all’apertura di un progetto, confrontare più ruoli e fare domande su una foto o un breve video. La visione locale può anche descrivere un’area o trovare i controlli dell’interfaccia.
 - In **Connessioni** puoi verificare un servizio locale compatibile come Basalt, Strata o Ollama. La presenza nel catalogo non garantisce il supporto di un formato. Per la chat online puoi scegliere Anthropic, OpenAI, Google Gemini, OpenRouter o Azure OpenAI. Il riepilogo ti mostra il testo prima di inviarlo. Il salvataggio della chiave in Windows è facoltativo. [Guida](docs/START.it.md#prova-un-altro-strumento)
 - **Connessioni → Utilizzo API** mostra le richieste per servizio e modello nel progetto attivo. Separa i token comunicati dal fornitore dalle stime e segnala i conteggi mancanti. Funziona anche in modalità Solo locale. Per gli importi effettivi controlla il tuo account presso il fornitore.
-- **[NVIDIA NOCA](docs/NOCA.md)** può proporre un piano scritto con un modello Basalt gestito da EDEN. Decidi tu quali passaggi eseguire. NOCA non vede né controlla il desktop. La configurazione sperimentale richiede WSL2, una distribuzione Linux dedicata, Docker, OpenShell e altri download. Il collegamento manuale a un servizio Linux e le prove dei modelli sono facoltativi. Installazione, riavvio e collegamento del router sono stati provati su un PC Windows. Scegli **Ferma NOCA** prima di chiudere WSL.
+- In **Chat** digita [`/noca aiuto`](docs/NOCA-CONTROLS.md#comandi-e-schermi-noca) oppure `/noca help` e premi **Invio**. Scegli un esempio, modificalo e premi di nuovo **Invio** per aprire i controlli. Prova `/noca stato` per verificare la sessione. Per avviare un servizio o chiedere un piano serve un altro passaggio.
+- L’integrazione sperimentale con **[NVIDIA NOCA](docs/NOCA.md)** può proporre un piano con un modello Basalt gestito da EDEN. Decidi tu quali passaggi eseguire. La configurazione richiede WSL2, una distribuzione Linux dedicata, Docker, OpenShell e accesso a Internet. In **Componenti → NVIDIA NOCA** puoi scegliere separatamente i desktop Linux e l’agente NVIDIA. Entrambe le opzioni sono inizialmente disattivate. Gli agenti non vedono né controllano i desktop Windows o Linux.
 
 ## Da una bozza al report
 
@@ -37,6 +38,7 @@ EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi
 | Chiedere una risposta a un agente | [Agenti → Profili](docs/AGENTS-GUIDE.md#il-tuo-primo-agente-locale) | Controlla il modello, premi **Assegna** accanto a un ruolo e descrivi il risultato che vuoi ottenere. |
 | Confrontare più risposte alla stessa domanda | [Agenti → Squadra parallela](docs/local-assistant.it.md#confronta-più-ruoli) | Controlla le istruzioni di ogni ruolo. Tutti usano lo stesso modello Basalt e rispondono separatamente. |
 | Lavorare su più monitor | [Home → Schermi](docs/DESKTOP.md#schermi-in-italiano) | Sposta EDEN, passa a un’app o scegli una sorgente per l’anteprima. Gli agenti non ricevono il video. |
+| Usare un desktop Linux temporaneo | [Comandi e schermi NOCA](docs/NOCA-CONTROLS.md#comandi-e-schermi-noca) | In Chat scrivi `/noca schermi 2`. Avvio, visualizzazione e controllo si scelgono separatamente. Perdi i file temporanei quando fermi il desktop o NOCA oppure chiudi EDEN. Ferma i desktop prima di cambiare progetto. |
 | Dettare una domanda o ascoltare una risposta | Voce locale | Rileggi la trascrizione prima di inviarla. La dettatura usa Whisper locale facoltativo e la lettura usa una voce di Windows. |
 | Estrarre testo da una schermata | [Assistente desktop](docs/DESKTOP.md) | Ritaglia e oscura i dati privati prima della lettura OCR. Seleziona le righe per la bozza. |
 | Trovare una fonte | Ricerca web | Controlla la richiesta prima dell’invio. Scegli una fonte e salvala con il report. |
@@ -95,7 +97,7 @@ Apri **Altro → Studio creativo** o cerca con Ctrl+K. Lavora su una copia e sal
 
 - **Immagini** importa PNG, JPEG e WebP. Combina livelli, testo, disegno, maschere e regolazioni. Esporta nel formato originale o in altre dimensioni. Le immagini vengono convertite in sRGB e i metadati originali vengono rimossi.
 - **Video e audio** richiede il componente FFmpeg verificato. Importa una clip, scegli i segmenti, regola velocità e suono ed esporta una copia MP4, WebM, GIF o WAV. Puoi salvare i sottotitoli SRT o WebVTT a parte. Conserva il file originale per ricollegarlo alla riapertura.
-- **Genera** è un collegamento sperimentale a [ComfyUI in locale](docs/GENERATION.md). Verifica i modelli presenti oppure scegli quali pesi scaricare in EDEN. Controlla ogni richiesta prima di inviarla. Puoi salvare il risultato o passare una foto o una breve clip muta all’editor. Il servizio e i pesi si procurano a parte. Restano da verificare le due procedure complete.
+- **Genera** crea immagini e brevi video senza audio con [ComfyUI sul tuo PC](docs/GENERATION.md). Apri **Prima volta** per preparare il programma e i pesi. Puoi avviare da EDEN una copia portatile affidabile o collegare un servizio già in esecuzione. Controlla ogni richiesta prima di inviarla, poi salva il risultato o aprilo nell’editor. L’integrazione è sperimentale. Restano da verificare entrambe le procedure con i modelli completi.
 - **3D** permette di comporre oggetti, modificare materiali, animare pose e importare modelli compatibili con le risorse incorporate. Esporta GLB, OBJ, STL, PNG, sequenze di PNG in ZIP o WebM muto quando disponibile. Alcune funzioni richiedono WebGL. I formati OBJ e STL conservano la geometria con limiti per materiali o animazioni.
 
 Trascina un punto libero dell’intestazione per spostare la finestra. I pulsanti della finestra sono integrati nella stessa riga. Trovi guida offline, privacy e attribuzioni in **Impostazioni → Informazioni e licenze**.

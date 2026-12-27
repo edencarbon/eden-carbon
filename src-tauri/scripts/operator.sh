@@ -43,6 +43,18 @@ resume_agent() {
     echo EDEN_AGENT_ERROR >&2
     return 1
 }
+suspend_agent() {
+    local state
+    state=$(agent_state) || return 1
+    [[ $state != stopped ]] || return 0
+    sandbox_transition stop || return 1
+    for _ in {1..12}; do
+        state=$(agent_state) || return 1
+        [[ $state != stopped ]] || return 0
+        sleep 1
+    done
+    return 1
+}
 router_ready() {
     noca router status -o json | python3 -I -c 'import json,sys; v=json.load(sys.stdin); sys.exit(0 if v["healthy"] and v["listen"]=="127.0.0.1:8090" and v["routes"]>=2 and v["providers"]>=1 else 1)'
 }
@@ -66,11 +78,24 @@ case "$2" in
         done < <(systemctl --user list-unit-files 'noca-openshell-*' --no-legend --no-pager)
         noca gateway start
         gateway_ready
+        # A previous forced exit may have left the sandbox alive. Opening
+        # the gateway, including on loan, must never request an agent start.
         if noca sandbox status eden-carbon >/dev/null 2>&1; then
-            resume_agent
-            echo EDEN_AGENT_RESUMED
+            suspend_agent || { echo EDEN_AGENT_ERROR >&2; exit 1; }
         fi
         echo EDEN_GATEWAY
+        ;;
+    resume)
+        # A separate, session-bound user choice. Never create a sandbox or
+        # fetch an image on this path. Fail if either local resource is gone.
+        gateway_ready
+        docker image inspect "$image" >/dev/null || { echo EDEN_LOCAL_AGENT_MISSING >&2; exit 1; }
+        state=$(agent_state) || { echo EDEN_LOCAL_AGENT_MISSING >&2; exit 1; }
+        [[ $state == stopped || $state == ready ]] || { echo EDEN_AGENT_ERROR >&2; exit 1; }
+        trap 'suspend_agent || true' EXIT
+        resume_agent
+        trap - EXIT
+        echo EDEN_LOCAL_AGENT_READY
         ;;
     agent)
         gateway_ready
@@ -85,16 +110,7 @@ case "$2" in
         # sandbox, image, target or project is deleted during shutdown.
         clean=1
         if gateway_ready && noca sandbox status eden-carbon >/dev/null 2>&1; then
-            if ! state=$(agent_state); then
-                clean=0
-            elif [[ $state != stopped ]]; then
-                sandbox_transition stop || clean=0
-                for _ in {1..12}; do
-                    if [[ $(agent_state) == stopped ]]; then break; fi
-                    sleep 1
-                done
-            fi
-            [[ $(agent_state) == stopped ]] || clean=0
+            suspend_agent || clean=0
         elif [[ ${3:-} == agent ]]; then
             clean=0
         fi

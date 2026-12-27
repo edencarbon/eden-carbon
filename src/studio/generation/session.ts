@@ -108,9 +108,10 @@ export class Session {
       }
     }
   }
-  inspect(recipe: RecipeId, port: number) {
+  inspect(recipe: RecipeId, port: number, session?: string) {
     if (this.state.check || this.state.result || !Number.isInteger(port) || port < 1024 || port > 65535) return
-    return this.request<Inspection | null>('inspect', { recipe, port },
+    const target = session === undefined ? { recipe, port } : { recipe, port, session }
+    return this.request<Inspection | null>('inspect', target,
       check => { if (check) this.close({ ticket: check.ticket }) },
       check => {
         if (!check) return
@@ -122,7 +123,8 @@ export class Session {
         this.expiry = setTimeout(() => {
           if (this.state.check !== check) return
           this.close({ ticket: check.ticket })
-          this.update({ check: undefined, notice: 'Verifica scaduta. Seleziona di nuovo la cartella models.' })
+          this.update({ check: undefined, notice: session ? 'Verifica scaduta. Controlla di nuovo il modello.' :
+            'Verifica scaduta. Seleziona di nuovo la cartella models.' })
         }, 10 * 60 * 1000)
         this.update({ check })
       })

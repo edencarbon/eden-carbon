@@ -50,6 +50,13 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("docs\\local-assistant.md", files)
         self.assertIn("docs\\local-assistant.it.md", files)
         self.assertIn("docs\\MCP.md", files)
+        self.assertIn("CHANGELOG.md", files)
+        self.assertIn("0.5.9", files["CHANGELOG.md"].read_text("utf8"))
+        controls = "docs\\NOCA-CONTROLS.md"
+        self.assertIn(controls, files)
+        self.assertEqual(files[controls].read_bytes(), (ROOT / "docs" / "NOCA-CONTROLS.md").read_bytes())
+        self.assertIn("/noca help", files[controls].read_text("utf8"))
+        self.assertIn("/noca aiuto", files[controls].read_text("utf8"))
         for guide, banner in (("README.md", "eden-carbon.svg"), ("README.it.md", "eden-carbon-it.svg")):
             self.assertIn(f"docs\\art\\{banner}", files)
             self.assertIn(f"](docs/art/{banner})", files[guide].read_text("utf8"))

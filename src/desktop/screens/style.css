@@ -41,7 +41,16 @@
 .screen-toolbar i {border-radius:50%;width:.62rem;height:.62rem;background:currentColor}
 .screen-toolbar small,.screen-interact span {font-variant-numeric:tabular-nums}
 .screen-toolbar kbd {font-family:inherit;color:var(--dim);font-size:.88rem}
-.screen-toolbar .button:last-child {margin-inline-start:auto}
+.screen-toolbar:not(.screen-interact) .button:last-child {margin-inline-start:auto}
+.screen-frame {display:flex;flex-wrap:wrap;gap:.8rem 1.5rem;align-items:center;border-top:1px solid var(--line);padding-top:1rem}
+.screen-frame>div:first-child {flex:1 1 19rem;min-width:0}
+.screen-frame small {display:block;margin-top:.25rem;max-width:62ch}
+.screen-frame-actions {display:flex;gap:.55rem;flex-wrap:wrap;min-width:0}
+.screen-frame-actions .button {flex:auto;min-width:0;min-height:2.75rem;padding-inline:.9rem}
+.desk-root .desk-steps li:has(>.screen-frame-title) {display:flex}
+.desk-root .desk-steps .screen-frame-title {font:inherit}
+.screen-frame-title:focus-visible,.screen-devices h2:focus-visible {outline:2px solid var(--ink);outline-offset:.25rem}
+.view-desktop .pagehead [data-desk-clear] {max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 .screen-player {border-radius:.7rem;background:#050505;overflow:auto;overscroll-behavior:contain;height:clamp(12rem,calc(100dvh - 31rem),53rem);border:1px solid var(--line)}
 .screen-player:not([hidden]){display:block}
 .screen-player video {display:block;object-fit:contain;max-width:none;max-height:none;pointer-events:none}
@@ -64,8 +73,10 @@
  .screen-shape {border-radius:.6rem}
  .screen-preview[data-sharing] {padding:.78rem}
  .screen-toolbar {gap:.45rem}
- .screen-toolbar .button:last-child,.screen-toolbar [data-screen="switch"],.screen-actions .button {width:100%}
+ .screen-toolbar:not(.screen-interact) .button:last-child,.screen-toolbar [data-screen="switch"],.screen-actions .button {width:100%}
  .screen-toolbar .icon {flex:1}
+ .screen-interact small,.screen-frame-actions {width:100%}
+ .screen-frame-actions .button {width:100%;justify-content:flex-start}
  .screen-safety{padding:.5rem .3rem}
 }
 @media (forced-colors:active){

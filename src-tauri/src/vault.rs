@@ -135,6 +135,7 @@ impl Service {
             )?,
             "Nome già in uso in questo spazio"
         );
+        self.check_desktop_project_change()?;
         let pid = new_id();
         let temp = tempfile::Builder::new()
             .prefix("import-")

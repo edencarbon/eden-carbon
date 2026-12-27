@@ -1,3 +1,4 @@
+import { labeledModels } from './model-library/labels'
 import { FlowResults } from './toolbridge'
 import { FileOutput } from 'lucide-react'
 import { tr, language } from './i18n'
@@ -789,7 +790,7 @@ function Editor() {
                         ...(selected.data.model && !model
                           ? [[selected.data.model, tr('Modello non installato')] as [string, string]]
                           : []),
-                        ...s.models.map((m) => [m.id, m.name] as [string, string]),
+                        ...labeledModels(s.models).map((m) => [m.id, m.name] as [string, string]),
                       ]}
                       onChange={(model) => configure({ model })}
                     />

@@ -163,6 +163,15 @@ impl Service {
     fn cuda_dir(&self) -> Result<PathBuf> {
         Ok(self.component_dir()?.join("cuda-b13665"))
     }
+    // A package receipt and a directory say nothing about driver support.
+    // Listing components must never load libraries or invoke a GPU probe.
+    pub(crate) fn cuda_inventory(&self) -> Result<Value> {
+        Ok(json!({
+            "cuda":self.cuda_dir()?.is_dir(),
+            "packages":cuda_catalog(),
+            "packageIssues":self.cuda_issues()?
+        }))
+    }
     fn device_module(&self, id: &str) -> Result<Backend> {
         let folder = if id.starts_with("Vulkan") {
             let path = directory(&self.engine_dir, "vulkan")?;

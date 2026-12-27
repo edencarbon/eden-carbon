@@ -5,9 +5,11 @@ import { tr, userLabel } from '../i18n'
 import { Button, Empty, Row, SearchBox } from '../ui'
 import { PackageActions } from '../Catalog'
 import { UseModel, usePreparation } from '../continuity'
+import { useAgentVisit } from '../agents-guide/modelVisit'
 import { useManaged, type Managed } from '../managed/useManaged'
 import { engineOf, library, matchesModel, type Entry, type Inventory } from './logic'
 import RestorePackage from './RestorePackage'
+import { OmniRuntime } from './OmniRuntime'
 import './style.css'
 
 const roles = {
@@ -29,7 +31,7 @@ function ExtraFile({entry, managed, active, manager}: {entry: Entry; managed: bo
   const setup = managed ? 'managed:' + t.id : engine
   // A slow or failed check of an installed engine must not offer a manual server by default.
   const checking = engine === 'Basalt' && !!manager.scope && (manager.reading || manager.stale || !manager.status)
-  const vision = entry.kind === 'general' || entry.kind === 'hud'
+  const vision = entry.kind === 'general'
   return <>
     {checking ? <>
       <p role="status">{tr(manager.reading ? 'Verifica in corso…' : manager.error || 'Basalt non è disponibile in questo profilo.')}</p>
@@ -44,6 +46,8 @@ function ExtraFile({entry, managed, active, manager}: {entry: Entry; managed: bo
     {vision && <Button primary onClick={() => go('desktop', 'vision:' + entry.kind)}>
       {tr(roles[entry.kind])} <ArrowRight size={18}/>
     </Button>}
+    {entry.kind === 'hud' && <OmniRuntime components={() => go('components', 'omnivision')}
+      vision={() => go('desktop', 'vision:hud')}/>}
     {entry.kind === 'voice' && <Button primary onClick={() => go('voice')}>{tr('Voce locale')} <ArrowRight size={18}/></Button>}
     {entry.kind === 'memory' && <Button primary onClick={() => go('components', 'recall-e5')}>{tr('Componenti')} <ArrowRight size={18}/></Button>}
     {entry.kind === 'studio' && <Button primary onClick={() => go('studio', 'generation')}>{tr('Genera')} <ArrowRight size={18}/></Button>}
@@ -57,7 +61,8 @@ type Props = {pick: () => Promise<void>; recommended: () => void}
 export default function ModelLibrary({pick, recommended}: Props) {
   const s = useStateData()
   const page = route.use()
-  const trip = usePreparation()
+  const assignment = useAgentVisit()
+  const trip = usePreparation() ?? assignment
   const canSwitch = !trip && !s.restored
   const manager = useManaged(!trip)
   const status = manager.stale ? undefined : manager.status
@@ -243,7 +248,7 @@ export default function ModelLibrary({pick, recommended}: Props) {
               if (live()) {setVerified(model.id); notify('Integrità confermata')}
             }}><ShieldCheck size={17}/>{verified === model.id ? tr('Verificato') : tr('Verifica file')}</Button>
             <Button className="icon" label={tr('Rimuovi copia gestita')} onClick={() => confirmAction(tr('Rimuovi modello'),
-              tr('Elimina la sola copia gestita di {name}. Le chat restano disponibili.', {name: model.name}),
+              tr('Elimina la sola copia gestita di {name}. Le chat restano disponibili.', {name: chosen.name}),
               tr('Rimuovi'), () => change('model.remove', {id: model.id, consent: true}, 'Modello rimosso'))}>
               <Trash2 size={17}/>
             </Button>

@@ -2,10 +2,11 @@ import {House,MessagesSquare,PanelsTopLeft,Box,Download,Puzzle,Monitor,Workflow,
 import type {LucideIcon} from 'lucide-react'
 import {commandRoute,draftShortcut} from './launch/intent'
 import {serviceShortcut} from './triggers'
+import {cardRoute,nocaCommand,nocaSuggestions,offerControl,type NocaCommand,type NocaControl} from './noca/command'
 import {phraseMatches} from './command-phrases'
 import type {View,State,DialogName} from './types'
 import {tr} from './i18n'
-import {go,open,action,newChat,current,setSettings,getChat,api,exportText,change,notify,confirmAction} from './client'
+import {go,open,action,newChat,current,setSettings,getChat,api,exportText,change,notify,confirmAction,route} from './client'
 export const pages:Record<View,[string,LucideIcon,string]>={
  home:['Home',House,'Torna alle azioni rapide e alle attività del progetto corrente.'],
  chat:['Chat',MessagesSquare,'Apri la chat corrente. Invio invia, Maiusc + Invio va a capo ed Esc ferma la risposta.'],
@@ -13,7 +14,7 @@ export const pages:Record<View,[string,LucideIcon,string]>={
  hub:['Model Hub',Box,'Importa un GGUF o scegli un file con hash noto. Il modello si carica in memoria alla prima richiesta.'],
  downloads:['Download',Download,'In Cronologia premi Rimuovi per una voce. Se il download è incompleto, usa Nascondi per ritrovarlo in File parziali da recuperare. Elimina file parziale scarta i dati dopo la conferma. Svuota cronologia e Rimuovi risultati conservano i file sul PC.'],
  noca:['NVIDIA NOCA',SquareTerminal,'Segui Prossima azione per configurare il sistema Linux dedicato. Con Basalt pronto, scegli Esamina collegamento e poi Collega e avvia NOCA. Conferma a parte il piano scritto. Ferma NOCA chiude il collegamento. Per vedere una finestra apri Schermi.'],
- components:['Componenti',Puzzle,'Controlla i prerequisiti della build e la disponibilità effettiva del motore.'],
+ components:['Componenti',Puzzle,'Configura motori, CUDA, NVIDIA NOCA e strumenti creativi. Trovi i modelli in Model Hub.'],
  system:['Sistema',Monitor,'Leggi le misure locali e gestisci il motore locale. Dopo 15 minuti di inattività si libera la memoria.'],
  agents:['Agenti',Boxes,'In Profili scegli un ruolo e premi Assegna. Prova Inserisci esempio. Per i risultati GGUF apri Lavori. Per Basalt gestito da EDEN scegli Profili → Risposte Basalt. Se torni dalla configurazione nella stessa chat, cerca Riprendi incarico.'],
  library:['Biblioteca',Library,'Scrivi e cerca note Markdown. Le versioni precedenti rimangono recuperabili.'],
@@ -38,9 +39,9 @@ export const pages:Record<View,[string,LucideIcon,string]>={
  voice:['Voce locale',Mic,'Detta un messaggio o ascolta una risposta con le voci di Windows.'],
  research:['Ricerca web',Globe,'Cerca su Wikipedia e Crossref e salva le fonti che scegli.']
 }
-export const top:View[]=['home','chat','automations','studio','agents','spaces','hub','downloads']
-export const extra:View[]=['library','search','graph','canvas','components','system','nodes','noca','map','bench','arena','voice','desktop','research','extensions','connections','remote','reports','storage','backup','settings']
-export type CommandItem={id:string;name:string;icon:LucideIcon;category:string;help:string;aliases?:string;view?:View;run?:()=>unknown;task?:string;disabled?:string}
+export const top:View[]=['home','chat','automations','studio','agents','spaces','hub','components','downloads']
+export const extra:View[]=['library','search','graph','canvas','system','nodes','noca','map','bench','arena','voice','desktop','research','extensions','connections','remote','reports','storage','backup','settings']
+export type CommandItem={id:string;name:string;icon:LucideIcon;category:string;help:string;aliases?:string;view?:View;run?:()=>unknown;task?:string;disabled?:string;usage?:string;control?:NocaControl;example?:string}
 function pageCmd(v:View,id:string=v):CommandItem{const [name,icon,help]=pages[v];return {id,name,icon,help,view:v,category:'Sezioni',aliases:v}}
 function dialogCmd(id:string,name:string,icon:LucideIcon,which:DialogName,help:string):CommandItem{return {id,name,icon,help,category:'Azioni',run:()=>open(which)}}
 const task=(id:string,name:string,icon:LucideIcon,kind:string,help:string):CommandItem=>({id,name,icon,category:'Chat',task:kind,help})
@@ -57,10 +58,10 @@ export const registry:CommandItem[]=[
  pageCmd('downloads','download'),pageCmd('components','componenti'),pageCmd('system','sistema'),pageCmd('map','mappa'),pageCmd('bench','benchmark'),
  {id:'aggiornamenti',name:'Aggiornamenti',icon:Download,category:'Sistema',aliases:'updates version github',help:'Controlla le versioni pubblicate su GitHub.',run:()=>go('settings','updates')},
  {...pageCmd('automations'),aliases:'automatizza automate routine plan goal task agents pipeline sequence automatizar automatiser automatisieren'},
- pageCmd('nodes','nodi'),pageCmd('noca'),pageCmd('agents','agente'),pageCmd('reports','report'),pageCmd('settings','impostazioni'),pageCmd('backup'),pageCmd('storage'),
+ pageCmd('nodes','nodi'),pageCmd('noca'),pageCmd('agents','agente'),pageCmd('reports','report'),pageCmd('settings','impostazioni'),{...pageCmd('backup'),example:'/backup'},pageCmd('storage'),
  dialogCmd('profilo','Profilo',SquareUser,'profile','Modifica solo il profilo locale. Il nome non rinomina i progetti.'),
  dialogCmd('cambia-profilo','Cambia profilo',SquareUser,'profiles','Ogni profilo ha i suoi modelli, le sue chat e i suoi progetti.'),
- dialogCmd('storia','Cronologia',MessagesSquare,'history','Cerca nelle chat del progetto corrente.'),
+ {...dialogCmd('storia','Cronologia',MessagesSquare,'history','Cerca nelle chat del progetto corrente.'),example:'/storia'},
  dialogCmd('preset','Preset',Settings2,'presets','Applica o salva un insieme di parametri per le richieste successive.'),
  dialogCmd('contesto','Contesto',Settings2,'settings','Limita i token per richiesta. Aumentandoli cresce la memoria necessaria.'),
  dialogCmd('token','Limiti e budget',Activity,'settings','Configura il massimo per risposta e il budget cumulativo di questa chat.'),
@@ -92,6 +93,9 @@ export const registry:CommandItem[]=[
  {id:'deepresearch',name:'Ricerca approfondita',icon:BookOpen,category:'Biblioteca',aliases:'deep research sources evidence citations fonti citazioni verifica confronto report',help:'Confronta fonti e note del progetto e scrivi un report con riferimenti.',run:()=>go('research','deep')},
  ...['google','scrape','monitora'].map((id,i)=>optional(id,['Ricerca Google','Estrai dati web','Monitora fonti'][i],Globe,networkRequired)),
  {...pageCmd('connections','connessioni'),aliases:'api connetti connections conexiones connexions verbindungen servizio locale basalt strata ollama vllm lm studio'},
+ {id:'basalt',name:'Gestisci Basalt',icon:Layers3,category:'Sezioni',example:'/basalt',
+  help:'Apri Basalt in Connessioni. Se manca il motore gestito, apri la scheda di installazione in Componenti.',
+  run:()=>current().managedInstalled?go('connections','managed'):go('components','basalt')},
  {id:'api-keys',name:'Chiavi API',icon:Plug,category:'Azioni',help:'Scegli il fornitore e inserisci la chiave solo nel campo dedicato. Leggi le condizioni. Se accetti, premi Carica modelli o Verifica accesso per Azure. Scegli il modello e premi Usa nella chat. Il fornitore può applicare costi.',aliases:'api keys anthropic claude chatgpt openai gemini google azure openrouter',run:()=>go('connections','api')},
  {id:'api-usage',name:'Utilizzo API',icon:ChartSpline,category:'Azioni',help:'Controlla i token di Chat e Arena per servizio e modello.',aliases:'api usage costi costs token budget consumo riepilogo costes costos coûts kosten',run:()=>go('connections','activity')},
  {id:'gpu-monitor',name:'Monitoraggio GPU',icon:Monitor,category:'Azioni',help:'Gestisci le letture periodiche della GPU.',aliases:'gpu monitoring hardware nvml monitoraggio',run:()=>go('settings','hardware')},
@@ -110,21 +114,78 @@ export const registry:CommandItem[]=[
  {id:'plugin',name:'Plugin',icon:Puzzle,category:'Plugin e skill',help:pages.extensions[2],aliases:'estensioni extensions install plugins',run:()=>go('extensions','plugins')},
  {id:'skill',name:'Skill',icon:BookOpen,category:'Plugin e skill',help:'Aggiungi istruzioni riutilizzabili alle bozze.',aliases:'skills instructions markdown prompt',run:()=>go('extensions','skills')},
  {id:'mcp',name:'MCP',icon:Plug,category:'Plugin e skill',help:'Collega un server MCP e autorizza ogni chiamata.',aliases:'model context protocol server strumenti tools',run:()=>go('extensions','mcp')},
- {id:'squadra',name:'Squadra',icon:Boxes,category:'Agenti',help:'Configura una squadra di agenti locali prima della delega.',aliases:'team hierarchy gerarchia delega incarichi dipendenze',run:()=>go('agents','team')},
+ {id:'squadra',name:'Squadra',icon:Boxes,category:'Agenti',example:'/squadra',
+  help:'Scegli i ruoli e l’ordine dei passaggi della squadra con un modello GGUF.',aliases:'team hierarchy gerarchia delega dipendenze',run:()=>go('agents','team')},
+ {id:'parallela',name:'Squadra parallela',icon:Network,category:'Agenti',example:'/parallela',
+  help:'Configura più ruoli in parallelo su Basalt. Se manca il motore gestito, si apre la scheda in Componenti.',
+  run:()=>current().managedInstalled?go('agents','parallel'):go('components','basalt')},
+ {id:'incarichi',name:'Lavori',icon:ListChecks,category:'Agenti',example:'/incarichi',
+  help:'Apri i lavori del progetto per verificare lo stato, leggere i risultati e rivedere le richieste di approvazione.',
+  aliases:'jobs incarichi lavori tareas tâches aufträge',run:()=>go('agents','jobs')},
  {id:'live',name:'Live View',icon:Eye,category:'Agenti',help:pages.live[2],aliases:'job queue monitor log stato attività lavori coda registro',run:()=>go('agents','live')},
- pageCmd('arena','confronta')
+ {...pageCmd('arena','confronta'),example:'/confronta'}
 ]
-export function serviceAction(text:string){
+const nocaGuide='In Chat digita /noca aiuto e premi Invio per scegliere un esempio modificabile. Per consultare lo stato usa /noca stato. Per vedere gli otto desktop usa /noca schermi.'
+const controlLabels={
+ status:['Stato NOCA','/noca stato','Controlla lo stato di NOCA nella chat.'],
+ setup:['Configura NOCA','/noca setup','Controlla i requisiti e i pacchetti di NOCA prima di confermare.'],
+ start:['Avvia NOCA','/noca avvia','Rivedi e conferma l’avvio di NOCA.'],
+ stop:['Ferma NOCA','/noca ferma','Rivedi e conferma l’arresto di NOCA.'],
+ plan:['Piano NOCA','/noca piano','Aggiungi un obiettivo dopo il comando. Potrai rivederlo prima di confermare.'],
+}
+function nocaItem(request:NocaCommand):CommandItem{
+ const base=registry.find(item=>item.id==='noca')!
+ if(request.kind==='open'||request.kind==='invalid')return base
+ const common={icon:SquareTerminal,category:'NVIDIA NOCA'}
+ if(request.kind==='help')return {...common,id:'noca-help',name:'Comandi NOCA',usage:tr('/noca aiuto'),help:nocaGuide,
+  run:()=>open('help',{title:tr('Comandi NOCA'),text:tr(nocaGuide)})}
+ if(request.kind==='screens'){
+  const suffix=request.number ? ':'+request.number : ''
+  return {...common,id:'noca-screens'+suffix,name:request.number?tr('Schermi virtuali NOCA')+' · '+request.number:'Schermi virtuali NOCA',
+   usage:tr('/noca schermi')+(request.number?' '+request.number:''),
+   help:'Apri gli schermi virtuali NOCA. Aggiungi un numero da 1 a 8 per sceglierne uno.',
+   run:()=>go('noca','screens'+suffix)}
+ }
+ const {action,goal}=request.control
+ if(action==='desk-start'||action==='desk-stop'){
+  const start=action==='desk-start'
+  return {...common,id:'noca-'+action+':'+goal,control:request.control,
+   name:tr(start?'Avvia desktop {n}':'Ferma desktop {n}',{n:goal}),
+   usage:tr(start?'/noca schermi {n} avvia':'/noca schermi {n} ferma',{n:goal}),
+   help:start?'Controlla il numero e conferma l’avvio di un solo desktop Linux.':
+    'Controlla il numero prima di confermare. Fermando il desktop perdi i suoi file temporanei.'}
+ }
+ const [name,usage,help]=controlLabels[action]
+ return {...common,id:'noca-'+request.control.action,name,usage:tr(usage),help,control:request.control}
+}
+type LocalAction={command:CommandItem;extra:boolean;issue?:string;noca?:boolean}
+export function serviceAction(text:string):LocalAction|undefined{
+ const noca=nocaCommand(text)
+ if(noca)return {command:nocaItem(noca),noca:true,extra:noca.kind==='invalid',issue:noca.kind==='invalid'?noca.issue:undefined}
  const shortcut=serviceShortcut(text)
  if(!shortcut)return
  const command=registry.find(item=>item.id===shortcut.id)
- if(command)return {command,extra:shortcut.extra}
+ if(command)return {command,extra:shortcut.extra,issue:shortcut.extra?
+  ['api-keys','api-usage','connessioni','offline'].includes(command.id)
+   ?'Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.'
+   :'Usa il comando da solo. Per le istruzioni digita /aiuto.':undefined}
 }
 export function searchCommands(s:State,q:string,enabledOnly=false){
+ const noca=nocaCommand(q)
+ if(noca){
+  if(noca.kind!=='open'&&noca.kind!=='invalid'&&!(noca.kind==='screens'&&noca.number))return [nocaItem(noca)]
+  const options=nocaSuggestions(q).map(verb=>nocaItem(typeof verb==='object'
+   ? {kind:'control',control:verb} : verb==='help'||verb==='screens'
+   ? {kind:verb} : {kind:'control',control:{action:verb,goal:''}}))
+  // Enter on a number alone always selects the desktop, even when actions
+  // for that slot are also offered by the command list.
+  return noca.kind==='invalid'?options:[nocaItem(noca),...options]
+ }
  const ids=[...(s.favorites||[]),...(s.recent||[])]
  const query=q.toLowerCase().trim().replace(/^\//,'')
  const shortcut=draftShortcut('/'+query)?.kind
  const service=serviceShortcut('/'+query)
+ if(service?.extra&&q.trimStart().startsWith('/'))return []
  const terms=phraseMatches(query)
  const matches=(c:CommandItem)=>service?.id===c.id&&!service.extra || !!shortcut && commandRoute(c.id)===shortcut
  const rank=(c:CommandItem)=>{
@@ -141,6 +202,22 @@ export function searchCommands(s:State,q:string,enabledOnly=false){
 }
 export function runCommand(c:CommandItem){
  if(c.disabled)return open('help',{title:tr(c.name),text:tr(c.disabled)})
+ // A card only exposes local controls. Do not retain its goal in favorites,
+ // recent commands, route strings or any request to the native bridge.
+ if(c.control){
+  const prior=route.get(),owner=current()
+  go('chat',cardRoute)
+  const page=route.get()
+  if(page!==prior)offerControl(page,owner,c.control)
+  return
+ }
+ if(c.usage)return c.run?.()
+ if(c.id==='pausa'||c.id==='stop'){
+  const owner=current().profile.id
+  return confirmAction(tr(c.name),tr(c.help),tr(c.name),()=>{
+   if(current().profile.id===owner)void c.run?.()
+  })
+ }
  void api('preferences',{key:'recent',value:[c.id,...(current().recent||[]).filter(s=>s!==c.id)].slice(0,8)}).catch(()=>{})
  if(c.view)return go(c.view)
  if(c.task)return setSettings({task:c.task}).then(()=>{go('chat');notify(tr('Compito attivo · {name}',{name:tr(c.name)}))})

@@ -1,6 +1,8 @@
+import { modelNames } from '../model-library/labels'
 import { useState } from 'react'
 import { ChevronRight, Eye, Play } from 'lucide-react'
-import { api, change, getProject, go, statusLabel, useStateData } from '../client'
+import { api, change, getProject, open, statusLabel, useStateData } from '../client'
+import { chooseAgentModel } from '../agents-guide/modelVisit'
 import type { Agent } from '../Agents'
 import { localTitle, tr } from '../i18n'
 import { Button, Dialog, Help, Row, Select } from '../ui'
@@ -51,11 +53,13 @@ export function Assignment({ id, rev, step, steps, agents, jobs, label, focus, r
     </div>
     <p className="team-text">{step.task}</p>
     <div className="rows">
-      <Row label={tr('Modello locale')}>{model?.name || tr('Da scegliere')}</Row>
+      <Row label={tr('Modello locale')}>{model && modelNames(s.models).get(model.id) || tr('Da scegliere')}</Row>
       <Row label={tr('Permessi')}>{privacy}</Row>
     </div>
     {!profile ? <p className="callout">{tr('Agente assente nel progetto')}</p> :
-      !model && <Button onClick={() => go('hub')}>{tr('Scegli modello')}</Button>}
+      !model && (profile.model ?
+        <Button onClick={() => open('editAgent',profile)}>{tr('Modifica agente')}</Button> :
+        <Button disabled={s.stopped} onClick={() => chooseAgentModel(s,true)}>{tr('Scegli modello')}</Button>)}
     {inputs.length > 0 && <div className="list">
       <h3>{tr('Risultati da condividere')} <Help topic={tr('Risultati da condividere')}
         text={tr('L’agente riceve solo i risultati selezionati. Leggi ogni testo prima di includerlo.')}/></h3>
@@ -90,7 +94,7 @@ export function Assignment({ id, rev, step, steps, agents, jobs, label, focus, r
       <div className="rows">
         <Row label={tr('Progetto')}>{localTitle(getProject(s).name)}</Row>
         <Row label={tr('Agente')}>{label(step)}</Row>
-        <Row label={tr('Modello locale')}>{reviewedModel?.name || tr('Da scegliere')}</Row>
+        <Row label={tr('Modello locale')}>{reviewedModel && modelNames(s.models).get(reviewedModel.id) || tr('Da scegliere')}</Row>
         <Row label={tr('Risposta massima')}>{tr('{count} token', { count: review.spec.settings.limit })}</Row>
         {review.budget && review.spec.teamReserve != null && <>
           <Row label={tr('Disponibili in squadra')}>{tr('{count} token', { count: review.budget.remaining })}</Row>

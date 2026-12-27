@@ -730,7 +730,11 @@ impl Service {
                     let _ = self.stop_managed();
                     self.backup.cancel();
                 }
-                self.end_tool_sessions();
+                if stop {
+                    self.end_tool_sessions();
+                } else {
+                    self.revoke_tool_access();
+                }
                 self.runtime.unload();
                 interrupt_then_shutdown(
                     stop,

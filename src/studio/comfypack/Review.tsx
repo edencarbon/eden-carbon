@@ -70,7 +70,7 @@ export function Review({selection, canBrowse, page}: {
       <strong>{tr('Due copie complete su disco · {size}', {size: formatBytes(2 * file.bytes, 2)})}</strong>
       <p>{queue
         ? tr('GitHub riceverà il tuo IP e il nome del file. Puoi chiudere il pannello e gestire il trasferimento in Download.')
-        : tr('Scegli una cartella vuota. EDEN verifica SHA-256 e copia l’archivio senza sovrascrivere file. Estrazione e avvio sono manuali.')}</p>
+        : tr('Scegli una cartella vuota. EDEN verifica SHA-256 e copia l’archivio senza sovrascrivere file. Estrailo a mano, poi apri Genera per avviare ComfyUI.')}</p>
     </div>}
     {!action && <p role="status">{tr('Controlla lo stato del file in Download. Potrai esportarlo al termine della verifica.')}</p>}
   </>

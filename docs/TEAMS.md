@@ -2,11 +2,13 @@
 
 [Italiano](DELEGATION.md) · [Data and privacy](../PRIVACY.md)
 
-Open **Agents → Team** in a project. A team is a plan for assigning work to local model profiles. You choose the next assignment, check the exact input and decide which finished answers to pass along. You can use this feature without setting up NVIDIA NOCA.
+Open **Agents → Team** for tasks that depend on each other. You choose each assignment, check its input and decide which finished answers to pass along. For a single reply, start with [Agents → Profiles](AGENTS-GUIDE.md). Both options work without NVIDIA NOCA.
+
+Under **Work plan**, choose a GGUF for the project. This leaves your chat service connected. You can save the plan before selecting a model. Choose **New team** to make a plan. **New task** opens a separate assignment.
 
 ## Try a three-step plan
 
-Start with a short note that describes a fictional film shoot. Use a project with an installed text model.
+Start with a short project note that describes a fictional film shoot. Select a GGUF text model before you run the first assignment.
 
 1. Choose **New team** and set a shared goal such as “Make a three-shot plan for a 30-second film.” Keep a researcher, reviewer and coordinator.
 2. Select the researcher. Ask for three shots grounded in the note. For the reviewer, request a check against the available equipment. Ask the coordinator for the final numbered list.

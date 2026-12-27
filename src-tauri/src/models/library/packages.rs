@@ -118,8 +118,13 @@ impl Service {
         let updated = a["updated"].as_i64().context(STALE)?;
         if visual::supported(mid) {
             ensure!(a["source"] == "download", STALE);
-            let (item, stamp) = visual::removed(db, mid)?;
-            ensure!(updated == stamp && a["review"] == reviewed(&item), STALE);
+            let missing = a["review"]["missing"] == true;
+            let (item, stamp) = visual::receipt(db, mid, missing)?;
+            let mut review = reviewed(&item);
+            if missing {
+                review["missing"] = json!(true);
+            }
+            ensure!(updated == stamp && a["review"] == review, STALE);
             return Ok(item);
         }
         let (raw, bytes): (String, i64) = db

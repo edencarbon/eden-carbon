@@ -9,6 +9,26 @@ use std::{
 };
 
 #[test]
+fn existing_agent_requires_a_scoped_local_only_confirmation() {
+    let consent = json!({"project":new_id(),"chat":new_id(),"ticket":new_id(),
+        "consent":true,"resumeOnly":true});
+    assert!(validate_resume(&consent).is_ok());
+    for (field, value) in [
+        ("chat", json!("bad")),
+        ("project", Value::Null),
+        ("ticket", Value::Null),
+        ("consent", json!(false)),
+        ("resumeOnly", json!(false)),
+        ("imageConsent", json!(true)),
+        ("borrow", json!(true)),
+    ] {
+        let mut bad = consent.clone();
+        bad[field] = value;
+        assert!(validate_resume(&bad).is_err());
+    }
+}
+
+#[test]
 fn profiles_cannot_select_an_arbitrary_parent_or_borrow_a_restore() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let base = dir.path();

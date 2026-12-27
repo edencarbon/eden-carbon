@@ -24,8 +24,10 @@ export function nocachecksBridge({origin}) {
   const system={gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:64e9,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,performance:2},at:now,engine:null,engineAvailable:true,adapters:[]}
   const host={file:true,wsl:true,pending:false,compute:true,hypervisor:true,ready:true}
-  const pin={id:'a'.repeat(64),code:'noca',bytes:100,name:'NOCA',file:'fixture',source:'Fixture'}
-  const inventory={items:[pin],groups:{noca:['noca']},stage:'',installed:{}}
+  const codes=['ubuntu','noca','cosign']
+  const inventory={items:codes.map((code,i)=>({code,id:String(i+1).repeat(64),bytes:100,name:code,file:code+'.zip',
+    component:'package',revision:'1',repo:'example/'+code,license:'MIT',url:'https://example.invalid/',
+    source:'https://example.invalid/'+code})),groups:{noca:codes},stage:'',installed:{}}
   const windows={installed:true,ready:true,state:'ready',port:8082,model:'fixture/shared:1',attached:false}
   const manual={port:8081,planning:'fixture/plan:1',general:'fixture/vision:2'}
   const managed={port:8090,planning:windows.model,general:windows.model}
@@ -34,8 +36,8 @@ export function nocachecksBridge({origin}) {
   const status={host,image:'a'.repeat(12),version:'fixture',registered:true,session:true,owned:true,
     record:{...receipt,...manual},live:{phase:'open',models:true,routes:true,agent:false,probe:false}}
   let counter=0,serial=300,permit='',review,pending,failedTicket
-  const allowed=['preview','stale','run','hold','link','own','wrong-borrow','incomplete','missing','connect','stop',
-    'plan-review','plan-invalid','plan-hold','plan-cut','plan-ok']
+  const allowed=['preview','stale','run','hold','link','own','wrong-borrow','incomplete','missing','connect','connect-own','stop',
+    'plan-review','plan-invalid','plan-hold','plan-cut','plan-ok','resume-local']
   function refresh(){
     check(events.size>0,'missing refresh listener')
     for(const [handler,event] of events)if(event==='carbon'){
@@ -56,6 +58,16 @@ export function nocachecksBridge({origin}) {
         status.registered=false
         status.record={}
         break
+      case 'managed-installed':
+        check(!status.owned&&!status.registered&&!state.managedInstalled,'unexpected managed install')
+        state.managedInstalled=true
+        break
+      case 'after-setup':
+        check(!status.owned&&status.registered&&!review&&!pending&&!permit,'unexpected setup state')
+        status.session=status.owned=true
+        status.record={gateway:now}
+        status.live={phase:'open',models:false,routes:false,agent:false,probe:false}
+        break
       case 'no-wsl':case 'standard':case 'restored':case 'dedicated':case 'isolated':
         check(!status.owned&&!review&&!pending&&!permit&&!failedTicket,'lost prior session')
         state.profile.id=id({isolated:104,standard:106,restored:107,'no-wsl':108,dedicated:109}[name])
@@ -65,6 +77,15 @@ export function nocachecksBridge({origin}) {
         host.ready=host.wsl=host.file=name!=='no-wsl'
         status.registered=name==='dedicated'
         status.record=status.registered?{...receipt,...manual}:{}
+        break
+      case 'owner-with-agent':
+        check(status.registered&&!status.owned&&!review&&!pending&&!permit,'unexpected owner history')
+        status.record={...receipt,...manual}
+        state.profile.id=id(110)
+        break
+      case 'desktops-running':case 'desktops-stopped':
+        check(status.owned&&!status.live.basalt?.borrow&&status.live.agentTicket,'unexpected desktop simulation')
+        status.live.desktops=name==='desktops-running'
         break
       case 'pause':state.paused=true;break
       case 'offline':state.profile.offline=true;break
@@ -91,10 +112,23 @@ export function nocachecksBridge({origin}) {
       if(method==='managed.status')check(state.managedInstalled,'read unavailable Windows status')
       return method==='noca.status'?status:method==='component.status'?inventory:windows
     }
+    if(method==='noca.agent'){
+      check(status.owned&&status.session&&!status.live.agent&&!status.live.desktops&&
+        !status.live.basalt?.borrow&&status.live.agentTicket&&a.ticket===status.live.agentTicket&&
+        a.consent===true&&a.resumeOnly===true&&exact(a,'project chat ticket consent resumeOnly'),
+        'agent start without an owner-scoped local confirmation')
+      consume('resume-local')
+      status.live.agent=true
+      delete status.live.agentTicket
+      return {resumed:true}
+    }
     if(method==='noca.stop'){
       consume('stop')
       check(status.owned&&!review&&!pending&&a.consent===true&&exact(a,'project chat consent'),'unexpected stop')
-      if(status.live.basalt){status.registered=false;status.record={}}
+      if(status.live.basalt){
+        status.registered=!status.live.basalt.borrow
+        status.record=status.registered?{gateway:now}:{}
+      }
       status.owned=status.session=false
       status.live={phase:'idle',models:false,routes:false,agent:false,probe:false}
       return {forced:false}
@@ -139,7 +173,8 @@ export function nocachecksBridge({origin}) {
           a.locale===state.profile.locale,'unreviewed goal or hidden context')
         const ticket=id(++serial)
         review={kind,ticket}
-        return {ticket,expires:Date.now()+120000,...link,alias:'noca/planning',maxTokens:768,timeoutSeconds:30,
+        return {ticket,expires:Date.now()+120000,...link,borrow:status.live.basalt.borrow,
+          alias:'noca/planning',maxTokens:768,timeoutSeconds:30,
           goal:mode==='plan-invalid'?'different':a.goal,locale:a.locale,instructions:'Only suggest a plan.'}
       }
       check(review?.ticket===a.ticket&&review.kind===kind&&action==='run'&&a.consent===true&&
@@ -161,7 +196,7 @@ export function nocachecksBridge({origin}) {
         if(mode==='own'||mode==='wrong-borrow')check(status.registered&&!state.personalProfile,'no own instance')
         else check(!status.registered&&state.personalProfile&&!state.restored,'unexpected profile borrowing')
         if(mode==='incomplete')throw Error('Installa prima l’ambiente NOCA dedicato.')
-        review={kind,ticket}
+        review={kind,ticket,borrow:mode!=='own'}
         return {ticket,expires,...link,borrow:mode!=='own'}
       }
       review={kind,ticket}
@@ -171,18 +206,24 @@ export function nocachecksBridge({origin}) {
       return {ticket,expires,...route,requests:3,maxTokens:mode==='stale'?(maxTokens===576?136:576):maxTokens,timeoutSeconds:90}
     }
     check(review?.ticket===a.ticket&&review.kind===kind&&a.consent===true,'unreviewed or stale ticket')
+    const reviewedBorrow=review.borrow
     review=null
     if(basalt){
-      const mode=consume('connect','missing')
-      check(action==='connect'&&a.borrow===true&&exact(a,'project chat ticket borrow consent'),'unapproved borrowing')
+      const mode=consume('connect','connect-own','missing')
+      const borrow=mode!=='connect-own'
+      check(action==='connect'&&a.borrow===borrow&&reviewedBorrow===borrow&&
+        exact(a,'project chat ticket borrow consent'),'unapproved borrowing')
       if(mode==='missing'){
         failedTicket=a.ticket
         throw Error('Installa prima l’ambiente NOCA dedicato.')
       }
+      if(!borrow)check(status.registered&&status.record.gateway,'expected an installed gateway')
+      const installed=!!status.record.agent
       status.registered=status.session=status.owned=true
-      status.record={...receipt,...managed}
-      status.live={phase:'open',models:true,routes:true,agent:true,probe:false,basalt:{...link,connected:true}}
-      return link
+      status.record={...(borrow||installed?receipt:{gateway:now,models:now,routes:now}),...managed}
+      status.live={phase:'open',models:true,routes:true,agent:false,probe:false,basalt:{...link,borrow,connected:true}}
+      if(!borrow&&installed)status.live.agentTicket=id(++serial)
+      return {...link,borrow}
     }
     check(action==='run'&&exact(a,'project chat ticket consent'),'unexpected inference parameters')
     if(consume('run','hold')==='hold'){

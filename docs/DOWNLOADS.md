@@ -1,5 +1,32 @@
 # Downloads
 
+## Set up a tool
+
+Open **Components** or search for it with **Ctrl+K**. Choose **Model Hub** to find models. Use the search field in **Components** to find Basalt, Strata, CUDA, Python, PyTorch, FFmpeg, OmniParser or a tool for voice, generation or automation.
+
+1. Select **Details** to review the publisher, file sizes, licenses and SHA-256 hashes. **Download and set up** authorizes EDEN to retrieve missing files, check the entire group and install it. For files you already have, use **Import folder** or **Import both ZIP files** for CUDA. Review the button before selecting it. Some tools only provide an installer or archive.
+2. Keep the same profile, project and chat open. You can visit other pages. The progress bar follows you. **Stop** pauses this setup’s active downloads and keeps the files you have. If the queue is paused or a file changes, return to **Components** and start setup again.
+3. Use **[NVIDIA NOCA](NOCA.md)** for the optional Linux environment. It requires WSL2 and internet access. Windows prerequisites may need administrator confirmation and a restart. **ComfyUI** provides a portable archive with its own license review and an extraction guide.
+
+### Choose what to prepare with NOCA
+
+In **Components → NVIDIA NOCA**, both options start unchecked. Select either or both before you set up or start NOCA.
+
+- **Prepare Linux desktops** downloads files from Docker and Ubuntu to build one shared image. Allow about 3 GB of free space. You decide when to start and view a desktop in NOCA.
+- **Include the NVIDIA agent** downloads the official image from GHCR and checks its signature. Allow several GB. The registry may require authentication.
+
+When both are selected, EDEN prepares the desktop image first and then checks the agent. If you stop the process or a step fails, check the session in **Components → NVIDIA NOCA**. You can finish the remaining steps manually. Opening the page again does not restart them.
+
+### After setup
+
+- **Windows** — Search for **WebView2** or **VCRuntime**. Select **Windows requirements → Check engine**. If a prerequisite is missing, close EDEN and run its installer again. You can also copy the Microsoft links for manual installation.
+- **CUDA** — Open **CUDA · llama.cpp** to check whether the libraries are installed. Select **Detect devices** to test GPU availability and recheck the local archives. This check leaves the download queue unchanged.
+- **Basalt** — **Managed by EDEN** includes the private runtime and shows how much free space you need for the remaining downloads and extraction. After installation, select **Manage Basalt** to choose a model. Choose **ZIP only** for a separate server.
+- **OmniParser** — Search for **OmniVision-2** and select **Download and set up**. EDEN installs the CPU runtime in your current profile. It reuses verified Python and NumPy archives when available. The OmniParser V2 detector is a separate ONNX model. Select [Local vision](DESKTOP.md#restore-a-removed-vision-file) to check the required files or restore a removed detector. Opening the tool leaves screen capture off.
+- **Project memory** — Search for **E5**. With an active note and a compatible chat, **Project memory** opens the semantic index settings. Select **Create local index** when you want to index the project's notes.
+
+## Follow your downloads
+
 The **Download queue** shows files waiting, transferring, being verified or paused. Move a waiting item with the arrows. Pause keeps the partial file. Resume continues the transfer. Cancel asks for confirmation before removing a partial copy.
 
 When no transfer is in progress or paused and no error needs review, choose **Download history** at the bottom of EDEN to see all visible entries. If the list is empty, the shortcut reads **Open downloads**.
@@ -20,6 +47,31 @@ To discard the partial file, choose **Delete partial file** and confirm with **C
 If Windows cannot remove a partial file, close the app using it and try again. A folder import will stop at a package that still has a partial transfer. Finish or cancel that transfer in **Downloads**, then repeat the import.
 
 ## Download in italiano
+
+Apri **Componenti** oppure cerca la sezione con **Ctrl+K**. Per i modelli usa **Model Hub**. Nella ricerca di **Componenti** puoi trovare Basalt, Strata, CUDA, Python, PyTorch, FFmpeg, OmniParser e gli strumenti per la voce, la generazione e le automazioni.
+
+1. Apri **Dettagli** per controllare fonte, dimensioni, licenze e hash SHA-256. **Scarica e configura** autorizza EDEN a scaricare i file mancanti, verificare il gruppo e installarlo. Se hai già i file, scegli **Importa cartella** o **Importa due ZIP** per CUDA. Leggi il pulsante prima di premerlo. Alcuni strumenti offrono solo l’installer o l’archivio.
+2. Resta nello stesso profilo, progetto e chat. Puoi cambiare pagina e seguire l’avanzamento. **Interrompi** mette in pausa i trasferimenti di questa configurazione e conserva i file già ottenuti. Se metti in pausa la coda o cambia un file, torna in **Componenti** e riavvia la configurazione.
+3. Scegli **[NVIDIA NOCA](NOCA.md)** per l’ambiente Linux facoltativo. Servono WSL2 e Internet. Per i prerequisiti Windows potrebbe essere necessaria la conferma di un amministratore e un riavvio. Per **ComfyUI** trovi l’archivio portatile, le licenze e la guida per estrarlo.
+
+### Scegli cosa preparare insieme a NOCA
+
+In **Componenti → NVIDIA NOCA** entrambe le opzioni sono inizialmente disattivate. Puoi selezionarne una o entrambe prima di configurare o avviare NOCA.
+
+- **Prepara i desktop Linux** scarica da Docker e Ubuntu i file per una sola immagine condivisa. Lascia circa 3 GB liberi. Decidi tu quando avviare e visualizzare un desktop da NOCA.
+- **Includi l’agente NVIDIA** scarica l’immagine ufficiale da GHCR e ne verifica la firma. Servono diversi GB. Il registro può richiedere l’accesso.
+
+Se selezioni entrambe le opzioni, EDEN prepara prima l’immagine dei desktop e poi verifica l’agente. Se interrompi la procedura o un passaggio fallisce, controlla la sessione in **Componenti → NVIDIA NOCA**. Puoi completare manualmente i passaggi rimasti. Riaprire la pagina non li riavvia.
+
+### Dopo la configurazione
+
+- **Windows** — Cerca **WebView2** o **VCRuntime**. Scegli **Requisiti Windows → Verifica motore**. Se manca un prerequisito, chiudi EDEN e riapri il programma di installazione. Puoi anche copiare i link di Microsoft per l’installazione manuale.
+- **CUDA** — Apri **CUDA · llama.cpp** per vedere se le librerie sono installate. Premi **Rileva** per verificare la disponibilità della GPU e ricontrollare gli archivi locali. La verifica lascia invariata la coda dei download.
+- **Basalt** — **Gestito da EDEN** include il motore nel profilo e indica lo spazio libero necessario per i download rimanenti e l’estrazione. Dopo l’installazione scegli **Gestisci Basalt** per selezionare un modello. Per un server esterno scegli **Solo ZIP**.
+- **OmniParser** — Cerca **OmniVision-2** e premi **Scarica e configura**. EDEN installa il motore CPU nel profilo attivo e riutilizza gli archivi verificati di Python e NumPy se disponibili. Il rilevatore di OmniParser V2 è un modello ONNX separato. Apri [Visione locale](DESKTOP.md#ripristinare-un-file-di-visione) per controllare i file necessari o recuperare un rilevatore rimosso. L’acquisizione dello schermo resta spenta.
+- **Memoria del progetto** — Cerca **E5**. Con una nota attiva e una chat compatibile, **Memoria del progetto** apre le impostazioni dell’indice semantico. Scegli **Crea indice locale** quando vuoi indicizzare le note del progetto.
+
+### Segui i download
 
 **Coda download** mostra le voci in attesa, in corso, in verifica e in pausa. Usa le frecce per cambiare l’ordine. **Pausa** conserva la copia parziale e **Riprendi** continua il download. **Annulla download** chiede conferma prima di scartare la copia parziale.
 

@@ -2,7 +2,18 @@
 
 [English](local-assistant.md) · [Primi passi](START.it.md) · [Connessioni](CONNECTIONS.md)
 
-Apri il progetto in cui vuoi lavorare. Per gestire Basalt da EDEN servono il motore verificato e un modello compatibile nel profilo corrente. Entrambi sono separati dall’installer. Se **Gestisci Basalt** non compare, puoi usare la [chat GGUF locale](START.it.md), anche con la memoria del progetto, o collegare un [servizio manuale](CONNECTIONS.md). Il solo collegamento manuale non abilita i comandi di Basalt.
+Apri il progetto in cui vuoi lavorare. Per gestire Basalt da EDEN servono il motore verificato e un modello compatibile nel profilo corrente. Entrambi sono download facoltativi. Puoi usare anche la [chat GGUF locale](START.it.md) con la memoria del progetto o collegare un [servizio manuale](CONNECTIONS.md).
+
+## Installa Basalt
+
+Il motore gestito richiede Windows x64 e una GPU NVIDIA Blackwell con Compute 12.0. EDEN controlla i requisiti hardware quando avvii il motore.
+
+1. Apri **Agenti → Profili → Installa Basalt** oppure **Componenti → Motori → Basalt**. Per chat, agenti e NOCA lascia selezionato **Gestito da EDEN**.
+2. Apri **Dettagli** per controllare dimensioni, origine, licenza e hash SHA-256 di ogni file. Il gruppo comprende le librerie CUDA e FFmpeg. Driver e modelli sono separati. Se hai già i file originali, scegli **Importa cartella**.
+3. Premi **Scarica e configura**. Con un solo clic autorizzi EDEN a scaricare i file mancanti, verificare tutti i pacchetti e installare Basalt nel profilo corrente. Se tutti i file sono già presenti, premi **Verifica e installa**. Il motore resta spento. Puoi cambiare pagina restando nel progetto e nella chat correnti. **Interrompi** ferma la configurazione e conserva i file completati.
+4. Scegli **Gestisci Basalt**. Se l’elenco è vuoto, con la rete abilitata scegli **Cerca modelli Basalt**. Leggi la scheda del modello e la licenza prima di scaricarlo.
+
+**Hai già installato Basalt?** Puoi scegliere **Verifica** o **Gestisci Basalt** anche se hai eliminato gli archivi. **Solo ZIP** recupera il singolo archivio per un server esterno. Il collegamento manuale al server è disponibile solo per la chat.
 
 ## Collega il modello
 
@@ -66,8 +77,8 @@ Trovi le risposte completate in **Esecuzioni recenti**. La pausa e il cambio di 
 
 Apri **Agenti → Profili → NVIDIA NOCA**. Segui **Prossima azione** per preparare l’[ambiente Linux dedicato](NOCA.md) e avviare un modello Basalt da EDEN. Scegli **Esamina collegamento** e controlla il modello.
 
-Solo un profilo personale senza un’installazione propria può chiedere di usare l’ambiente standard. Le copie ripristinate non possono farlo. Se compare **Usa l’ambiente NOCA del profilo standard per questa sessione**, spunta la casella solo se vuoi riservare quell’ambiente. Se preferisci crearne uno per il tuo profilo, scegli **Annulla** e apri **Installazione e manutenzione**.
+Solo un profilo personale senza un’installazione propria può chiedere di usare l’ambiente standard. Le copie ripristinate non possono farlo. Se compare **Usa l’ambiente NOCA del profilo standard per questa sessione**, spunta la casella solo se vuoi riservare quell’ambiente. Se preferisci crearne uno per il tuo profilo, scegli **Annulla** e apri **Componenti → NVIDIA NOCA**.
 
-Per procedere con il collegamento, scegli **Collega e avvia NOCA**. Se manca l’ambiente, premi **Vai alla configurazione**.
+Per procedere con il collegamento scegli **Collega e avvia NOCA**. Se manca l’ambiente, scrivi `/noca setup` in **Chat** e controlla il pulsante di configurazione. La configurazione apre una sessione manuale. Finisci il lavoro nei desktop Linux temporanei e premi **Ferma NOCA** prima di riesaminare il collegamento a Basalt.
 
-Premi **Scrivi un obiettivo**, inserisci una richiesta breve e scegli **Esamina obiettivo → Genera un piano**. Decidi tu quali passaggi eseguire. NOCA non vede né controlla il desktop. Le prove facoltative dei modelli usano dati sintetici. **Ferma NOCA** libera l’ambiente e lascia attivo il modello su Windows.
+Premi **Scrivi un obiettivo** oppure digita `/noca piano` in **Chat**. Inserisci una richiesta breve e scegli **Esamina obiettivo → Genera un piano**. Decidi tu quali passaggi eseguire. Il modello non vede né controlla il desktop. Le prove facoltative dei modelli usano dati sintetici. **Ferma NOCA** libera l’ambiente, elimina i file dei [desktop Linux temporanei](NOCA-CONTROLS.md#usa-un-desktop-linux-temporaneo) e lascia attivo il modello su Windows.

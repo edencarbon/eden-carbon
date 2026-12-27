@@ -86,6 +86,8 @@ export interface NocaStatus {
   live?: {
     phase:'idle'|'starting'|'open'|'stopping'|'unconfirmed'|'lost'|'forced'
     agent:boolean
+    agentTicket?:string
+    desktops?:boolean
     routes:boolean
     models:boolean
     probe:boolean
@@ -119,10 +121,13 @@ export function nocaControls(state:NocaStatus, port:string, planning:string, gen
   const same = managed ? linked : validPort && validNames && record.port===params.port &&
     record.planning===params.planning && record.general===params.general
   const agent = ready && !!live?.agent
+  const agentTicket = ready && !agent && !!record.agent && !bridge?.borrow &&
+    (!managed || linked) && typeof live?.agentTicket==='string' && /^[a-f0-9]{32}$/.test(live.agentTicket)
+    ? live.agentTicket : undefined
   const applied = ready && !!live?.routes && (!managed||linked)
   const current = applied && same
   return {
-    phase,ready,needsStop,moving,params,validPort,validNames,same,agent,applied,managed,bridge,linked,
+    phase,ready,needsStop,moving,params,validPort,validNames,same,agent,agentTicket,applied,managed,bridge,linked,
     namesChecked:applied && !!live?.models,
     connectionChecked:agent && applied && !!live?.probe,
     canStart:state.registered && !!record.gateway && !state.owned && !state.session && !moving && !needsStop,

@@ -14,7 +14,7 @@ export function benchguideBridge({origin,fixture:f}){
     tested:now,authenticated:false,active:true,pending:false,latency:12}
   const cards=[{index:0,vendor:'Synthetic',name:'Fixture adapter',driver:'0',dedicated:2e9,shared:4e9}]
   const archives=['b','c'].map(key=>({id:key.repeat(64),component:'cuda',file:key+'.zip',name:'Archive '+key,
-    license:'Fixture',url:'https://fixture.invalid/license',bytes:1000}))
+    license:'Fixture',url:'https://fixture.invalid/license',bytes:1000,repo:'test/zip',revision:'test'}))
   const archiveRow=(meta,state='done',updated=now)=>({id:meta.id,state,updated,meta,historyEntry:null,
     done:state==='done'?meta.bytes:0,size:meta.bytes,reason:''})
   const hardware={cpu:'Fixture',logicalCores:2,ram:8e9,adapters:cards,os:'Fixture OS',app:'test'}
@@ -49,7 +49,8 @@ export function benchguideBridge({origin,fixture:f}){
   const system={gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:0,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,fast:2,available:2},at:now,engine:null,engineAvailable:true,adapters:[]}
   system.adapters=cards
-  let counter=0,permit='',scan=0,ticket='',mode='proved',nextSession=301
+  let counter=0,permit='',scan=0,ticket='',mode='proved',nextSession=301,installed=false
+  const cudaStatus=()=>({cuda:installed,packages:archives,packageIssues:{[archives[1].id]:{kind:'missing',updated:now}}})
   function inventory(){
     ticket=id(500+(++scan))
     const row=(backend,elapsed)=>({id:backend,input:12,output:64,ttft:9,elapsed,tps:20,coldMs:60,
@@ -77,6 +78,8 @@ export function benchguideBridge({origin,fixture:f}){
       case 'proved': case 'threads': case 'missing': case 'empty': case 'rejected': mode=name; return
       case 'archives':
         mode=name
+        state.profile.gpuMonitor=false
+        system.gpuMonitor=false
         state.transfers=archives.map(x=>archiveRow(x))
         system.diskFree=1e9
         break
@@ -87,6 +90,7 @@ export function benchguideBridge({origin,fixture:f}){
         state.transfers[1]=archiveRow({...archives[1],component:'package'})
         break
       case 'offline-zip': case 'online-zip': state.profile.offline=name==='offline-zip';break
+      case 'allow-cuda':case 'probe-archives':case 'probe-driver':case 'probe-missing':case 'probe-ready':
       case 'will-fail': case 'allow-disconnect': case 'allow-manual':case 'allow-zip':
         check(!permit,'unused approval')
         permit=name
@@ -126,7 +130,29 @@ export function benchguideBridge({origin,fixture:f}){
     if(method==='remote.signal')return {running:false,expires:null,pending:0}
     if(method==='system')return {...system,at:Date.now()}
     check(a.project===state.project&&a.chat===state.chat,'wrong project or chat')
+    if(method==='component.status'){
+      check(mode==='archives'&&exact(a,'project chat'),'unexpected component check')
+      return {groups:{},stage:'',items:[],installed:{},cuda:cudaStatus()}
+    }
+    if(method==='cuda.install'){
+      check(permit==='allow-cuda'&&!installed&&exact(a,'project chat consent')&&a.consent===true&&
+        !state.profile.gpuMonitor&&state.transfers.every(t=>t.state==='done'),'unexpected CUDA installation')
+      permit=''
+      installed=true
+      changes.push('install cuda')
+      return true
+    }
     if(method==='engine.devices'){
+      if(mode==='archives'&&exact(a,'project chat')){
+        const probe=permit
+        check(probe.startsWith('probe-')&&!state.profile.gpuMonitor,'automatic or duplicate GPU probe')
+        permit=''
+        const d={...inventory(),...cudaStatus()}
+        if(probe!=='probe-ready')d.items=d.items.filter(item=>item.kind!=='CUDA')
+        if(probe==='probe-driver')d.issues=['CUDA · verifica integrità, requisiti e driver in Componenti']
+        if(probe==='probe-missing')d.issues=['CUDA · nessun dispositivo disponibile con questo driver']
+        return d
+      }
       check(exact(a,'project chat forSelection')&&a.forSelection===true,'unreviewed inventory')
       return inventory()
     }

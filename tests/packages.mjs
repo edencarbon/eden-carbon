@@ -1,17 +1,11 @@
-import {exercise,data,qa} from './app.mjs'
+import {exercise,data} from './app.mjs'
 import assert from 'node:assert/strict'
-import {join,parse} from 'node:path'
-import {readFileSync,mkdirSync,copyFileSync,existsSync} from 'node:fs'
-import {setTimeout as delay} from 'node:timers/promises'
+import {join} from 'node:path'
+import {readFileSync,existsSync} from 'node:fs'
 assert.ok(process.argv.includes('--fresh'))
 const pins=JSON.parse(readFileSync('src-tauri/components.json','utf8'))
 const pick=id=>pins.find(a=>a.code===id)
 const root=join(data,'Componenti','Pacchetti')
-const seed=id=>{
- const {file}=pick(id),p=join(root,id)
- mkdirSync(p,{recursive:true})
- copyFileSync(join(qa,'approved-packages',file),join(p,parse(file).name+'.part'))
-}
 async function sizeCheck(page){
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
  assert.ok(overflow<=1,'Horizontal overflow '+overflow)
@@ -34,9 +28,39 @@ await exercise(async({size,shot,page,btn,click,tab,packages})=>{
  assert.equal(await options.locator('option').count(),4)
  assert.ok(!await pack.locator('.cpk-approve input').isChecked())
  await page.keyboard.press('Escape');await pack.waitFor({state:'hidden'})
+ // The guide only navigates. It must not choose a folder, launch a process,
+ // or replace the video draft with the default image form on the way back.
+ const editor=page.locator('.gen-editor')
+ const video=btn('Video',editor.locator('.gen-switch'))
+ const prompt=editor.locator('.gen-prompt textarea').first()
+ async function openGenerator(){
+   await page.locator('.pkg-shortcuts .cpk-shortcut').click()
+   await click('Guida di avvio',pack)
+   const guide=pack.locator('.cpk-guide')
+   assert.match(await guide.innerText(),/Avvia da EDEN/)
+   assert.match(await guide.innerText(),/Servizio già avviato/)
+   assert.ok(await btn('Copia comando',guide).isVisible())
+   await click('Apri Genera',pack)
+   await editor.waitFor()
+   assert.equal(await page.locator('dialog[open],.gen-owned,.gen-check,.gen-pending').count(),0)
+ }
+ await size(410,800)
+ await openGenerator()
+ await sizeCheck(page)
+ await video.click()
+ await prompt.fill('Una barca di carta in un lago')
+ await size(1600,1000)
+ await tab('components')
+ await page.locator('[data-setup-return="video"]').waitFor()
+ await openGenerator()
+ assert.equal(await video.getAttribute('aria-pressed'),'true')
+ assert.equal(await prompt.inputValue(),'Una barca di carta in un lago')
+ await tab('home');await tab('components')
  await click('Necessari');await click('Verifica motore');await page.getByText('Verificato · b13665').waitFor()
- await tab('noca');await group('noca').waitFor()
+ await tab('noca')
  const port=page.locator('[data-step=routes] input[type=number]')
+ await port.waitFor({state:'attached'})
+ if(!await port.isVisible())await page.locator('details.noca-installation').filter({has:port}).locator('summary').first().click()
  assert.equal(await port.inputValue(),'8081')
  for(const reserved of ['8080','8090','80']){
   await port.fill(reserved)
@@ -46,30 +70,49 @@ await exercise(async({size,shot,page,btn,click,tab,packages})=>{
  await port.fill('8081')
  assert.equal(await page.locator('[data-step=routes] [role=alert]').count(),0)
  await sizeCheck(page);await shot('noca')
- assert.ok(await btn('Configura NOCA').isDisabled())
- assert.ok(await btn('Scarica agente').isDisabled())
+ await tab('components')
+ await page.locator('.pkg-shortcuts button').filter({hasText:'NVIDIA NOCA'}).click()
+ const setup=page.locator('[data-noca-components]')
+ await setup.waitFor()
+ // The installer can now fetch missing archives in the same click. The
+ // optional agent must still wait for an explicitly started WSL session.
+ assert.equal(await setup.locator('[data-setup-action="noca-agent"]').count(),0)
+ await setup.locator('details').filter({has:group('noca')}).locator('summary').first().click()
+ await group('noca').waitFor()
  console.log('Check pending restart',await page.locator('[data-pending]').count())
  await click('Importa cartella',group('noca'));console.log(packages())
  await group('noca').getByText('File verificati').waitFor({timeout:22000})
  for(const id of ['ubuntu','noca','cosign'])assert.ok(existsSync(join(root,id,pick(id).file)))
- if(await page.locator('[data-pending]').count())assert.ok(await btn('Configura NOCA').isDisabled())
+ if(await page.locator('[data-pending]').count())assert.equal(await setup.locator('[data-setup-action=noca]').count(),0)
  assert.ok(!existsSync(join(data,'..','NOCA')))
  await size(390,780);await sizeCheck(page);await shot('noca-small')
  await size(1600,1000);await tab('components');await group('ffmpeg').waitFor()
- seed('ffmpeg')
+ // Never enter the downloader. An absent or incomplete fixture must fail
+ // this test instead of allowing an HTTP request to resume a .part file.
+ await click('Importa cartella',group('ffmpeg'));console.log(packages())
+ await btn('Installa e verifica',group('ffmpeg')).waitFor({timeout:30000})
+ assert.ok(existsSync(join(root,'ffmpeg',pick('ffmpeg').file)))
  await click('Dettagli',group('ffmpeg'))
- await dialog.getByRole('button',{name:/^Scarica/}).click()
- await btn('Installa e verifica',group('ffmpeg')).waitFor({timeout:16000})
- await click('Installa e verifica',group('ffmpeg'));await click('Installa e verifica',dialog)
+ await click('Installa e verifica',dialog)
+ await dialog.waitFor({state:'detached'})
  await btn('Verifica',group('ffmpeg')).waitFor({timeout:30000})
+ // The card retains the installation result even after a failed check.
+ const verified=page.locator('.toast[role="status"] > span').filter({hasText:/^ffmpeg version /})
+ assert.equal(await verified.count(),0)
  await click('Verifica',group('ffmpeg'))
- await group('ffmpeg').getByText(/ffmpeg version/).waitFor()
+ await verified.waitFor({timeout:30000})
+ const versions=(await verified.textContent()).split(' · ')
+ assert.equal(versions.length,2)
+ for(const [index,name] of ['ffmpeg','ffprobe'].entries()){
+  assert.ok(versions[index].startsWith(name+' version ')&&versions[index].includes(pick('ffmpeg').revision))
+ }
  await page.locator('[data-group="ffmpeg"] button[aria-busy=true]').waitFor({state:'detached',timeout:19000})
- await delay(500)
+ assert.equal(await page.locator('.toast[role="alert"]').count(),0)
  await click('Importa cartella',group('torch-cpu'));console.log(packages())
  await btn('Installa e verifica',group('torch-cpu')).waitFor({timeout:20000})
- await click('Installa e verifica',group('torch-cpu'));await click('Installa e verifica',dialog)
- await group('torch-cpu').getByText(/2.14.1\+cpu/).waitFor({timeout:85000})
+ await click('Installa e verifica',group('torch-cpu'))
+ assert.equal(await dialog.count(),0)
+ await group('torch-cpu').getByText(/2\.14\.1\+cpu/).waitFor({timeout:85000})
  await size(1440,900);await sizeCheck(page);await shot('componenti-installed')
  await size(390,800);await sizeCheck(page);await shot('componenti-small')
  console.log('Installed CPU tensor and FFmpeg in isolated profile. No WSL or CUDA changes')

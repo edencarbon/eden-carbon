@@ -17,7 +17,7 @@ Nel profilo giusto, ricollega eventuali dischi esterni e premi **Controlla i fil
 
 - Per un download completo da registrare, premi **Verifica e recupera**.
 - Se hai spostato un file Basalt o Strata, seleziona la voce mancante e premi **Scegli copia locale → Seleziona e verifica**. EDEN verifica il file e ne salva una copia nel profilo senza riscaricarlo.
-- Per un GGUF esterno scegli **Importa GGUF → Importa e usa**.
+- Per un GGUF esterno scegli **Importa GGUF → Importa e usa**. Se il file è stato salvato ma il servizio della chat è occupato, attendi la fine della richiesta e premi **Riprova selezione**. Trovi la copia anche in **Installati**.
 
 Per scaricare il primo modello apri **Model Hub → Consigliati**. Scegli un modello, controlla licenza e memoria, poi premi **Scarica modello** e conferma. Dopo la verifica lo trovi in **I miei modelli**. [Guida ai modelli](MODELS.md#modelli-locali)
 
@@ -27,7 +27,8 @@ In **Home → Connessioni** scegli una delle opzioni.
 
 | Per usare | Cosa fare |
 | --- | --- |
-| **Basalt sul PC** | Seleziona un modello verificato e controlla la memoria video. Premi **Avvia e collega Basalt** oppure **Collega alla chat** se è già avviato. Se manca il motore, apri **Agenti → Profili → Installa Basalt**. |
+| **Installa Basalt** | Su Windows x64 con NVIDIA Blackwell (Compute 12.0) scegli **Gestito da EDEN**. Leggi i **Dettagli** e premi **Scarica e configura**. Se tutti i file sono già presenti, premi **Verifica e installa**. Prosegui con **Gestisci Basalt**. [Dettagli di installazione](local-assistant.it.md#installa-basalt) |
+| **Basalt sul PC** | Seleziona un modello verificato e controlla la memoria video. Premi **Avvia e collega Basalt** oppure **Collega alla chat** se è già avviato. |
 | **Chiavi API** | Scegli il fornitore, inserisci la chiave e leggi le condizioni. Se accetti, premi **Carica modelli**, scegli il modello e premi **Usa nella chat**. Controlla i dati prima dell’invio. Il servizio può addebitare costi. |
 | **Servizi locali** | In **Componenti → Motori**, **Installer scaricato** indica che hai l’EXE di Strata. Per installarlo, premi **Verifica e mostra installer** e apri il file. In Strata carica un modello e avvia il server. In EDEN inserisci porta e ID del modello, poi scegli **Prova collegamento → Invia prova → Usa nella chat**. |
 | **Strumenti MCP** | Premi **Aggiungi server MCP**, inserisci nome e indirizzo di un server fidato già avviato. Scegli **Rivedi connessione → Connetti e leggi strumenti**. Abilita solo gli strumenti necessari. |
@@ -47,20 +48,28 @@ Apri **Home → Agenti → Profili**. Accanto a **Coordinatore** premi **Assegna
 - Con un **GGUF** scegli il file in **Modello**. Premi **Salva bozza** per rimandare oppure **Avvia** e leggi la risposta in **Agenti → Lavori**. L’eventuale API della chat resta collegata.
 - Con **Basalt** gestito da EDEN usa **Collega Basalt** se richiesto. Premi **Controlla la richiesta → Conferma e avvia**. Trovi il risultato in **Agenti → Profili → Risposte Basalt**.
 
-Per configurare il modello dall’incarico usa **Apri Model Hub**, **Cerca modelli Basalt** o **Gestisci connessione**. La bozza è temporanea. Tieni aperta la stessa chat e torna in **Agenti → Profili → Riprendi incarico**. [Agenti e squadre](AGENTS-GUIDE.md#il-tuo-primo-agente-locale)
+Dall’incarico scegli **Apri Model Hub → Importa GGUF → Importa per gli agenti** per un file locale, oppure **Usa per gli agenti** dopo un download. L’incarico si riapre per la verifica. Se esci prima, tieni aperta la stessa chat e torna in **Agenti → Profili → Riprendi incarico**. [Agenti e squadre](AGENTS-GUIDE.md#il-tuo-primo-agente-locale)
 
 ### Quando serve NVIDIA NOCA?
 
-Per un piano scritto nell’ambiente Linux dedicato apri **Agenti → Profili → NVIDIA NOCA** e segui **Prossima azione**. Quando è pronto, scegli **Esamina collegamento → Collega e avvia NOCA**. Poi **Scrivi un obiettivo → Esamina obiettivo → Genera un piano**. I passaggi restano da eseguire. **Ferma NOCA** chiude il collegamento e lascia Basalt attivo. [Guida NOCA](NOCA.md)
+In **Chat** scrivi `/noca stato` per controllare la sessione. Per configurarla digita `/noca setup` oppure apri **Componenti → NVIDIA NOCA**. Se Windows richiede una modifica, controlla la richiesta prima di approvarla. [Configurazione di NOCA in inglese](NOCA.md)
+
+Per un piano scritto apri **Agenti → Profili → NVIDIA NOCA** e segui **Prossima azione** per collegare Basalt gestito da EDEN. In **Chat** scrivi `/noca piano Elenca tre controlli per una pagina di accesso`, poi premi **Esamina obiettivo → Genera un piano**. Decidi tu quali passaggi eseguire.
+
+Per usare un desktop Linux temporaneo digita `/noca schermi 2`. Dopo la prima configurazione scegli **Avvia desktop 2 → Mostra desktop 2 → Attiva controllo**. **Esc** rilascia il controllo. Gli agenti non vedono il desktop e non lo usano.
+
+In Chat, `/noca schermi 2 avvia` e `/noca schermi 2 ferma` aprono la scheda di conferma per il solo desktop 2. Perdi i file temporanei quando fermi il desktop o NOCA, cambi progetto o chiudi EDEN. [Comandi e schermi NOCA](NOCA-CONTROLS.md#comandi-e-schermi-noca)
 
 ## Guarda uno schermo o passa a una finestra
 
-**Home → Schermi** apre la mappa senza acquisire immagini. Puoi lasciare NOCA spento. **Agenti → Live View** mostra invece lo stato dei lavori del progetto.
+In **Chat** scrivi `/schermi` oppure apri **Home → Schermi** per vedere la mappa dei monitor Windows senza acquisire immagini. Puoi lasciare NOCA spento. **Agenti → Live View** mostra lo stato dei lavori del progetto.
 
 - Scegli un altro monitor e conferma **Sposta EDEN qui** per spostare solo EDEN.
 - Per vedere un’anteprima, nascondi i dati privati e premi **Scegli cosa mostrare**. Scegli una finestra o uno schermo nel selettore di Windows, anche se hai già selezionato un monitor sulla mappa. L’anteprima resta sul PC, senza audio. Gli agenti non ricevono il video.
 - Per usare un’app in Windows, scegli il monitor sulla mappa e conferma **Mostra finestre**. Hai un minuto per selezionare l’app. Se stai guardando l’anteprima, **Passa a un’app…** ferma il video e riapre la mappa.
-- Premi **Interrompi** o **Esc** per chiudere l’anteprima. Se il selettore è ancora aperto, annulla anche lì. Per analizzare un’immagine, premi invece **Usa un fotogramma**. Il video si ferma e puoi ritagliare l’immagine o coprire i dati privati prima dell’analisi. [Guida Schermi](DESKTOP.md#schermi-in-italiano)
+- Premi **Interrompi** o **Esc** per chiudere l’anteprima. Se il selettore è ancora aperto, annulla anche lì.
+
+Per lavorare su una sola immagine, durante l’anteprima vai sotto **Usa un fotogramma**. Scegli **Leggi il testo** per il riconoscimento di Windows, **Fai una domanda** per Qwen3-VL o **Trova pulsanti** per OmniParser. La scelta ferma il video. Ritaglia l’immagine o copri i dati privati prima di confermare l’analisi sul PC. **Cancella e torna a Schermi** elimina l’immagine e lascia l’anteprima spenta. [Guida Schermi](DESKTOP.md#schermi-in-italiano)
 
 ## Pulisci la cronologia dei download
 

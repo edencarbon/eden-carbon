@@ -1,3 +1,4 @@
+import { modelNames } from '../model-library/labels'
 import {useEffect,useId,useRef,useState,useSyncExternalStore} from 'react'
 import {ArrowRight,Files,FolderOpen,ShieldCheck,Square,Undo2} from 'lucide-react'
 import {api,formatBytes,go,route,snapshot,telemetry,time,useStateData} from '../client'
@@ -43,7 +44,7 @@ function FolderPath({path,label}:{path:string;label:string}) {
 
 function Members({group,env}:{group:Group;env:Environment}) {
   const [shown,show]=useState(false)
-  const names=shown ? new Map(env.models.map(m=>[m.id,m.name])) : undefined
+  const names=shown ? modelNames(env.models) : undefined
   return <details onToggle={e=>show(e.currentTarget.open)}>
     <summary>{tr('Modelli')} · {summary(group)}</summary>
     {names && <ul className="copies-files" tabIndex={0} aria-label={tr('Modelli')}>

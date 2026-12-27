@@ -904,8 +904,27 @@ impl Service {
         cut(name, 110)
     }
     fn register(&self, mid: &str, name: &str, source: &str, info: &gguf::Info) -> Result<Value> {
-        self.conn()?.execute("INSERT OR IGNORE INTO models(id,name,bytes,source,installed,context,architecture) VALUES(?,?,?,?,?,?,?)",params![mid,name,info.bytes as i64,source,now(),info.context as i64,info.arch])?;
-        Ok(json!({"id":mid,"name":name,"context":info.context}))
+        let db = self.conn()?;
+        db.execute(
+            "INSERT OR IGNORE INTO models(id,name,bytes,source,installed,context,architecture)
+             VALUES(?,?,?,?,?,?,?)",
+            params![
+                mid,
+                name,
+                info.bytes as i64,
+                source,
+                now(),
+                info.context as i64,
+                info.arch
+            ],
+        )?;
+        // A reimport can have a different filename. Report the retained catalog entry.
+        let (name, context): (String, i64) = db.query_row(
+            "SELECT name, context FROM models WHERE id=?",
+            [mid],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        Ok(json!({"id":mid,"name":name,"context":context}))
     }
     pub(crate) fn transfer_update(
         &self,
@@ -1250,6 +1269,42 @@ mod tests {
     use super::*;
     use std::io::{BufRead, BufReader};
     use std::net::TcpListener;
+
+    #[test]
+    fn registering_same_hash_returns_retained_name_and_context() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let s = Service::open(
+            dir.path().join("Data"),
+            PathBuf::new(),
+            false,
+            Box::new(|_| {}),
+        )?;
+        s.offline.store(true, SeqCst);
+        let bytes = crate::storage::relocate::tests::synthetic(43);
+        let mid = hash(&bytes);
+        let mut info = gguf::Info {
+            arch: "sample".into(),
+            context: 4096,
+            bytes: bytes.len() as u64,
+            quant: None,
+        };
+        let first = s.register(&mid, "Original", "test/catalog", &info)?;
+        assert_eq!(first, json!({"id":mid,"name":"Original","context":4096}));
+        info.context = 8192;
+        let second = s.register(&mid, "Renamed", "Importazione locale", &info)?;
+        assert_eq!(second, first);
+        let saved = rows(
+            &*s.conn()?,
+            "SELECT name, context, source FROM models WHERE id=?",
+            [&mid],
+        )?;
+        assert_eq!(
+            saved,
+            vec![json!({"name":"Original","context":4096,"source":"test/catalog"})]
+        );
+        s.close();
+        Ok(())
+    }
 
     #[test]
     fn strata_installer_reveal_checks_the_bytes_on_a_locked_handle() -> Result<()> {

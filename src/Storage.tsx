@@ -1,3 +1,4 @@
+import { labeledModels } from './model-library/labels'
 import { useEffect, useRef, useState } from 'react'
 import {
   Archive,
@@ -214,7 +215,7 @@ function StorageView() {
               {!info.models.length ? (
                 <small>{tr('Nessun modello locale installato')}</small>
               ) : (
-                info.models.map((m) => (
+                labeledModels(info.models).map((m) => (
                   <div className="storage-item" key={m.id}>
                     <Box size={18} />
                     <span>

@@ -1,3 +1,4 @@
+import { labeledModels, modelNames } from './model-library/labels'
 import {useState,useEffect} from 'react'
 import {ChevronDown,ChevronUp,Plus,SlidersHorizontal,Folder,ArrowRight,Box,Cpu,Check} from 'lucide-react'
 import {Button,Help,Select,Row,Dialog,SearchBox} from './ui'
@@ -34,7 +35,7 @@ export function ConfigBar({expanded,routineModel,managed}:{expanded?:boolean; ro
  const chatManager=useManaged(view==='chat'&&!routineModel)
  const basalt=managed??chatManager.status
  const linkedName=linked?.managed&&basalt?managedLabel(basalt):linked?tr(linked.engine)+' · '+linked.model:''
- if(s.profile.mode!=='advanced')return <EasyBar model={linked?.model||model?.name} basalt={basalt}/>
+ if(s.profile.mode!=='advanced')return <EasyBar model={linked?.model||(model && modelNames(s.models).get(model.id))} basalt={basalt}/>
  const custom=listObjects<Settings>(s,'preset')
  const localEngines=engineChoices(s.transfers,basalt)
    .filter(item=>!item.managed||basalt?.choices.length!==1)
@@ -70,7 +71,7 @@ export function ConfigBar({expanded,routineModel,managed}:{expanded?:boolean; ro
  {routineModel ?? (<Select label={tr("Modello")} value={linked?'linked':model?.id||''} items={[
    ...(linked?[['linked',linkedName] as [string,string]]:[]),
    ...(!model&&!linked?[['',tr('Scegli modello')] as [string,string]]:[]),
-   ...s.models.map(m=>[m.id,m.name] as [string,string]),
+   ...labeledModels(s.models).map(m=>[m.id,m.name] as [string,string]),
    ...(basalt?[['managed',linked?.managed?tr('Gestisci Basalt'):managedLabel(basalt)] as [string,string]]:[]),
    ...localEngines,['manage',tr('Apri Model Hub…')],['services',tr('Basalt, Strata e altri…')],['cloud',tr('Collega API')]]
  } onChange={v=>v==='cloud'?go('connections','api'):v==='managed'?go('connections','managed'):
@@ -106,7 +107,7 @@ function EasyBar({model,basalt}:{model?:string;basalt?:Status}){
  // just like Installed. Only chat choices are eligible, including their aliases.
  const entries=visible&&query.trim()?new Map(library(s).map(entry=>[entry.id,entry])):undefined
  const matches=(item:Entry)=>!entries||matchesModel(entries.get(item.id)??item,query,item.name)
- const models=visible?s.models.filter(m=>matches({...m,model:m,format:'GGUF',kind:'chat'})):[]
+ const models=visible?labeledModels(s.models).filter(m=>matches({...m,model:m,format:'GGUF',kind:'chat'})):[]
  const services=engines.filter(item=>matches({...item,kind:'engine',bytes:0,format:item.engine}))
  const matchesPicker=!entries||single&&matches({...single,kind:'engine',format:'Basalt',
    meta:s.transfers.find(t=>t.id===single.id)?.meta})

@@ -111,11 +111,17 @@ export default function Home({system=false}:{system?:boolean}){
   <WindowsMemory/>
   <div className="homegrid"><Processes/><MeterPanel focus={focus}/></div></>
 }
+// Fixed documentation links from docs/BUILD.md. Copying is local and never
+// launches a browser, a download or a privileged installer.
+const microsoftPages=[
+ ['Visual C++ x64','https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist'],
+ ['WebView2','https://developer.microsoft.com/microsoft-edge/webview2/'],
+] as const
 export function Requirements(){
  const sys=telemetry.use().at(-1),[verified,setVerified]=useState('')
  const s=useStateData()
  return <><div className="actions"><Button primary onClick={async()=>{const r=await api<{version:string}>('engine.verify');setVerified(r.version);await measure();notify('Integrità ed esecuzione verificate')}}>{tr("Verifica motore")}</Button></div>
- <div className="twocol"><section className="panel"><h2>{tr("Necessari")}</h2><p className="muted">{tr("Il motore CPU è incluso. I modelli si scelgono a parte.")}</p>
+ <div className="twocol pkg-requirements" data-windows-requirements=""><section className="panel"><h2>{tr("Requisiti Windows")}</h2><p className="muted">{tr("Il motore CPU è incluso. I modelli si scelgono a parte.")}</p>
  <div className="rows">
  <Row label="WebView2 · Microsoft">{sys?.webview||tr("Verifica in corso")}</Row>
  <Row label="llama.cpp · MIT">{verified?tr("Verificato · b13665"):sys?.engineAvailable?tr("Presente · da verificare"):tr("Non trovato")}</Row>
@@ -123,7 +129,20 @@ export function Requirements(){
  <Row label={tr("Archivio SQLite")}>{tr("Aperto")}</Row>
  <Row label={tr("Modelli GGUF")} onClick={()=>go('hub')}>{s.models.length} {tr("installati")}<ArrowRight size={17}/></Row></div>
  {verified&&<p className="callout"><Check/>{verified}</p>}
- <p className="muted">{tr("Se il motore è danneggiato, chiudi l’app e riesegui l’installer per riparare i file. Per il runtime Microsoft usa il pacchetto ufficiale Visual C++ x64.")}</p></section>
+ <h3>{tr('Ripara i prerequisiti')}</h3>
+ <p>{tr('Chiudi EDEN e riapri il programma di installazione. Se manca Visual C++ x64 o WebView2, puoi autorizzare il download da Microsoft.')}</p>
+ <small>{tr('Per installarli a mano, copia il link e aprilo nel browser.')}</small>
+ <div className="inline wrap pkg-microsoft">{microsoftPages.map(([name,url])=>
+  <Button className="small" key={name} data-microsoft-link={name} title={url}
+    onClick={async()=>{await navigator.clipboard.writeText(url);notify('Link copiato')}}>{tr('Copia link')} · {name}</Button>)}</div>
+ </section>
  <aside className="panel column"><h2>{tr("Ambiente")}</h2><div className="rows"><Row label={tr("Sistema")}>{sys?.os||'—'}</Row><Row label={tr("Edizione")}>{s.portable?tr("Portatile"):tr("Installata")}</Row><Row label={tr("Motore caricato")}>{sys?.engine?.backend||tr("Nessuno")}</Row><Row label={tr("Schede video")} onClick={()=>go('bench')}>{sys?.adapters?.length??'—'}</Row></div>
- <p className="muted">{tr("CPU e Vulkan inclusi. Il modulo CUDA è facoltativo e separato dai driver. Puoi importarlo, verificarlo o rimuoverlo da Motori e GPU.")}</p><Button className="push" onClick={()=>go('bench','Moduli')}>{tr("Gestisci motori")} <ArrowRight/></Button></aside></div></>
+ <h3>{tr('Driver e lingue di Windows')}</h3>
+ <p>{tr('CPU e Vulkan sono inclusi. Per la GPU usa un driver compatibile del produttore. EDEN installa solo le librerie CUDA della chat.')}</p>
+ <p>{tr('Per le voci e il riconoscimento del testo cerca la lingua nelle impostazioni di Windows. Controlla le funzioni disponibili nelle opzioni della lingua.')}</p>
+ <div className="inline wrap">
+  <Button onClick={()=>go('components','cuda')}>CUDA · llama.cpp<ArrowRight size={16}/></Button>
+  <Button onClick={()=>go('voice')}>{tr('Voce locale')}<ArrowRight size={16}/></Button>
+  <Button onClick={()=>go('desktop')}>OCR<ArrowRight size={16}/></Button>
+ </div></aside></div></>
 }

@@ -1,5 +1,5 @@
-//! Optional ComfyUI adapter. EDEN never starts the service or imports its
-//! workflows. A native inspection issues one short-lived, project-bound grant.
+//! Optional ComfyUI adapter. Launching a trusted portable copy and inspecting
+//! a running service require separate, project-bound grants.
 //! Only a second, explicit request can send a prompt to the inspected port.
 use crate::{
     Service,
@@ -20,6 +20,7 @@ pub(crate) mod comfypack;
 mod http;
 mod inspect;
 mod memory;
+pub(crate) mod portable;
 mod recipes;
 mod session;
 #[cfg(test)]
@@ -53,7 +54,7 @@ pub(crate) struct Frames {
 fn validate_keys(method: &str, a: &Value) -> Result<()> {
     let allowed: &[&str] = match method {
         "generation.catalog" => &[],
-        "generation.inspect" => &["request", "recipe", "port", "consent"],
+        "generation.inspect" => &["request", "recipe", "port", "consent", "session"],
         "generation.run" => &["request", "ticket", "options", "consent", "reviewed"],
         "generation.progress" | "generation.cancel" => &["request"],
         "generation.frame" => &["result", "index"],
@@ -76,6 +77,9 @@ fn validate_keys(method: &str, a: &Value) -> Result<()> {
     }
     if method == "generation.run" {
         ensure!(a["reviewed"] == true, CONSENT);
+    }
+    if method == "generation.inspect" && a.get("session").is_some() {
+        id(a, "session")?;
     }
     Ok(())
 }
@@ -120,11 +124,22 @@ impl Service {
             _ => bail!(INVALID),
         };
         job.progress("choose", 0, 0);
-        let Some(root) = self
+        let session = a.get("session").and_then(Value::as_str);
+        let owner = self
+            .generation
+            .portable
+            .owner(&job.project, port, session)?;
+        let root = if let Some(owner) = &owner {
+            // This verification explicitly covers only the models directory
+            // under the previously selected portable installation.
+            owner.models()?
+        } else if let Some(selected) = self
             .file_dialog()
             .set_title("ComfyUI · models")
             .pick_folder()
-        else {
+        {
+            selected
+        } else {
             return Ok(Value::Null);
         };
         self.generation_current(&job.project)?;
@@ -140,10 +155,17 @@ impl Service {
             .lane
             .try_lock()
             .map_err(|_| anyhow::anyhow!(BUSY))?;
-        let api = Http::new(port)?;
+        let owner = self
+            .generation
+            .portable
+            .owner(&job.project, port, session)?;
+        let api = Http::new(port, owner.clone())?;
         let install = Installation::inspect(&api, job, recipe, root)?;
         self.generation_current(&job.project)?;
-        self.generation.grant(job, recipe, port, install)
+        if let Some(owner) = &owner {
+            owner.check()?;
+        }
+        self.generation.grant(job, recipe, port, install, owner)
     }
 
     fn generation_run(&self, job: &Job, a: &Value) -> Result<Value> {
@@ -161,7 +183,15 @@ impl Service {
             .lane
             .try_lock()
             .map_err(|_| anyhow::anyhow!(BUSY))?;
-        let api = Http::new(grant.port)?;
+        if let Some(owner) = &grant.owner {
+            owner.check()?;
+        } else {
+            // A grant for a manual service cannot switch to an EDEN process.
+            self.generation
+                .portable
+                .owner(&job.project, grant.port, None)?;
+        }
+        let api = Http::new(grant.port, grant.owner)?;
         grant.install.ready(&api, job, grant.recipe, &options)?;
         self.generation_current(&job.project)?;
         job.alive()?;
@@ -172,6 +202,9 @@ impl Service {
     }
 
     pub(crate) fn generation_action(&self, method: &str, a: &Value) -> Result<Value> {
+        if method.starts_with("generation.portable.") {
+            return self.portable_action(method, a);
+        }
         validate_keys(method, a)?;
         if method == "generation.catalog" {
             return Ok(catalog());

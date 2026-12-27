@@ -33,7 +33,7 @@ export function screensBridge({origin}){
   const system={gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:200e9,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,fast:2,available:2},at:now,engine:null,engineAvailable:false,adapters:[]}
   let permit=null,picker='',pending=null,lease=null,serial=500,counter=0,active=null,halt=null,reopening=false
-  let deferred=null
+  let deferred=null,visionCheck=''
   let minimized=false,allowMinimize=false,minimizes=0,minimizeReads=0
   const sessions=new Set()
   const alive=()=>tracks.filter(track=>track.readyState==='live').length
@@ -151,6 +151,13 @@ export function screensBridge({origin}){
         check(!minimized&&!allowMinimize&&(pending||alive()),'unexpected title-bar action')
         allowMinimize=true
         return
+      case 'silent-frame-minimize':
+        check(!minimized&&!allowMinimize&&!pending&&!alive()&&!document.hidden&&resizeListeners().length===1&&
+          document.querySelector('[data-screen="review"]')&&document.querySelector('.desk-image canvas')?.width>1,
+          'expected a reviewed still and one minimize observer')
+        // Change only the host state. No resize, blur, visibility or title-bar event.
+        minimized=true
+        return
       case 'system-minimize':case 'silent-minimize':{
         check(!minimized&&!allowMinimize&&(pending||alive()),'unexpected system action')
         minimized=true
@@ -205,9 +212,13 @@ export function screensBridge({origin}){
         pending()
         pending=null
         return
-      case 'lose-before-switch':{
-        const button=document.querySelector('[data-screen="switch"]')
-        check(button&&active?.track.readyState==='live','missing switch or track')
+      case 'vision-ready':case 'vision-missing':
+        check(!visionCheck&&alive()===1&&!pending&&!lease,'unauthorized inventory request')
+        visionCheck=input
+        return
+      case 'lose-before-switch':case 'lose-before-frame':{
+        const button=document.querySelector(input==='lose-before-switch'?'[data-screen="switch"]':'[data-screen="ask"]')
+        check(button&&active?.track.readyState==='live','missing action or track')
         // Lose the source before the UI receives a timeupdate or ended event.
         active.track.stop()
         button.click()
@@ -287,7 +298,16 @@ export function screensBridge({origin}){
     check(!state.paused&&!state.stopped,'operation while paused')
     if(method==='desktop.inventory'){
       fields()
+      check(!alive()&&!pending&&!lease,'video active during OCR inventory')
       return {edge:4096,pixels:8388608,languages:['en-US','it-IT']}
+    }
+    if(method==='vision.inventory'){
+      fields()
+      check(visionCheck&&!alive()&&!pending&&!lease&&!document.querySelector('[data-screen="view"]')?.srcObject,
+        'vision inventory before an explicit request and full teardown')
+      const missing=visionCheck==='vision-missing'
+      visionCheck=''
+      return {engines:['qwen','omni'].map(id=>({id,ready:!(missing&&id==='omni'),edge:640,pixels:230400}))}
     }
     if(method==='desktop.screens.layout'){
       fields()

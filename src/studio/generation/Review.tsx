@@ -14,9 +14,9 @@ export function duration(frames: number, fps: number) {
   return frames + ' · ' + (frames / fps).toLocaleString(regional(), { maximumFractionDigits: 2 }) + ' s'
 }
 
-export function Setup({ catalog, recipe, port, setPort, blocked, close, inspect }: {
+export function Setup({ catalog, recipe, port, setPort, blocked, close, inspect, managed = false }: {
   catalog: Catalog; recipe: Recipe; port: string; setPort: (value: string) => void
-  blocked: string; close: () => void; inspect: (port: number) => void
+  blocked: string; close: () => void; inspect: (port: number) => void; managed?: boolean
 }) {
   const valid = portNumber(port)
   const [trusted, trust] = useState(false)
@@ -26,19 +26,24 @@ export function Setup({ catalog, recipe, port, setPort, blocked, close, inspect 
   return <Dialog wide title={tr('Verifica ComfyUI')} onClose={close} footer={<>
     <Button onClick={close}>{tr('Annulla')}</Button>
     <Button primary disabled={!valid || !!blocked || !trusted} onClick={connect}>
-      <FolderOpen size={18}/>{tr('Scegli models e verifica')}
+      <FolderOpen size={18}/>{tr(managed ? 'Verifica modello' : 'Scegli models e verifica')}
     </Button>
   </>}>
     <div className="gen-dialog">
       <section>
         <h3>1 · ComfyUI {catalog.version}</h3>
-        <p>{tr('Usa una copia dedicata di ComfyUI già avviata su questo PC. Inserisci la stessa porta usata per l’avvio.')}</p>
-        <Port port={port} setPort={value => { trust(false); setPort(value) }}/>
+        {managed ? <>
+          <p>{tr('EDEN controllerà la cartella ComfyUI/models della copia che hai avviato.')}</p>
+          <code dir="ltr">127.0.0.1:{port}</code>
+        </> : <>
+          <p>{tr('Usa una copia dedicata di ComfyUI già avviata su questo PC. Inserisci la stessa porta usata per l’avvio.')}</p>
+          <Port port={port} setPort={value => { trust(false); setPort(value) }}/>
+        </>}
         <details>
           <summary>{tr('Opzioni di avvio richieste')}</summary>
           <code dir="ltr">{catalog.flags.join(' ')}</code>
         </details>
-        <ComfyPack port={port} primary={false} onOpen={() => trust(false)}/>
+        {!managed && <ComfyPack port={port} primary={false} onOpen={() => trust(false)}/>}
       </section>
       <section>
         <h3>2 · {recipe.name} · {formatBytes(modelBytes(recipe))}</h3>

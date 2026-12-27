@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRight, Download, FileArchive, FolderOpen } from 'lucide-react'
-import { api, current, go, refresh, useStateData } from '../../client'
+import { api, current, go, refresh, route, useStateData } from '../../client'
 import { tr } from '../../i18n'
 import { Button, Dialog, Select } from '../../ui'
 import { errorText } from '../generation/session'
@@ -21,6 +21,7 @@ const cancelExport = (project: string, request: string) =>
 
 function Panel({project, port, close, selected}: {project: string, port: string, close: () => void, selected?: string}) {
   const s = useStateData()
+  const origin = route.use()
   const [file, choose] = useState(() => initialFile(s.transfers, selected))
   const [ready, loaded] = useState(false)
   const [attempt, retry] = useState(0)
@@ -42,6 +43,7 @@ function Panel({project, port, close, selected}: {project: string, port: string,
   const halted = s.paused || s.stopped
   const canBrowse = ready && !work && !offline && !halted
   const disabled = !allowed || !approval.pass
+  const toStudio = ready && guide && origin.view === 'components'
 
   useEffect(() => {
     live.current = true
@@ -75,6 +77,15 @@ function Panel({project, port, close, selected}: {project: string, port: string,
     showGuide(next)
     fail('')
     note('')
+  }
+
+  function openGenerator() {
+    if (!toStudio || active.current || !live.current || current()?.project !== project || route.get() !== origin) return
+    // The regular return route restores the image/video draft and port.
+    // Do not carry a download approval, select a folder or start ComfyUI.
+    approval.clear()
+    close()
+    go('studio', 'generation')
   }
 
   async function page(target: Page) {
@@ -112,7 +123,7 @@ function Panel({project, port, close, selected}: {project: string, port: string,
         const outcome = await api<{exported: number, name: string} | null>('comfypack.export', args)
         if (!owns() || !outcome) return
         if (outcome.exported !== 1 || outcome.name !== file.name) throw Error(invalid)
-        note('Archivio verificato ed esportato. Completa la configurazione manuale.')
+        note('Archivio verificato ed esportato. Estrailo prima di preparare il modello.')
         showGuide(true)
         heading.current?.focus()
       }
@@ -134,12 +145,15 @@ function Panel({project, port, close, selected}: {project: string, port: string,
       {work.action === 'export' && <Button onClick={leave} disabled={work.stopping}>{tr('Annulla')}</Button>}
     </> : <>
       <Button onClick={leave}>{tr('Chiudi')}</Button>
-      {ready && <Button onClick={() => {close(); go('downloads')}}>{tr('Download')}</Button>}
-      {ready && guide ? <Button primary onClick={() => switchView(false)}>{tr('Torna al pacchetto')}</Button>
+      {ready && !toStudio && <Button onClick={() => {close(); go('downloads')}}>{tr('Download')}</Button>}
+      {ready && guide ? <Button primary={!toStudio} onClick={() => switchView(false)}>{tr('Torna al pacchetto')}</Button>
         : ready && action && <Button primary onClick={run} disabled={disabled}>
           {queue ? <Download size={17} aria-hidden="true"/> : <FolderOpen size={17} aria-hidden="true"/>}
           {tr(queue ? 'Conferma download' : 'Esporta archivio')}
         </Button>}
+      {toStudio && <Button data-cpk-generate="" primary onClick={openGenerator}>
+        {tr('Apri Genera')}<ArrowRight size={17} aria-hidden="true"/>
+      </Button>}
     </>}
   </div>}>
     {!ready ? error ? <><p role="alert">{tr(error)}</p>
@@ -170,7 +184,11 @@ function Panel({project, port, close, selected}: {project: string, port: string,
           }}/>
         <small>{requirement(file)}</small>
       </div>
-      {guide ? <Guide file={file} key={file.id} port={port}/> : <>
+      {guide ? <>
+        {halted ? <p className="cpk-message" role="status">{tr('Riprendi le attività per usare ComfyUI.')}</p>
+          : offline && <p className="cpk-message" role="status">{tr('Solo locale blocca anche ComfyUI sul PC. Per avviarlo o verificarlo, disattiva Solo locale nel profilo.')}</p>}
+        <Guide file={file} key={file.id} port={port}/>
+      </> : <>
         <Review selection={selection} canBrowse={canBrowse} page={page}/>
         {halted ? <p role="status">{tr('Riprendi le attività per usare ComfyUI.')}</p>
           : offline && <p role="status">{tr('Disattiva Solo locale per scaricare il pacchetto o aprire i link.')}</p>}
@@ -205,7 +223,7 @@ export default function ComfyPack({port = '8188', shortcut = false, primary = tr
   return <>
     <Button primary={!shortcut && primary} className={shortcut ? 'cpk-shortcut' : primary ? 'small' : ''} onClick={() => {onOpen?.(); show(project)}}>
       {shortcut ? <><span><strong>ComfyUI</strong>
-        <small>{tr('Prepara il pacchetto Windows per immagini e video locali.')}</small></span><ArrowRight aria-hidden="true"/></>
+        <small>{tr('Scarica il pacchetto Windows. Prepara il modello in Genera.')}</small></span><ArrowRight aria-hidden="true"/></>
         : <><FileArchive size={17} aria-hidden="true"/>{tr('Prepara ComfyUI')}</>}
     </Button>
     {owner && owner === project && createPortal(

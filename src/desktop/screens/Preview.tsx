@@ -1,10 +1,11 @@
 import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react'
-import {AppWindow,Camera,Maximize2,Minus,Plus,Square,LockKeyhole} from 'lucide-react'
+import {AppWindow,Camera,Maximize2,MessageCircle,Minus,Plus,Scan,ScanText,Square,LockKeyhole} from 'lucide-react'
 import {Button} from '../../ui'
 import {regional,tr} from '../../i18n'
 import {stopping} from '../../client'
 import {canCapture} from '../window'
 import {fromPixels,discard,type ImageFrame} from '../pixels'
+import type {Engine} from '../vision/logic'
 import {displayTime,hints,previewError,stopTracks,surface} from './view'
 import {watchMinimize} from './minimize'
 
@@ -16,8 +17,9 @@ type Session = {
   timeout?:number
   token:AbortController
 }
+export type FrameHandler = (image:ImageFrame, task:'ocr'|Engine)=>void
 type Props = {
-  paused:boolean; current:()=>boolean; frame:(image:ImageFrame)=>void
+  paused:boolean; current:()=>boolean; frame:FrameHandler
   engaged:(active:boolean)=>void; active:boolean; chooseDisplay:()=>void
 }
 const ended='Anteprima terminata.'
@@ -26,7 +28,7 @@ const stale='L’anteprima è stata interrotta. Scegli di nuovo una sorgente.'
 const scales=[1,1.5,2,3,4]
 
 export function Preview({paused,current,frame,engaged,active,chooseDisplay}:Props){
-  const usage=useId()
+  const usage=useId(),tasks=useId(),review=useId()
   const lease=useRef<Session|null>(null)
   const video=useRef<HTMLVideoElement>(null)
   const surfaceRef=useRef<HTMLDivElement>(null)
@@ -142,7 +144,7 @@ export function Preview({paused,current,frame,engaged,active,chooseDisplay}:Prop
     stop()
     chooseDisplay()
   }
-  function still(){
+  function still(task:'ocr'|Engine){
     const session=lease.current,player=video.current
     if(!session?.opened||!player||paused)return
     let canvas:HTMLCanvasElement|undefined
@@ -153,7 +155,7 @@ export function Preview({paused,current,frame,engaged,active,chooseDisplay}:Prop
       verify(session)
       const source=session.source==='window'?'window':'screen-still'
       stop()
-      frame({canvas,source,covers:0})
+      frame({canvas,source,covers:0},task)
     }catch{
       if(canvas)discard(canvas)
       stop(stale)
@@ -175,7 +177,7 @@ export function Preview({paused,current,frame,engaged,active,chooseDisplay}:Prop
     {!active?<div className="screen-intro">
       <div>
         <h2>{tr('Anteprima dal vivo')}</h2>
-        <p>{tr('Scegli una finestra o uno schermo nel selettore di Windows. Nascondi prima i dati privati.')}</p>
+        <p>{tr('La mappa serve per gestire le finestre. Per l’anteprima nascondi i dati privati, poi scegli una finestra o uno schermo in Windows.')}</p>
       </div>
       <Button primary data-screen="start" onClick={()=>{void begin()}} disabled={paused||!canCapture()}>
         <Camera size={18}/>{tr('Scegli cosa mostrare')}
@@ -224,9 +226,25 @@ export function Preview({paused,current,frame,engaged,active,chooseDisplay}:Prop
         <span>{scales[scale]*100}%</span>
         <Button className="icon" data-screen="zoom-in" label={tr('Ingrandisci anteprima')} onClick={()=>adjust(scale+1)} disabled={scale===scales.length-1}><Plus/></Button>
         <Button className="icon" label={tr('Adatta alla vista')} onClick={()=>adjust(0)} disabled={!scale}><Maximize2/></Button>
-        <Button primary data-screen="still" onClick={still}><Camera size={17}/>{tr('Usa un fotogramma')}</Button>
+        {!!scale&&<small>{tr('Trascina per esplorare lo zoom.')}</small>}
       </div>
-      <small>{tr('Trascina per esplorare lo zoom. Un fotogramma interrompe il video e apre ritaglio, copertura e analisi locale.')}</small>
+      <div className="screen-frame">
+        <div>
+          <h3 id={tasks}>{tr('Usa un fotogramma')}</h3>
+          <small id={review}>{tr('La scelta ferma il video. Puoi coprire i dati privati prima di confermare l’analisi sul PC.')}</small>
+        </div>
+        <div className="screen-frame-actions" role="group" aria-labelledby={tasks} aria-describedby={review}>
+          <Button data-screen="still" disabled={paused} onClick={()=>still('ocr')}>
+            <ScanText size={18} aria-hidden/>{tr('Leggi il testo')}
+          </Button>
+          <Button data-screen="ask" disabled={paused} onClick={()=>still('qwen')}>
+            <MessageCircle size={18} aria-hidden/>{tr('Fai una domanda')}
+          </Button>
+          <Button data-screen="detect" disabled={paused} onClick={()=>still('omni')}>
+            <Scan size={18} aria-hidden/>{tr('Trova pulsanti')}
+          </Button>
+        </div>
+      </div>
     </>}
   </section>
 }

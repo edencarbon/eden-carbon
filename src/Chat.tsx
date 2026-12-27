@@ -1,3 +1,4 @@
+import { labeledModels } from './model-library/labels'
 import {tr,localTitle,regional} from './i18n'
 import {memo,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {PanelRightOpen,PanelRightClose,ArrowUp,Plus,AtSign,Slash,Square,Pencil,Copy,FileText,CalendarClock,History,MessagesSquare,AlertCircle,RotateCcw,ArrowRight,MessageSquare,UserRound,Notebook,Layers,LoaderCircle,X,MoreHorizontal,Save,Download,Star} from 'lucide-react'
@@ -11,8 +12,11 @@ import {Button,Mark,PageHead,Empty,Dialog,SearchBox,Help} from './ui'
 import {searchCommands,runCommand,exportChat,serviceAction} from './registry'
 import type {CommandItem} from './registry'
 import type {Message,Ref,State} from './types'
-import {triggerAt} from './triggers'
-import {Blocks,Plug} from 'lucide-react'
+import {beforeShortcut,triggerAt} from './triggers'
+import {NocaCommand} from './noca/NocaCommand'
+import {CommandHelp} from './noca/CommandHelp'
+import {cardRoute,takeControl,type NocaControl} from './noca/command'
+import {Blocks,Plug,Terminal,Package} from 'lucide-react'
 import ChatTools from './ChatTools'
 import ContextSummary from './chatcontext'
 import {EditRequest,RecoveryDialog,useRecovery} from './chatrecovery'
@@ -96,7 +100,7 @@ function refsOf(s:State):Suggestion[]{
  ...s.notes.filter(n=>!n.archived&&!n.excluded).map(n=>({id:n.id,name:n.title,icon:Notebook,category:'Nota',ref:{id:n.id,name:n.title,type:'note' as const}})),
  ...s.assets.filter(a=>a.kind==='text').map(a=>({id:a.id,name:a.name,icon:FileText,category:'File',ref:{id:a.id,name:a.name,type:'file' as const}})),
  ...s.chats.filter(c=>c.id!==s.chat).map(c=>({id:c.id,name:c.title,icon:MessagesSquare,category:'Chat',ref:{id:c.id,name:c.title,type:'chat' as const}})),
- ...s.models.map(m=>({id:m.id,name:m.name,icon:Layers,category:'Modello',run:()=>change('model.use',{id:m.id})})),
+ ...labeledModels(s.models).map(m=>({id:m.id,name:m.name,icon:Layers,category:'Modello',run:()=>change('model.use',{id:m.id})})),
  ...s.objects.filter(o=>['agent','flow'].includes(o.kind)).map(o=>({id:o.id,name:o.name,icon:UserRound,category:o.kind==='flow'?'Flusso':'Agente',run:()=>o.kind==='flow'?go('nodes',o.id):open('delegate',{agent:o.id})}))
  ]
 }
@@ -113,9 +117,37 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  const key=useRef({chat:s.chat,project:s.project})
  const reviewing=useRef(recovery),attaching=useRef(0)
  useLayoutEffect(()=>{reviewing.current=recovery;return ()=>{reviewing.current=undefined}},[recovery])
- const latest=useRef({text,refs}),dirty=useRef(false),tail=useRef(Promise.resolve())
+ const latest=useRef({text,refs}),dirty=useRef(false),tail=useRef(Promise.resolve()),priorText=useRef('')
  const caret=useRef<{node:HTMLTextAreaElement;value:string;offset:number}|null>(null)
  const theRoute=route.use()
+ const [guide,setGuide]=useState<typeof latest.current>()
+ const guideFocus=useRef<{el:HTMLTextAreaElement;draft:typeof latest.current;page:typeof theRoute}|null>(null)
+ // Restore focus with the dialog close. A later animation frame could undo
+ // the user's next selection and append the new command to the old one.
+ useEffect(()=>{
+   const target=guideFocus.current
+   guideFocus.current=null
+   if(!target||guide||target.page!==route.get()||input.current!==target.el||
+      !target.el.isConnected||latest.current!==target.draft||document.querySelector('dialog[open]'))return
+   const el=target.el
+   if(document.activeElement!==el&&document.activeElement!==document.body&&
+      !document.activeElement?.hasAttribute('data-chat-noca-help'))return
+   el.focus({preventScroll:true})
+   el.setSelectionRange(el.value.length,el.value.length)
+ },[guide])
+ useLayoutEffect(()=>setGuide(undefined),[theRoute,s.profile.id,s.profile.locale,s.project,s.chat])
+ const [card,setCard]=useState<{page:typeof theRoute;profile:string;control:NocaControl}>()
+ useEffect(()=>{
+   let live=true
+   // Navigation and its one-use handoff complete in the same event. Wait
+   // until the composer is mounted before claiming the in-memory request.
+   queueMicrotask(()=>{
+     if(!live||route.get()!==theRoute)return
+     const control=theRoute.target===cardRoute?takeControl(theRoute,s):undefined
+     setCard(control?{page:theRoute,profile:s.profile.id,control}:undefined)
+   })
+   return()=>{live=false}
+ },[theRoute,s.profile.id,s.project,s.chat])
  const linked=s.connection?.active?s.connection:null
  const managed=!!linked?.managed&&!linked.cloud
  const suspended=managed&&(s.paused||s.stopped)
@@ -124,6 +156,8 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  const [transfer,reviewTransfer]=useState<{kind:Opening,text:string}>()
  const shortcut=draftShortcut(text)
  const service=serviceAction(text)
+ const emptyDraft=!s.messages.length&&!text&&!refs.length&&!busy&&!active&&!service&&!card&&!trigger&&!attachment&&!recovery&&!tools
+ const guideAllowed=!!service?.noca||emptyDraft
  const providerToken=/^\s*@provider(?=\s|$)\s*/iu.exec(text)
  const pin=refs.find(r=>r.type==='provider')
  const stalePin=!!pin&&(!linked||pin.id!==linked.id||pin.model!==linked.model)
@@ -140,17 +174,18 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
    setPreview(null)
    return ()=>{reviewEpoch.current++}
  },[linked?.id,linked?.model,managed,suspended,s.chat,s.project,s.settings.limit,s.settings.context,s.settings.temperature,s.settings.budget,text,refs,withHistory])
- const items:Suggestion[]=trigger?(trigger.mode==='/'?searchCommands(s,trigger.search,s.profile.mode!=='advanced').map(c=>({id:c.id,name:tr(c.name),icon:c.icon,category:tr(c.category),command:c})):refsOf(s).filter(r=>r.name.toLowerCase().includes(trigger.search.toLowerCase()))).slice(0,60):[]
+ const items:Suggestion[]=trigger?(trigger.mode==='/'?searchCommands(s,'/'+trigger.search,s.profile.mode!=='advanced').map(c=>({id:c.id,name:tr(c.name),icon:c.icon,category:c.usage||tr(c.example||c.category),command:c})):refsOf(s).filter(r=>r.name.toLowerCase().includes(trigger.search.toLowerCase()))).slice(0,60):[]
  function persist(){
   window.clearTimeout(timer.current)
-  // Slash commands take no arguments. A key pasted after /api must never
-  // make it into chat history, autosaved drafts or another tool's prompt.
+  // Neither an API key pasted after /api nor a NOCA goal belongs in the
+  // autosaved chat draft. Keep invalid commands local as well.
   if(!dirty.current||serviceAction(latest.current.text))return tail.current
   const draft={...key.current,...latest.current};dirty.current=false
   tail.current=writeDraft(draft).catch(e=>{dirty.current=true;fail(e)})
   return tail.current
  }
  function update(value:string,r:Ref[],pos=value.length,menuOpen=true){
+  priorText.current=beforeShortcut(latest.current.text,value,priorText.current)
   T(value);R(r);latest.current={text:value,refs:r};dirty.current=true
   window.clearTimeout(timer.current);timer.current=window.setTimeout(persist,200)
   I(0);setTrigger(menuOpen?triggerAt(value,pos):null)
@@ -210,21 +245,43 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
    else openDraft(offer.kind,owner.project,offer.text)
   } finally {sending.current=false;B(false)}
  }
- async function runService(){
+ function finishGuide(example?:string){
+  setGuide(undefined)
+  const el=input.current,now=current()
+  if(!el||!guide||guide!==latest.current||!guideAllowed||sending.current||route.get()!==theRoute||
+    now.profile.id!==s.profile.id||now.profile.locale!==s.profile.locale||now.project!==s.project||now.chat!==s.chat)return
+  if(example!==undefined){
+   // Reject anything that would fall through to a model or the draft store.
+   const local=serviceAction(example)
+   if(!local||local.extra||!(local.noca||['componenti','stop'].includes(local.command.id)))return
+   update(example,guide.refs,example.length,false)
+  }
+  guideFocus.current={el,draft:latest.current,page:theRoute}
+ }
+ async function runService(selected?:CommandItem){
   if(!service||sending.current)return
-  if(service.extra)return notify('Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.',true)
+  if(service.extra&&!(service.noca&&selected?.usage))return notify(service.issue!,true)
+  const command=selected??service.command
   const owner=key.current
+  const profile=s.profile.id
+  if(route.get()!==theRoute||current().profile.id!==profile||current().chat!==owner.chat||current().project!==owner.project)return
+  if(service.noca&&command.id==='noca-help'){
+   setTrigger(null);setGuide(latest.current)
+   return
+  }
   sending.current=true;B(true)
   try{
-   update('',refs,0,false)
+   const restore=command.example?priorText.current:''
+   update(restore,refs,restore.length,false)
    const draft=latest.current
    await persist()
-   if(dirty.current||latest.current!==draft||current().chat!==owner.chat||current().project!==owner.project||route.get()!==theRoute)return
-   await runCommand(service.command)
+   if(dirty.current||latest.current!==draft||current().profile.id!==profile||current().chat!==owner.chat||current().project!==owner.project||route.get()!==theRoute)return
+   await runCommand(command)
   }finally{sending.current=false;B(false)}
  }
  async function pick(x:Suggestion){
   if(!trigger||sending.current)return
+  if(service?.noca&&x.command)return runService(x.command)
   if(service&&(service.extra||service.command.id===x.command?.id))return runService()
   const before=text.slice(0,trigger.start),after=text.slice(trigger.end)
   const kind=x.command&&commandRoute(x.command.id)
@@ -232,7 +289,7 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
    const value=!before.trim()?after.replace(/^[ \t]+/,''):!after?before.replace(/[ \t]$/,''):before+after
    return transferDraft({kind,text:value})
   }
-  const v=before+after
+  const v=x.command?.example&&priorText.current?priorText.current:before+after
   if(input.current)caret.current={node:input.current,value:v,offset:trigger.start}
   update(v,refs,trigger.start,false)
   if(x.ref)addRef(x.ref)
@@ -246,8 +303,9 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
   }
  }
  async function send(approved=false){
-  if(sending.current||active)return
+  if(sending.current)return
   if(service)return runService()
+  if(active)return
   if(providerToken){
    const provider=refsOf(s).find(it=>it.id==='provider')!
    if(!provider.ref){await persist();if(route.get()===theRoute)go('connections');return}
@@ -286,6 +344,7 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  function stop(){if(active)return action('job.action',{id:active.id,action:active.status==='paused'?'resume':'cancel'})}
  function keyDown(e:React.KeyboardEvent<HTMLTextAreaElement>){
   if(e.nativeEvent.isComposing)return
+  if(e.key==='Enter'&&!e.shiftKey&&e.repeat){e.preventDefault();return}
   if(trigger){
    if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();I((index+(e.key==='ArrowDown'?1:-1)+items.length)%Math.max(1,items.length));return}
    if(['Enter','Tab'].includes(e.key)&&!e.shiftKey&&items[index]){e.preventDefault();void attempt(()=>pick(items[index]));return}
@@ -337,7 +396,7 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  const media=useManagedMedia(s,busy||!!active||!!preview||!!transfer||tools||!!recovery||!!service,()=>setTrigger(null))
  const recall=(!linked||managed)&&!stalePin&&(!!s.notes.length||managed)&&<RecallButton
    disabled={busy||!!active||!!preview||!!transfer||tools||!!recovery||!!service||!!shortcut||!!providerToken||!!trigger}
-   initialQuery={text} identity={JSON.stringify([linked?.id,linked?.model,s.settings.model])}
+   initialQuery={service?'':text} identity={JSON.stringify([linked?.id,linked?.model,s.settings.model])}
    insert={entry=>{
      const now=current(),connection=now.connection?.active?now.connection:null
      if(now.paused||now.stopped||now.project!==s.project||now.chat!==s.chat||route.get()!==theRoute||
@@ -351,21 +410,35 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  const connectionTag=linked&&<Button className="plain small connection-tag" onClick={()=>go('connections',managed?'managed':undefined)}><span>{tr(linked.engine)} · {linked.model} · {linked.cloud?tr('Servizio online'):managed?tr('Gestito da EDEN'):tr('Solo questo messaggio e gli allegati')}</span><ArrowRight size={15}/></Button>
  return <>
  {media.dialog}
+ {guide&&guide===latest.current&&guideAllowed&&<CommandHelp close={()=>finishGuide()} insert={finishGuide}/>}
  {recovery&&<RecoveryDialog key={recovery.message} item={recovery} occupied={!!text.length||!!refs.length}
   close={closeRecovery} submit={restore}/>}
  <div className="composearea" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)void attempt(()=>attach(f))}}>
+ {emptyDraft&&<div className="chat-launchers">
+   <Button className="plain small" data-chat-noca-help aria-haspopup="dialog" onClick={()=>setGuide(latest.current)}>
+     <Terminal size={16}/>{tr('Comandi NOCA')}
+   </Button>
+   <Button className="plain small" onClick={()=>go('components')}><Package size={16}/>{tr('Componenti')}</Button>
+ </div>}
+ {card&&card.page===theRoute&&card.profile===s.profile.id&&<NocaCommand action={card.control.action} goal={card.control.goal} close={()=>{
+   setCard(undefined)
+   requestAnimationFrame(()=>{if(route.get()===theRoute)input.current?.focus({preventScroll:true})})
+ }}/>}
  {transfer&&<SendDraft project={s.project} text={transfer.text} choices={[transfer.kind]} close={()=>reviewTransfer(undefined)}
    validateSource={()=>current().project===s.project&&current().chat===s.chat}/>}
  {tools&&<ChatTools project={s.project} chat={s.chat} input={text} insert={value=>update(value,refs,value.length,false)} close={()=>{showTools(false);requestAnimationFrame(()=>input.current?.focus())}}/>}
  {trigger&&<div className="suggest" ref={menu}><small>{trigger.mode==='/'?tr("Digita per cercare comandi"):tr("Digita per cercare plugin e file")}</small>
  <div role="listbox" id="suggestions">{items.map((it,i)=><div className="suggestion" role="option" aria-selected={index===i} id={'suggest-'+i} key={it.id}>
  <Button className="plain grow" onMouseDown={e=>e.preventDefault()} onClick={()=>pick(it)}><it.icon size={19}/>{it.name}<small>{it.command?it.category:tr(it.category)}</small></Button>
- <Help topic={it.name} text={it.command?tr(it.command.help):it.id==='provider'?tr('Blocca il servizio e il modello per questa bozza. Conferma sempre l’invio in anteprima.'):tr('Allega questo elemento del progetto per la prossima richiesta.')}/></div>)}
+ {it.command?.id==='noca-help'&&service?.noca?
+  <Button className="question" label={tr('Aiuto · {topic}',{topic:it.name})} onClick={()=>pick(it)}>?</Button>:
+  <Help topic={it.name} text={it.command?tr(it.command.help):it.id==='provider'?tr('Blocca il servizio e il modello per questa bozza. Conferma sempre l’invio in anteprima.'):tr('Allega questo elemento del progetto per la prossima richiesta.')}/>}</div>)}
  {!items.length&&<p className="muted">{tr("Nessun risultato. Prova con un altro nome.")}</p>}</div></div>}
  {attachment&&!refs.length&&<div className="chips"><Button onClick={()=>file.current?.click()}>{tr("Scegli un file di testo")}</Button><Button className="icon" label={tr("Chiudi allegato")} onClick={()=>A(false)}><X/></Button></div>}
  {refs.length>0&&<div className="chips">{refs.map(a=><Button key={a.id} onClick={()=>update(text,refs.filter(x=>x.id!==a.id),0,false)} hint={tr('Rimuovi {name}',{name:a.name})}>{a.type==='provider'?<Plug size={15}/>:<FileText size={15}/>}{a.name}<X size={15}/></Button>)}{files.length>0&&<Button className="plain" onClick={async()=>open('chatPreview',await api('references',{refs:files}))}>{tr("Anteprima")}</Button>}</div>}
  {stalePin&&<small role="alert">{tr('Il servizio è cambiato. Rimuovi il riferimento per sceglierne un altro.')}</small>}
- {service?.extra&&<small role="alert">{tr('Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.')}</small>}
+ {service?.extra&&!(service.noca&&trigger&&items.length>0)&&<small role="alert">{tr(service.issue!)}</small>}
+ {service?.noca&&!service.extra&&<small role="status">{tr('Comando locale. Il testo e gli allegati non vengono inviati al modello.')}</small>}
  {shortcut&&<small role="status">{tr('Si apre una bozza. Gli allegati restano nella chat.')}</small>}
  {media.button||recall?<div className="managed-chat-row">{connectionTag}{recall}{media.button}</div>:connectionTag}
  {(linked?.cloud||managed)&&!!s.messages.length&&<label className="check"><input type="checkbox" checked={withHistory} onChange={e=>H(e.target.checked)}/>{tr('Includi gli ultimi 8 messaggi completati')}</label>}
@@ -380,11 +453,13 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  <input hidden ref={file} type="file" accept=".txt,.md,.csv,.tsv,.json,.js,.ts,.rs,.py,.html,.css,.xml,.log,.diff,.patch,.yaml,.toml,.lua,.luau,.cpp,.h,.sql" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void attempt(()=>attach(f))}}/>
  <div className="attachbuttons">
  <Button className="icon" label={tr("Allega file")} onClick={()=>file.current?.click()}><Plus size={19}/></Button>
- {s.profile.mode==='advanced'&&<Button className="icon" label={tr("Comandi")} onClick={()=>insert('/')}><Slash size={15}/></Button>}
+ <Button className="icon" label={tr("Comandi")} onClick={()=>text.trim()?open('palette'):insert('/')}><Slash size={15}/></Button>
  <Button className="icon" label={tr("Riferimenti")} onClick={()=>insert('@')}><AtSign size={17}/></Button>
  <Button className="icon" data-chat-tool="open" disabled={busy||!!service} label={tr('Strumenti della chat')} onClick={()=>{setTrigger(null);showTools(true)}}><Blocks size={17}/></Button></div>
- <textarea aria-label={tr("Messaggio")} role="combobox" aria-controls={trigger?'suggestions':undefined} aria-expanded={!!trigger} aria-activedescendant={trigger&&items[index]?'suggest-'+index:undefined} rows={1} placeholder={tr("Scrivi un messaggio…")} ref={input} value={text} readOnly={busy} onChange={e=>update(e.target.value,refs,e.target.selectionStart)} onClick={e=>setTrigger(triggerAt(text,e.currentTarget.selectionStart))} onKeyDown={keyDown}/>
- {active?<Button primary onClick={stop}>{active.status==='paused'?tr("Riprendi"):tr("Interrompi")}<Square size={15}/></Button>:<Button primary onClick={()=>send()} disabled={busy||!!service?.extra||(!service&&(s.stopped||suspended&&!shortcut||(!text.trim()&&!!model)))} hint={s.stopped&&!service?tr("Riabilita le richieste dalla barra in alto"):shortcutLabel||(model?tr("Invio per inviare"):tr("Scegli il modello prima di inviare"))}>{shortcutLabel||(linked?tr("Anteprima"):model?tr("Invia"):tr("Modello"))}<ArrowUp size={19}/></Button>}
+ <textarea aria-label={tr("Messaggio")} role="combobox" aria-controls={trigger?'suggestions':undefined} aria-expanded={!!trigger} aria-activedescendant={trigger&&items[index]?'suggest-'+index:undefined}
+ autoComplete="off" spellCheck={service?false:undefined} autoCorrect={service?'off':undefined}
+ rows={1} placeholder={tr("Scrivi un messaggio…")} ref={input} value={text} readOnly={busy} onChange={e=>update(e.target.value,refs,e.target.selectionStart)} onClick={e=>setTrigger(triggerAt(text,e.currentTarget.selectionStart))} onKeyDown={keyDown}/>
+ {active&&!service?<Button primary onClick={stop}>{active.status==='paused'?tr("Riprendi"):tr("Interrompi")}<Square size={15}/></Button>:<Button primary onClick={()=>send()} disabled={busy||!!service?.extra||(!service&&(s.stopped||suspended&&!shortcut||(!text.trim()&&!!model)))} hint={s.stopped&&!service?tr("Riabilita le richieste dalla barra in alto"):shortcutLabel||(model?tr("Invio per inviare"):tr("Scegli il modello prima di inviare"))}>{shortcutLabel||(linked?tr("Anteprima"):model?tr("Invia"):tr("Modello"))}<ArrowUp size={19}/></Button>}
  </div></div></>
 }
 function Thread(){

@@ -48,7 +48,7 @@ def torch(flavour):
 def pydep(pair):
     name,ver=pair
     data=json.loads(fetch(f"https://pypi.org/pypi/{name}/{ver}/json"))
-    options=[a for a in data["urls"] if not a["yanked"] and a["filename"].endswith(("-py3-none-any.whl","-py2.py3-none-any.whl","-cp313-cp313-win_amd64.whl"))]
+    options=[a for a in data["urls"] if not a["yanked"] and a["filename"].endswith(("-py3-none-any.whl","-py2.py3-none-any.whl","-cp313-cp313-win_amd64.whl","-cp37-abi3-win_amd64.whl"))]
     assert len(options)==1,(name,len(options))
     a=options[0]
     assert a["url"].startswith("https://files.pythonhosted.org/")
@@ -65,7 +65,36 @@ if __name__=="__main__":
     pins={'filelock':'3.20.3','typing-extensions':'4.15.0','setuptools':'82.0.1','sympy':'1.14.0','networkx':'3.6.1','jinja2':'3.1.6','fsspec':'2026.2.0','mpmath':'1.3.0','markupsafe':'3.0.3'}
     with ThreadPoolExecutor(max_workers=5) as pool:
         entries.extend(pool.map(pydep,pins.items()))
-    assert len(set(e['id'] for e in entries))==len(entries)
     target=ROOT/'src-tauri'/'components.json'
+    # Keep independently reviewed speech and recall pins on catalog refresh.
+    # Do not silently drop them or redirect their downloads to new versions.
+    separate={
+        'whisper':'ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b',
+        'whisper-tiny':'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21',
+        'recall-e5':'0a34067a40f25d3149b36885faa62bee0e5284d0f9edc102acfc00e115d953e8',
+    }
+    checked={e["code"]:e for e in json.loads(target.read_text(encoding="utf-8"))}
+    for code,digest in separate.items():
+        assert checked[code]["id"]==digest
+        entries.append(checked[code])
+    # Windows CPython 3.13 wheels from the Basalt 0.11.0 lock file.
+    # Jinja2 and MarkupSafe already have shared entries above.
+    runtime={
+        'colorama':'0.4.6',
+        'numpy':'2.5.3',
+        'pillow':'13.0.0',
+        'psutil':'7.2.2',
+        'pypdf':'7.0.1',
+        'pyyaml':'6.0.3',
+        'regex':'2026.9.10',
+        'tqdm':'4.70.1',
+    }
+    for name,item in runtime.items():
+        entry=pydep((name,item))
+        assert checked[name]["id"]==entry["id"], (name,"review wheel digest and managed runtime pin")
+        entries.append(entry)
+    entries.append(asset("basalt-ffmpeg","Basalt · FFmpeg 9.1 DLL","GyanD/codexffmpeg","9.1",
+        "ffmpeg-9.1-full_build-shared.zip","GPL-3.0","https://www.gyan.dev/ffmpeg/builds/"))
+    assert len(set(e['id'] for e in entries))==len(entries)
     target.write_text(json.dumps(entries,ensure_ascii=False,indent=2)+'\n',encoding='utf-8',newline='\n')
     print(len(entries),'pinned components')

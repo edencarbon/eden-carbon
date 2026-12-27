@@ -13,7 +13,7 @@ import { agents, agentLabel, description, example, type Agent } from './profiles
 import { initialEngine, localModel, managedSession, offerBasalt, parallelDestination, type AgentEngine } from './routing'
 import './guide.css'
 
-type Props = {data?:{agent?:string; refs?:Ref[]; prompt?:string; priority?:string; engine?:AgentEngine}}
+type Props = {data?:{agent?:string; refs?:Ref[]; prompt?:string; priority?:string; engine?:AgentEngine;setupBasalt?:boolean}}
 type Inputs = (locked:boolean,onGoal?:(goal:string)=>void)=>ReactNode
 
 // Keep the same review, one-time confirmation and project history as a full
@@ -65,7 +65,9 @@ export function Delegate({data}:Props){
   const [priority,setPriority]=useState(data?.priority||'5')
   const [engine,choose]=useState<AgentEngine>(()=>data?.engine??initialEngine(s,agent?.model||'',refs.length))
   const [busy,setBusy]=useState(false)
-  const [setup,configure]=useState(false)
+  // The Profiles shortcut opens the same explicit connection review as a
+  // regular assignment. It never submits a goal or replaces a chat service.
+  const [setup,configure]=useState(()=>!!data?.setupBasalt&&offerBasalt(s,agent?.model,refs.length))
   const linked=managedSession(s)
   useEffect(()=>{if(linked)configure(false)},[linked])
   if(scope[0]!==s.profile.id||scope[1]!==s.project||scope[2]!==s.chat||!agent){

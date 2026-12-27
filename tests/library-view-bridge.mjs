@@ -25,10 +25,17 @@ export function libraryViewBridge({origin}) {
   const runtime = file(digest(9), 'Voice runtime', 'ZIP', 'runtime.zip', {...component, code: 'whisper', bytes: 4096})
   const voice = file(digest(10), 'Voice sample', 'GGML', 'tiny.bin', {...component, code: 'whisper-tiny'})
   const memory = file(digest(11), 'Memory sample', 'GGUF', 'embedding.gguf', {...component, code: 'recall-e5'})
+  const visionParts = ['omnivision', 'python', 'numpy', 'flatbuffers', 'protobuf', 'packaging']
+  const visionFiles = visionParts.map((code, index) =>
+    file(digest(17 + index), code, 'ZIP', code + '.zip', {...component, code}))
+  let visionInstalled = false
   const studio = file(digest(12), 'Studio sample', 'Safetensors', 'sample.safetensors', {weightkit: true})
   const unknown = file(digest(13), 'Old entry', 'Basalt', 'old.basalt')
   const second = file(digest(14), 'Second drive model', 'GGUF', 'second.gguf')
   const moved = file(digest(16), 'Moved Strata sample', 'Strata', 'dir/moved.strata')
+  // Same name, filename and first eight SHA-256 digits. Neither file is real.
+  const twins = ['1111', '2222'].map(part =>
+    file('1234abcd' + part + '9'.repeat(52), 'Local model', 'GGUF', 'local-model.gguf'))
   let localRestored = false
   const qwenRepo = 'Qwen/Qwen3-VL-4B-Instruct-GGUF'
   const qwen = file('66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a',
@@ -86,6 +93,17 @@ export function libraryViewBridge({origin}) {
         authenticated: false, latency: 1, port: 8081, tested: now}
     } else if (name === 'disconnect') state.connection = null
     else if (name === 'advanced') state.profile.mode = 'advanced'
+    else if (name === 'simple') state.profile.mode = 'simple'
+    else if (name === 'twins') {
+      check(!state.models.some(m => m.id === twins[0].id), 'duplicate model fixture already present')
+      state.models.push(...twins.map(registered))
+      state.transfers.push(...twins.map(transfer))
+    }
+    else if (name === 'pick-second-twin') {
+      check(!permit && state.models.some(m => m.id === twins[1].id), 'unexpected model picker permission')
+      permit = name
+      return
+    }
     else if (name === 'resources') {
       state.models.push(registered(second))
       state.transfers.push(...[runtime, voice, memory, studio, unknown, moved].map(transfer))
@@ -98,6 +116,12 @@ export function libraryViewBridge({origin}) {
     }
     else if (name === 'external-only') state.managedInstalled = false
     else if (name === 'managed-again') state.managedInstalled = true
+    // Simulate a separate installation between visits. No download or installer is allowed here.
+    else if (name === 'runtime-installed') {
+      check(!visionInstalled && !permit, 'unexpected OmniVision fixture change')
+      visionInstalled = true
+      return
+    }
     else if (name === 'simulate-online') state.profile.offline = false // only the simulated IPC below is available
     else if (name === 'simulate-offline') state.profile.offline = true
     else if (name === 'package-change' || name === 'package-restore') {
@@ -130,13 +154,14 @@ export function libraryViewBridge({origin}) {
     if (method === 'vision.inventory') {
       check(exact(a), 'unexpected vision arguments')
       vision++
-      return {engines: ['qwen', 'omni'].map(id => ({id, ready: true, edge: 160, pixels: 12800}))}
+      return {engines: ['qwen', 'omni'].map(id => ({id, ready: id !== 'omni' || visionInstalled, edge: 160, pixels: 12800}))}
     }
     if (method === 'component.status') {
       check(exact(a), 'unexpected package probe')
       return {
-        items: [runtime, voice, memory], stage: '', installed: {},
-        groups: {whisper: ['whisper', 'whisper-tiny'], 'recall-e5': ['recall-e5']},
+        items: [runtime, voice, memory, ...visionFiles], stage: '',
+        installed: visionInstalled ? {omnivision: {version: '1.32.0', hash: digest(23)}} : {},
+        groups: {whisper: ['whisper', 'whisper-tiny'], 'recall-e5': ['recall-e5'], omnivision: visionParts},
         packageIssues: {[voice.id]: {kind: 'missing', updated: now}, [memory.id]: {kind: 'blocked', updated: now}},
       }
     }
@@ -160,6 +185,13 @@ export function libraryViewBridge({origin}) {
         state.downloads.waiting.push(current.id)
       } else localRestored = true
       return {id: a.id}
+    }
+    if (method === 'model.use' && permit === 'pick-second-twin') {
+      check(exact(a, ['id']) && a.id === twins[1].id, 'picker selected the wrong same-name model')
+      permit = ''
+      changes.push(method)
+      state.settings.model = a.id
+      return state.settings
     }
     check(permit === method, 'unexpected IPC ' + method)
     permit = ''

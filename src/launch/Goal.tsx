@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowRight, Box, Clapperboard, Image, MessageSquare, Network, Plug, Sparkles } from 'lucide-react'
-import { getModel, go, newChat, route, useStateData } from '../client'
+import { current, getModel, go, newChat, route, useStateData } from '../client'
 import { tr } from '../i18n'
 import { runCommand, serviceAction } from '../registry'
+import { beforeShortcut } from '../triggers'
 import { Button } from '../ui'
 import { destinations, destinationText, fits, suggested, type Destination } from './intent'
 import { openDraft, openTeam } from './open'
@@ -18,6 +19,7 @@ const modes = {
 export function Goal({ compact = false }: { compact?: boolean }) {
   const s = useStateData()
   const ref = useRef<HTMLTextAreaElement>(null)
+  const priorText = useRef('')
   const page = route.use()
   useEffect(() => {
     if (page.view==='home' && page.target==='goal') ref.current?.focus()
@@ -57,9 +59,17 @@ export function Goal({ compact = false }: { compact?: boolean }) {
   async function next() {
     if (busy || !valid) return
     if (service) {
-      setText('')
-      setChoice(undefined)
-      try { sessionStorage.removeItem(key); sessionStorage.removeItem(modeKey) } catch {}
+      const owner = current()
+      if (route.get() !== page || owner?.project !== s.project ||
+        owner.chat !== s.chat || owner.profile.id !== s.profile.id) return
+      const restore = service.command.example ? priorText.current : ''
+      priorText.current = ''
+      setText(restore)
+      if (!restore) setChoice(undefined)
+      try {
+        if (restore) sessionStorage.setItem(key,restore)
+        else { sessionStorage.removeItem(key); sessionStorage.removeItem(modeKey) }
+      } catch {}
       return runCommand(service.command)
     }
     if (team) return openTeam(s, prompt)
@@ -71,7 +81,7 @@ export function Goal({ compact = false }: { compact?: boolean }) {
       }
     } finally { lock(false) }
   }
-  const helper = service ? service.extra ? 'Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.' : service.command.help
+  const helper = service ? service.issue || service.command.help
     : team ? !valid ? 'Riduci l’obiettivo della squadra a 4.000 byte.' : s.stopped || s.paused ? 'Riattiva coda' :
       'Basalt è collegato. Scegli i ruoli e controlla le richieste prima di avviare la squadra.'
     : !valid
@@ -93,10 +103,12 @@ export function Goal({ compact = false }: { compact?: boolean }) {
     </div>
     <div className="goal-field">
       <textarea ref={ref} rows={compact ? 1 : 2} maxLength={20000} value={text} readOnly={busy}
+        autoComplete="off" spellCheck={service ? false : undefined} autoCorrect={service ? 'off' : undefined}
         aria-label={tr('Obiettivo o richiesta')} aria-invalid={!valid} aria-describedby={detail}
         placeholder={tr(choice ? modes[choice].prompt : 'Descrivi cosa vuoi ottenere…')}
         onChange={e => {
           const value = e.currentTarget.value
+          priorText.current = beforeShortcut(text,value,priorText.current)
           setText(value)
           try {
             if (serviceAction(value)) return
@@ -109,7 +121,7 @@ export function Goal({ compact = false }: { compact?: boolean }) {
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault()
-            void next()
+            if (!e.repeat) void next()
           }
         }}/>
       <Button primary aria-describedby={planModel ? detail : undefined} disabled={!valid || busy || team&&(s.paused||s.stopped)} onClick={next}>

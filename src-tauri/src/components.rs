@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
-    io::{Read, Write},
+    io::{Read, Seek, Write},
     os::windows::{fs::MetadataExt, process::CommandExt},
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -16,6 +16,35 @@ use std::{
     },
     time::{Duration, Instant},
 };
+
+mod bundle;
+
+const VISION_GROUP: [&str; 6] = [
+    "omnivision",
+    "python",
+    "numpy",
+    "flatbuffers",
+    "protobuf",
+    "packaging",
+];
+
+const BASALT_CUDA: &str = "basalt-cuda";
+const BASALT_GROUP: [&str; 14] = [
+    "basalt",
+    "python",
+    "numpy",
+    "psutil",
+    "pyyaml",
+    "pillow",
+    "jinja2",
+    "markupsafe",
+    "colorama",
+    "pypdf",
+    "regex",
+    "tqdm",
+    BASALT_CUDA,
+    "basalt-ffmpeg",
+];
 
 #[derive(Default)]
 pub(crate) struct Installation {
@@ -42,6 +71,30 @@ pub fn pinned(mid: &str) -> Option<Value> {
     catalog().iter().find(|e| e["id"] == mid).cloned()
 }
 pub fn pin(code: &str) -> Result<&'static Value> {
+    if code == BASALT_CUDA {
+        // Use the same receipt, download directory and archive as the CUDA
+        // backend. This alias is local to the package selection interface.
+        static RUNTIME: OnceLock<Value> = OnceLock::new();
+        return Ok(RUNTIME.get_or_init(|| {
+            let mut item = crate::devices::cuda_catalog()
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|pin| pin["file"] == "cudart-llama-bin-win-cuda-13.5-x64.zip")
+                .expect("pinned CUDA 13.5 runtime")
+                .clone();
+            item["code"] = json!(BASALT_CUDA);
+            item["source"] = json!(format!(
+                "https://github.com/{}/releases/download/{}/{}",
+                string(&item, "repo"),
+                string(&item, "revision"),
+                string(&item, "file")
+            ));
+            item["format"] = json!("ZIP");
+            item["origin"] = json!("vendor");
+            item
+        }));
+    }
     catalog()
         .iter()
         .find(|e| e["code"] == code)
@@ -64,6 +117,12 @@ fn require_no_partial(dest: &Path) -> Result<()> {
 }
 
 pub fn group(code: &str) -> Result<Vec<&str>> {
+    if code == "omnivision" {
+        return Ok(VISION_GROUP.to_vec());
+    }
+    if code == "basalt" {
+        return Ok(BASALT_GROUP.to_vec());
+    }
     if code == "whisper" {
         return Ok(vec!["whisper", "whisper-tiny"]);
     }
@@ -267,34 +326,76 @@ impl Service {
                 installed[code] = rec
             }
         }
+        if let Some(record) = bundle::record(self, bundle::BASALT) {
+            installed["basalt"] = record;
+        }
+        if let Some(record) = bundle::record(self, bundle::VISION) {
+            installed["omnivision"] = record;
+        }
+        let mut items = catalog().to_vec();
+        items.push(pin(BASALT_CUDA)?.clone());
         let mut groups = json!({});
-        for code in catalog() {
+        for code in &items {
             let name = string(code, "code");
             groups[name] = json!(group(name)?)
         }
         Ok(json!({
-            "items":catalog(), "groups":groups, "installed":installed,
-            "packageIssues":self.package_issues(catalog())?,
+            "items":items, "groups":groups, "installed":installed,
+            "packageIssues":self.package_issues(&items)?,
+            "cuda":self.cuda_inventory()?,
             "stage":self.installation.stage.lock().unwrap().clone()
         }))
     }
     pub fn verified_package(&self, code: &str) -> Result<File> {
+        self.verified_component_file(code, false)
+    }
+    fn verified_component_file(&self, code: &str, installing: bool) -> Result<File> {
         use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
         let item = pin(code)?;
         let path = self.download_path(item)?;
+        let _parents =
+            crate::storage::relocate::pin_directories(path.parent().context(IMPORT_BLOCKED)?)
+                .context(IMPORT_BLOCKED)?;
         checked_file(&path)
             .with_context(|| format!("{} · scarica prima il pacchetto", string(item, "name")))?;
         // Hold a read-only sharing lock through verification and use.
-        let f = File::options().read(true).share_mode(1).open(&path)?;
+        let mut f = File::options()
+            .read(true)
+            .share_mode(1)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(&path)?;
+        let expected = item["bytes"].as_u64().unwrap();
+        let meta = f.metadata()?;
         ensure!(
-            f.metadata()?.len() == item["bytes"].as_u64().unwrap()
-                && file_hash(&path)? == item["id"],
+            meta.is_file() && meta.file_attributes() & 0x400 == 0 && meta.len() == expected,
             "Pacchetto modificato o danneggiato"
         );
+        let mut sha = Sha256::new();
+        let mut buf = vec![0u8; 1024 * 1024];
+        let mut count = 0u64;
+        loop {
+            if installing {
+                self.check_installer(false)?;
+            }
+            let n = f.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            sha.update(&buf[..n]);
+            count += n as u64;
+        }
+        ensure!(
+            count == expected && format!("{:x}", sha.finalize()) == item["id"],
+            "Pacchetto modificato o danneggiato"
+        );
+        f.rewind()?;
         Ok(f)
     }
     pub(crate) fn import_packages(&self, code: &str, src: &Path) -> Result<Value> {
-        let codes = group(code)?;
+        self.import_parts(group(code)?, src)
+    }
+    fn import_parts(&self, codes: Vec<&str>, src: &Path) -> Result<Value> {
         let expected = codes.len();
         let mut loaded = Vec::new();
         let mut changed = false;
@@ -317,7 +418,7 @@ impl Service {
                 crate::storage::relocate::pin_directories(dest.parent().context(IMPORT_BLOCKED)?)
                     .context(IMPORT_BLOCKED)?;
             if existing {
-                self.verified_package(part)?;
+                self.verified_component_file(part, true)?;
                 // Checking a dependency already on disk is not a new
                 // transfer. Keep its original (possibly cleared) history.
                 if self.conn()?.has_row(
@@ -350,8 +451,10 @@ impl Service {
                 tmp.persist_noclobber(&dest)
                     .context("Importazione non riuscita")?;
             }
+            // Preserve the canonical CUDA receipt for System. The group label
+            // must not change how other views find a shared local copy.
             self.transfer_update(
-                item,
+                &crate::models::catalog_item(mid)?,
                 item["bytes"].as_u64().unwrap(),
                 "done",
                 "Copia verificata",
@@ -469,7 +572,13 @@ impl Service {
             } else {
                 directory(staged.path(), "Lib")?
             };
-            allowance = unpack(self, &dir, self.verified_package(part)?, part, allowance)?;
+            allowance = unpack(
+                self,
+                &dir,
+                self.verified_component_file(part, true)?,
+                part,
+                allowance,
+            )?;
         }
         if code.starts_with("torch-") {
             atomic(
@@ -515,8 +624,16 @@ impl Service {
                 else {
                     return Ok(Value::Null);
                 };
-                self.import_packages(code, &path)
+                if code == "basalt" && a["onlyArchive"] == true {
+                    self.import_parts(vec![code], &path)
+                } else {
+                    self.import_packages(code, &path)
+                }
             }
+            "component.install" if code == "basalt" => bundle::install(self, bundle::BASALT),
+            "component.verify" if code == "basalt" => bundle::verify(self, bundle::BASALT),
+            "component.install" if code == "omnivision" => bundle::install(self, bundle::VISION),
+            "component.verify" if code == "omnivision" => bundle::verify(self, bundle::VISION),
             "component.install" => self.install_group(code),
             "component.verify" | "component.remove" | "component.folder" => {
                 let path = self.runtime_path(code)?;
@@ -686,7 +803,35 @@ mod tests {
         )?;
         app.offline.store(true, SeqCst);
         let pins = crate::devices::cuda_catalog();
-        let item = &pins[0];
+        let shared = pin(BASALT_CUDA)?;
+        let item = pins
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == shared["id"])
+            .unwrap();
+        let other = pins
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] != shared["id"])
+            .unwrap();
+        app.transfer_update(other, other["bytes"].as_u64().unwrap(), "done", "", 0.)?;
+        assert_eq!(app.cuda_issues()?[string(other, "id")]["kind"], "missing");
+        let inventory = app.component_state()?;
+        assert_eq!(inventory["packageIssues"], json!({}));
+        assert_eq!(inventory["cuda"]["packages"], pins);
+        assert_eq!(inventory["cuda"]["packageIssues"], app.cuda_issues()?);
+        assert_eq!(inventory["cuda"]["cuda"], false);
+        assert!(inventory["cuda"].get("items").is_none());
+        std::fs::create_dir(app.component_dir()?.join("cuda-b13665"))?;
+        // An empty directory can be reported, but is never a successful probe.
+        assert_eq!(app.component_state()?["cuda"]["cuda"], true);
+        app.transfer_update(other, 0, "removed", "", 0.)?;
+        app.conn()?.execute(
+            "DELETE FROM download_history WHERE id=?",
+            [string(other, "id")],
+        )?;
         let id = string(item, "id");
         let archive = app
             .root
@@ -697,7 +842,8 @@ mod tests {
         app.conn()?
             .execute("DELETE FROM download_history WHERE id=?", [id])?;
         assert_eq!(app.cuda_issues()?[id]["kind"], "missing");
-        assert_eq!(app.component_state()?["packageIssues"], json!({}));
+        // Basalt reuses the CUDA runtime, but never the inference backend.
+        assert_eq!(app.component_state()?["packageIssues"], app.cuda_issues()?);
         assert!(!archive.exists());
         fs::create_dir_all(archive.parent().unwrap())?;
         fs::write(&archive, b"fixture")?;

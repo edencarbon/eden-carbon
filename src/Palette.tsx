@@ -4,6 +4,7 @@ import {change, chooseProject, current, dismiss, favorite, go, open, selectChat,
 import {localTitle, regional, tr} from './i18n'
 import {library, matchesModel} from './model-library/logic'
 import {runCommand, searchCommands, serviceAction, type CommandItem} from './registry'
+import {nocaSuggestions} from './noca/command'
 import {Button, Dialog, Help} from './ui'
 import type {State} from './types'
 
@@ -16,10 +17,10 @@ type Match = {key: string; title: string; hint: string} & (
 // Explicit slash commands take priority even if a chat has the same name.
 function matches(s: State, query: string, guide: boolean): Match[] {
   const commands = searchCommands(s, query, s.profile.mode !== 'advanced').map<Match>(command => ({
-    kind: 'command', key: 'command/' + command.id, title: tr(command.name), hint: '/' + command.id, command,
+    kind: 'command', key: 'command/' + command.id, title: tr(command.name), hint: command.usage || '/' + command.id, command,
   }))
   const term = query.trim().toLowerCase()
-  if (guide || !term) return commands
+  if (guide || !term || serviceAction(query)?.noca) return commands
   const hits: Match[] = []
   for (const chat of s.chats) {
     const title = localTitle(chat.title)
@@ -61,7 +62,8 @@ export default function Palette({guide = false}: {guide?: boolean}) {
   const grid = useId()
   const title = guide ? tr('Guida offline') : tr('Cerca modelli, comandi, chat e progetti')
   const favorites = s.favorites ?? []
-  const invalid = !!serviceAction(query)?.extra
+  const local = serviceAction(query)
+  const invalid = !!local?.extra && !(local.noca && nocaSuggestions(query).length)
   const rows = useMemo(() => invalid ? [] : matches(s, query, guide), [s, query, guide, invalid])
   const index = choice === undefined && rows.length ? 0 : rows.findIndex(row => row.key === choice)
   const rowId = (i: number) => grid + '-row-' + i
@@ -78,7 +80,9 @@ export default function Palette({guide = false}: {guide?: boolean}) {
   }
 
   async function pick(row: Match) {
-    if (busy.current || invalid || current().project !== s.project) return
+    const now = current()
+    if (busy.current || invalid || now?.project !== s.project ||
+      now.profile.id !== s.profile.id || now.chat !== s.chat) return
     busy.current = true
     try {
       if (row.kind === 'command') {
@@ -88,9 +92,7 @@ export default function Palette({guide = false}: {guide?: boolean}) {
           await runCommand(row.command)
         }
       } else if (row.kind === 'model') {
-        const now = current()
-        if (now.profile.id !== s.profile.id || now.chat !== s.chat ||
-          !library(now).some(entry => entry.id === row.id)) return
+        if (!library(now).some(entry => entry.id === row.id)) return
         go('hub', 'installed:' + row.id)
       } else if (row.kind === 'chat') await selectChat(row.id)
       else await chooseProject(row.id)
@@ -166,7 +168,7 @@ export default function Palette({guide = false}: {guide?: boolean}) {
                 <Button className="icon" label={tr('Sposta giù') + ' · ' + row.title}
                   onClick={e => edit(e.currentTarget, move(command.id, 1))}><ArrowDown size={15}/></Button>
               </>}
-              {command && !guide && <Button className="icon" label={tr('Preferito') + ' · ' + row.title}
+              {command && !guide && !command.usage && <Button className="icon" label={tr('Preferito') + ' · ' + row.title}
                 aria-pressed={saved} onClick={e => edit(e.currentTarget, favorite(command.id))}>
                 <Star size={15} fill={saved ? 'currentColor' : 'none'}/>
               </Button>}
@@ -175,7 +177,7 @@ export default function Palette({guide = false}: {guide?: boolean}) {
           </div>
         })}
       </div> : <p role="status">{invalid
-        ? tr('Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.')
+        ? tr(local!.issue!)
         : tr('Nessun risultato.')}</p>}
     </div>
   </Dialog>

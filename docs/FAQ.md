@@ -45,7 +45,9 @@ If **Suggest steps with local AI** is unavailable, enter a goal, select an insta
 | Local chat or a text routine | A compatible local model and runtime. |
 | Use a hosted model | Choose a service in **[Connections](CONNECTIONS.md)**, authorize a key and select a model. Review the content before each send. Account access and usage charges are separate. |
 | Generate an image or short video | The experimental [Generate panel](GENERATION.md) needs a separate local ComfyUI service and matching weights. Check the service if a cancelled job still appears active. |
-| Try NVIDIA NOCA | The [separate experimental setup](../README.md#choose-a-runtime) needs WSL2, an isolated Linux environment, Docker, OpenShell and suitable endpoints. A successful router check alone does not run a model or operate the desktop. |
+| Ask NOCA for a written plan | Set up the [dedicated WSL2 environment](NOCA.md) and connect a managed Basalt model. Enter `/noca plan` in **Chat**. You review the request and decide which steps to carry out. |
+| Use a temporary Linux desktop | Start the NOCA session, enter `/noca screens` and [set up the desktops](NOCA-CONTROLS.md#use-a-temporary-linux-desktop). You can skip the model and the NVIDIA agent. Stopping a desktop, changing projects or exiting EDEN discards its temporary files. |
+| Preview a Windows monitor | Enter `/screens` and choose [what to show](DESKTOP.md#screens). The preview needs no model or Linux installation. |
 
 ## Where are my projects and how do I protect them?
 

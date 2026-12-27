@@ -1,10 +1,22 @@
-# EDEN Carbon 0.5.8 · Windows x64 development preview
+# EDEN Carbon 0.5.9 · Windows x64 development preview
 
 The repository provides source and documentation. Windows test installers are local and unsigned. Back up your work before trying a new build.
 
 ## New in this preview
 
 Start with the short walkthrough in [English](FIRST-STEPS.md) or [Italian](FIRST-STEPS.it.md).
+
+- In **Chat**, enter [`/noca help`](NOCA-CONTROLS.md). Pick an example, edit it and press **Enter** to open its controls. EDEN keeps commands local. Starting a service or requesting a plan takes a separate action.
+- **[Components](DOWNLOADS.md)** can download, verify and install Python, PyTorch and FFmpeg. Use **Import folder** for existing files. Under **CUDA**, choose **Detect devices** to check your GPU.
+- **Components → Basalt** shows the space needed for downloads and extraction. Choose **Managed by EDEN** for local setup or **ZIP only** for a separate server.
+- In **Components → NVIDIA NOCA**, choose whether to prepare Linux desktops or include the NVIDIA agent. Both options start unchecked. Setup needs WSL2 and internet access.
+- Open `/noca screens` to manage up to eight temporary Linux desktops in Docker. Use `/screens` for Windows monitors. Agents have no desktop access.
+- **Pause all** leaves Linux desktops running but revokes viewing and control. Stopping a desktop discards its files. Stop active desktops before switching projects. Stopping NOCA or closing EDEN discards all temporary desktop files.
+- Short file IDs distinguish [GGUF models with the same name](MODELS.md) in **Installed**, the chat model picker and **Ctrl+K**. Reimporting identical content keeps the original entry.
+- If you have the OmniParser V2 detector but lack the OmniVision-2 CPU runtime, **Local vision** and the model library now link directly to its setup in **Components**.
+- In **Creative studio → Generate**, review and start a trusted copy of [ComfyUI Windows Portable](GENERATION.md) or connect to a running service. Returning from Components keeps your video draft.
+
+## 0.5.8
 
 - Select **Downloads to review** to see failed downloads, the reason and the amount saved on the PC. The active bandwidth limit appears next to **Limits**. EDEN distinguishes a retry from a full restart when a source cannot resume the transfer.
 - When EDEN is launched in secondary-display-only mode, switching profiles keeps other work in the foreground. An existing window stays where it is. Ordinary shortcuts retain their usual startup behavior.
@@ -82,7 +94,7 @@ Start with the short walkthrough in [English](FIRST-STEPS.md) or [Italian](FIRST
 - Start on **Home** with a goal. Choose Chat, Automate, Image or Video. [Automations](AUTOMATIONS.md) can read a note, pass work through up to eight local agents and save the result as a new note. You can ask a local model for a plan and review it before starting.
 - Assign work to [local teams](TEAMS.md), review a prompt before queuing it and hand individual results to the next agent. Plans can be versioned and restored without replaying tasks.
 - Review a screenshot in [Desktop assistant](DESKTOP.md), hide private details and extract text using Windows OCR. The recognized text goes to a draft after your approval.
-- In [Creative studio](../README.md#creative-studio), edit images, arrange video or audio and animate 3D objects. The experimental [Generate connection](GENERATION.md) requires your own ComfyUI service and weights. You can request a pinned Windows package and model files from EDEN, review the size and source, then copy them to your own installation. Extraction and startup are manual. Both recipes need validation with real models.
+- In [Creative studio](../README.md#creative-studio), edit images, arrange video or audio and animate 3D objects. The experimental [Generate connection](GENERATION.md) requires ComfyUI and separate model files. EDEN can download the Windows archive after you review its size and source. Extract it yourself before starting it. Both recipes still need validation with the full models.
 - Try [EDEN Remote](REMOTE.md) on a private network. The host starts disabled. A trusted HTTPS certificate and PC approvals are required. Windows may retain the imported key. A live pairing on a physical device still needs verification.
 - Open an image, video or automation draft directly from Chat with `/image`, `/video` or `/automate`. Review text from Chat or an agent before passing it to a plugin or an MCP tool. Selecting the destination leaves execution up to you.
 - Review the estimated token budget before sending to a connected model. Over-limit requests keep your draft, and reply details distinguish estimates from usage reported by the service. Switching models while a service request is active requires stopping or completing it first.

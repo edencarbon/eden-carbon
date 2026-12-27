@@ -1,3 +1,4 @@
+import { modelNames } from './labels.ts'
 import type { Catalog, Model, State, Transfer } from '../types'
 import type { Status } from '../managed/logic'
 import { weightEngine } from '../engineguide/logic.ts'
@@ -34,6 +35,7 @@ const projector = '256f3a43bd4205ffef48d6b92715e1e70b5b0e9aef06522584967513a9985
 const omni = 'cd605c0633d50be46dba060a763840a065b00bcf9d7ab47e8753e91428109357'
 const qwenRepo = 'Qwen/Qwen3-VL-4B-Instruct-GGUF'
 export const visionIds = { qwen, projector, omni } as const
+export const omniSource = { repo: 'hjc4869/OmniParser-v2.0-ONNX', file: 'icon_detect/model.onnx' } as const
 
 function complete(t: Transfer) {
   return t.state === 'done' && t.id === t.meta?.id && !t.meta.blocked &&
@@ -67,14 +69,32 @@ function usage(t: Transfer): Kind | undefined {
   if (!m.external) return m.file?.toLowerCase().endsWith('.gguf') ? 'recover' : undefined
   if (engineOf(t)) return 'engine'
   if (m.id === projector && m.repo === qwenRepo && m.file === 'mmproj-Qwen3VL-4B-Instruct-F16.gguf') return 'general'
-  if (m.id === omni && m.repo === 'hjc4869/OmniParser-v2.0-ONNX' && m.file === 'icon_detect/model.onnx') return 'hud'
+  if (m.id === omni && m.origin === 'hf' && m.container === 'ONNX' &&
+    m.repo === omniSource.repo && m.file === omniSource.file) return 'hud'
   return 'file'
+}
+
+export function hasOmniReceipt(t: Transfer) {
+  return complete(t) && usage(t) === 'hud'
+}
+
+// A component receipt describes the installation only. The detector must
+// still pass the combined native checks before the user can select it.
+export function omniRuntimeState(value: unknown): 'installed' | 'missing' | 'unknown' {
+  const record = (obj: unknown): obj is Record<string, unknown> =>
+    !!obj && typeof obj === 'object' && !Array.isArray(obj)
+  if (!record(value) || !record(value.installed)) return 'unknown'
+  if (!('omnivision' in value.installed)) return 'missing'
+  const runtime = value.installed.omnivision
+  return record(runtime) && (typeof runtime.version === 'string' && runtime.version.length > 0 ||
+    typeof runtime.hash === 'string' && /^[a-f0-9]{64}$/i.test(runtime.hash)) ? 'installed' : 'unknown'
 }
 
 // Models are profile-wide. A project's current model and a chat connection
 // are selection state, never filters. History visibility is also unrelated.
 export function library(s: Pick<State, 'models' | 'catalog' | 'transfers'>, inventory?: Inventory) {
   const entries = new Map<string, Entry>()
+  const names = modelNames(s.models)
   const completeFiles = new Map(s.transfers.filter(complete).map(t => [t.id, t]))
   const catalog = new Map(s.catalog.map(m => [m.id, m]))
   const missing = new Set(inventory?.missing)
@@ -90,7 +110,7 @@ export function library(s: Pick<State, 'models' | 'catalog' | 'transfers'>, inve
     const vision = model.id === qwen && !!projection && usage(projection) === 'general' &&
       transfer?.meta.repo === qwenRepo && transfer.meta.revision === projection.meta.revision &&
       !missing.has(projector) && !unchecked.has(projector)
-    entries.set(model.id, {id: model.id, name: model.name, bytes: model.bytes, format: 'GGUF',
+    entries.set(model.id, {id: model.id, name: names.get(model.id) ?? model.name, bytes: model.bytes, format: 'GGUF',
       kind: 'chat', model, transfer, meta, vision, missing: missing.has(model.id),
       missingSecondary: missing.has(model.id) && secondary.has(model.id)})
   }

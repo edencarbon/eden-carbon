@@ -83,7 +83,7 @@ async function native(){
   packages()
   await btn('Installa e verifica',group).waitFor({timeout:20000})
   await click('Installa e verifica',group)
-  await click('Installa e verifica',page.locator('dialog[open]').last())
+  assert.equal(await page.locator('dialog[open]').count(),0)
   await btn('Verifica',group).waitFor({timeout:30000})
   const studio=await start(app)
   await click('Importa clip',studio)

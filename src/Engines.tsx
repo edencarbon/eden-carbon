@@ -6,7 +6,9 @@ import {Button,Empty,PageHead,Row,Tabs} from './ui'
 import {ConfigBar} from './controls'
 import type {Benchmark,DeviceList,Job} from './types'
 import {catalogTransfer} from './catalog-advice'
-import {packageProblem,type PackageIssues} from './package-state'
+import {cudaAvailability,packageProblem,type CudaInventory,type CudaProbe,type Inventory} from './package-state'
+import {SetupAction} from './setup/SetupAction'
+import {useSetup} from './setup/service'
 import {MemoryDetails,ServiceTests,trialCSV} from './BenchExtras'
 import BenchHistory from './benchview'
 import {measuring,reviewedPanel,useBenchReview} from './benchview/review'
@@ -69,22 +71,49 @@ function Comparison({data,job}:{data:ReviewedList;job?:Job}){
  </div>
 }
 
-function Modules({data,reload}:{data:DeviceList&{packageIssues?:PackageIssues};reload:()=>void}){
+function Modules({data,reload,inventory}:{data:CudaInventory;reload:()=>Promise<void>;inventory?:Inventory}){
  const s=useStateData()
+ const [filesOpen,showFiles]=useState(false)
+ const [probe,report]=useState<CudaProbe>(),[detecting,wait]=useState(false),[failed,warn]=useState(false)
+ const setup=useSetup()
+ const busy=!!(setup&&!setup.finished||inventory?.stage||detecting)
+ const result=cudaAvailability(data.cuda,probe)
+ async function detect(){
+   if(busy||s.stopped||s.paused)return
+   wait(true);warn(false);report(undefined)
+   try{
+    const scan=await api<DeviceList>('engine.devices')
+    await reload()
+    report({cuda:scan.cuda,items:scan.items,issues:scan.issues})
+   }catch{warn(true)}
+   finally{wait(false)}
+ }
  const archives=data.packages.map(x=>{
    const t=catalogTransfer(x,s.transfers)
    return {x,t,problem:packageProblem(x,t,data.packageIssues)}
  })
- const ready=archives.length===2&&archives.every(a=>a.t?.state==='done'&&!a.problem)
  const total=data.packages.reduce((n,x)=>n+x.bytes,0)
- const remove=()=>confirmAction(tr("Rimuovere CUDA?"),tr("Verranno rimosse solo le librerie verificate di EDEN. Gli archivi originali rimarranno intatti. Per i progetti che usano CUDA scegli un altro dispositivo."),tr("Rimuovi"),async()=>{await change('cuda.remove',{consent:true});if(s.settings.backend?.startsWith('CUDA'))await setSettings({backend:'auto'});reload()})
- function add(local:boolean){
-  confirmAction(tr("Attiva CUDA 13.5"),tr("Conferma di aver letto le licenze indicate. Servono entrambi gli archivi x64 di llama.cpp b13665 e circa 800 MB per le librerie. EDEN verifica gli hash e installa le librerie nella sua cartella dati. I driver restano invariati."),local?tr("Seleziona i due ZIP"):tr("Verifica e installa"),async()=>{
-   if(await change<boolean>(local?'cuda.import':'cuda.install',{consent:true})){notify('Modulo CUDA installato');reload()}
+ const remove=()=>confirmAction(tr("Rimuovere CUDA?"),tr("Verranno rimosse solo le librerie verificate di EDEN. Gli archivi originali rimarranno intatti. Per i progetti che usano CUDA scegli un altro dispositivo."),tr("Rimuovi"),async()=>{await change('cuda.remove',{consent:true});if(s.settings.backend?.startsWith('CUDA'))await setSettings({backend:'auto'});await reload()})
+ function add(){
+  confirmAction(tr("Attiva CUDA 13.5"),tr("Conferma di aver letto le licenze indicate. Servono entrambi gli archivi x64 di llama.cpp b13665 e circa 800 MB per le librerie. EDEN verifica gli hash e installa le librerie nella sua cartella dati. I driver restano invariati."),tr("Seleziona i due ZIP"),async()=>{
+   if(await change<boolean>('cuda.import',{consent:true})){notify('Modulo CUDA installato');await reload()}
   })
  }
- return <div className="twocol enginesplit">
- <article className="panel column"><h2>CUDA 13.5 · NVIDIA</h2><p>{tr("Modulo facoltativo per llama.cpp. Puoi usare gli archivi già scaricati oppure aggiungerli al centro Download. Entrambi provengono da ggml-org/llama.cpp, versione b13665.")}</p>
+ return <div className="twocol enginesplit" data-group="cuda">
+ <article className="panel column"><div className="inline spread wrap"><h2>CUDA 13.5 · NVIDIA</h2>
+  <Button className="small" data-cuda-rescan="" onClick={detect} disabled={busy||s.stopped||s.paused}><RefreshCw size={17}/>{tr('Rileva')}</Button>
+ </div>
+ <p>{tr(data.cuda?'Premi Rileva per verificare quali GPU può usare llama.cpp. Il monitoraggio periodico resta invariato.':
+   'EDEN verifica entrambi gli ZIP di llama.cpp e prova la GPU prima di installare le librerie. I driver restano invariati.')}</p>
+ <small>GitHub · ggml-org/llama.cpp · b13665 · {tr('Due archivi CUDA')} · {formatBytes(total)}</small>
+ {!data.cuda&&<small>{tr('Controlla le licenze in Dettagli prima di procedere.')}</small>}
+ <div className="actions wrap">{data.cuda?<Button disabled={busy} onClick={remove}><Trash2 size={17}/>{tr("Rimuovi CUDA")}</Button>:<>
+  {inventory&&<SetupAction code="cuda" inventory={inventory} cuda={data} disabled={busy}/>}
+  <Button disabled={busy||s.stopped||s.paused} onClick={add}><Import size={18}/>{tr("Importa due ZIP")}</Button>
+ </>}</div>
+ <details className="setup-subsection cuda-files" open={filesOpen||archives.some(a=>a.problem==='blocked')}
+   onToggle={event=>showFiles(event.currentTarget.open)}>
+ <summary>{tr('Dettagli')} · SHA-256</summary>
  {archives.map(({x,t,problem})=>{
  return <div className="packagebox" key={x.id}><strong>{x.name} · {formatBytes(x.bytes)}</strong><span>{x.file}</span><small>{x.license} · {x.url}</small>
  <details><summary>SHA-256</summary><code>{x.id}</code></details>
@@ -95,14 +124,32 @@ function Modules({data,reload}:{data:DeviceList&{packageIssues?:PackageIssues};r
    :!problem&&t?.state==='done'?<Button onClick={()=>api('download.folder',{id:x.id})}>{tr('Mostra file')}</Button>
    :!problem&&t?<Button onClick={()=>go('downloads')}>{tr('Download')} · {statusLabel(t.state)}</Button>
    :<>{problem==='missing'&&<small role="status">{tr('File mancante')}</small>}
-    <Button disabled={s.profile.offline||s.stopped} onClick={()=>confirmAction(tr("Scaricare il pacchetto?"),tr('{file} · {size} da GitHub. {license}. GitHub riceverà il tuo indirizzo IP.',{file:x.file,size:formatBytes(x.bytes),license:x.license}),tr("Scarica"),async()=>{await change('download.start',{id:x.id,consent:true});notify('Aggiunto a Download')})}><Download size={17}/>{tr(problem?'Scarica di nuovo':'Scarica')} {formatBytes(x.bytes)}</Button>
+    <Button disabled={busy||s.profile.offline||s.stopped||s.paused} onClick={()=>confirmAction(tr("Scaricare il pacchetto?"),tr('{file} · {size} da GitHub. {license}. GitHub riceverà il tuo indirizzo IP.',{file:x.file,size:formatBytes(x.bytes),license:x.license}),tr("Scarica"),async()=>{await change('download.start',{id:x.id,consent:true});notify('Aggiunto a Download')})}><Download size={17}/>{tr(problem?'Scarica di nuovo':'Scarica')} {formatBytes(x.bytes)}</Button>
    </>)}</div>})}
- {s.profile.offline&&!data.cuda&&<small>{tr("Modalità offline attiva. Puoi importare i due archivi dal PC.")}</small>}
- <div className="actions wrap">{data.cuda?<Button onClick={remove}><Trash2 size={17}/>{tr("Rimuovi CUDA")}</Button>:<><Button primary onClick={()=>add(true)}><Import size={18}/>{tr("Importa due ZIP")}</Button>{ready&&<Button onClick={()=>add(false)}>{tr("Installa dai download")}</Button>}</>}</div></article>
- <aside className="panel column"><h2>{tr("Componenti di calcolo")}</h2><div className="rows"><Row label="CPU">{tr("Inclusa")}</Row><Row label="Vulkan">{tr("Incluso")}</Row><Row label="CUDA">{data.cuda?tr("Installato"):tr("Opzionale")}</Row><Row label={tr("Due archivi CUDA")}>{formatBytes(total)}</Row></div>
+ </details>
+ {s.profile.offline&&!data.cuda&&<small>{tr("Modalità offline attiva. Puoi importare i due archivi dal PC.")}</small>}</article>
+ <aside className="panel column"><h2>{tr("Componenti di calcolo")}</h2><div className="rows">
+ <Row label="CPU">{tr("Inclusa")}</Row><Row label="Vulkan">{tr("Incluso")}</Row>
+ <Row label={tr('Librerie CUDA')}><span data-cuda-libraries={String(data.cuda)}>{tr(data.cuda?'Installate':'Da installare')}</span></Row>
+ <Row label={tr('GPU CUDA')}><span role="status" data-cuda-status={detecting?'checking':failed?'error':result.state}>
+  {detecting?tr('Verifica in corso'):failed?tr('Rilevamento interrotto'):
+   result.state==='ready'?result.devices.map(d=>d.name).join(' · '):
+   tr(result.state==='absent'?'Richiede le librerie':result.state==='untested'?'Da verificare':'Non disponibile')}
+ </span></Row>
+ <Row label={tr("Due archivi CUDA")}>{formatBytes(total)}</Row></div>
+ {result.state==='unavailable'&&<small role="alert">{result.issue?
+   result.issue.split(' · ').map(part=>tr(part)).join(' · '):tr('nessun dispositivo disponibile con questo driver')}</small>}
  <p className="muted">{tr("Un modulo installato richiede un driver compatibile. Nella scheda Motori puoi selezionare i dispositivi rilevati da llama.cpp.")}</p>
- <Button onClick={()=>go('downloads')}>{tr("Centro Download")} <ArrowRight size={17}/></Button><Button onClick={()=>go('system')}>{tr("Gestisci memoria")}</Button>
+ <Button onClick={()=>go('bench')}>{tr("Motori e GPU")} <ArrowRight size={17}/></Button><Button onClick={()=>go('system')}>{tr("Gestisci memoria")}</Button>
  </aside></div>
+}
+export function CudaComponents({inventory,reload}:{inventory:Inventory;reload:()=>Promise<void>}){
+ const s=useStateData(),data=inventory.cuda
+ // The catalog is passive. Never reuse a previous manual result after
+ // switching profiles, changing the installed libraries or stopping work.
+ const key=JSON.stringify([s.profile.id,s.project,s.chat,s.profile.gpuMonitor,s.paused,s.stopped,data?.cuda])
+ return data?<Modules key={key} data={data} reload={reload} inventory={inventory}/>:
+  <p role="alert">{tr('Stato non disponibile')} <Button onClick={reload}>{tr('Riprova')}</Button></p>
 }
 function Devices({data,reload}:{data:ReviewedList;reload?:()=>void}){
  const s=useStateData(),choice=s.settings.backend||'auto',connection=s.connection
@@ -151,14 +198,14 @@ function Devices({data,reload}:{data:ReviewedList;reload?:()=>void}){
  {missing&&<p role="alert">{tr("Il dispositivo selezionato non è disponibile. Scegline un altro prima di inviare.")}</p>}
  {data.issues.map(x=><p className="muted" key={x}>{x.split(' · ').map(part=>tr(part)).join(' · ')}</p>)}
  <div className="rows"><Row label={tr("Prossima richiesta GGUF")}>{missing?tr("Non disponibile"):data.effective}</Row><Row label={tr("Caricato in memoria")}>{sys?.engine?.backend||tr("Nessuno")}</Row></div>
- <div className="actions wrap"><Button onClick={()=>go('bench','Moduli')}>{tr("Gestisci moduli")}</Button><Button onClick={()=>go('bench','Servizi locali')}>{tr("Basalt, Strata e altri")} <ArrowRight size={16}/></Button></div>
+ <div className="actions wrap"><Button onClick={()=>go('components','cuda')}>{tr("Gestisci moduli")}</Button><Button onClick={()=>go('bench','Servizi locali')}>{tr("Basalt, Strata e altri")} <ArrowRight size={16}/></Button></div>
  </section>
  <aside className="panel column"><h2>{winner?tr('Consigliato')+' · '+winner:tr("Quale conviene?")}</h2>
  <p>{unavailable?tr('Il vincitore dell’ultimo confronto non è disponibile per questa configurazione. Scegli un dispositivo o ripeti il confronto.'):winner?tr("Questo dispositivo ha completato 64 token nel minor tempo mediano sul modello e con il contesto selezionati."):tr("Prova i dispositivi sullo stesso modello per misurare il più veloce. Finché manca un confronto valido, Automatico usa la CPU.")}</p>
  <div className="rows"><Row label={tr("Modello")} onClick={()=>go('hub')}>{model?.name||tr("Scegli un GGUF")}</Row>
  {winner&&data.advice?.rows.filter(x=>x.id===winner).map(row=><Row key={row.id} label={tr("Tempo mediano")}>{num(row.elapsed)} ms · {num(row.tps)} {tr('Token/s')}</Row>)}</div>
  {data.adapters.map((d,i)=><div className="detectedgpu" key={i}><Gpu size={24}/><div><strong>{d.name}</strong><small>{tr('{memory} dedicati',{memory:memory(d.dedicated)})}{d.compute?' · Compute '+d.compute:''}{d.driver?' · Driver '+d.driver:''}</small></div></div>)}
- {!data.cuda&&data.adapters.some(x=>/nvidia/i.test(x.name))&&<Button onClick={()=>go('bench','Moduli')}>{tr("Aggiungi CUDA")}</Button>}
+ {!data.cuda&&data.adapters.some(x=>/nvidia/i.test(x.name))&&<Button onClick={()=>go('components','cuda')}>{tr("Aggiungi CUDA")}</Button>}
  <Button primary className="push" onClick={()=>go('bench','Confronto')}><ChartNoAxesCombined size={19}/>{winner?tr("Vedi confronto"):tr("Confronta sul tuo PC")}</Button>
  </aside></div>
 }
@@ -175,6 +222,6 @@ export default function Engines(){
   return ()=>{stale=true}
  },[key])
  return <><PageHead title={tr("Motori e GPU")}><Button onClick={reload} disabled={busy}><RefreshCw size={17} className={busy?'spin':''}/>{tr("Rileva")}</Button><Button primary onClick={()=>go('chat')}>{tr("Apri chat")} <ArrowRight size={18}/></Button></PageHead>
- <ConfigBar/><Tabs items={tabs} value={target} onChange={v=>go('bench',v)}/>
- {error?<Empty icon={Cpu} title={tr("Rilevamento interrotto")} action={<Button onClick={reload}>{tr("Riprova")}</Button>}>{tr(error)}</Empty>:!data?<p role="status">{tr("Rilevamento dei dispositivi locali…")}</p>:target==='Confronto'?<><Comparison data={data} job={job}/><BenchHistory data={data} key={[s.project,s.settings.model,s.settings.context,s.profile.energy].join('/')}/></>:target==='Moduli'?<Modules data={data} reload={reload}/>:target==='Misure servizi'?<ServiceTests data={data} key={JSON.stringify([s.project,s.connection?.id])}/>:target==='Servizi locali'?<Adapters key={s.project}/>:<Devices data={data} reload={reload}/>}</>
+ <ConfigBar/><Tabs items={tabs} value={target} onChange={v=>v==='Moduli'?go('components','cuda'):go('bench',v)}/>
+ {error?<Empty icon={Cpu} title={tr("Rilevamento interrotto")} action={<Button onClick={reload}>{tr("Riprova")}</Button>}>{tr(error)}</Empty>:!data?<p role="status">{tr("Rilevamento dei dispositivi locali…")}</p>:target==='Confronto'?<><Comparison data={data} job={job}/><BenchHistory data={data} key={[s.project,s.settings.model,s.settings.context,s.profile.energy].join('/')}/></>:target==='Misure servizi'?<ServiceTests data={data} key={JSON.stringify([s.project,s.connection?.id])}/>:target==='Servizi locali'?<Adapters key={s.project}/>:<Devices data={data} reload={reload}/>}</>
 }

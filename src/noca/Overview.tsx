@@ -20,12 +20,13 @@ type Props = {
   uncertain: boolean
   session: string
   stop: ReactNode
+  setup: ReactNode
   refresh: ()=>Promise<void>
 }
 
-type Waypoint = 'host'|'setup'|'agent'|'basalt'|'plan'
+type Waypoint = 'host'|'basalt'|'plan'
 const targets:Record<Waypoint,string>={
-  host:'[data-step="host"]',setup:'[data-step="setup"]',agent:'[data-step="agent"]',
+  host:'[data-step="host"]',
   basalt:'[data-noca="preview-basalt"]',plan:'[data-noca="goal"]'
 }
 
@@ -34,11 +35,7 @@ const targets:Record<Waypoint,string>={
 function reveal(step:Waypoint){
   const el=document.querySelector<HTMLElement>('.view-noca '+targets[step])
   if(!el)return
-  // The setup section can be taller than a portrait viewport. Its download
-  // action also lives inside a second disclosure that the user can close.
-  const action=step==='setup'||step==='agent'
-    ? el.querySelector<HTMLButtonElement>('button:enabled:not(.plain)') : null
-  const target=action??el
+  const target=el
   for(let parent=target.parentElement;parent;parent=parent.parentElement){
     if(parent instanceof HTMLDetailsElement)parent.open=true
   }
@@ -62,7 +59,7 @@ export function OverviewLinks({disabled=false}:{disabled?:boolean}){
 }
 
 type Tip={message:string;button?:string;action?:()=>unknown}
-export function Overview({state,controls:c,service,stale,busy,connecting,inference,complete,uncertain,session,stop,refresh,mayBorrow}:Props){
+export function Overview({state,controls:c,service,stale,busy,connecting,inference,complete,uncertain,session,stop,refresh,mayBorrow,setup}:Props){
   const s=useStateData(), host=state.host, record=state.record
   const target=!service.stale&&basaltTarget(service.status)
   const linked=!stale&&c.ready&&c.linked
@@ -88,12 +85,28 @@ export function Overview({state,controls:c,service,stale,busy,connecting,inferen
       button:'Scrivi un obiettivo',action:()=>reveal('plan')
     }
     if(c.managed)return {message:'Aggiorna lo stato di NOCA prima di riprovare.',button:'Aggiorna',action:refresh}
-    if(c.ready&&!record.agent&&!c.agent)return {
-      message:'Prepara l’agente isolato in questo ambiente.',
-      button:'Vai all’agente',action:()=>reveal('agent')
-    }
+    // Managed plans require the gateway, not the optional sandbox image.
+    // Finishing setup leaves a manual session open until the user stops it.
     if(state.owned)return {
-      message:'La sessione manuale è aperta. Per collegare Basalt, ferma prima NOCA.'
+      message:s.managedInstalled?'La sessione manuale è aperta. Per collegare Basalt, ferma prima NOCA.':
+        'La sessione manuale è aperta. Puoi controllare i modelli in Linux.'
+    }
+    if(!installed&&!mayBorrow)return {
+      message:complete?'Configura l’ambiente dedicato con i pacchetti già scaricati.':'Scarica i pacchetti per configurare l’ambiente NOCA.'
+    }
+    if(!s.managedInstalled)return {
+      message:'Per il piano, installa Basalt da Componenti. Lo ZIP da solo e i servizi esterni non abilitano il piano.',
+      button:'Installa Basalt',action:()=>go('components','basalt')
+    }
+    // Check an eligible profile's managed model before suggesting another
+    // Linux installation. No profile lookup is triggered by this guidance.
+    if(installed||mayBorrow){
+      if(service.stale)return {message:'Impossibile verificare lo stato di Basalt. Aggiorna prima di riprovare.',button:'Aggiorna',action:refresh}
+      if(service.reading&&!target)return {message:'Verifica in corso'}
+      if(!target)return {
+        message:'In Connessioni → Basalt scegli un modello compatibile e premi Avvia e collega Basalt. Per tornare qui, premi Ctrl+K e cerca NVIDIA NOCA.',
+        button:'Gestisci Basalt',action:()=>go('connections','managed')
+      }
     }
     if(mayBorrow&&target)return {
       message:'Esamina il collegamento per verificare se puoi usare l’ambiente del profilo standard.',
@@ -101,37 +114,23 @@ export function Overview({state,controls:c,service,stale,busy,connecting,inferen
     }
     if(!installed)return {
       message:complete?'Configura l’ambiente dedicato con i pacchetti già scaricati.':'Scarica i pacchetti per configurare l’ambiente NOCA.',
-      button:'Vai alla configurazione',action:()=>reveal('setup')
-    }
-    if(!record.agent&&c.canStart)return {
-      message:'Avvia NOCA, poi scarica l’agente isolato.',
-      button:'Vai all’avvio',action:()=>reveal('setup')
-    }
-    if(!s.managedInstalled)return {
-      message:'Installa il motore Basalt per preparare un piano con il modello Windows.',
-      button:'Installa Basalt',action:()=>go('components','basalt')
-    }
-    if(service.stale)return {message:'Impossibile verificare lo stato di Basalt. Aggiorna prima di riprovare.',button:'Aggiorna',action:refresh}
-    if(service.reading&&!target)return {message:'Verifica in corso'}
-    if(!target)return {
-      message:'Avvia il modello Basalt da EDEN e verifica la connessione locale.',
-      button:'Gestisci Basalt',action:()=>go('connections','managed')
+      button:'Apri componenti',action:()=>go('components','noca')
     }
     return {
-      message:'Esamina il modello e le autorizzazioni prima di collegare Basalt a NOCA.',
+      message:'Esamina il collegamento a Basalt. Per il piano di testo puoi saltare il download dell’agente.',
       button:'Vai al collegamento',action:()=>reveal('basalt')
     }
   }
   const tip=next()
   const steps=[
-    {icon:ShieldCheck,title:'Ambiente dedicato',done:!stale&&installed&&!!record.agent,
-      detail:stale?'Stato non disponibile':c.agent?'Verificato in questa sessione':
-        installed&&record.agent?'Ambiente installato':installed?'Agente da configurare':'Da configurare'},
+    {icon:ShieldCheck,title:'Ambiente dedicato',done:!stale&&installed,
+      detail:stale?'Stato non disponibile':installed?'Ambiente installato':'Da configurare'},
     {icon:Layers,title:'Basalt',done:linked,
       detail:stale||service.stale&&!linked?'Stato da verificare':linked?'Collegamento temporaneo attivo':
-        target?'Modello pronto da collegare':s.managedInstalled?'Da avviare':'Da installare'},
+        target?'Modello pronto da collegare':s.managedInstalled?'Da avviare':'Assente nel profilo'},
     {icon:ClipboardList,title:'Piano testuale',done:false,
-      detail:working?'Operazione in corso':available?'Puoi inserire un obiettivo':linked?'Stato da verificare':'In attesa del collegamento'}
+      detail:working?'Operazione in corso':available?'Puoi inserire un obiettivo':linked?'Stato da verificare':
+        s.managedInstalled?'In attesa del collegamento':'Non disponibile'}
   ]
   return <>
     <section className="panel noca-overview" data-noca="overview" aria-label={tr('Sessione NOCA')}>
@@ -150,6 +149,8 @@ export function Overview({state,controls:c,service,stale,busy,connecting,inferen
       </ol>
       <div className="noca-next">
         <div><small>{tr('Prossima azione')}</small><p role="status">{tr(tip.message)}</p></div>
+        {!tip.action&&!installed&&!mayBorrow&&!working&&!stale&&!uncertain&&!c.needsStop&&!state.owned&&!s.stopped&&!s.paused&&!s.profile.offline&&host.ready&&!host.pending&&
+          <div className="column noca-action" data-noca="automatic">{setup}</div>}
         {tip.action&&tip.button&&<Button primary data-noca="next" onClick={tip.action}>{tr(tip.button)}<ArrowRight size={16}/></Button>}
       </div>
     </section>

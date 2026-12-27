@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { ArrowRight, ChevronDown, ChevronUp } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronUp, Play } from 'lucide-react'
 import { tr } from '../../i18n'
 import { Button } from '../../ui'
 import ComfyPack from '../comfypack'
@@ -25,8 +25,8 @@ export function Port({ port, setPort }: PortProps) {
 
 // The same draft and port remain in Workspace throughout preparation.
 // Only the separate verification dialog can request access to the service.
-export function Starter({ recipe, version, port, setPort, setup }: PortProps & {
-  recipe: Recipe; version: string; setup: () => void
+export function Starter({ recipe, version, port, setPort, setup, launch, blocked }: PortProps & {
+  recipe: Recipe; version: string; setup: () => void; launch: () => void; blocked: boolean
 }) {
   const [guided, guide] = useState(false)
   const steps = useId()
@@ -34,6 +34,9 @@ export function Starter({ recipe, version, port, setPort, setup }: PortProps & {
   return <section className="gen-resources">
     <strong>ComfyUI {version} · Windows</strong>
     <small>{tr('ComfyUI crea immagini e video sul tuo PC. EDEN ti chiederà conferma prima di inviare il testo.')}</small>
+    {!guided && <Button primary className="gen-auto" disabled={blocked} onClick={launch}>
+      <Play size={16}/>{tr('Avvia da EDEN')}
+    </Button>}
     <div className="gen-paths" data-guided={guided}>
       <Button aria-expanded={guided} aria-controls={steps} onClick={() => guide(open => !open)}>
         {tr('Prima volta')}{guided ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}
@@ -49,10 +52,13 @@ export function Starter({ recipe, version, port, setPort, setup }: PortProps & {
             <WeightKit key={recipe.recipe} recipe={recipe}/>
           </li>
           <li>
-            <p>{tr('Avvia ComfyUI e lascia aperta la sua finestra. Poi verifica la connessione.')}</p>
+            <p>{tr('Avvia la copia estratta. Quando è pronta, verifica il modello.')}</p>
+            <Button primary className="gen-auto" disabled={blocked} onClick={launch}>
+              <Play size={16}/>{tr('Avvia da EDEN')}
+            </Button>
             <details className="gen-startup">
               <summary>{tr('Comando per il pacchetto Windows · GPU')}</summary>
-              <p>{tr('Apri PowerShell nella cartella ComfyUI_windows_portable ed esegui il comando. EDEN non lo esegue per te.')}</p>
+              <p>{tr('Per avviare manualmente, apri PowerShell nella cartella ComfyUI_windows_portable ed esegui il comando.')}</p>
               <Port port={port} setPort={setPort}/>
               {command && <code className="gen-command" dir="ltr" tabIndex={0}>{command}</code>}
               {command && <LaunchCopy key={command} port={port} cpu={false}/>}
@@ -62,7 +68,7 @@ export function Starter({ recipe, version, port, setPort, setup }: PortProps & {
           </li>
         </ol>}
       </div>
-      <Button primary={guided} onClick={setup}>
+      <Button disabled={blocked} onClick={setup}>
         {tr(guided ? 'Verifica ComfyUI' : 'Servizio già avviato')}<ArrowRight size={16}/>
       </Button>
     </div>

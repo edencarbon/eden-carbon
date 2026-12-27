@@ -13,8 +13,27 @@ export function engineguideBridge({origin,fixture:f}) {
   const pin=(engine,key,format)=>({id:key.repeat(64),repo:'test/app',origin:'vendor',code:engine.toLowerCase(),
     name:engine+' fixture',file:'app.'+format.toLowerCase(),format,revision:'fixture-1',bytes:1234,
     source:'https://example.invalid/app',url:'https://example.invalid/license',license:'Fixture',component:'package'})
-  const items=[pin('Basalt','b','ZIP'),{...pin('Strata','c','EXE'),file:'Strata-fixture-windows-x64-setup.exe'}]
-  const inventory={items,groups:{basalt:['basalt'],strata:['strata']},stage:'',installed:{}}
+  const support=['python','numpy','psutil','pyyaml','pillow','jinja2','markupsafe','colorama','pypdf','regex',
+    'tqdm','basalt-cuda','basalt-ffmpeg'].map((code,i)=>({
+    ...pin('Support '+i,'e','ZIP'),id:(i+2000).toString(16).padStart(64,'0'),file:'dependency-'+i+'.zip',
+    code,component:code==='basalt-cuda'?'cuda':'package',name:code==='basalt-cuda'?'CUDA libraries':'Library '+i,
+  }))
+  const items=[pin('Basalt','b','ZIP'),{...pin('Strata','c','EXE'),file:'Strata-fixture-windows-x64-setup.exe'},...support]
+  const bundle=[items[0],...support]
+  const inventory={items,groups:{basalt:bundle.map(m=>m.code),strata:['strata']},stage:'',installed:{}}
+  const optional=['ubuntu','noca','cosign','ffmpeg'].map((code,i)=>({...pin(code,'f','ZIP'),
+    id:(3000+i).toString(16).padStart(64,'0'),file:code+'.zip'}))
+  const visionFiles=['omnivision','flatbuffers','protobuf','packaging'].map((code,i)=>({...pin(code,'f','WHL'),
+    id:(4000+i).toString(16).padStart(64,'0'),file:code+'.whl',revision:i?'fixture':'1.32.0'}))
+  const vision=[visionFiles[0],support[0],support[1],...visionFiles.slice(1)]
+  const visionReads=new Set()
+  const memory={...pin('recall-e5','f','GGUF'),id:'1'.repeat(64),name:'Memory fixture'}
+  const windowsLinks={
+    'copy-vc':'https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist',
+    'copy-webview':'https://developer.microsoft.com/microsoft-edge/webview2/',
+  }
+  const linux={host:{file:true,wsl:true,compute:true,hypervisor:true,ready:false,pending:true},
+    record:{},registered:false,owned:false,session:false,live:{phase:'idle'},image:'e'.repeat(12),version:'test'}
   const transfer=(meta,state='done')=>({id:meta.id,state,done:state==='done'?meta.bytes:2,
     size:meta.bytes,updated:now,reason:'',meta})
   const data=f.files.map(([name,container,file,status],i)=>transfer({
@@ -39,7 +58,7 @@ export function engineguideBridge({origin,fixture:f}) {
     threadProfiles:{eco:1,balanced:2,fast:2,available:2},at:now,engine:null,engineAvailable:true,adapters:[]}
   const session={id:id(301),cloud:false,engine:'Strata',model:f.alias,port:f.port,
     tested:now,authenticated:false,active:false,pending:false,latency:12}
-  let counter=0,permit='',locationState='primary'
+  let counter=0,permit='',locationState='primary',expectedFiles=[]
   function refresh(){
     check(events.size>0,'missing refresh listener')
     for(const [handler,event] of events)if(event==='carbon'){
@@ -59,6 +78,96 @@ export function engineguideBridge({origin,fixture:f}) {
       return
     }
     switch(name){
+      case 'optional-components':
+        check(!permit&&!inventory.groups.noca,'unexpected component initialization')
+        system.diskFree=90e9
+        state.profile.offline=false
+        inventory.items.push(...optional,memory,...visionFiles)
+        inventory.groups.noca=['ubuntu','noca','cosign']
+        inventory.groups.ffmpeg=['ffmpeg']
+        inventory.groups['recall-e5']=['recall-e5']
+        inventory.groups.omnivision=vision.map(m=>m.code)
+        // Python and NumPy are available again. Keep their existing receipts,
+        // including the case where a user has cleared the visible history.
+        for(const pin of support.slice(0,2))delete inventory.packageIssues[pin.id]
+        state.transfers.push(transfer(optional[0]),transfer(memory))
+        break
+      case 'allow-vision':case 'allow-vision-verify':case 'allow-vision-open':
+        check(!permit&&!expectedFiles.length,'unconsumed vision approval')
+        permit=name
+        if(name==='allow-vision')expectedFiles=[...visionFiles]
+        return
+      case 'legacy-vision':
+        check(!permit&&inventory.installed.omnivision?.version==='1.32.0','unexpected vision receipt')
+        inventory.installed.omnivision={hash:'9'.repeat(64)}
+        break
+      case 'copy-vc':case 'copy-webview':case 'recall.status':
+        check(!permit,'unused approval')
+        permit=name
+        return
+      case 'active-note':
+        check(!permit&&!state.notes.length&&!state.connection,'unexpected project or connection')
+        state.notes=[{id:id(701),title:'Fixture note',kind:'note',modified:now,rev:1,excluded:0,archived:0,excerpt:'Synthetic'}]
+        state.chats[0].draft='Test question'
+        state.settings.model=registered.id
+        break
+      case 'windows-ready':linux.host.pending=false;linux.host.ready=true;break
+      case 'open-desktops':case 'check-desktops':
+        check(!permit&&linux.live.agent===true&&!linux.live.desktops,'unexpected desktop check')
+        permit=name
+        return
+      case 'live-desktop':
+        check(!permit&&linux.live.agent===true,'unexpected desktop simulation')
+        linux.live.desktops=true
+        break
+      case 'borrowed-profile':
+        check(!permit&&linux.live.desktops===true,'missing desktop simulation')
+        linux.live.desktops=false
+        linux.live.basalt={connected:true,model:'fixture',port:8000,borrow:true}
+        Object.assign(linux.record,{port:8090,planning:'fixture',general:'fixture'})
+        break
+      case 'allow-tool':case 'allow-tool-cancel':case 'allow-noca-setup':case 'allow-noca-start':case 'allow-noca-both':
+        check(!permit&&!expectedFiles.length,'unconsumed setup approval')
+        permit=name
+        expectedFiles=name==='allow-noca-setup'?optional.slice(1,3):name.startsWith('allow-noca-')?[]:[optional[3]]
+        return
+      case 'finish-tool':{
+        const index=state.transfers.findIndex(t=>t.id===optional[3].id)
+        check(permit==='install-tool'&&index>=0&&state.transfers[index].state==='queued','unexpected completion')
+        state.transfers[index]=transfer(optional[3])
+        break
+      }
+      case 'sleep-noca':
+        check(!permit&&linux.live.phase==='open'&&linux.record.gateway,'NOCA is not installed')
+        linux.owned=false;linux.session=false;linux.live.phase='idle'
+        state.transfers=state.transfers.filter(t=>!optional.some(p=>p.id===t.id))
+        break
+      case 'reset-basalt':
+        check(!permit&&!state.managedInstalled,'unexpected Basalt state')
+        system.diskFree=90e9
+        state.transfers=state.transfers.filter(t=>!bundle.some(m=>m.id===t.id))
+        break
+      case 'shared-cuda':case 'wrong-cuda':{
+        const cuda={...support.find(p=>p.code==='basalt-cuda')}
+        delete cuda.code
+        if(name==='wrong-cuda')cuda.revision='other-version'
+        state.transfers=state.transfers.filter(t=>t.id!==cuda.id)
+        state.transfers.push({...transfer(cuda),historyEntry:null})
+        break
+      }
+      case 'shared-library':
+        state.transfers.push({...transfer(support[1]),historyEntry:null})
+        break
+      case 'allow-zip-import':case 'allow-runtime-install':case 'allow-runtime-verify':
+        check(!permit,'unused approval')
+        permit=name
+        return
+      case 'allow-archive':case 'allow-dependencies':
+        check(!permit&&!expectedFiles.length,'unconsumed selection')
+        permit=name
+        expectedFiles=name==='allow-archive'?[items[0]]:support.filter(p=>p.component!=='cuda'&&p!==support[1])
+        return
+      case 'offline':state.profile.offline=true;break
       case 'strata-archive':
         check(!state.transfers.some(t=>t.id===items[1].id),'duplicate Strata installer')
         state.transfers.push({...transfer(items[1]),historyEntry:33})
@@ -112,6 +221,155 @@ export function engineguideBridge({origin,fixture:f}) {
       check(exact(a,'project chat'),'unexpected inventory parameters')
       return inventory
     }
+    if(method==='desktop.inventory'||method==='vision.inventory'){
+      check(permit==='allow-vision-open'&&inventory.installed.omnivision&&exact(a,'project chat')&&
+        !visionReads.has(method),'unexpected desktop or vision access')
+      visionReads.add(method)
+      if(visionReads.size===2){permit='';changes.push('vision-open')}
+      if(method==='desktop.inventory')return {edge:160,pixels:12800,languages:['en-US']}
+      return {engines:['qwen','omni'].map(id=>({id,ready:true,edge:160,pixels:12800}))}
+    }
+    if(method==='recall.status'){
+      check(permit===method&&exact(a,'project chat')&&!state.connection&&state.notes.length===1,
+        'unexpected memory access or duplicate request')
+      permit=''
+      changes.push(method)
+      return {ready:true,item:memory,index:{eligible:1,complete:0,passages:0,covered:0,bytes:480,
+        revision:'2'.repeat(64),expires:null}}
+    }
+    if(method==='noca.status'){
+      check(inventory.groups.noca&&exact(a,'project chat'),'unexpected NOCA check')
+      return linux
+    }
+    if(method==='noca.setup'||method==='noca.start'){
+      const setup=method==='noca.setup'
+      const both=permit==='allow-noca-both'&&!setup
+      check((both||permit===(setup?'install-noca':'allow-noca-start'))&&exact(a,'project chat consent')&&a.consent===true&&
+        linux.host.ready&&!linux.host.pending&&!linux.owned&&!state.profile.offline&&!state.stopped&&!state.paused&&
+        !expectedFiles.length,'unexpected NOCA start, host or consent')
+      if(setup)check(!linux.registered&&optional.slice(0,3).every(m=>state.transfers.some(t=>
+        t.id===m.id&&t.state==='done')),'missing NOCA dependency')
+      else check(linux.registered&&linux.record.gateway&&!state.transfers.some(t=>t.id===optional[0].id),
+        'NOCA must start without reinstalling its source archives')
+      linux.owned=true;linux.session=true;linux.registered=true;linux.live.phase='open';linux.record.gateway=now
+      permit=both?'before-desktops':'';changes.push(method)
+      return linux.record
+    }
+    if(method==='noca.screens.status'||method==='noca.screens.prepare'||method==='noca.agent'){
+      check(linux.owned&&linux.session&&linux.live.phase==='open'&&linux.record.gateway===now&&
+        !state.paused&&!state.stopped&&!state.profile.offline,'invalid NOCA session')
+      if(permit==='open-desktops'||permit==='check-desktops'){
+        check(method==='noca.screens.status'&&exact(a,'project chat'),'unexpected desktop write')
+        changes.push(permit)
+        permit=''
+        return {available:true,installed:true,busy:false,running:[]}
+      }
+      if(method==='noca.agent'){
+        check(permit==='verify-agent'&&exact(a,'project chat consent imageConsent')&&
+          a.consent===true&&a.imageConsent===true,'unapproved agent or missing image consent')
+        permit=''
+        linux.record.agent=now+1
+        linux.live.agent=true
+        changes.push(method)
+        return linux.record
+      }
+      const prepare=method==='noca.screens.prepare'
+      const before=permit==='before-desktops'
+      if(prepare)check(permit==='prepare'&&exact(a,'project chat consent')&&a.consent===true,'unapproved desktop preparation')
+      else check((before||permit==='verify-desktops')&&exact(a,'project chat'),'unexpected desktop status')
+      permit=before?'prepare':prepare?'verify-desktops':'verify-agent'
+      changes.push(method)
+      return {available:true,installed:!before,busy:false,running:[]}
+    }
+    if(method==='download.pause'){
+      const t=state.transfers.find(t=>t.id===a.id)
+      check(permit==='stop-tool'&&a.id===optional[3].id&&t?.state==='queued'&&exact(a,'project chat id'),
+        'only the owned package can be paused')
+      t.state='paused';t.updated=now+1
+      permit='';changes.push('stop-tool')
+      return null
+    }
+    if(method==='component.install'&&a.code==='ffmpeg'){
+      check(permit==='install-tool'&&exact(a,'project chat code consent')&&a.consent===true&&
+        state.transfers.some(t=>t.id===optional[3].id&&t.state==='done')&&!state.paused&&!state.stopped,
+        'tool installed before its verified download')
+      inventory.installed.ffmpeg={result:'ffmpeg test',hash:'5'.repeat(64),at:now}
+      permit='';changes.push('install-tool')
+      return inventory.installed.ffmpeg
+    }
+    if(method==='component.import'){
+      check(permit==='allow-zip-import'&&exact(a,'project chat code consent onlyArchive')&&a.code==='basalt'&&
+        a.onlyArchive===true&&a.consent===true&&state.profile.offline,'expected a local Basalt ZIP import only')
+      permit=''
+      changes.push('cancel ZIP import')
+      return null
+    }
+    if(method==='download.start'){
+      const file=expectedFiles.shift()
+      if(['allow-tool','allow-tool-cancel','allow-noca-setup'].includes(permit)){
+        const noca=permit==='allow-noca-setup'
+        const old=state.transfers.find(t=>t.id===a.id)
+        check(file&&file.id===a.id&&exact(a,'project chat id consent')&&a.consent===true&&!state.profile.offline&&
+          !state.paused&&!state.stopped&&(permit==='allow-tool'?old?.state==='paused':!old),
+          'unexpected setup dependency, approval, duplicate or wrong order')
+        state.transfers=state.transfers.filter(t=>t.id!==a.id)
+        state.transfers.push(transfer(file,noca?'done':'queued'))
+        if(!expectedFiles.length)permit=noca?'install-noca':permit==='allow-tool'?'install-tool':'stop-tool'
+        return {id:file.id}
+      }
+      check(['allow-archive','allow-dependencies','allow-vision'].includes(permit)&&file&&a.id===file.id&&
+        exact(a,'project chat id consent')&&a.consent===true&&!state.profile.offline&&!state.paused&&!state.stopped&&
+        !state.transfers.some(t=>t.id===file.id),'unexpected dependency, order or repeated file')
+      state.transfers.push(transfer(file))
+      if(!expectedFiles.length){
+        // A global pause at the last receipt revokes the install stage.
+        if(permit==='allow-dependencies')state.paused=true
+        changes.push(permit);permit=permit==='allow-vision'?'install-vision':''
+      }
+      return {id:file.id}
+    }
+    if(method==='component.install'||method==='component.verify'){
+      const install=method==='component.install'
+      if(a.code==='omnivision'){
+        check(permit===(install?'install-vision':'allow-vision-verify')&&exact(a,'project chat code consent')&&
+          a.consent===true&&!state.paused&&!state.stopped,'incorrect OmniVision action or scope')
+        changes.push(permit)
+        permit=''
+        if(install){
+          check(!inventory.installed.omnivision&&vision.every(m=>!inventory.packageIssues[m.id]&&
+            state.transfers.some(t=>t.id===m.id&&t.state==='done'&&t.meta.revision===m.revision)),
+            'missing OmniVision dependency or repeated install')
+          inventory.installed.omnivision={version:'1.32.0',hash:'8'.repeat(64)}
+          for(const pin of vision)inventory.packageIssues[pin.id]={kind:'missing',updated:now}
+          return inventory.installed.omnivision
+        }
+        check(state.profile.offline&&inventory.installed.omnivision&&vision.every(m=>inventory.packageIssues[m.id]?.kind==='missing'),
+          'expected offline verification after cleanup')
+        return inventory.installed.omnivision
+      }
+      check(permit===(install?'allow-runtime-install':'allow-runtime-verify')&&a.code==='basalt'&&
+        exact(a,'project chat code consent')&&a.consent===true&&!state.paused&&!state.stopped&&
+        state.profile.offline,'expected explicit offline consent for Basalt only')
+      changes.push(permit)
+      permit=''
+      if(install){
+        check(!state.managedInstalled&&bundle.every(m=>state.transfers.some(t=>
+          t.id===m.id&&t.state==='done'&&t.meta.revision===m.revision)),'missing dependency or duplicate install')
+        inventory.installed.basalt={version:'0.11.0',name:'Basalt',hash:'d'.repeat(64),at:now}
+        state.managedInstalled=true
+        // Simulate cleaning up all original archives after a successful install.
+        inventory.packageIssues=Object.fromEntries(bundle.map(m=>[m.id,{kind:'missing',updated:now}]))
+        system.diskFree=0
+        return inventory.installed.basalt
+      }
+      check(state.managedInstalled&&inventory.packageIssues[items[0].id].kind==='missing',
+        'verification must work after archive cleanup')
+      return 'Basalt 0.11.0'
+    }
+    if(method==='managed.status'){
+      check(state.managedInstalled&&exact(a,'project chat'),'unexpected Basalt status check')
+      return {installed:true,ready:false,state:'idle',attached:false,choices:[]}
+    }
     if(method==='download.folder'&&a.id===items[1].id){
       check((permit==='allow-installer'||installerErrors.has(permit))&&exact(a,'project chat id')&&
         state.transfers.some(t=>t.id===a.id&&t.state==='done')&&!state.stopped&&!state.paused,
@@ -159,6 +417,19 @@ export function engineguideBridge({origin,fixture:f}) {
     reject('unexpected command')
   }
   addEventListener('securitypolicyviolation',e=>faults.push('CSP '+e.violatedDirective))
+  Object.defineProperty(navigator,'mediaDevices',{value:{
+    getDisplayMedia(){reject('unexpected screen capture')},
+    getUserMedia(){reject('unexpected media access')},
+  }})
+  Object.defineProperty(navigator,'clipboard',{value:{
+    writeText(text){
+      check(Object.hasOwn(windowsLinks,permit)&&text===windowsLinks[permit],'unapproved link or clipboard write')
+      changes.push(permit)
+      permit=''
+      return Promise.resolve()
+    },
+    readText(){reject('unexpected clipboard read')},
+  }})
   window.isTauri=true
   window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:(_,handler)=>callbacks.delete(handler)}
   window.__TAURI_INTERNALS__={

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import {test} from 'node:test'
+import {takeControl} from '../src/noca/command.ts'
+import {beforeShortcut,triggerAt} from '../src/triggers.ts'
 
 const translations=new Map()
 const directory=new URL('../src/locales/',import.meta.url)
@@ -14,14 +16,20 @@ for(const name of readdirSync(directory).filter(name=>name.endsWith('.txt'))){
   }
 }
 let column=1
-export const tr=key=>translations.get(key)?.[column]??key
+export const tr=(key,values={})=>(translations.get(key)?.[column]??key)
+  .replace(/\{(\w+)\}/g,(token,k)=>String(values[k]??token))
 
 // Favorites deliberately include competing matches and controls. A query
 // about stopping NOCA or clearing history must only navigate to its page.
-const state={favorites:['stop','storia','schermi','api-keys','automations','noca','live','modello'],recent:[]}
+const state={profile:{id:'local'},project:'p',chat:'c',favorites:['stop','storia','schermi','api-keys','automations','noca','live','modello'],recent:[]}
 const destinations=[],recents=[]
 export const current=()=>state
-export const go=(...args)=>destinations.push(['view',...args])
+let page={view:'home'}
+export const route={get:()=>page}
+export const go=(...args)=>{
+  page={view:args[0],target:args[1]}
+  destinations.push(['view',...args])
+}
 export const open=(...args)=>destinations.push(['dialog',...args])
 export function api(method,params){
   assert.equal(method,'preferences')
@@ -39,7 +47,7 @@ async function loadCommands(){
     resolve(specifier,context,next){
       if(context.parentURL===entry.href){
         if(['./client','./i18n'].includes(specifier))return {url:import.meta.url,shortCircuit:true}
-        if(['./launch/intent','./triggers','./command-phrases'].includes(specifier))
+        if(['./launch/intent','./triggers','./command-phrases','./noca/command'].includes(specifier))
           return next(specifier+'.ts',context)
         assert.equal(specifier,'lucide-react')
       }
@@ -53,11 +61,12 @@ async function loadCommands(){
 test('Guide and command palette resolve common questions to one safe destination',async()=>{
   const {registry,searchCommands,runCommand,serviceAction}=await loadCommands()
   assert.equal(new Set(registry.map(c=>c.id)).size,registry.length)
-  assert.equal(registry.length,77)
+  assert.equal(registry.length,80)
   const cases=[
     ['installati',['view','hub','installed'],['/installati','Dove sono i miei modelli?','modelli gia scaricati','My models','installed models','missing model','modelli','Glimmer','Muse-Glimmer']],
     ['modello',['view','hub'],['Model Hub','import gguf','scarica modello']],
-    ['connessioni',['view','connections'],['scollega servizio','modifica connessione','disconnect chat','switch provider','Basalt','/connections']],
+    ['connessioni',['view','connections'],['scollega servizio','modifica connessione','disconnect chat','switch provider','/connections']],
+    ['basalt',['view','components','basalt'],['Basalt','/basalt']],
     ['api-keys',['view','connections','api'],['/api','api keys','chiave API']],
     ['api-usage',['view','connections','activity'],['API usage','costi API','/usage']],
     ['agente',['view','agents'],['agenti','agents','scegli un agente','resume task','risposte basalt']],
@@ -107,5 +116,121 @@ test('Guide and command palette resolve common questions to one safe destination
     assert.equal(recents.shift(),id)
   }
   assert.deepEqual(destinations,[])
+  assert.deepEqual(recents,[])
+})
+
+test('Localized navigation shortcuts only show a page or a dialog and never accept command arguments',async()=>{
+  const {registry,searchCommands,runCommand,serviceAction}=await loadCommands()
+  const routes={
+    basalt:['view','components','basalt'],
+    squadra:['view','agents','team'],
+    parallela:['view','components','basalt'],
+    incarichi:['view','agents','jobs'],
+    storia:['dialog','history'],
+    backup:['view','backup'],
+    confronta:['view','arena'],
+  }
+  for(column=0;column<5;column++){
+    for(const [id,expected] of Object.entries(routes)){
+      const item=registry.find(row=>row.id===id)
+      assert.ok(item?.example&&translations.has(item.example)&&translations.has(item.help),id)
+      const local=tr(item.example).normalize('NFD')
+      assert.equal(serviceAction(local)?.command.id,id,local)
+      assert.equal(serviceAction(local)?.extra,false)
+      assert.equal(searchCommands(state,local,true)[0].id,id)
+      assert.equal(serviceAction('About '+local),undefined)
+      assert.equal(serviceAction(local+'/path'),undefined)
+      const invalid=local+' private @provider'
+      assert.equal(serviceAction(invalid)?.extra,true)
+      assert.deepEqual(searchCommands(state,invalid,true),[])
+      assert.equal(triggerAt(invalid,invalid.length),null)
+      await runCommand(serviceAction(local).command)
+      assert.deepEqual(destinations.splice(0),[expected])
+      assert.deepEqual(recents.splice(0),[id])
+    }
+  }
+  column=1
+  state.managedInstalled=true
+  try{
+    for(const [word,id] of [['/basalt','basalt'],['/parallel','parallela'],['/team','squadra'],['/jobs','incarichi']]){
+      await runCommand(serviceAction(word).command)
+      assert.deepEqual(recents.splice(0),[id])
+    }
+    assert.deepEqual(destinations.splice(0),[
+      ['view','connections','managed'],['view','agents','parallel'],['view','agents','team'],['view','agents','jobs'],
+    ])
+  }finally{delete state.managedInstalled}
+  const prior=beforeShortcut('Draft to keep','/','')
+  assert.equal(beforeShortcut('/','/jobs',prior),'Draft to keep')
+  assert.equal(beforeShortcut('/jobs','',prior),'')
+  assert.equal(beforeShortcut('/noca plan private','/history',''),'')
+  assert.equal(beforeShortcut('/api secret','/history',''),'')
+})
+
+test('NOCA controls stay local, preserve case in ephemeral goals and separate virtual screens from PC monitors',async()=>{
+  const {searchCommands,runCommand,serviceAction}=await loadCommands()
+  for(column=0;column<5;column++){
+    const options=searchCommands(state,'/noca',true)
+    assert.deepEqual(options.map(row=>row.id),['noca','noca-status','noca-setup','noca-start','noca-stop','noca-plan','noca-screens','noca-help'])
+    for(const option of options.slice(1)){
+      assert.equal(serviceAction(option.usage)?.command.id,option.id)
+      assert.ok(translations.has(option.help)&&translations.has(option.name))
+    }
+    assert.ok(tr(options.at(-1).help).includes(tr('/noca aiuto')))
+    assert.equal(serviceAction(tr('/componenti')).command.id,'componenti')
+    assert.deepEqual(serviceAction(tr('/noca piano')+' ').command.control,{action:'plan',goal:''})
+    const base=tr('/noca schermi')+' 3'
+    const choices=searchCommands(state,base,true)
+    assert.deepEqual(choices.map(c=>c.id),['noca-screens:3','noca-desk-start:3','noca-desk-stop:3'])
+    assert.ok(!choices[0].control)
+    for(const [i,choice] of choices.slice(1).entries()){
+      const action=i?'desk-stop':'desk-start'
+      assert.equal(choice.usage,base+' '+tr(i?'/noca ferma':'/noca avvia').split(' ')[1])
+      assert.ok(choice.name.includes('3')&&translations.has(choice.help))
+      assert.deepEqual(serviceAction(choice.usage)?.command.control,{action,goal:'3'})
+      assert.deepEqual(searchCommands(state,choice.usage,true).map(c=>c.id),[choice.id])
+      await runCommand(choice)
+      assert.deepEqual(destinations.splice(0),[['view','chat','noca-command']])
+      assert.deepEqual(takeControl(route.get(),state),{action,goal:'3'})
+      assert.equal(takeControl(route.get(),state),undefined)
+    }
+  }
+  for(const argument of ['3 start extra','3 4 stop','9 stop','3 stop\n/noca start']){
+    const text='/noca screens '+argument
+    assert.equal(serviceAction(text)?.extra,true)
+    assert.ok(translations.has(serviceAction(text)?.issue))
+    assert.deepEqual(searchCommands(state,text,true),[])
+  }
+  assert.equal(searchCommands(state,'/noca avv',true)[0].id,'noca-start')
+  const decomposed='/noca écrans 3 démarrer'.normalize('NFD')
+  assert.equal(triggerAt(decomposed,decomposed.length)?.search,decomposed.slice(1))
+  assert.deepEqual(serviceAction(decomposed)?.command.control,{action:'desk-start',goal:'3'})
+  assert.equal(searchCommands(state,'/noca écrans 3 dé'.normalize('NFD'),true)[0].id,'noca-desk-start:3')
+  assert.equal(serviceAction('/écrans'.normalize('NFD'))?.command.id,'schermi')
+  const literal='Déjà vu · NoCa\n/stop'.normalize('NFD')
+  assert.equal(serviceAction('/noca plan '+literal)?.command.control.goal,literal)
+  assert.equal(searchCommands(state,'/noca screens 12',true).length,0)
+  assert.equal(serviceAction('/noca start secret').extra,true)
+  assert.equal(serviceAction('/setup').command.id,'componenti')
+  assert.equal(serviceAction('/screens').command.id,'schermi')
+  await runCommand(serviceAction('/noca schermi 8').command)
+  await runCommand(serviceAction('/noca screens').command)
+  assert.deepEqual(destinations.splice(0),[['view','noca','screens:8'],['view','noca','screens']])
+  const goal='Brief for Project Qx\n/stop'
+  const [command]=searchCommands(state,'/noca plan '+goal,true)
+  assert.equal(command.id,'noca-plan')
+  assert.ok(!command.usage.includes(goal))
+  await runCommand(command)
+  assert.deepEqual(destinations.splice(0),[['view','chat','noca-command']])
+  assert.deepEqual(takeControl(route.get(),state),{action:'plan',goal})
+  assert.equal(takeControl(route.get(),state),undefined)
+  for(const name of ['start','stop','status','setup']){
+    await runCommand(serviceAction('/noca '+name).command)
+    assert.deepEqual(destinations.splice(0),[['view','chat','noca-command']])
+    assert.deepEqual(takeControl(route.get(),state),{action:name,goal:''})
+  }
+  await runCommand(serviceAction('/noca help').command)
+  assert.equal(destinations.length,1)
+  assert.deepEqual(destinations.shift().slice(0,2),['dialog','help'])
   assert.deepEqual(recents,[])
 })

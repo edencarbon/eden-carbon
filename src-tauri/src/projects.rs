@@ -10,10 +10,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-fn switch_if_current(root: &Path, c: &Connection, p: &str, space: &str) -> Result<()> {
+fn switch_if_current(app: &Service, c: &Connection, p: &str, space: &str) -> Result<()> {
     if setting(c, "project") != p {
         return Ok(());
     }
+    app.check_desktop_project_change()?;
     // Never reveal a private space by automatically selecting one from elsewhere.
     let next:Option<String>=c.query_row("SELECT p.id FROM projects p JOIN spaces s ON s.id=p.space WHERE p.archived=0 AND p.id<>?1 AND (p.space=?2 OR s.private=0) ORDER BY (p.space=?2) DESC,p.favorite DESC,p.modified DESC,p.rowid LIMIT 1",[p,space],|r|r.get(0)).optional()?;
     let target = match next {
@@ -29,7 +30,7 @@ fn switch_if_current(root: &Path, c: &Connection, p: &str, space: &str) -> Resul
                 title = format!("Generale {n}");
             }
             let uid = new_id();
-            store::project(root, c, space, &uid, &title)?;
+            store::project(&app.root, c, space, &uid, &title)?;
             uid
         }
     };
@@ -179,7 +180,7 @@ impl Service {
         };
         if removal.is_none() {
             if next != 0 {
-                switch_if_current(&self.root, &c, p, &space)?;
+                switch_if_current(self, &c, p, &space)?;
             }
             c.execute(
                 "UPDATE projects SET archived=?,modified=? WHERE id=?",

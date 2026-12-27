@@ -10,6 +10,7 @@ import {byteLength,matchesAnswer,matchesPlan,validGoal,type PlanPreview,type Pla
 import './planning.css'
 
 type Props={
+  initialGoal?:string
   bridge:BasaltLink
   enabled:boolean
   otherWork:boolean
@@ -17,9 +18,9 @@ type Props={
   refresh:()=>Promise<void>
 }
 
-export function Planning({bridge,enabled,otherWork,onBusy,refresh}:Props){
+export function Planning({initialGoal='',bridge,enabled,otherWork,onBusy,refresh}:Props){
   const {project,chat,profile,paused,stopped}=useStateData()
-  const [goal,edit]=useState(''),[result,display]=useState<PlanResult>()
+  const [goal,edit]=useState(initialGoal),[result,display]=useState<PlanResult>()
   const [running,run]=useState(false),[cancelling,stopping]=useState(false)
   const active=useRef<string|null>(null),revoked=useRef(false)
   const locale=profile.locale, text=goal.trim(), bytes=byteLength(text)

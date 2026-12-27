@@ -1,9 +1,9 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
-import {ArrowRight,Check,Download,RefreshCw,ShieldCheck,Square} from 'lucide-react'
-import {api,confirmAction,date,fail,go,notify,useStateData} from './client'
+import {ArrowLeft,Check,Monitor,RefreshCw,ShieldCheck,Square} from 'lucide-react'
+import {api,confirmAction,date,fail,go,notify,route,useStateData} from './client'
 import {tr} from './i18n'
 import {Button,PageHead,Row} from './ui'
-import {InstallBar,PackageGroup,useInventory} from './Packages'
+import {InstallBar,useInventory} from './Packages'
 import {packageState} from './package-state'
 import {nocaControls,validModelId,type BasaltOffer,type NocaStatus} from './noca-state'
 import {useManaged} from './managed/useManaged'
@@ -12,7 +12,21 @@ import {missingEnvironment,reviewError} from './noca/useReview'
 import {ModelChecks} from './noca/ModelChecks'
 import {Planning} from './noca/Planning'
 import {Overview,OverviewLinks} from './noca/Overview'
+import {VirtualScreens} from './noca/screens'
+import {SetupAction} from './setup/SetupAction'
 export default function Noca(){
+ const {target}=route.use()
+ const match=/^screens(?::([1-8]))?$/.exec(target||'')
+ if(match)return <>
+   <PageHead title={tr('Schermi virtuali NOCA')}>
+     <Button onClick={()=>go('noca')}><ArrowLeft size={17}/>NVIDIA NOCA</Button>
+     <Button onClick={()=>go('components','noca')}>{tr('Componenti')}</Button>
+   </PageHead>
+   <VirtualScreens selected={match[1]?Number(match[1]):undefined} active/>
+ </>
+ return <Station/>
+}
+function Station(){
  const s=useStateData(),status=useInventory(),inv=status.inv
  const managed=useManaged(s.managedInstalled===true)
  const [connecting,linking]=useState(false),[inference,working]=useState(false)
@@ -66,7 +80,7 @@ export default function Noca(){
  const messages={platform:'Attiva Piattaforma macchina virtuale per tutto il PC. Windows chiederà il permesso di amministratore. Riavvia quando vuoi.',wsl:'Installa WSL da Microsoft per tutto il PC. La distribuzione Linux verrà creata separatamente.',features:'Apri le funzionalità di Windows per controllare i prerequisiti.'}
  const windows=(feature:keyof typeof messages)=>confirm('windows','Prerequisiti Windows',messages[feature],{feature})
  const refresh=async()=>{error('');await load();await status.load();await managed.read()}
- const heading=<PageHead title="NVIDIA NOCA"><Button onClick={()=>go('components')}>{tr('Componenti')}</Button><Button label={tr('Aggiorna')} className="icon" onClick={refresh}><RefreshCw size={17}/></Button></PageHead>
+ const heading=<PageHead title="NVIDIA NOCA"><Button data-noca="virtual" disabled={inference||connecting} onClick={()=>go('noca','screens')}><Monitor size={17}/>{tr('Schermi virtuali NOCA')} · 8</Button><Button onClick={()=>go('components','noca')}>{tr('Componenti')}</Button><Button label={tr('Aggiorna')} className="icon" onClick={refresh}><RefreshCw size={17}/></Button></PageHead>
  if(!state)return <>{heading}<p role={stale?'alert':'status'}>{tr(stale||'Verifica in corso')}</p><OverviewLinks/></>
  const {host:h,record:r}=state,lock=busy||connecting||inference||!!inv?.stage,offline=s.profile.offline||s.stopped
  const c=nocaControls(state,port,planning,general)
@@ -74,18 +88,20 @@ export default function Noca(){
  const block=lock||offline||!h.ready||h.pending||!!stale||c.moving||c.needsStop
  const unavailable=block||s.paused||!c.canTestModels||!!state.live?.testing
  const testing=!!state.live?.testing
+ const desktops=!!state.live?.desktops
+ const checksBlocked=block||testing||s.paused
  const otherWork=s.jobs.some(job=>['running','starting','queued'].includes(job.status))
  const stamp=(n:number|undefined,verified:boolean)=>n?<>{verified&&!stale&&<Check size={15} aria-label={tr('Verificato in questa sessione')}/>} {date(n)}</>:tr('Da verificare')
  const yes=(ok:boolean)=>tr(ok?'Rilevato':'Non rilevato')
  const session=stale?'Stato non disponibile':c.needsStop?'Arresto da confermare':c.moving?'Operazione in corso':
     ready?'Sessione WSL aperta':'Ferma'
  const invalidName=[params.planning,params.general].some(text=>!!text&&!validModelId(text))
- const installationDone=h.ready&&!h.pending&&state.registered&&!!r.gateway&&!!r.agent
+ const installationDone=h.ready&&!h.pending&&state.registered&&!!r.gateway
  // Never probe another profile from here. Only the native connection, after
  // separate consent, can confirm that the standard environment exists.
  const mayBorrow=s.personalProfile===true&&!s.restored&&!state.registered&&h.ready&&!h.pending&&err!==missingEnvironment
  const showBridge=c.managed||connecting||s.managedInstalled&&(state.registered&&!!r.gateway||mayBorrow)
- const stop=(state.owned||connecting||uncertain)&&<Button data-noca="stop" disabled={busy||c.phase==='stopping'} onClick={()=>confirm('stop','Ferma NOCA','Arresta soltanto la distribuzione EDEN e i suoi processi. I dati restano disponibili al prossimo avvio.')}><Square size={16}/>{tr('Ferma NOCA')}</Button>
+ const stop=(state.owned||connecting||uncertain)&&<Button data-noca="stop" disabled={busy||c.phase==='stopping'} onClick={()=>confirm('stop','Ferma NOCA','Arresta i servizi NOCA e chiude le postazioni virtuali. I file temporanei delle postazioni andranno persi.')}><Square size={16}/>{tr('Ferma NOCA')}</Button>
  return <>{heading}
  {!inference&&!connecting&&<InstallBar status={status}/>}
  {stale&&<div className="noca-warning" role="alert">{tr(stale)}</div>}
@@ -94,7 +110,7 @@ export default function Noca(){
  {c.phase==='forced'&&<p className="noca-warning" role="status">{tr('Sospensione NOCA non confermata.')}</p>}
  <Overview state={state} controls={c} service={managed} complete={!!complete} stale={!!stale}
   busy={busy||!!inv?.stage} connecting={connecting} inference={inference} uncertain={uncertain} session={session}
-  stop={stop} refresh={refresh} mayBorrow={mayBorrow}/>
+  stop={stop} refresh={refresh} mayBorrow={mayBorrow} setup={<SetupAction state={state} inventory={inv} code="noca" disabled={block||s.paused} onComplete={refresh}/>}/>
  <div className="noca-grid">
  <div>
  {c.bridge&&c.linked&&c.canTestModels&&!stale&&!offline&&<Planning
@@ -105,7 +121,7 @@ export default function Noca(){
    service={managed} owned={state.owned} bridge={c.bridge} connected={c.linked&&ready&&!stale}
    connecting={connecting} blocked={!!block||s.paused||testing} onConnect={connect}
    mayBorrow={mayBorrow} onMissing={error}/>}
- <details className="noca-installation" open={!installationDone||!!stale||!!err||c.needsStop||ready&&!c.managed&&!c.agent}>
+ <details className="noca-installation" open={!h.ready||h.pending||!!stale||!!err||c.needsStop}>
  <summary>{tr('Installazione e manutenzione')}<small>{tr(installationDone?'Ambiente installato':'Da configurare')}</small></summary>
  <div>
  <section className="panel column" data-step="host" tabIndex={-1}><h2><span>01</span>{tr('Verifica Windows')}</h2>
@@ -118,28 +134,19 @@ export default function Noca(){
  <Button disabled={lock||offline} onClick={()=>windows('features')}>{tr('Funzionalità Windows')}</Button>
  {!h.hypervisor&&<small>{tr('Verifica che la virtualizzazione sia attiva nel firmware del PC.')}</small>}</div>}
  </section>
- <section className="panel column" data-step="setup" tabIndex={-1}><h2><span>02</span>{tr('Ambiente dedicato')}</h2>
- <p className="muted">{tr('Ubuntu, NVIDIA NOCA e Cosign per una distribuzione WSL2 riservata a EDEN.')}</p>
- {r.gateway&&<div className="inline spread wrap"><span className="inline"><Check size={18}/>{tr('Ambiente installato')}</span>
- {c.canStart&&<Button primary disabled={block} onClick={()=>confirm('start','Avvia NOCA','Riattiva i servizi Linux e il gateway OpenShell. Il gateway può verificare e scaricare i propri componenti.')}>{tr('Avvia NOCA')}</Button>}
- </div>}
- {!c.managed&&!connecting&&<details className="noca-install" open={!r.gateway}><summary>{tr(r.gateway?'Pacchetti e riparazione':'Pacchetti necessari')}</summary>
- <div className="column">
- <PackageGroup code="noca" compact status={status}/>
- <p className="muted noca-divider">{tr('Il launcher configura Docker Engine, systemd, D-Bus, il portachiavi Linux e OpenShell. Richiede Internet e diversi GB. Docker Desktop e i driver restano invariati.')}</p>
- <div className="inline wrap">
- <Button primary={!r.gateway} disabled={block||!complete} onClick={()=>confirm('setup','Configura NOCA','Crea o ripara la distribuzione WSL2 dedicata. Installa le dipendenze dai repository Ubuntu, scarica OpenShell e avvia i servizi Linux. I dischi Windows restano esclusi.')}>{tr(r.gateway?'Ripara ambiente':'Configura NOCA')}<ArrowRight size={17}/></Button>
- </div></div></details>}</section>
- <section className="panel column" data-step="agent" tabIndex={-1}><h2><span>03</span>{tr('Agente isolato')}</h2><p className="muted">{tr(r.agent?
-    ready||state.owned?c.agent&&!stale?'Verificato in questa sessione':'Verifica l’agente in questa sessione.':
-    'Agente installato. Avvia NOCA per riattivare lo spazio di lavoro.':
-    'Scarica da GHCR l’immagine ufficiale NVIDIA. La verifica della firma è obbligatoria. Servono diversi GB e il registro può richiedere accesso.')}</p>
- <small>ghcr.io/nvidia/noca · SHA-256 {state.image}…</small>
- <div className="inline wrap"><Button disabled={block||!ready||c.managed||testing} onClick={()=>confirm('agent',r.agent?'Verifica agente':'Scarica agente','Scarica e verifica l’immagine NVIDIA. Crea un ambiente isolato senza collegare un desktop o avviare attività.',{imageConsent:true})}>{r.agent?<ShieldCheck size={17}/>:<Download size={17}/>}{tr(r.agent?'Verifica agente':'Scarica agente')}</Button></div></section>
+ <section className="panel column" data-step="setup" tabIndex={-1}>
+   <h2>{tr('Ambiente dedicato')}</h2>
+   <p>{tr('Ubuntu, NVIDIA NOCA e Cosign per una distribuzione WSL2 riservata a EDEN.')}</p>
+   <p className="muted">{tr('L’agente serve per la prova di collegamento. Puoi generare un piano di testo senza scaricarlo.')}</p>
+   <div className="inline wrap">
+     {installationDone&&!state.owned&&<SetupAction state={state} inventory={inv} code="noca" disabled={block||s.paused} onComplete={refresh}/>}
+     <Button onClick={()=>go('components','noca')}>{tr('Apri componenti')}</Button>
+   </div>
+ </section>
  </div></details>
  </div>
  <div>
- <details className="noca-installation" open={c.managed||ready||inference||testing||!!err}>
+ <details className="noca-installation" open={!!(ready&&!c.managed&&!s.managedInstalled)||!!err}>
  <summary>{tr(c.managed?'Prove facoltative':'Configurazione manuale Linux')}</summary>
  <div>
  <section className="panel column" data-step="routes"><h2>{tr(c.managed?'Modelli collegati':'Modelli in Linux')}</h2>
@@ -151,12 +158,13 @@ export default function Noca(){
  <label>noca/general<input disabled={lock||testing} maxLength={160} placeholder={tr('ID modello')} value={general} onChange={e=>G(e.target.value)}/></label>
  {invalidName&&<small role="alert">{tr('Usa lettere ASCII o cifre. Dopo il primo carattere sono ammessi anche . _ : / - tranne la sequenza «..».')}</small>}
  {ready&&!stale&&(!c.applied||!c.same)&&<small role="status">{tr(c.applied?'Salva prima la configurazione dei modelli':'Salva e avvia il router per questa sessione.')}</small>}
- <div className="inline wrap"><Button primary disabled={block||testing||!c.canApply} onClick={()=>confirmAction(
+ {desktops&&<small role="status">{tr('Termina prima il lavoro sui desktop Linux e fermali per continuare.')}</small>}
+ <div className="inline wrap"><Button primary disabled={checksBlocked||desktops||!c.canApply} onClick={()=>confirmAction(
     tr('Salva e avvia router'),
     tr('Salva i due nomi e la porta nel profilo Linux. Il router NOCA usa la porta 8090. Nessuna chiave o conversazione verrà trasferita.')+
        ' 127.0.0.1:'+params.port+' · noca/planning → '+params.planning+' · noca/general → '+params.general,
     tr('Continua'),()=>{void start('routes',params)})}>{tr('Salva e avvia router')}</Button>
- <Button disabled={block||testing||!c.canCheckNames} onClick={()=>start('models',params)}>{tr('Verifica nomi')}</Button></div>
+ <Button disabled={checksBlocked||desktops||!c.canCheckNames} onClick={()=>start('models',params)}>{tr('Verifica nomi')}</Button></div>
  </>}
  <ModelChecks key={JSON.stringify([scope,params,c.phase,c.bridge?.port,c.bridge?.borrow,r.routes,r.models,c.canTestModels,!!stale,offline])}
    route={params} bridge={c.bridge} checked={c.canTestModels&&!stale} enabled={!unavailable} otherWork={otherWork} testing={testing}
@@ -165,9 +173,18 @@ export default function Noca(){
  </div></details>
  <section className="panel column" data-step="status">
  <div className="inline spread wrap"><h2>{tr('Ultimi controlli')}</h2>
- <Button disabled={block||testing||!c.canProbe} onClick={()=>start('probe',params)}><ShieldCheck size={17}/>{tr('Verifica collegamento')}</Button>
+ <Button disabled={checksBlocked||(!c.managed&&desktops)||!c.canProbe} onClick={()=>start('probe',params)}><ShieldCheck size={17}/>{tr('Verifica collegamento')}</Button>
  </div>
- <small>{tr(c.canProbe?'Il controllo usa una risposta fissa e non invia l’obiettivo.':'Verifica l’agente e il router in questa sessione per provare il collegamento.')}</small>
+ {c.agentTicket?<div className="column">
+   <small>{tr('L’agente installato è fermo. Serve solo per la prova di collegamento.')}</small>
+   <div className="inline wrap"><Button data-noca="resume-agent" disabled={checksBlocked||desktops}
+     onClick={()=>confirm('agent','Riattiva agente','Avvia la sandbox già installata in questo profilo. Nessun download o accesso ai desktop. La prova richiede un altro clic.',
+       {project:s.project,chat:s.chat,resumeOnly:true,ticket:c.agentTicket})}>{tr('Riattiva agente')}</Button></div>
+ </div>:<small>{tr(c.canProbe?'Il controllo usa una risposta fissa e non invia l’obiettivo.':
+   c.bridge?.borrow?'La sessione in prestito lascia fermo l’agente del profilo standard. Puoi creare piani senza agente.':
+   c.managed&&!c.agent?'L’agente serve per la prova di collegamento. Puoi generare un piano di testo senza scaricarlo.':
+     'Verifica l’agente e il router in questa sessione per provare il collegamento.')}</small>}
+ {desktops&&(c.agentTicket||!c.managed)&&<small role="status">{tr('Termina prima il lavoro sui desktop Linux e fermali per continuare.')}</small>}
  <details className="noca-log">
  <summary>{tr('Date e versioni')}</summary>
  <small>NOCA {state.version} · OpenShell 0.1.4 · Linux x64</small>

@@ -1,5 +1,6 @@
 //! Volatile evidence for this launcher session. No historical timestamp grants access.
 use super::{capabilities::Trial, routes};
+use crate::util::new_id;
 use anyhow::{Result, bail, ensure};
 use serde_json::{Value, json};
 
@@ -20,6 +21,7 @@ pub(super) struct Session {
     owner: Option<String>,
     phase: Phase,
     agent: bool,
+    resume_ticket: String,
     route: Option<Vec<String>>,
     models: bool,
     probe: bool,
@@ -78,18 +80,47 @@ impl Session {
         Ok(())
     }
 
-    pub fn opened(&mut self, id: &str, agent_resumed: bool) -> Result<()> {
+    pub fn opened(&mut self, id: &str) -> Result<()> {
         ensure!(
             self.owner() == Some(id) && self.phase == Phase::Starting,
             "Sessione NOCA non disponibile."
         );
         self.phase = Phase::Open;
-        self.agent = agent_resumed;
+        self.agent = false;
+        self.resume_ticket = new_id();
+        Ok(())
+    }
+
+    // Installation history can offer a button, never enable a probe. A new
+    // session or a failed attempt invalidates the previous confirmation.
+    pub(super) fn resume_offer(&self, id: &str, owned: bool, record: &Value) -> Option<&str> {
+        (owned
+            && self.active(id)
+            && !self.agent
+            && !self.resume_ticket.is_empty()
+            && record["agent"].as_i64().is_some_and(|t| t > 0))
+        .then_some(self.resume_ticket.as_str())
+    }
+
+    pub(super) fn begin_resume(
+        &mut self,
+        id: &str,
+        owned: bool,
+        record: &Value,
+        ticket: &str,
+    ) -> Result<()> {
+        ensure!(
+            self.resume_offer(id, owned, record) == Some(ticket),
+            "Aggiorna lo stato di NOCA prima di riprovare."
+        );
+        self.resume_ticket = new_id();
+        self.probe = false;
         Ok(())
     }
 
     fn clear_checks(&mut self) {
         self.agent = false;
+        self.resume_ticket.clear();
         self.route = None;
         self.models = false;
         self.probe = false;

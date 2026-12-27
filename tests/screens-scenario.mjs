@@ -41,7 +41,7 @@ export async function screensScenario(page,expect,problems,capture){
     const issues=await page.evaluate(()=>{
       const doc=document.documentElement
       const containers=[doc,...document.querySelectorAll(
-        '.screen-desk,.screen-board,.screen-devices,.screen-preview,.screen-toolbar,.screen-side,.screen-switch,.screen-actions,.screen-windows,.screen-map,.screen-safety'
+        '.screen-desk,.screen-board,.screen-devices,.screen-preview,.screen-toolbar,.screen-side,.screen-switch,.screen-actions,.screen-windows,.screen-map,.screen-safety,.screen-frame,.screen-frame-actions,.desk-root,.desk-layout'
       )]
       return containers.filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+1)
         .map(el=>[el.className||el.tagName,el.clientWidth,el.scrollWidth])
@@ -144,14 +144,14 @@ export async function screensScenario(page,expect,problems,capture){
     assert.deepEqual(info,{size:[640,360],muted:true,playing:true,tracks:[['video',kind]]})
     await check(1)
   }
-  async function stopped(guided=false){
+  async function stopped({guided=false,frame=false}={}){
     await expect(stop).toHaveCount(0)
     await expect(switchApp).toHaveCount(0)
     await expect(guide).toHaveCount(guided?1:0)
     await expect(still).toHaveCount(0)
     await expect(video).toBeHidden()
     await expect.poll(async()=>(await report()).live).toBe(0)
-    await expect.poll(async()=>(await report()).resizeObservers).toBe(0)
+    await expect.poll(async()=>(await report()).resizeObservers).toBe(frame?1:0)
     if(await video.count())assert.ok(await video.evaluate(el=>!el.srcObject))
     return check()
   }
@@ -197,7 +197,7 @@ export async function screensScenario(page,expect,problems,capture){
     await expect(display(2)).toHaveAccessibleDescription(/Show windows/)
     await expect(dialog).toHaveCount(0)
     await expect(focus).toHaveCount(0)
-    const after=await stopped(true)
+    const after=await stopped({guided:true})
     assert.equal(after.leased,false)
     assert.equal(after.display,1,'The preview must not override the chosen display or move Carbon')
     assert.deepEqual(after.calls.slice(before.calls.length).filter(m=>m.startsWith('desktop.')),
@@ -487,17 +487,31 @@ export async function screensScenario(page,expect,problems,capture){
   await display(2).click()
   await expect(screen('restriction')).toHaveCount(0)
 
-  // One reviewed handoff. No OCR, prompt, file save, clipboard or device call.
+  // An ended track cannot be used even before the next video event.
+  await sharing('window')
+  await command('lose-before-frame')
+  await stopped()
+  await expect(picture).toHaveCount(0)
+  await expect(map).toBeVisible()
+  assert.equal((await report()).calls.includes('vision.inventory'),false)
+
+  // Single-frame handoffs. No OCR, inference, file save, clipboard or device call.
   await fit(1366,840)
   await sharing('monitor')
   assert.equal((await report()).calls.includes('desktop.inventory'),false)
+  await expect(still).toHaveAccessibleName('Read text')
+  await expect(screen('ask')).toHaveAccessibleName('Ask a question')
+  await expect(screen('detect')).toHaveAccessibleName('Find buttons')
+  await capture(page,'screens-choices')
   await still.click()
   await expect(picture).toHaveCount(1)
   await expect(picture).toBeVisible()
   await expect(clear).toBeEnabled()
+  await expect(screen('review')).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(page.locator('[data-desk-consent]')).not.toBeChecked()
   await expect(page.locator('[data-desk-read]')).toBeDisabled()
-  const handoff=await stopped()
+  const handoff=await stopped({frame:true})
   assert.equal(handoff.calls.filter(method=>method==='desktop.inventory').length,1)
   assert.equal(handoff.calls.includes('desktop.begin'),false)
   const canvas=await picture.elementHandle()
@@ -513,6 +527,78 @@ export async function screensScenario(page,expect,problems,capture){
   await expect(picture).toHaveCount(0)
   assert.ok(await canvas.evaluate(el=>el.width===0&&el.height===0))
   await canvas.dispose()
+  await expect(map).toBeVisible()
+  await expect(page.locator('.screen-devices h2')).toBeFocused()
+  for(const [choice,engine,missing,theme,width] of [
+    ['ask','qwen',false,'light',410],
+    ['detect','omni',false,'dark',1366],
+    ['detect','omni',true,'dark',410],
+  ]){
+    await command(theme)
+    await expect(page.locator('html')).toHaveAttribute('data-theme',theme)
+    await fit(width,800)
+    await sharing(choice==='ask'?'window':'monitor')
+    await fit(width,800)
+    const before=await check(1)
+    await command(missing?'vision-missing':'vision-ready')
+    await screen(choice).press('Enter')
+    await expect(screen('review')).toBeFocused()
+    await expect(screen('review')).toBeInViewport({ratio:.99})
+    await page.keyboard.press('Enter')
+    await expect(picture).toBeVisible()
+    await expect(page.locator('[data-vision-open]')).toHaveAttribute('aria-pressed','true')
+    const selected=page.locator('[data-vision-engine="'+engine+'"]')
+    await expect(selected).toHaveAttribute('aria-pressed',String(!missing))
+    if(missing){
+      await expect(selected).toBeDisabled()
+      await expect(page.locator('[data-vision-requirements]')).toBeVisible()
+      await expect(page.locator('[data-vision-engine][aria-pressed=true]')).toHaveCount(0)
+      await expect(page.locator('[data-vision-consent]')).toHaveCount(0)
+    }else{
+      await expect(page.locator('[data-vision-consent]')).not.toBeChecked()
+      await expect(page.locator('[data-vision-review]')).toBeDisabled()
+      await expect(page.locator('[data-vision-prompt]')).toHaveCount(engine==='qwen'?1:0)
+    }
+    await fit(width,800)
+    const reviewed=await stopped({frame:true})
+    assert.deepEqual(reviewed.calls.slice(before.calls.length).filter(m=>/^(vision|desktop)\./.test(m)).sort(),
+      ['desktop.inventory','vision.inventory'],'Only local component metadata may be read before consent')
+    const frame=await picture.elementHandle()
+    await clear.click()
+    await expect(map).toBeVisible()
+    await expect(page.locator('.screen-devices h2')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(picture).toHaveCount(0)
+    assert.ok(await frame.evaluate(el=>!el.isConnected&&el.width===0&&el.height===0))
+    await frame.dispose()
+    const returned=await stopped()
+    assert.equal(returned.created,before.created,'Discard must not start another stream')
+  }
+  // A Windows minimization can leave the document visible. The working
+  // image, prompt and unused permission must still disappear together.
+  await sharing('window')
+  await command('vision-ready')
+  await screen('ask').click()
+  await expect(screen('review')).toBeFocused()
+  await page.locator('[data-vision-prompt]').fill('What does this warning mean?')
+  await page.locator('[data-vision-consent]').check()
+  await expect(page.locator('[data-vision-review]')).toBeEnabled()
+  const held=await picture.elementHandle()
+  const watching=await stopped({frame:true})
+  await command('silent-frame-minimize')
+  await expect(picture).toHaveCount(0)
+  await expect(screen('review')).toHaveCount(0)
+  await expect(page.locator('[data-vision-prompt],[data-vision-consent]')).toHaveCount(0)
+  assert.ok(await held.evaluate(el=>!document.hidden&&!el.isConnected&&el.width===0&&el.height===0))
+  await held.dispose()
+  const hidden=await stopped()
+  assert.equal(hidden.minimized,true)
+  assert.ok(hidden.minimizeReads>watching.minimizeReads)
+  assert.deepEqual(hidden.calls.slice(watching.calls.length).filter(m=>/^(vision|desktop)\./.test(m)),[])
+  await command('restore-window')
+  await expect(page.locator('[data-desk-screens]')).toBeEnabled()
+  await expect(picture).toHaveCount(0)
+  assert.equal((await stopped()).created,watching.created,'Restoring must not recover a frame or start a stream')
   await home.click()
   await open()
   await page.locator('.screen-desk .pagehead').getByRole('button',{name:'Desktop assistant',exact:true}).click()
@@ -520,5 +606,5 @@ export async function screensScenario(page,expect,problems,capture){
   await expect(picture).toHaveCount(0)
   await expect(clear).toHaveCount(0)
   assert.equal((await check()).leased,false)
-  console.log('PASS isolated displays, reviewed window actions, local preview lifecycle and single-frame handoff')
+  console.log('PASS isolated displays, reviewed window actions, preview lifecycle, OCR and vision handoffs')
 }

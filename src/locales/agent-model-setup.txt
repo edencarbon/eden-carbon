@@ -1,0 +1,7 @@
+Torna agli agenti|Back to agents|Volver a Agentes|Retour aux agents|Zurück zu Agenten
+Scegli un GGUF per gli agenti del progetto. Il servizio della chat resta collegato.|Choose a GGUF for this project’s agents. The chat service stays connected.|Elige un GGUF para los agentes del proyecto. El servicio del chat seguirá conectado.|Choisissez un GGUF pour les agents du projet. Le service de discussion reste connecté.|Wähle eine GGUF-Datei für die Agenten dieses Projekts. Der Chat bleibt mit dem Dienst verbunden.
+Usa per gli agenti|Use for agents|Usar para los agentes|Utiliser pour les agents|Für Agenten verwenden
+Importa per gli agenti|Import for agents|Importar para los agentes|Importer pour les agents|Für Agenten importieren
+Riprova selezione|Retry selection|Reintentar la selección|Réessayer la sélection|Auswahl wiederholen
+Seleziona un altro file|Choose another file|Elegir otro archivo|Choisir un autre fichier|Andere Datei auswählen
+Il modello è già in Installati. Puoi riprovare la selezione senza importarlo di nuovo.|The model is already in Installed. Retry the selection without importing it again.|El modelo ya está en Instalados. Puedes volver a seleccionarlo sin importarlo de nuevo.|Le modèle figure déjà dans Installés. Vous pouvez réessayer de le sélectionner sans le réimporter.|Das Modell ist bereits unter „Installiert“ zu finden. Du kannst es ohne erneuten Import noch einmal auswählen.

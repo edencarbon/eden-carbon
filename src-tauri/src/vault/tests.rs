@@ -45,6 +45,39 @@ fn copy(app: &Service, p: &str, preview: &Value) -> Result<Value> {
         &json!({"ticket":preview["ticket"],"project":p,"name":preview["name"],"consent":true}),
     )
 }
+
+#[test]
+fn vault_copy_keeps_the_preview_and_desktop_until_an_explicit_stop() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let app = open(temp.path())?;
+    let result = (|| -> Result<()> {
+        let dir = example(temp.path())?;
+        let before = app.snapshot()?;
+        let project = id(&before, "project")?;
+        app.simulate_running_desktop()?;
+        let preview = app.vault_preview(project, &dir)?;
+        let error = copy(&app, project, &preview).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "Termina prima il lavoro sui desktop Linux e fermali per continuare."
+        );
+        assert!(app.has_running_virtual_desktops());
+        let after = app.snapshot()?;
+        assert_eq!(before["project"], after["project"]);
+        assert_eq!(before["projects"], after["projects"]);
+        app.close_virtual_desktops();
+        let imported = copy(&app, project, &preview)?;
+        assert_ne!(id(&imported, "project")?, project);
+        Ok(())
+    })();
+    app.close();
+    app.wait_for_worker_exit(std::time::Duration::from_secs(3));
+    drop(app);
+    result?;
+    temp.close()?;
+    Ok(())
+}
+
 #[test]
 fn vault_roundtrip_isolated_renames_links_attachments_and_rollback() -> Result<()> {
     let t = tempfile::tempdir()?;

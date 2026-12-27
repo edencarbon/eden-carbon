@@ -13,6 +13,8 @@ use std::{
 };
 
 pub(super) const BASALT: &str = "Basalt-0.11.0";
+pub(crate) const VISION: &str = "OmniVision-2";
+const LEGACY_VISION: &str = "bf698f7240809c4a7c7ccf9e0d7d6b356e9eeea57064f68cc704b3a71d37584c";
 pub(super) const PYTHON: &str = ".venv/Scripts/python.exe";
 pub(super) const EXE: &str = "bin/basalt.exe";
 const INVALID: &str = "Componenti del motore mancanti o modificati";
@@ -22,7 +24,7 @@ type Inventory = BTreeMap<String, (u64, String)>;
 pub(super) fn family_hash(family: &str) -> Result<&'static str> {
     match family {
         BASALT => Ok("e337b4003afc2c8b00a8652bfea6be576b8fa678e467cd457405b307f298af1e"),
-        "OmniVision-2" => Ok("bf698f7240809c4a7c7ccf9e0d7d6b356e9eeea57064f68cc704b3a71d37584c"),
+        VISION => Ok("b237e0b430e71f785624889eaa90daa6bec6b370a88b8d52cecf6951a427d60c"),
         _ => anyhow::bail!("Runtime non riconosciuto"),
     }
 }
@@ -46,22 +48,45 @@ pub(super) fn present(root: &Path) -> bool {
         && checked_file(&runtime.join(EXE)).is_ok()
 }
 
-fn inventory(base: &Path, family: &str) -> Result<Inventory> {
+// A previous, explicitly pinned detector can be verified in place. New
+// installations always use the current manifest. Never accept a path or a
+// digest from the webview or a package receipt.
+fn manifest(base: &Path, family: &str) -> Result<(&'static str, Vec<u8>)> {
     let pin = family_hash(family)?;
     existing_dir(base)?;
     existing_dir(&base.join(family))?;
     let mut bytes = Vec::new();
     locked_local_input(&base.join(format!("{family}.manifest.json")))?
-        .take(512 * 1024)
+        .take(512 * 1024 + 1)
         .read_to_end(&mut bytes)?;
-    ensure!(hash(&bytes) == pin, INVALID);
+    ensure!(bytes.len() <= 512 * 1024, INVALID);
+    let actual = hash(&bytes);
+    if family == VISION && actual == LEGACY_VISION {
+        return Ok((LEGACY_VISION, bytes));
+    }
+    ensure!(actual == pin, INVALID);
+    Ok((pin, bytes))
+}
+
+pub(crate) fn installed_pin(root: &Path, family: &str) -> Result<&'static str> {
+    manifest(&root.join("Componenti"), family).map(|(pin, _)| pin)
+}
+
+fn inventory(base: &Path, family: &str) -> Result<Inventory> {
+    let (_, bytes) = manifest(base, family)?;
     Ok(serde_json::from_slice(&bytes)?)
 }
 
-fn digest(file: &File, bytes: u64, id: &str, keep: &dyn Fn() -> bool) -> Result<()> {
+fn digest(
+    file: &File,
+    bytes: u64,
+    id: &str,
+    keep: &dyn Fn() -> bool,
+    buf: &mut [u8],
+) -> Result<()> {
     let mut reader = file;
     ensure!(file.metadata()?.len() == bytes, INVALID);
-    let mut buf = vec![0; 1024 * 1024];
+    ensure!(!buf.is_empty(), INVALID);
     let mut digest = Sha256::new();
     let mut total = 0;
     while total < bytes {
@@ -84,6 +109,7 @@ fn visit(
     files: &mut Inventory,
     keep: &dyn Fn() -> bool,
     locks: &mut Vec<File>,
+    buf: &mut [u8],
 ) -> Result<()> {
     ensure!(prefix.len() <= 250, INVALID);
     existing_dir(dir)?;
@@ -95,11 +121,11 @@ fn visit(
         let meta = fs::symlink_metadata(&path)?;
         ensure!(meta.file_attributes() & REPARSE == 0, INVALID);
         if meta.is_dir() {
-            visit(&path, &format!("{name}/"), files, keep, locks)?;
+            visit(&path, &format!("{name}/"), files, keep, locks, buf)?;
         } else {
             let (bytes, id) = files.remove(&name).context(INVALID)?;
             let handle = locked_local_input(&path)?;
-            digest(&handle, bytes, &id, keep)?;
+            digest(&handle, bytes, &id, keep, buf)?;
             locks.push(handle);
         }
     }
@@ -119,11 +145,22 @@ pub(super) fn verified(
         INVALID
     );
     let mut locks = Vec::with_capacity(list.len());
-    visit(&base.join(family), "", &mut list, keep, &mut locks)?;
+    // Both bundles contain over a thousand entries, mostly small files.
+    // Reuse a single bounded buffer throughout this verification.
+    let mut buf = vec![0; 1024 * 1024];
+    visit(
+        &base.join(family),
+        "",
+        &mut list,
+        keep,
+        &mut locks,
+        &mut buf,
+    )?;
     ensure!(list.is_empty(), INVALID);
     Ok(locks)
 }
 
+#[cfg(test)]
 pub(crate) fn verified_tool(root: &Path, family: &str, relative: &str) -> Result<PathBuf> {
     let _locks = verified(root, family, &[relative], &|| true)?;
     Ok(root.join("Componenti").join(family).join(relative))
@@ -173,7 +210,7 @@ impl Candidate {
     }
     pub fn lock(&self, keep: &dyn Fn() -> bool) -> Result<File> {
         let file = locked_local_input(&self.path)?;
-        digest(&file, self.bytes, &self.id, keep)?;
+        digest(&file, self.bytes, &self.id, keep, &mut vec![0; 1024 * 1024])?;
         Ok(file)
     }
     pub fn view(&self, settings: &super::Plan) -> Value {

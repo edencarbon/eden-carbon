@@ -1,3 +1,4 @@
+import { labeledModels } from './model-library/labels'
 import {useEffect,useState} from 'react'
 import {Archive,ArrowRight,CheckCircle2,Database,FileCheck2,FolderOpen,HardDrive,LockKeyhole,RotateCcw,Square} from 'lucide-react'
 import {api,date,fail,formatBytes,notify,useStateData} from './client'
@@ -88,7 +89,7 @@ function BackupBody({s}:{s:State}){
     <details className="backup-weights">
      <summary><span>{tr('Includi file dei modelli')}</span><small>{assets.length} · {formatBytes(size)}</small></summary>
      <p>{tr('Il manifest elenca i modelli installati. Seleziona solo i pesi che hai il diritto di copiare.')}</p>
-     {s.models.map(m=><label className="backup-item" key={m.id}><input type="checkbox" disabled={running} checked={assets.includes(m.id)} onChange={()=>{clear();setAssets(toggle(assets,m.id))}}/><span>{m.name}</span><small>{formatBytes(m.bytes)}</small></label>)}
+     {labeledModels(s.models).map(m=><label className="backup-item" key={m.id}><input type="checkbox" disabled={running} checked={assets.includes(m.id)} onChange={()=>{clear();setAssets(toggle(assets,m.id))}}/><span>{m.name}</span><small>{formatBytes(m.bytes)}</small></label>)}
      {!s.models.length&&<small>{tr('Nessun modello installato')}</small>}
     </details>
     <small>{tr('Il file ZIP non è cifrato. Le chiavi delle connessioni sono escluse. Controlla i dati personali presenti nei testi.')}</small>

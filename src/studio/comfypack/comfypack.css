@@ -40,6 +40,8 @@
 .cpk-footer .button {
   white-space: normal;
   overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
 }
 .cpk-text .select,
 .cpk-text .select select {
@@ -128,6 +130,13 @@
 }
 .cpk-guide li:last-child {
   padding-bottom: 0;
+}
+.cpk-guide h4 {
+  border-top: 1px solid var(--line);
+  margin: .45rem 0 0;
+  padding-top: .9rem;
+  font-size: 1rem;
+  line-height: 1.45;
 }
 .cpk-guide li > svg {
   background: var(--tile);

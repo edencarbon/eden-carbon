@@ -1,6 +1,7 @@
 import {useLayoutEffect, useSyncExternalStore} from 'react'
 import {ArrowLeft, ArrowRight} from 'lucide-react'
 import {change, discardPreparation, go, route, snapshot, useStateData} from '../client'
+import {agentVisit, returnToAgents, useAgentVisit} from '../agents-guide/modelVisit'
 import {tr} from '../i18n'
 import {Button} from '../ui'
 import {continuity, homeOf, modelChoice, type Card} from './session'
@@ -22,6 +23,11 @@ export function usePreparation() {
 
 export function PreparationBar() {
   const card = usePreparation()
+  const agent = useAgentVisit()
+  if (agent && !card) return <aside className="prep-return" aria-label={tr('Torna agli agenti')} data-setup-return="agent">
+    <Button className="small" onClick={()=>returnToAgents(agent)}><ArrowLeft size={16} aria-hidden/>{tr('Torna agli agenti')}</Button>
+    <small role="status">{tr('Scegli un GGUF per gli agenti del progetto. Il servizio della chat resta collegato.')}</small>
+  </aside>
   if (!card) return null
   const label = card.kind==='routine' ? tr('Torna al piano') :
     card.kind==='video' ? tr('Torna al video') : tr('Torna all’immagine')
@@ -43,25 +49,36 @@ export function PreparationBar() {
 // A late completion must neither switch projects nor silently select chat.
 export function useModelChoice() {
   const card = usePreparation()
+  const agent = useAgentVisit()
   const page = route.use()
-  const {project} = useStateData()
+  const {project,chat,profile} = useStateData()
+  function valid() {
+    const now = snapshot.get()
+    return !!now && now.profile.id===profile.id && now.project===project && now.chat===chat &&
+      route.get()===page && continuity.current()===card && agentVisit()===agent && !(agent && card)
+  }
   function resolve(id:string) {
-    return modelChoice(project,page,card,snapshot.get()?.project ?? '',route.get(),continuity.current(),id)
+    if (!valid()) return
+    const choice = modelChoice(project,page,card,snapshot.get()?.project ?? '',route.get(),continuity.current(),id)
+    return choice && agent ? {project,id,scope:'routine'} as const : choice
   }
   async function choose(id:string) {
     const args = resolve(id)
     if (!args) throw Error(tr('La selezione è cambiata. Scegli di nuovo il modello.'))
     await change('model.use',args)
-    if (resolve(id)) go(card ? 'automations' : 'chat')
+    if (!resolve(id)) return false
+    if (agent) returnToAgents(agent,true)
+    else go(card ? 'automations' : 'chat')
+    return true
   }
-  return {choose, routine:card?.kind==='routine', media:!!card && card.kind!=='routine'}
+  return {choose, valid, agent:!!agent, routine:card?.kind==='routine', media:!!card && card.kind!=='routine'}
 }
 
 export function UseModel({id, current=false, detail=false}:{id:string;current?:boolean;detail?:boolean}) {
-  const {choose,routine,media} = useModelChoice()
+  const {choose,agent,routine,media} = useModelChoice()
   if (media) return null
   return <Button primary className={detail ? 'push' : ''} onClick={()=>choose(id)}>
-    {routine ? tr('Usa nel piano') : current ? tr('Apri chat') : tr('Usa nella chat')}
+    {agent ? tr('Usa per gli agenti') : routine ? tr('Usa nel piano') : current ? tr('Apri chat') : tr('Usa nella chat')}
     {detail && <ArrowRight/>}
   </Button>
 }

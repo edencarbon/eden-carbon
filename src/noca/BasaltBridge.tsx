@@ -39,7 +39,7 @@ function ConfirmBridge({offer,discard,accept}:{
         <div><dt>NOCA · Linux</dt><dd>127.0.0.1:8090</dd></div>
         <div><dt>noca/planning · noca/general</dt><dd>{offer.model}</dd></div>
       </dl>
-      <p>{tr('EDEN controllerà il catalogo locale e avvierà i servizi Linux esistenti, il gateway e un router temporaneo. Il gateway può accedere alla rete e riattivare l’agente installato.')}</p>
+      <p>{tr('EDEN controllerà il catalogo locale e avvierà i servizi Linux, il gateway e un router temporaneo. Il gateway può accedere alla rete. L’agente resterà fermo.')}</p>
       <p>{tr('La chiave di Basalt resta in Windows. Il piano e le prove richiedono conferme separate.')}</p>
       {offer.borrow&&<div className="noca-warning">
         <p>{tr('Questo profilo non ha un ambiente NOCA proprio. Quello del profilo standard sarà riservato fino all’arresto di NOCA. Gli archivi dei profili restano separati.')}</p>

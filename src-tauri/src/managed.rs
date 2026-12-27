@@ -7,10 +7,55 @@ mod integrity;
 mod tests;
 mod transport;
 
+// Setup and launch must agree on exactly the same runtime and file list.
+pub(crate) fn basalt_manifest_pin() -> Result<&'static str> {
+    integrity::family_hash(integrity::BASALT)
+}
+
+pub(crate) fn vision_manifest_pin() -> Result<&'static str> {
+    integrity::family_hash(integrity::VISION)
+}
+
+pub(crate) fn verify_vision_bundle(
+    root: &std::path::Path,
+    keep: &dyn Fn() -> bool,
+) -> Result<Vec<std::fs::File>> {
+    integrity::verified(
+        root,
+        integrity::VISION,
+        &[
+            "python.exe",
+            "detect.py",
+            "python313.dll",
+            "python313.zip",
+            "python313._pth",
+        ],
+        keep,
+    )
+}
+
+pub(crate) fn basalt_present(root: &std::path::Path) -> bool {
+    integrity::present(root)
+}
+
+pub(crate) fn verify_basalt_bundle(
+    root: &std::path::Path,
+    keep: &dyn Fn() -> bool,
+) -> Result<Vec<std::fs::File>> {
+    integrity::verified(
+        root,
+        integrity::BASALT,
+        &[integrity::PYTHON, integrity::EXE],
+        keep,
+    )
+}
+
 use crate::{Service, util::*};
 use anyhow::{Context, Result, bail, ensure};
 use engine::Resident;
-pub(crate) use integrity::verified_tool;
+#[cfg(test)]
+use integrity::verified_tool;
+pub(crate) use integrity::{VISION, installed_pin};
 use serde_json::{Value, json};
 use std::{
     sync::{Arc, Mutex, atomic::Ordering::SeqCst},

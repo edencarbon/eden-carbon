@@ -10,6 +10,9 @@ export async function generationBridge(prompts) {
   const { project, chat } = await invoke('call', { method: 'snapshot', args: {} })
   const requests = new Set()
   const inspections = [], runs = [], frames = [], saves = [], closed = [], faults = []
+  const portable = []
+  const identity = 'e'.repeat(32)
+  let choice, child, statusReads = 0
   let permit, hold, pending, ticket, result
   function check(condition, message) {
     if (condition) return
@@ -51,8 +54,45 @@ export async function generationBridge(prompts) {
       check(keys(a, ['project', 'chat']), 'catalog must not include a prompt')
       return invoke(op, payload)
     }
+    if (method === 'generation.portable.status') {
+      check(keys(a, ['project','chat']), 'passive status includes only scope')
+      if (!child) return {state:'idle'}
+      if (++statusReads >= 2) child.state = 'ready'
+      return {...child}
+    }
+    if (method === 'generation.portable.pick') {
+      check(permit === 'pick' && !choice && !child && keys(a,['project','chat','cpu','port','consent']) &&
+        a.consent && a.port === 8192 && a.cpu === true,'unexpected portable picker')
+      portable.push('pick')
+      permit = undefined
+      choice = {ticket:String(portable.length).padStart(32,'a'),port:a.port,cpu:a.cpu,expiresIn:120,
+        folder:'ComfyUI_windows_portable'}
+      return {...choice}
+    }
+    if (method === 'generation.portable.discard') {
+      check(keys(a,['project','chat','ticket']) && choice && a.ticket === choice.ticket,'wrong launch discard')
+      choice = undefined
+      portable.push('discard')
+      return null
+    }
+    if (method === 'generation.portable.start') {
+      check(permit === 'start' && !child && choice && keys(a,['project','chat','port','cpu','consent','reviewed','ticket']) &&
+        a.port === choice.port && a.cpu === choice.cpu && a.ticket === choice.ticket &&
+        a.consent === true && a.reviewed === true,'unexpected portable start')
+      choice = permit = undefined
+      portable.push('start')
+      child = {state:'starting',session:identity,port:a.port,cpu:a.cpu}
+      return {...child}
+    }
+    if (method === 'generation.portable.stop') {
+      check(permit === 'stop' && keys(a,['project','chat','session']) && child && a.session===identity,'unexpected stop')
+      child = permit = undefined
+      portable.push('stop')
+      return {state:'idle'}
+    }
     if (method === 'generation.inspect') {
-      authorize('inspect', a, ['port', 'recipe'])
+      authorize('inspect', a, ['port', 'recipe', ...(child ? ['session'] : [])])
+      if (child) check(a.session===identity && child.state==='ready','unbound portable inspection')
       check(!ticket && !result && a.port === 8192 &&
         a.recipe === ['sd15.1', 'wan21.1'][inspections.length], 'unexpected inspection')
       inspections.push(a.recipe)
@@ -111,7 +151,7 @@ export async function generationBridge(prompts) {
     check(false, 'unexpected generation operation')
   }
   window.__generationFixture = action => {
-    if (['inspect', 'run', 'save', 'discard'].includes(action)) {
+    if (['inspect', 'run', 'save', 'discard', 'pick','start','stop'].includes(action)) {
       check(!permit, 'unconsumed permission')
       permit = action
     } else if (Number.isInteger(action)) {
@@ -123,7 +163,7 @@ export async function generationBridge(prompts) {
       pending = undefined
       release()
     } else check(action === undefined, 'unknown fixture command')
-    return {inspections, runs, frames, saves, closed, faults, pending: pending?.index ?? -1,
+    return {inspections, runs, frames, saves, closed, faults, portable, child:!!child, pending: pending?.index ?? -1,
       active: !!(ticket || result || permit || pending || hold !== undefined)}
   }
 }

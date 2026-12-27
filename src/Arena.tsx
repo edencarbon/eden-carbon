@@ -1,3 +1,4 @@
+import { labeledModels } from './model-library/labels'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,ArrowLeft,Plus,X,Square,Star,Eye,EyeOff,FileText,GitCompareArrows,Download,Paperclip,LockKeyhole,Globe,SlidersHorizontal} from 'lucide-react'
 import {api,change,chunks,go,statusLabel,date,formatBytes,useStateData,fail,listObjects,exportText,notify,inProgress,route} from './client'
@@ -16,7 +17,7 @@ type Room={id:string;name:string;data:Summary;jobs:Card[]}
 const letter=(n:number)=>String.fromCharCode(65+n)
 function destinations(s:State): [string,string][]{
  const link=s.connection
- const rows=s.models.map(m=>['gguf:'+m.id,m.name] as [string,string])
+ const rows=labeledModels(s.models).map(m=>['gguf:'+m.id,m.name] as [string,string])
  if(link?.active&&!s.profile.offline){
    const names=link.cloud&&link.models?.length?link.models:[link.model]
    for(const name of names)rows.push(['service:'+name,link.engine+' · '+name])

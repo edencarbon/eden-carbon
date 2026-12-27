@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   AppWindow,
   Check,
@@ -32,6 +32,7 @@ import {
 } from './desktop/pixels'
 import { canCapture, windowImage } from './desktop/window'
 import { ScreenDesk } from './desktop/screens'
+import { watchMinimize } from './desktop/screens/minimize'
 import './desktop.css'
 
 type Running = 'file' | 'window' | 'ocr' | 'save'
@@ -58,7 +59,10 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
   // The global banner distinguishes pause from stop and owns the resume button.
   const pauseNotice = s.paused ? tr('Per continuare, premi «Riattiva coda». L’anteprima resta spenta.')
     : s.stopped ? tr('Arresto globale attivo') : tr('Interruzione in corso')
-  const [screens, setScreens] = useState(entry === 'screens')
+  const [view, setView] = useState<'screens' | 'return' | 'frame' | 'editor'>(entry === 'screens' ? 'screens' : 'editor')
+  const screens = view === 'screens' || view === 'return'
+  const fromPreview = view === 'frame'
+  const frameTitle = useRef<HTMLHeadingElement>(null)
   const [ask, askWindow] = useState(false)
   const [limits, available] = useState<Limits>()
   const [locale, setLocale] = useState('')
@@ -91,6 +95,7 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
   }
   function clear(reason = '') {
     dispose()
+    setView(previous => previous === 'frame' ? 'editor' : previous)
     setVision(false)
     prefer(undefined)
     setFrame(undefined)
@@ -122,6 +127,23 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
     owner.current.job = undefined
     busy(undefined)
   }
+  useLayoutEffect(() => {
+    if (!fromPreview) return
+    // The stream has stopped. Keep only the minimize check for this still,
+    // including after edits replace its canvas. A late reply cannot clear a new job.
+    const work = owner.current
+    const watch = new AbortController()
+    watchMinimize(watch.signal, () => {
+      if (owner.current === work && work.canvas) clear()
+    })
+    return () => watch.abort()
+  }, [fromPreview])
+  useLayoutEffect(() => {
+    if (!fromPreview || document.hidden || document.activeElement !== document.body) return
+    // Repeated Enter after a handoff must never tick consent or start analysis.
+    frameTitle.current?.focus({ preventScroll: true })
+    frameTitle.current?.scrollIntoView({ block: 'center', inline: 'nearest' })
+  }, [fromPreview])
   useEffect(() => {
     let live = true
     if (!paused && !screens) {
@@ -284,25 +306,30 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
     } catch {}
   const step = lines || frame?.phase === 'result' ? 2 : image ? 1 : 0
   if(screens)return <ScreenDesk project={project} chat={chat} paused={paused} pauseNotice={pauseNotice}
-    assistant={()=>setScreens(false)}
-    onFrame={value=>{
+    returning={view === 'return'} assistant={()=>setView('editor')}
+    onFrame={(value, task)=>{
       if(!mounted.current||!here()||document.hidden||owner.current.canvas){discard(value.canvas);return}
       owner.current.canvas=value.canvas
       owner.current.timeout=window.setTimeout(()=>clear(expired),600000)
-      setScreens(false)
-      setVision(false)
+      setView('frame')
+      consent(false)
+      prefer(task === 'ocr' ? undefined : task)
+      setVision(task !== 'ocr')
       show(value)
     }}/>
   return (
     <>
       <PageHead title={tr('Assistente desktop')}>
-        {!image&&!stage&&<Button disabled={paused} onClick={()=>{clear();setScreens(true)}} data-desk-screens="">
+        {!image&&!stage&&<Button disabled={paused} onClick={()=>{clear();setView('screens')}} data-desk-screens="">
           <Monitor size={17}/>{tr('Schermi')}
         </Button>}
         {(image || stage) && (
-          <Button disabled={stage === 'save'} data-desk-clear="" onClick={() => clear()}>
+          <Button disabled={stage === 'save'} data-desk-clear="" onClick={() => {
+            clear()
+            if (fromPreview) setView('return')
+          }}>
             {processing ? <Square /> : <Trash2 />}
-            {tr(processing ? 'Interrompi e cancella' : 'Cancella anteprima')}
+            {tr(processing ? 'Interrompi e cancella' : fromPreview ? 'Cancella e torna a Schermi' : 'Cancella anteprima')}
           </Button>
         )}
       </PageHead>
@@ -312,7 +339,9 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
             {notes.map((title, i) => (
               <li key={title} aria-current={i === step ? 'step' : undefined}>
                 <span>{step > i ? <Check /> : i + 1}</span>
-                {tr(title)}
+                {fromPreview && i === 0
+                  ? <h2 className="screen-frame-title" data-screen="review" ref={frameTitle} tabIndex={-1}>{tr('Video interrotto')}</h2>
+                  : tr(title)}
               </li>
             ))}
           </ol>

@@ -71,6 +71,7 @@ pub(super) struct Grant {
     pub(super) recipe: Recipe,
     pub(super) port: u16,
     pub(super) install: Installation,
+    pub(super) owner: Option<portable::Owner>,
     // Dropping the grant cancels the expiry timer immediately.
     _timer: oneshot::Sender<()>,
 }
@@ -133,6 +134,7 @@ impl State {
 pub(crate) struct Workspace {
     inner: Arc<Mutex<State>>,
     pub(super) archive_reviews: super::comfypack::Reviews,
+    pub(super) portable: super::portable::Portable,
 }
 
 pub(super) struct Active<'a> {
@@ -155,11 +157,13 @@ impl Drop for Active<'_> {
 
 impl Workspace {
     pub(crate) fn revoke_all(&self) {
+        self.portable.revoke(None);
         self.archive_reviews.revoke(None);
         self.inner.lock().unwrap().revoke(None);
     }
 
     pub(crate) fn revoke_project(&self, project: &str) {
+        self.portable.revoke(Some(project));
         self.archive_reviews.revoke(Some(project));
         self.inner.lock().unwrap().revoke(Some(project));
     }
@@ -232,9 +236,14 @@ impl Workspace {
         recipe: Recipe,
         port: u16,
         install: Installation,
+        owner: Option<portable::Owner>,
     ) -> Result<Value> {
         let mut state = self.inner.lock().unwrap();
         job.alive()?;
+        if let Some(owner) = &owner {
+            owner.not_revoked()?;
+        }
+        let ended = owner.as_ref().map(portable::Owner::ended);
         let token = new_id();
         let mut answer = install.summary.clone();
         answer["ticket"] = json!(token);
@@ -250,16 +259,27 @@ impl Workspace {
             recipe,
             port,
             install,
+            owner,
             expires,
             _timer: timer,
         });
-        // A sleeping task on the existing runtime keeps no file handles
-        // alive. Even if the UI disappears, the read locks are released.
+        // The task owns no process or model handles. Closing the job wakes
+        // this grant even if the UI is gone or the service exits by itself.
+        // An external service still gets its original ten-minute deadline.
         tauri::async_runtime::spawn(async move {
-            if tokio::time::timeout_at(expires.into(), until_drop)
-                .await
-                .is_err()
-                && let Some(shared) = weak.upgrade()
+            let retired = async move {
+                if let Some(mut signal) = ended {
+                    let _ = signal.changed().await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            };
+            tokio::select! {
+                _ = until_drop => return,
+                _ = tokio::time::sleep_until(expires.into()) => {},
+                _ = retired => {},
+            }
+            if let Some(shared) = weak.upgrade()
                 && let Ok(mut state) = shared.lock()
                 && state.ticket.as_ref().is_some_and(|v| v.token == token)
             {
@@ -281,6 +301,9 @@ impl Workspace {
         );
         let grant = state.ticket.take().context(EXPIRED)?;
         ensure!(Instant::now() < grant.expires, EXPIRED);
+        if let Some(owner) = &grant.owner {
+            owner.not_revoked()?;
+        }
         Ok(grant)
     }
 

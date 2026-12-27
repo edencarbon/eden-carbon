@@ -2,7 +2,7 @@
 //! weights, real ComfyUI service, user files, or encoder are involved.
 use super::*;
 use std::{
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
     thread::{self, JoinHandle},
 };
@@ -119,7 +119,7 @@ fn fixture(replies: Vec<Reply>) -> (Http, JoinHandle<Traffic>) {
         }
         traffic
     });
-    (Http::new(port).unwrap(), server)
+    (Http::new(port, None).unwrap(), server)
 }
 
 fn ack(job: &Job) -> Reply {
@@ -155,15 +155,72 @@ fn transport_does_not_follow_redirects_or_decode_other_content() {
             bytes: b"{}".to_vec(),
         },
     ]);
-    assert_eq!(
-        api.url("/prompt"),
-        format!("http://127.0.0.1:{}/prompt", api.port)
-    );
+    assert_eq!(api.address().to_string(), format!("127.0.0.1:{}", api.port));
     assert!(api.get(&job, "/system_stats").is_err());
     assert!(api.get(&job, "/prompt").is_err());
     let seen = server.join().unwrap();
     assert_eq!(seen[0].0, "GET /system_stats HTTP/1.1");
     assert_eq!(seen[1].0, "GET /prompt HTTP/1.1");
+}
+
+#[test]
+fn malformed_paths_never_connect_and_ambiguous_types_or_large_bodies_are_rejected() {
+    let job = Job::new("x", "y");
+    let (api, server) = fixture(vec![
+        Reply {
+            status: "200 OK",
+            headers: "Content-Type: application/json\r\nContent-Type: text/plain",
+            bytes: b"{}".to_vec(),
+        },
+        reply(json!({"more":true})),
+    ]);
+    for path in [
+        "",
+        "system_stats",
+        "//example.invalid",
+        "https://example.invalid/",
+    ] {
+        assert_eq!(api.get(&job, path).unwrap_err().to_string(), INVALID);
+    }
+    assert_eq!(api.get(&job, "/system_stats").unwrap_err().to_string(), BAD);
+    assert_eq!(
+        api.body("/prompt", None, "application/json", 2, Some(&job))
+            .unwrap_err()
+            .to_string(),
+        TOO_BIG
+    );
+    let seen = server.join().unwrap();
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[0].0, "GET /system_stats HTTP/1.1");
+    assert_eq!(seen[1].0, "GET /prompt HTTP/1.1");
+}
+
+#[test]
+fn revocation_stops_a_stalled_reply_before_the_transport_timeout() {
+    let job = Arc::new(Job::new("x", "y"));
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let api = Http::new(listener.local_addr().unwrap().port(), None).unwrap();
+    let revoked = job.clone();
+    let (done, finish) = std::sync::mpsc::channel::<()>();
+    let server = thread::spawn(move || {
+        let (client, _) = listener.accept().unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let mut reader = BufReader::new(&client);
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        assert_eq!(line, "GET /system_stats HTTP/1.1\r\n");
+        revoked.revoked.store(true, SeqCst);
+        let started = Instant::now();
+        // Keep the connection open with no response at all.
+        finish.recv_timeout(Duration::from_secs(4)).unwrap();
+        started.elapsed()
+    });
+    let result = api.get(&job, "/system_stats");
+    done.send(()).unwrap();
+    assert!(server.join().unwrap() < Duration::from_secs(3));
+    assert_eq!(result.unwrap_err().to_string(), STOPPED);
 }
 
 #[test]

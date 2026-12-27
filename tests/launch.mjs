@@ -2,7 +2,93 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { contextHistory, metricHistory, fixedPoints } from '../src/launch/metrics.ts'
 import { commandRoute, draftShortcut, createHandoff, fits, suggested, destinationText, generationPage } from '../src/launch/intent.ts'
-import {serviceShortcut} from '../src/triggers.ts'
+import {serviceShortcut,triggerAt} from '../src/triggers.ts'
+import {cardRoute,nocaCommand,nocaSuggestions,offerControl,takeControl} from '../src/noca/command.ts'
+
+test('NOCA parses only an explicit first command and never reinterprets goal text',()=>{
+  assert.deepEqual(nocaCommand(' /NOCA '),{kind:'open'})
+  for(const text of ['spiega /noca stop','/noca/path','> /noca','\u0060/noca status\u0060','https://test/noca','/nocache']){
+    assert.equal(nocaCommand(text),undefined)
+  }
+  for(const [action,words] of Object.entries({
+    status:['stato','status','estado','état','zustand'],setup:['configura','setup','configurar','configurer','einrichten'],
+    start:['avvia','start','iniciar','démarrer','starten'],stop:['ferma','stop','detener','arrêter','stoppen'],
+    plan:['piano','plan','planen'],
+  }))for(const word of words){
+    assert.deepEqual(nocaCommand('/noca '+word),{kind:'control',control:{action,goal:''}})
+  }
+  for(let n=1;n<=8;n++)assert.deepEqual(nocaCommand('/NOCA screens '+n),{kind:'screens',number:n})
+  for(const arg of ['0','9','-1','1.0','01','1 2','2\n/stop'])assert.equal(nocaCommand('/noca schermi '+arg)?.kind,'invalid')
+  for(const invalid of ['\nstart',' help extra',' start now',' shutdown',' plan '+'x'.repeat(1025),' piano sk-'+'x'.repeat(40)]){
+    assert.equal(nocaCommand('/noca'+invalid)?.kind,'invalid')
+  }
+  const goal='Read These Notes\n/stop'
+  const request='/noca piano '+goal
+  assert.deepEqual(nocaCommand(request),{kind:'control',control:{action:'plan',goal}})
+  assert.equal(triggerAt(request,request.length),null)
+  for(const sentence of ['Please explain /noca','This is a quote\n/stop','See /setup','> /noca','\u0060/stop']){
+    assert.equal(triggerAt(sentence,sentence.length),null)
+  }
+  assert.equal(triggerAt('Hello @provider',15)?.mode,'@')
+  assert.deepEqual(nocaSuggestions('/noca st'),['status','start','stop'])
+  assert.equal(triggerAt(' /noca avv',10)?.search,'noca avv')
+  for(const [word,id] of Object.entries({setup:'componenti',components:'componenti',schermi:'schermi',screens:'schermi',help:'aiuto',team:'squadra',models:'installati',agents:'agente',plugins:'plugin'})){
+    assert.deepEqual(serviceShortcut('/'+word),{id,extra:false})
+    assert.deepEqual(serviceShortcut('/'+word+' private'),{id,extra:true})
+  }
+})
+
+test('NOCA desktop controls accept one slot and a single explicit verb in five languages',()=>{
+  for(const [screens,start,stop] of [
+    ['schermi','avvia','ferma'],['screens','start','stop'],['pantallas','iniciar','detener'],
+    ['écrans','démarrer','arrêter'],['bildschirme','starten','stoppen'],
+  ]){
+    for(let n=1;n<=8;n++){
+      const base='/NOCA '+screens+' '+n
+      assert.deepEqual(nocaCommand(base),{kind:'screens',number:n})
+      const controls=[{action:'desk-start',goal:String(n)},{action:'desk-stop',goal:String(n)}]
+      assert.deepEqual(nocaSuggestions(base),controls)
+      assert.deepEqual(nocaSuggestions(base+' '),controls)
+      for(const [i,verb] of [start,stop].entries()){
+        const request=base+' '+verb.toUpperCase()
+        assert.deepEqual(nocaCommand(request),{kind:'control',control:controls[i]})
+        assert.deepEqual(nocaSuggestions(request),[controls[i]])
+        assert.equal(triggerAt(request,request.length)?.search,request.slice(1))
+      }
+    }
+  }
+  for(const tail of ['0 start','9 stop','01 start','1.0 stop','1,2 start','3 4 stop','3 stop 1',
+    '3 start now','1 restart','4\nstart','3\n/stop','2 start\n/stop','3 stop extra','all start','start 3']){
+    const text='/noca screens '+tail
+    assert.equal(nocaCommand(text)?.kind,'invalid',tail)
+    assert.deepEqual(nocaSuggestions(text),[],tail)
+    assert.equal(triggerAt(text,text.length),null,tail)
+  }
+  const goal='Look at this example\n/noca screens 2 stop'
+  assert.deepEqual(nocaCommand('/noca plan '+goal),{kind:'control',control:{action:'plan',goal}})
+  assert.deepEqual(nocaSuggestions('/noca plan '+goal),[])
+})
+
+test('NOCA in-memory command delivery is single-use and bound to profile, chat, project and route',()=>{
+  const scope={profile:{id:'p'},project:'project',chat:'c'}
+  const command={action:'plan',goal:'Workshop details'}
+  for(const change of [{profile:{id:'other'}},{project:'other'},{chat:'other'}]){
+    const page={view:'chat',target:cardRoute}
+    offerControl(page,scope,command)
+    assert.equal(takeControl(page,{...scope,...change}),undefined)
+    assert.equal(takeControl(page,scope),undefined)
+  }
+  const page={view:'chat',target:cardRoute}
+  for(const goal of ['0','9','3 start','99',' 1','3\n','']){
+    offerControl(page,scope,{action:'desk-stop',goal})
+    assert.equal(takeControl(page,scope),undefined)
+  }
+  offerControl(page,scope,command)
+  assert.equal(takeControl({...page},scope),undefined)
+  assert.ok(!JSON.stringify(page).includes(command.goal))
+  assert.deepEqual(takeControl(page,scope),command)
+  assert.equal(takeControl(page,scope),undefined)
+})
 
 test('service shortcuts are exact, local, multilingual and take no arguments',()=>{
   const aliases={'api-keys':['api','API-KEYS'],offline:['offline'],connessioni:['connections','connessioni','conexiones','connexions','verbindungen'],'api-usage':['costi','usage','costs','costes','coûts','kosten']}

@@ -1,11 +1,12 @@
 //! Fixed, local-only ComfyUI transport. Neither callers nor response data can
 //! provide a URL, a filename, a redirect destination or a cancellation ID.
 use super::*;
-use reqwest::{
-    blocking::{Client, RequestBuilder},
-    redirect::Policy,
-};
-use std::io::{Cursor, Read};
+use hyper::{Request, client::conn::http1};
+use hyper_util::rt::TokioIo;
+use reqwest::{Body, Response};
+use std::io::Cursor;
+use std::net::{Ipv4Addr, SocketAddrV4};
+use tokio::{net::TcpStream, runtime::Runtime, task::JoinSet, time::timeout};
 #[cfg(test)]
 mod tests;
 
@@ -19,108 +20,170 @@ const FRAME_LIMIT: usize = 3 * 1024 * 1024;
 const TOTAL_LIMIT: usize = 48 * 1024 * 1024;
 
 pub(super) struct Http {
-    client: Client,
     pub port: u16,
+    pub(super) owner: Option<portable::Owner>,
+    runtime: Runtime,
 }
+
 impl Http {
-    pub(super) fn new(port: u16) -> Result<Self> {
+    pub(super) fn new(port: u16, owner: Option<portable::Owner>) -> Result<Self> {
         ensure!(port >= 1024, INVALID);
-        let client = Client::builder()
-            .no_proxy()
-            .redirect(Policy::none())
-            .http1_only()
-            .no_gzip()
-            .no_deflate()
-            .no_brotli()
-            .no_zstd()
-            .retry(reqwest::retry::never())
-            .connect_timeout(Duration::from_secs(2))
-            .timeout(Duration::from_secs(8))
-            .pool_max_idle_per_host(1)
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
             .build()
-            .map_err(|_| anyhow::anyhow!(UNREACHABLE))?;
-        Ok(Self { client, port })
+            .context(UNREACHABLE)?;
+        Ok(Self {
+            port,
+            owner,
+            runtime,
+        })
     }
-    fn url(&self, route: &str) -> String {
-        format!("http://127.0.0.1:{}{}", self.port, route)
+
+    fn address(&self) -> SocketAddrV4 {
+        SocketAddrV4::new(Ipv4Addr::LOCALHOST, self.port)
     }
+
+    // One socket for one request. A standalone server is expressly selected
+    // by the user. For an EDEN-managed server we also bind every operation,
+    // including targeted cancellation and PNG reads, to the child process.
     fn body(
-        request: RequestBuilder,
+        &self,
+        route: &str,
+        data: Option<&Value>,
         content: &str,
         limit: usize,
         job: Option<&Job>,
     ) -> Result<Vec<u8>> {
-        let deadline = Instant::now() + Duration::from_secs(if job.is_some() { 8 } else { 3 });
-        if let Some(job) = job {
-            job.alive()?;
-        }
-        let response = request
-            .header("Accept", content)
-            .send()
-            .map_err(|_| anyhow::anyhow!(UNREACHABLE))?;
-        ensure!(response.status() == reqwest::StatusCode::OK, BAD);
-        let ty = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|x| x.to_str().ok())
-            .unwrap_or_default();
-        ensure!(
-            ty.split(';')
-                .next()
-                .is_some_and(|s| s.trim().eq_ignore_ascii_case(content))
-                && !response
-                    .headers()
-                    .contains_key(reqwest::header::CONTENT_ENCODING),
-            BAD
-        );
-        ensure!(
-            response.content_length().is_none_or(|n| n <= limit as u64),
-            TOO_BIG
-        );
-        let mut bytes = Vec::with_capacity(response.content_length().unwrap_or(0) as usize);
-        let mut input = response.take(limit as u64 + 1);
-        let mut buffer = [0u8; 16 * 1024];
-        loop {
+        ensure!(route.starts_with('/') && !route.starts_with("//"), INVALID);
+        let budget = Duration::from_secs(if job.is_some() { 8 } else { 3 });
+        let address = self.address();
+        let check = || -> Result<()> {
             if let Some(job) = job {
                 job.alive()?;
             }
-            ensure!(Instant::now() < deadline, UNREACHABLE);
-            let n = input
-                .read(&mut buffer)
-                .map_err(|_| anyhow::anyhow!(UNREACHABLE))?;
-            if n == 0 {
-                break;
+            if let Some(owner) = &self.owner {
+                owner.check()?;
             }
-            ensure!(bytes.len() + n <= limit, TOO_BIG);
-            bytes.extend_from_slice(&buffer[..n]);
-        }
-        Ok(bytes)
+            Ok(())
+        };
+        check()?;
+        self.runtime.block_on(async {
+            let exchange = async {
+                let stream = timeout(Duration::from_secs(2), TcpStream::connect(address))
+                    .await
+                    .context(UNREACHABLE)?
+                    .context(UNREACHABLE)?
+                    .into_std()
+                    .context(UNREACHABLE)?;
+                if let Some(owner) = &self.owner {
+                    // Windows can publish the established row just after connect.
+                    // Retry identity checks only on this same, still empty socket.
+                    let until = Instant::now() + Duration::from_millis(250);
+                    while let Err(error) = owner.verify(&stream) {
+                        if Instant::now() >= until {
+                            return Err(error);
+                        }
+                        check()?;
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                    }
+                }
+                let io = TokioIo::new(TcpStream::from_std(stream).context(UNREACHABLE)?);
+                let (mut client, connection) =
+                    http1::handshake::<_, Body>(io).await.context(UNREACHABLE)?;
+                // No detached worker after cancellation, timeout or a bad response.
+                let mut driver = JoinSet::new();
+                driver.spawn(connection);
+                let mut request = Request::builder()
+                    .method(if data.is_some() { "POST" } else { "GET" })
+                    .uri(route)
+                    .header("Host", address.to_string())
+                    .header("Accept", content)
+                    .header("Connection", "close");
+                if data.is_some() {
+                    request = request.header("Content-Type", "application/json");
+                }
+                let body = data
+                    .map(serde_json::to_vec)
+                    .transpose()
+                    .context(INVALID)?
+                    .unwrap_or_default();
+                let request = request.body(Body::from(body)).context(INVALID)?;
+                check()?;
+                let wire = client.send_request(request).await.context(UNREACHABLE)?;
+                let mut response = Response::from(wire.map(Body::wrap));
+                ensure!(response.status() == reqwest::StatusCode::OK, BAD);
+                let mut types = response
+                    .headers()
+                    .get_all(reqwest::header::CONTENT_TYPE)
+                    .iter();
+                let ty = types
+                    .next()
+                    .and_then(|x| x.to_str().ok())
+                    .unwrap_or_default();
+                ensure!(
+                    types.next().is_none()
+                        && ty
+                            .split(';')
+                            .next()
+                            .is_some_and(|s| s.trim().eq_ignore_ascii_case(content))
+                        && !response
+                            .headers()
+                            .contains_key(reqwest::header::CONTENT_ENCODING),
+                    BAD
+                );
+                ensure!(
+                    response.content_length().is_none_or(|n| n <= limit as u64),
+                    TOO_BIG
+                );
+                let mut bytes = Vec::with_capacity(response.content_length().unwrap_or(0) as usize);
+                while let Some(chunk) = response.chunk().await.context(UNREACHABLE)? {
+                    if let Some(job) = job {
+                        job.alive()?;
+                    }
+                    ensure!(chunk.len() <= limit - bytes.len(), TOO_BIG);
+                    bytes.extend_from_slice(&chunk);
+                }
+                check()?;
+                Ok(bytes)
+            };
+            // A service may stop responding before it sends its first byte.
+            // Do not wait out the read timeout when the user has cancelled.
+            // The targeted per-job cancellation call keeps its own budget.
+            let stopped = async {
+                if let Some(job) = job {
+                    loop {
+                        tokio::time::sleep(Duration::from_millis(100)).await;
+                        if let Err(error) = job.alive() {
+                            return Err(error);
+                        }
+                    }
+                }
+                std::future::pending().await
+            };
+            tokio::select! {
+                result = timeout(budget, exchange) => result.context(UNREACHABLE)?,
+                cancelled = stopped => cancelled,
+            }
+        })
     }
-    fn json(request: RequestBuilder, job: Option<&Job>) -> Result<Value> {
-        let bytes = Self::body(request, "application/json", JSON_LIMIT, job)?;
+
+    fn json(&self, route: &str, data: Option<&Value>, job: Option<&Job>) -> Result<Value> {
+        let bytes = self.body(route, data, "application/json", JSON_LIMIT, job)?;
         serde_json::from_slice(&bytes).map_err(|_| anyhow::anyhow!(BAD))
     }
+
     pub(super) fn get(&self, job: &Job, route: &str) -> Result<Value> {
-        job.alive()?;
-        let data = Self::json(self.client.get(self.url(route)), Some(job))?;
-        job.alive()?;
-        Ok(data)
+        self.json(route, None, Some(job))
     }
+
     fn cancel(&self, job: &Job) -> bool {
-        // This endpoint targets the exact server job, whether queued or
-        // running. Do not fall back to /interrupt, /queue or a global clear.
+        // Never fall back to /interrupt, /queue or a global clear.
         if job.revoked.load(SeqCst) {
             return false;
         }
-        let url = self.url(&format!("/api/jobs/{}/cancel", job.id));
-        Self::json(
-            self.client
-                .post(url)
-                .timeout(Duration::from_secs(3))
-                .json(&json!({})),
-            None,
-        )
-        .is_ok_and(|v| v["cancelled"] == true)
+        let route = format!("/api/jobs/{}/cancel", job.id);
+        self.json(&route, Some(&json!({})), None)
+            .is_ok_and(|v| v["cancelled"] == true)
     }
     fn wait(&self, job: &Job, pressure: &mut impl FnMut() -> Result<()>) -> Result<Value> {
         let route = format!("/history/{}", job.id);
@@ -151,10 +214,7 @@ impl Http {
         job.progress("submit", 0, 0);
         job.alive()?;
         let issue = (|| -> Result<Value> {
-            let response = Self::json(
-                self.client.post(self.url("/prompt")).json(&request),
-                Some(job),
-            )?;
+            let response = self.json("/prompt", Some(&request), Some(job))?;
             ensure!(
                 response["prompt_id"] == job.id
                     && response["number"].is_number()
@@ -204,12 +264,7 @@ impl Http {
                 recipes::prefix(&job.id),
                 i
             );
-            let bytes = Self::body(
-                self.client.get(self.url(&route)),
-                "image/png",
-                FRAME_LIMIT,
-                Some(job),
-            )?;
+            let bytes = self.body(&route, None, "image/png", FRAME_LIMIT, Some(job))?;
             job.alive()?;
             let png = normalize(&bytes, opt.width, opt.height)?;
             total += png.len();

@@ -16,7 +16,7 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use windows_sys::Win32::System::{JobObjects::*, Threading::CREATE_NO_WINDOW};
 
-const FAMILY: &str = "OmniVision-2";
+use crate::managed::VISION as FAMILY;
 const MODEL: &str = "OmniParser-v2.0/icon_detect_v3";
 const REPO: &str = "hjc4869/OmniParser-v2.0-ONNX";
 const ARTIFACT: &str = "icon_detect/model.onnx";
@@ -33,7 +33,7 @@ struct Setup {
     script: PathBuf,
     model: PathBuf,
     graph: File,
-    _locks: [File; 5],
+    _locks: Vec<File>,
 }
 
 fn pinned(item: &Value) -> Result<()> {
@@ -92,30 +92,21 @@ impl Setup {
         let dir = app.root.join("Componenti").join(FAMILY);
         let exe = dir.join("python.exe");
         let script = dir.join("detect.py");
-        let exe_lock = locked_local_input(&exe)?;
-        let script_lock = locked_local_input(&script)?;
-        let dll_lock = locked_local_input(&dir.join("python313.dll"))?;
-        let zip_lock = locked_local_input(&dir.join("python313.zip"))?;
+        // Check the whole tree once and retain the same files for the child,
+        // including the native inference libraries, until the worker exits.
+        let locks = crate::managed::verify_vision_bundle(&app.root, &|| !cancelled())?;
         let pth_lock = locked_local_input(&dir.join("python313._pth"))?;
         let mut contents = Vec::new();
         (&pth_lock).take(128).read_to_end(&mut contents)?;
         ensure!(isolated_path(&contents), UNAVAILABLE);
         ensure!(!cancelled(), FAILED);
-        for (name, expected) in [("python.exe", &exe), ("detect.py", &script)] {
-            let actual = crate::managed::verified_tool(&app.root, FAMILY, name)?;
-            ensure!(
-                actual.canonicalize()? == expected.canonicalize()?,
-                UNAVAILABLE
-            );
-            ensure!(!cancelled(), FAILED);
-        }
         Ok(Self {
             dir,
             exe,
             script,
             model,
             graph,
-            _locks: [exe_lock, script_lock, dll_lock, zip_lock, pth_lock],
+            _locks: locks,
         })
     }
 
@@ -369,3 +360,6 @@ pub(super) fn analyze(app: &Service, input: Input<'_>) -> Result<(String, Vec<Va
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod bundle_check;

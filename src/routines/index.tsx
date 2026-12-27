@@ -1,3 +1,4 @@
+import { labeledModels } from '../model-library/labels'
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {ArrowDown, ArrowRight, ArrowUp, Check, Eye, History, Layers3, Play, Plus, Square, Trash2} from 'lucide-react'
 import {api, change, confirmAction, fail, getProject, go, notify, refresh, route, snapshot, useStateData} from '../client'
@@ -332,7 +333,7 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
   const modelPicker = s.models.length ? (
     <Select label={tr('Modello locale')} value={modelId}
       items={[...(!modelId ? [['',tr('Scegli modello')] as [string,string]] : []),
-        ...s.models.map(m=>[m.id,m.name] as [string,string])]}
+        ...labeledModels(s.models).map(m=>[m.id,m.name] as [string,string])]}
       disabled={busy} onChange={async id=>{
         if(!id || id===modelId || busy || !here()) return
         selectModel(true)

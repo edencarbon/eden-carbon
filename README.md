@@ -1,12 +1,12 @@
 ![EDEN Carbon. Local AI for Windows.](docs/art/eden-carbon.svg)
 
-**[Build on Windows](docs/BUILD.md)** · [Italiano](README.it.md) · [Privacy](PRIVACY.md) · [License](LICENSE)
+**[Build on Windows](docs/BUILD.md)** · [Version history](CHANGELOG.md#version-history) · [Italiano](README.it.md) · [Privacy](PRIVACY.md) · [License](LICENSE)
 
 [First steps](docs/FIRST-STEPS.md) · [First project](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 EDEN Carbon brings models, agents and project tools into one Windows x64 app. Give it a goal, review the steps and let local agents turn your notes into a plan. You can also chat offline with a GGUF model, connect an API or generate images and short clips through a separate local ComfyUI service.
 
-> **Development preview.** This repository contains source code and documentation. There is no public installer. Local test builds are unsigned. Choose and download model weights separately after reviewing their licenses.
+> **[Windows x64 preview 0.5.9](docs/RELEASE-NOTES.md).** This repository contains source code and documentation. There is no public installer. Local test builds are unsigned. Choose and download model weights separately after reviewing their licenses.
 
 ## Find your starting point
 
@@ -41,11 +41,12 @@ EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY
 
 - The test package includes llama.cpp for CPU and the Vulkan backend. Available RAM, graphics memory, drivers and model support determine what will load. Start with a small text model and a short context.
 - **Engines and GPU** can compare supported devices with the same model. Keep the model, context and prompt fixed when comparing. The recommendation comes from local measurements. It is specific to the workload. CUDA is optional and requires compatible hardware and drivers. Never install a driver on the basis of a model name alone.
-- **Components** separates optional runtimes, tools and vendor downloads. Python, CPU PyTorch and FFmpeg can use an isolated installation. Review the transfer size, purpose and terms before installing. Some packages require the publisher's installer or external configuration.
+- Enter `/components` in **Chat** to open **[Components](docs/DOWNLOADS.md)**. Search for a tool and open **Details** to review its source, size and license. Use **Download and set up** for supported tools or **Import folder** for files you already have. For Basalt, choose **Managed by EDEN** or **ZIP only**. Strata uses its own Windows installer.
 - **[Local assistant](docs/local-assistant.md)** can start a verified Basalt model for one project, compare independent roles on one instance and answer questions about an image or short video. Optional local vision can describe a reviewed region or locate interface controls.
 - **[Connections](docs/CONNECTIONS.md)** supports compatible local endpoints such as Basalt, Strata and Ollama. For optional hosted text chat, choose Anthropic, OpenAI, Google Gemini, OpenRouter or Azure OpenAI. Keep a key in the session or explicitly save it in Windows. Review each outgoing message. The provider may charge for use.
 - **[API usage](docs/CONNECTIONS.md#review-token-usage)** shows project totals by model and provider. Review reported tokens, estimates and gaps in the saved history while offline. Press **Ctrl+K** and type *API usage* to open it.
-- **[NVIDIA NOCA](docs/NOCA.md)** can draft a written plan with a Basalt model managed by EDEN. You decide which steps to carry out. NOCA cannot see or control your desktop. This experimental setup requires WSL2, a dedicated Linux distribution, Docker, OpenShell and additional downloads. Manual Linux routing and model capability tests are optional. Setup, restart and sandbox routing have been tested on one Windows PC. Choose **Stop NOCA** before closing WSL.
+- In **Chat**, enter [`/noca help`](docs/NOCA-CONTROLS.md) and press **Enter**. Pick an example, edit it and press **Enter** again to open its controls. Try `/noca status` to check the session. Starting a service or requesting a plan requires another action.
+- The experimental **[NVIDIA NOCA](docs/NOCA.md)** integration can draft a plan with a Basalt model managed by EDEN. You decide which steps to carry out. Setup needs WSL2, a dedicated Linux distribution, Docker, OpenShell and internet access. In **Components → NVIDIA NOCA**, Linux desktops and the NVIDIA agent are separate options. Both start unchecked. Agents cannot see or control your Windows or Linux desktops.
 
 ## From a first draft to a report
 
@@ -56,6 +57,7 @@ EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY
 | Ask one local agent | [Agents → Profiles](docs/AGENTS-GUIDE.md) | Check the model, select **Assign** beside a role and describe the result you want. |
 | Compare several answers to one question | [Agents → Parallel team](docs/local-assistant.md#compare-answers-from-several-roles) | Review each role’s instructions. All roles share one managed Basalt model and reply separately. |
 | Work across monitors | [Screens](docs/DESKTOP.md#screens) | Move Carbon, switch to a visible app or choose a local preview. Only a separate, reviewed still can go to OCR or local vision. |
+| Use a temporary Linux desktop | [NOCA commands and screens](docs/NOCA-CONTROLS.md) | Enter `/noca screens 2` in Chat. Start, view and control the desktop separately. Stopping the desktop or NOCA or closing EDEN discards temporary files. Stop desktops before changing projects. |
 | Dictate a question or listen to a reply | Local voice | Review a transcription before sending. Dictation uses the optional local Whisper package. Playback uses a Windows voice. |
 | Read text from a screenshot | [Desktop assistant](docs/DESKTOP.md) | Crop and redact the image before Windows OCR reads it. Review which lines go into the draft. |
 | Find a reference | Web search | Check the query before it leaves the PC. Pick a source and save it with a report. |
@@ -115,6 +117,6 @@ Open **More → Creative studio** or search with Ctrl+K. Work on a copy and save
 - **Images** imports PNG, JPEG and WebP. Combine layers, text, drawing, masks and adjustments. Export at the original or another size. Files are converted to sRGB and original metadata is stripped.
 - **Video and audio** needs the verified FFmpeg component. Import one source, choose sections, adjust speed or sound and export a new MP4, WebM, GIF or WAV. You can export timed SRT or WebVTT subtitles separately. Keep the original file to relink when you reopen the project.
 - **3D** lets you arrange objects, edit materials, animate poses and import compatible self-contained models. Export GLB, OBJ, STL, PNG, a sequence of PNGs in ZIP or a silent WebM when available. Hardware 3D support depends on WebGL and the device. OBJ and STL retain geometry with limited material or animation support.
-- **Generate** is an experimental link to a [local ComfyUI installation](docs/GENERATION.md). Choose text to image or text to video. Verify existing weights or review and download missing files in EDEN, then approve each prompt. You can save the result or pass an image or short silent clip to the editor. The service and weights are separate. End-to-end generation is still under test.
+- **Generate** creates images and short, silent videos with [ComfyUI on your PC](docs/GENERATION.md). Open **First time** to prepare the program and model files. You can start a trusted portable copy from EDEN or connect to a service you already run. Review each prompt before sending it, then save the result or open it in the editor. This integration is experimental. We still need to verify both recipes with their full model files.
 
 Drag the free area of the header to move the window. Window controls, including minimize and maximize, are part of the header. See **Settings → About and licenses** for the offline guide, privacy information and packaged attributions.

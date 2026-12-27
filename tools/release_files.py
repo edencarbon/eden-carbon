@@ -8,13 +8,13 @@ from pathlib import Path, PurePosixPath
 
 PAPERS = (
     "README.md", "README.it.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "PRIVACY.md",
-    "CONTRIBUTING.md", "SECURITY.md", "src-tauri/Cargo.lock", "src-tauri/components.json",
+    "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "src-tauri/Cargo.lock", "src-tauri/components.json",
     "src-tauri/cuda.json",
     "docs/AUTOMATIONS.md", "docs/BUILD.md", "docs/CONNECTIONS.md", "docs/DELEGATION.md", "docs/DESIGN.md",
     "docs/DESKTOP.md", "docs/EXTENSIONS.md", "docs/FAQ.md", "docs/GENERATION.md",
     "docs/local-assistant.md", "docs/local-assistant.it.md", "docs/MCP.md", "docs/MODELS.md", "docs/DOWNLOADS.md",
     "docs/AGENTS-GUIDE.md", "docs/FIRST-STEPS.md", "docs/FIRST-STEPS.it.md",
-    "docs/NOCA.md", "docs/RELEASE-NOTES.md", "docs/REMOTE.md", "docs/START.it.md",
+    "docs/NOCA.md", "docs/NOCA-CONTROLS.md", "docs/RELEASE-NOTES.md", "docs/REMOTE.md", "docs/START.it.md",
     "docs/START.md", "docs/TEAMS.md", "docs/art/eden-carbon.svg", "docs/art/eden-carbon-it.svg",
     "docs/art/local-path.svg",
     "docs/extensions/SKILL.md", "docs/extensions/brief-summary.json",

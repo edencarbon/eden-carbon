@@ -9,6 +9,7 @@ import {downloadStatus} from './DownloadsHistory'
 import {tr,userLabel} from './i18n'
 import {Button,Mark,Help,Toast} from './ui'
 import {pages,top,extra} from './registry'
+import {SetupProgress} from './setup/SetupAction'
 import Home from './Home'
 import {initialText} from './launch/open'
 import {PreparationBar} from './continuity'
@@ -85,9 +86,9 @@ function Navigation({view}:{view:View}){
  const simple=s.profile.mode!=='advanced'
  const shown:View[]=room<580?['home','chat','automations']:
     room<820?['home','chat','automations','agents','hub']:
-    simple?['home','chat','automations','agents','hub','downloads']:
-    room<1080?['home','chat','automations','studio','agents','hub']:
-    room<1200?['home','chat','automations','studio','agents','hub','downloads']:top
+    simple?['home','chat','automations','agents','hub','components',...room>=1030?['downloads'] as View[]:[]]:
+    room<1080?['home','chat','automations','studio','agents','hub','components']:
+    room<1340?['home','chat','automations','studio','agents','hub','components','downloads']:top
  const rest=[...top.filter(v=>!shown.includes(v)),...extra.filter(v=>v!=='settings'&&!shown.includes(v))]
  const extended:View[]=['nodes','arena','map','bench']
  const active=s.transfers.filter(t=>['queued','checking','running'].includes(t.state)).length
@@ -117,6 +118,7 @@ function Navigation({view}:{view:View}){
  </details>}
  <div className="nav-popup-end"><Button className="navitem" onClick={()=>{M(false);open('guide')}}><span className="question">?</span>{tr("Guida offline")}</Button></div></div>}</div></nav>
  {s.paused&&<div className="pausebanner"><span>{s.stopped?tr("Arresto globale attivo. I lavori annullati non verranno riavviati."):tr("Coda in pausa. Riprendi manualmente i lavori interrotti.")}</span><Button onClick={()=>change('global',{action:'resume'})}>{tr("Riattiva coda")}</Button></div>}
+ <SetupProgress/>
  </>
 }
 function StatusFooter(){

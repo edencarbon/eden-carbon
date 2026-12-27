@@ -30,6 +30,9 @@ export function parallelteamBridge({origin}) {
   const runs=[],revoked=new Map()
   const scope='project chat', keys=scope+' goal agents limit budget concurrency'
   let counter=0,serial=4000,allow=null,grant=null,active=null,late=null,holdRead=false
+  let picker=null,selection=null,retry=null
+  const gguf=(key,name)=>({id:key.repeat(64),name,bytes:1000,context:8192,architecture:'fixture',
+    source:'Importazione locale',installed:now,tested:null})
   const consumed=[],discarded=[]
   function refresh(){
     check(events.size>0,'missing fixture listener')
@@ -99,6 +102,23 @@ export function parallelteamBridge({origin}) {
         state.connection={active:true,managed:false,cloud:false,pending:false,
           model:'Local service',engine:'Strata',port:8080,id:id(++serial),authenticated:false,latency:1,tested:now}
         break
+      case 'prepare-import':
+        check(!active&&!allow&&!grant&&!picker&&!selection&&!retry&&state.connection?.engine==='Strata',
+          'expected a linked service before choosing an agent model')
+        state.managedInstalled=false
+        state.settings.model=''
+        state.models=[]
+        state.transfers=[]
+        break
+      case 'download-ready':{
+        check(!state.models.length&&!state.transfers.length&&state.connection?.engine==='Strata',
+          'expected an empty project library with Strata still connected')
+        const file=gguf('c','Completed download')
+        state.models=[file]
+        state.transfers=[{id:file.id,size:file.bytes,done:file.bytes,state:'done',updated:now,historyEntry:1,
+          meta:{...file,file:'completed.gguf',repo:'example/fixture',revision:'a'.repeat(40),format:'Q4'}}]
+        break
+      }
       case 'gguf':
         state.models=[{id:'local-gguf',name:'Local fixture',bytes:1000,context:8192,architecture:'fixture',
           source:'fixture',installed:now,tested:now}]
@@ -171,6 +191,46 @@ export function parallelteamBridge({origin}) {
         exact(a,scope+' id'),'only disconnect Strata following an explicit action')
       state.connection=null
       return null
+    }
+    if(method==='model.pick'){
+      const {mode}=claim('pick-import')
+      check(exact(a,scope)&&!picker&&!selection&&!retry&&state.connection?.engine==='Strata',
+        'invalid picker or overlapping import')
+      const file=mode==='agent'?gguf('a','Agent fixture'):gguf('b','Chat fixture')
+      picker={mode,file,ticket:id(++serial)}
+      return {ticket:picker.ticket,name:file.name+'.gguf',context:file.context,arch:file.architecture,bytes:file.bytes}
+    }
+    if(method==='model.import'){
+      check(picker&&exact(a,scope+' ticket consent')&&a.ticket===picker.ticket&&a.consent===true,
+        'invalid or repeated import ticket')
+      claim('import-'+picker.mode)
+      const {file,mode}=picker
+      picker=null
+      if(mode==='failed')throw Error('Invalid GGUF fixture')
+      state.models.push(file)
+      selection={id:file.id,mode}
+      return {id:file.id}
+    }
+    if(method==='model.use'&&(selection||retry||allow?.action==='download-choice')){
+      const downloading=allow?.action==='download-choice'
+      if(downloading)claim('download-choice')
+      const agent=downloading||selection?.mode==='agent'
+      const wanted=downloading?state.transfers[0].id:selection?.id||retry
+      check(state.connection?.engine==='Strata'&&state.connection.active&&a.id===wanted&&
+        state.models.some(m=>m.id===a.id)&&exact(a,scope+(agent?' id scope':' id default'))&&
+        (agent?a.scope==='routine':a.default===true),'wrong model, destination or service after import')
+      selection=null
+      if(!agent&&!retry){
+        retry=a.id
+        throw Error('The active service is busy.')
+      }
+      if(!agent){
+        claim('retry-import')
+        retry=null
+        state.connection=null
+      }
+      state.settings.model=a.id
+      return state.settings
     }
     if(method==='model.use'){
       const {mode}=claim('pick-gguf')

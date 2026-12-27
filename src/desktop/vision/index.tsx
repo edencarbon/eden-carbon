@@ -36,10 +36,12 @@ export default function Vision(props: VisionProps) {
   }, [phase, error])
   const awaiting = phase === 'preparing' || phase === 'running'
   const review = phase === 'review'
-  function openLibrary() {
-    const browse = () => go('hub', 'installed')
+  function browseFiles(runtime: boolean) {
+    const browse = () => runtime ? go('components', 'omnivision') : go('hub', 'installed')
     if (!image) return browse()
-    confirmAction(tr('I miei modelli'), tr('L’immagine si cancella quando esci o dopo 10 minuti.'), tr('Apri Model Hub'), browse)
+    confirmAction(tr(runtime ? 'Apri OmniVision-2 in Componenti' : 'I miei modelli'),
+      tr('L’immagine si cancella quando esci o dopo 10 minuti.'),
+      tr(runtime ? 'Apri componenti' : 'Apri Model Hub'), browse)
   }
   return (
     <section className="vision-panel" data-vision-state={phase || 'setup'} aria-labelledby="vision-title">
@@ -69,8 +71,8 @@ export default function Vision(props: VisionProps) {
               ))}
             </div>
             {capabilities.some(item => !item.ready) && <div className="vision-tools" data-vision-requirements="">
-              <RestoreVision capabilities={capabilities} disabled={busy || selecting}/>
-              <Button data-vision-library="" disabled={busy || selecting} onClick={openLibrary}>
+              <RestoreVision capabilities={capabilities} disabled={busy || selecting} components={() => browseFiles(true)}/>
+              <Button data-vision-library="" disabled={busy || selecting} onClick={() => browseFiles(false)}>
                 {tr('I miei modelli')} <ArrowRight size={17} aria-hidden/>
               </Button>
             </div>}

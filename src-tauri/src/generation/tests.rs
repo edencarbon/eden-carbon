@@ -218,7 +218,7 @@ fn stale_ticket_and_double_submission_do_not_consume_a_new_ticket() {
     let inspect = state.begin("a", "inspect").unwrap();
     let input = Installation::fixture();
     let response = state
-        .grant(&inspect.job, Recipe::Video, 8190, input)
+        .grant(&inspect.job, Recipe::Video, 8190, input, None)
         .unwrap();
     let ticket = id(&response, "ticket").unwrap();
     drop(inspect);

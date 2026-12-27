@@ -37,6 +37,25 @@
   color: var(--dim);
   line-height: 1.45;
 }
+.gen-resources .gen-auto {
+  width: 100%;
+  white-space: normal;
+  min-height: 2.85rem;
+  justify-content: center;
+}
+.gen-owned {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .75rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.gen-owned > div { display: grid; min-width: 0; gap: .2rem; overflow-wrap: anywhere; }
+.gen-owned small, .gen-launch small { color: var(--dim); line-height: 1.5; }
+.gen-launch fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.gen-launch details code { margin-top: .65rem; }
 .gen-paths {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));

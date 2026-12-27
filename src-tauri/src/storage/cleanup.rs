@@ -110,6 +110,40 @@ impl Drop for Staged {
         let _ = fs::remove_dir(&self.dir);
     }
 }
+
+// Show every setup recipe that can reuse this cached archive, even when its
+// runtime is already installed. Only the pinned CUDA libraries are shared
+// with Basalt. Its setup alias is never a separate file or transfer.
+fn package_uses(item: &Value) -> Result<Vec<&'static str>> {
+    let mut uses = Vec::new();
+    let code = if item["component"] == "cuda" {
+        uses.push("CUDA");
+        if item["id"] != components::pin("basalt-cuda")?["id"] {
+            return Ok(uses);
+        }
+        "basalt-cuda"
+    } else {
+        string(item, "code")
+    };
+    for (group, label) in [
+        ("python", "Python"),
+        ("torch-cpu", "PyTorch CPU"),
+        ("torch-cu130", "PyTorch CUDA"),
+        ("ffmpeg", "FFmpeg"),
+        ("noca", "NVIDIA NOCA"),
+        ("basalt", "Basalt"),
+        ("omnivision", "OmniVision-2"),
+        ("strata", "Strata"),
+        ("whisper", "Whisper"),
+        ("recall-e5", "Multilingual E5 Small"),
+    ] {
+        if components::group(group)?.contains(&code) {
+            uses.push(label);
+        }
+    }
+    Ok(uses)
+}
+
 impl Service {
     pub(crate) fn remove_download_copy(&self, item: &Value, path: &Path) -> Result<()> {
         let mid = string(item, "id");
@@ -154,22 +188,9 @@ impl Service {
             return Ok(None);
         }
         let code = string(&item, "code");
-        let mut uses = vec![];
         let path = if item["component"] == "cuda" {
-            uses.push("CUDA");
             parent.join(format!("{mid}.zip"))
         } else {
-            for (id, label) in [
-                ("python", "Python"),
-                ("torch-cpu", "PyTorch CPU"),
-                ("torch-cu130", "PyTorch CUDA"),
-                ("ffmpeg", "FFmpeg"),
-                ("noca", "NVIDIA NOCA"),
-            ] {
-                if components::group(id)?.contains(&code) {
-                    uses.push(label)
-                }
-            }
             let dir = parent.join(code);
             if !regular_dir(&dir) {
                 return Ok(None);
@@ -180,6 +201,7 @@ impl Service {
         {
             return Ok(None);
         }
+        let uses = package_uses(&item)?;
         Ok(Some(
             json!({"id":mid,"name":item["name"],"file":item["file"],"bytes":item["bytes"],"uses":uses}),
         ))
@@ -257,4 +279,63 @@ impl Service {
             .context("Alcuni file sono rimasti nella cartella di recupero")?;
         Ok(json!({"bytes":bytes,"count":preview.ids.len()}))
     }
+}
+
+#[test]
+fn cache_labels_cover_shared_dependencies_and_standalone_packages() -> Result<()> {
+    let labels = |code: &str| package_uses(components::pin(code)?);
+    assert_eq!(
+        labels("python")?,
+        [
+            "Python",
+            "PyTorch CPU",
+            "PyTorch CUDA",
+            "Basalt",
+            "OmniVision-2"
+        ]
+    );
+    assert_eq!(labels("numpy")?, ["Basalt", "OmniVision-2"]);
+    assert_eq!(
+        labels("typing-extensions")?,
+        ["PyTorch CPU", "PyTorch CUDA"]
+    );
+    assert_eq!(labels("jinja2")?, ["PyTorch CPU", "PyTorch CUDA", "Basalt"]);
+    assert_eq!(labels("ffmpeg")?, ["FFmpeg"]);
+    assert_eq!(labels("basalt-ffmpeg")?, ["Basalt"]);
+    assert_eq!(labels("strata")?, ["Strata"]);
+    assert_eq!(labels("recall-e5")?, ["Multilingual E5 Small"]);
+    assert_eq!(labels("whisper")?, ["Whisper"]);
+    assert_eq!(labels("whisper-tiny")?, ["Whisper"]);
+    for (group, label) in [
+        ("basalt", "Basalt"),
+        ("omnivision", "OmniVision-2"),
+        ("noca", "NVIDIA NOCA"),
+    ] {
+        for code in components::group(group)? {
+            let uses = labels(code)?;
+            assert!(uses.contains(&label), "{code} missing {label}");
+            assert_eq!(uses.iter().collect::<BTreeSet<_>>().len(), uses.len());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn cache_labels_distinguish_cuda_libraries_from_the_inference_backend() -> Result<()> {
+    let shared = components::pin("basalt-cuda")?;
+    let catalog = crate::devices::cuda_catalog();
+    let entries = catalog.as_array().unwrap();
+    assert!(entries.len() > 1);
+    let mut matched = 0;
+    for item in entries {
+        if item["id"] == shared["id"] {
+            matched += 1;
+            assert_eq!(package_uses(item)?, ["CUDA", "Basalt"]);
+            assert_eq!(package_uses(item)?, package_uses(shared)?);
+        } else {
+            assert_eq!(package_uses(item)?, ["CUDA"]);
+        }
+    }
+    assert_eq!(matched, 1);
+    Ok(())
 }

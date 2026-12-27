@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import {regional, tr, userLabel} from './i18n'
 import {UseModel, usePreparation} from './continuity'
+import {useAgentVisit} from './agents-guide/modelVisit'
 import {api, change, confirmAction, date, formatBytes, go, notify, open, route, statusLabel, telemetry, useStateData} from './client'
 import {Button, Dialog, Empty, Help, PageHead, SearchBox, Select, Tabs} from './ui'
 import {PackageActions} from './Catalog'
@@ -72,8 +73,8 @@ export function TransferRow({item:t, history=false}: {item:Transfer; history?:bo
           onClick={()=>confirmAction(tr('Annulla download'),tr('Verrà eliminata solo la copia parziale.'),tr('Annulla download'),()=>change('download.cancel',{id:t.id}))}>
           {historyPartial ? <><Trash2 size={16}/>{tr('Elimina file parziale')}</> : <X size={17}/>}
         </Button>}
-        {done && m.component==='cuda' && <Button primary onClick={()=>go('bench','Moduli')}>{tr('Apri moduli')}</Button>}
-        {done && m.component==='package' && <Button primary onClick={()=>go(['ubuntu','cosign','noca'].includes(m.code||'')?'noca':'components',m.code)}>{tr('Apri componenti')}</Button>}
+        {done && m.component==='cuda' && <Button primary onClick={()=>go('components','cuda')}>{tr('Apri componenti')}</Button>}
+        {done && m.component==='package' && <Button primary onClick={()=>go('components',m.code)}>{tr('Apri componenti')}</Button>}
         {(done || t.state==='cancelled') && portable && <Button onClick={()=>go('components','comfypack:'+t.id)}>{tr('Apri componenti')}</Button>}
         {done && (m.external || m.component==='package' || portable) && <PackageActions t={t} history={history}/>}
         {done && engineOf(t) && <Button onClick={()=>go('hub','installed:'+t.id)}>{tr('Vedi in Installati')}</Button>}
@@ -120,12 +121,13 @@ function TransferGraph({range}:{range:string}){
 function EmptyHistory() {
   const s = useStateData()
   const trip = usePreparation()
+  const agent = useAgentVisit()
   const profile = s.restored ? 'Copia ripristinata' : s.personalProfile ? 'Profilo personale' : 'Profilo standard'
   return <Empty icon={History} title={tr('Cronologia vuota')} action={
     <div className="download-empty-actions">
       {(!trip || trip.kind === 'routine') &&
         <Button data-download-models="" onClick={() => go('hub', 'installed')}>{tr('I miei modelli')} <ArrowRight size={16}/></Button>}
-      {!trip && !s.restored &&
+      {!agent && !trip && !s.restored &&
         <Button className="plain" data-download-profiles="" onClick={() => open('profiles')}>{tr('Cambia profilo')}</Button>}
     </div>
   }>

@@ -8,8 +8,13 @@ import './guide.css'
 
 type Guidance={engine:Engine;adapters:System['adapters']}
 
-export function HardwareHint({engine,adapters}:Guidance) {
+export function HardwareHint({engine,adapters,managed=false}:Guidance & {managed?:boolean}) {
   const match=gpuHint(engine,adapters)
+  if(managed&&engine==='Basalt')return <p className="engine-hint" data-gpu-hint={match?'compute':'unknown'}>
+    Windows x64 · NVIDIA Blackwell · Compute 12.0<br/>
+    {match?tr('Rilevata {gpu}. EDEN controlla i requisiti all’avvio del motore.',{gpu:match.name}):
+      tr('Compatibilità da verificare. EDEN controlla i requisiti all’avvio del motore.')}
+  </p>
   const text=engine==='Basalt'
     ?match?tr('Rilevata {gpu} con Compute 12.0. Verifica anche driver, cuBLAS 13, memoria e formato del modello.',{gpu:match.name})
       :tr('Il profilo Windows x64 richiede Blackwell con Compute 12.0. EDEN non ha confermato questo requisito qui.')
@@ -28,7 +33,8 @@ export function EngineGuide({engine,adapters}:Guidance) {
     <ol>
       <li><div>
         <strong>{engine==='Basalt'?tr('Estrai lo ZIP di Basalt'):tr('Installa Strata dal file EXE')}</strong>
-        <small>{tr('Se il programma è già pronto, passa al modello. EDEN non avvia il server.')}</small>
+        <small>{tr(engine==='Basalt'?'Per un server esterno scegli Solo ZIP. Per agenti e NOCA scegli Gestito da EDEN.':
+          'Se il programma è già pronto, passa al modello. EDEN non avvia il server.')}</small>
         {revision&&<small data-guide-revision>{tr('Pacchetto registrato · {revision}',{revision})}</small>}
         <Button className="small" data-guide="package" onClick={()=>go('components',engine.toLowerCase())}>
           {tr('Pacchetto Windows')} <ArrowRight size={15}/>

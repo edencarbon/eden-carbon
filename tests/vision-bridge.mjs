@@ -30,10 +30,11 @@ export async function visionBridge() {
       file: 'icon_detect/model.onnx', bytes: 116430055, updated: 1700000001,
       id: 'cd605c0633d50be46dba060a763840a065b00bcf9d7ab47e8753e91428109357'},
   ]
-  const restored = []
+  const restored = [], requeued = []
   let recovery = '', permit = '', inventories = 0, connected = false
+  let runtime = 'missing', runtimeChecks = 0
   function receipt({kind, updated, ...file}) {
-    const state = !kind || recovery === 'finished' ? 'done' : recovery === 'hidden-error' ? 'error'
+    const state = requeued.includes(kind) ? 'queued' : !kind || recovery === 'finished' ? 'done' : recovery === 'hidden-error' ? 'error'
       : restored.includes(kind) ? 'queued' : 'removed'
     return {id: file.id, updated, size: file.bytes, state, done: state === 'done' ? file.bytes : 0,
       historyEntry: null, reason: '', meta: {...file, name: file.file, origin: 'hf', external: !!kind,
@@ -56,8 +57,23 @@ export async function visionBridge() {
       state.transfers = [base, ...offers].map(receipt)
       return state
     }
+    if (method === 'component.status') {
+      fields(a, [])
+      check(recovery === 'finished', 'runtime requested without a downloaded ONNX receipt')
+      runtimeChecks++
+      if (runtime === 'unknown') throw Error('Synthetic component read failure')
+      return {installed: runtime === 'installed' ? {omnivision:{version:'2'}} : {}}
+    }
     if (method === 'model.inventory') {
       fields(a, [])
+      if (recovery === 'finished') {
+        check(!requeued.length && ['inventory', 'incomplete'].includes(permit), 'unrequested ONNX file check')
+        const incomplete = permit === 'incomplete'
+        const detector = offers.find(item => item.kind === 'omni')
+        permit = ''
+        inventories++
+        return {missing:[detector.id], recoverable:[], restoreVision:incomplete ? [] : [{...detector, missing:true}]}
+      }
       check(recovery === 'removed-online' && ['inventory', 'stale'].includes(permit), 'unrequested inventory')
       const stale = permit === 'stale'
       permit = ''
@@ -68,15 +84,18 @@ export async function visionBridge() {
     if (method === 'model.restorePackage') {
       fields(a, ['profile', 'id', 'updated', 'source', 'consent', 'review'])
       const file = offers.find(item => item.id === a.id)
-      check(recovery === 'removed-online' && file && permit === 'allow-' + file.kind &&
-        !restored.includes(file.kind) && a.profile === profile.id && a.source === 'download' &&
+      const missing = recovery === 'finished' && file?.kind === 'omni'
+      const queue = missing ? requeued : restored
+      check((recovery === 'removed-online' || missing) && file && permit === 'allow-' + file.kind &&
+        !queue.includes(file.kind) && a.profile === profile.id && a.source === 'download' &&
         a.updated === file.updated && a.consent === true, 'unexpected restoration scope or permission')
       const expected = {repo: file.repo, file: file.file, revision: file.revision, bytes: file.bytes,
         license: file.license, container: file.kind === 'qwen' ? 'GGUF' : 'ONNX'}
+      if (missing) expected.missing = true
       check(a.review && Object.keys(a.review).length === Object.keys(expected).length &&
         Object.entries(expected).every(([key, value]) => a.review[key] === value), 'changed receipt or extra data')
       permit = ''
-      restored.push(file.kind)
+      queue.push(file.kind)
       return {id:file.id}
     }
     if (!method.startsWith('vision.')) return invoke(op, payload)
@@ -132,17 +151,19 @@ export async function visionBridge() {
         recovery = value
         window.__desktopCommand(recovery === 'removed-offline' ? 'local' : 'external')
         break
-      case 'inventory': case 'stale': case 'allow-qwen': case 'allow-omni':
+      case 'inventory': case 'incomplete': case 'stale': case 'allow-qwen': case 'allow-omni':
         check(!permit, 'duplicate permission')
         permit = value
         break
       case 'install': installed = true; recovery = ''; window.__desktopCommand('local'); break
+      case 'runtime-unknown': runtime = 'unknown'; break
+      case 'runtime-installed': runtime = 'installed'; break
       case 'begin': case 'reply': check(!pending && !hold, 'overlapping hold'); hold = value; break
       case 'expires': case 'digest': fault = value; break
       case 'release': check(pending, 'unexpected release'); pending.finish(); pending = undefined; break
       case undefined: break
       default: check(false, 'unknown fixture command')
     }
-    return { starts, analyses, revocations, pending: pending?.kind || '', active: !!ticket, failures, restored, inventories, permit, connected }
+    return { starts, analyses, revocations, pending: pending?.kind || '', active: !!ticket, failures, restored, requeued, inventories, runtimeChecks, permit, connected }
   }
 }

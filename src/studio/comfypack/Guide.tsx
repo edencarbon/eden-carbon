@@ -22,7 +22,8 @@ export function Guide({file, port}: {file: Archive, port: string}) {
     <li>
       <Layers aria-hidden="true"/>
       <div>
-        <h3>2 · {tr('Prepara i pesi della ricetta')}</h3>
+        <h3>2 · {tr('Prepara il modello')}</h3>
+        <p>{tr('Scegli Immagine per Stable Diffusion 1.5 o Video per Wan 2.1. I file del modello si scaricano a parte.')}</p>
         <p>{tr('Apri Genera → Prima volta → Pesi per ComfyUI e scegli la cartella models della nuova copia.')}</p>
         <div className="cpk-tree" dir="ltr">
           <code><FolderOpen size={16} aria-hidden="true"/>ComfyUI_windows_portable</code>
@@ -36,8 +37,10 @@ export function Guide({file, port}: {file: Archive, port: string}) {
     <li>
       <Monitor aria-hidden="true"/>
       <div>
-        <h3>3 · {tr('Avvia ComfyUI separatamente')}</h3>
-        <p>{tr('Anteprima di avvio dalla cartella estratta. EDEN non esegue il comando. I file batch standard possono omettere le protezioni richieste.')}</p>
+        <h3>3 · {tr('Scegli come avviare ComfyUI')}</h3>
+        <p>{tr('In Genera premi {start}. Scegli la cartella che contiene python_embeded e ComfyUI. Controlla la cartella e il comando prima di autorizzare l’avvio.', {start:tr('Avvia da EDEN')})}</p>
+        <h4>{tr('Alternativa manuale in PowerShell')}</h4>
+        <p>{tr('Se preferisci avviare ComfyUI a mano, esegui il comando dalla cartella estratta. I file batch standard possono omettere le protezioni richieste.')}</p>
         {!!file.cuda && <div role="group" aria-label={tr('Motore di inferenza')} className="cpk-controls">
           <Button className="small" primary={!cpu} aria-pressed={!cpu} onClick={() => setCpu(false)}>
             <Monitor size={16} aria-hidden="true"/>NVIDIA · CUDA
@@ -57,8 +60,11 @@ export function Guide({file, port}: {file: Archive, port: string}) {
       <ShieldCheck aria-hidden="true"/>
       <div>
         <h3>4 · {tr('Verifica la connessione in Genera')}</h3>
-        <p>{tr('Usa la stessa porta e scegli la stessa cartella models. Verifica il prompt prima di procedere.')}</p>
-        <small>{tr('ComfyUI può conservare prompt e immagini. Al termine chiudi anche il servizio esterno.')}</small>
+        <p>{tr('Se hai avviato ComfyUI da EDEN, premi {check}. Per l’avvio manuale scegli {external}, indica la stessa porta e seleziona la cartella models.', {
+          check:tr('Verifica modello'), external:tr('Servizio già avviato'),
+        })}</p>
+        <p>{tr('Controlla il testo prima di confermare l’invio a ComfyUI.')}</p>
+        <small>{tr('ComfyUI può conservare testo e immagini. Al termine premi {stop} in EDEN o chiudi la copia che hai avviato a mano.', {stop:tr('Ferma ComfyUI')})}</small>
       </div>
     </li>
   </ol>

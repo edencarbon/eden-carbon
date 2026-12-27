@@ -1,0 +1,152 @@
+.nvs {
+  container-type: inline-size;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 1.15rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.nvs-setup {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 1.2rem;
+}
+.nvs :is(p,h2,h3) { margin: 0; min-width: 0 }
+.nvs p, .nvs .nvs-count { color: var(--dim); line-height: 1.5; font-size: .94rem }
+.nvs p[role="alert"] { color: var(--ink); border-inline-start: 3px solid currentColor; padding-inline-start: .7rem }
+.nvs > * + *, .nvs-wall > * + *, .nvs-detail > * + * { margin-block-start: .85rem }
+.nvs .nvs-toolbar, .nvs .nvs-toolbar h2, .nvs .nvs-tile > header, .nvs .nvs-tile-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem;
+  min-width: 0;
+}
+.nvs .nvs-toolbar h2 { font-size: 1.2rem }
+.nvs .nvs-toolbar :is(p,h2,h3) { flex: 1 1 14rem }
+.nvs .nvs-count { font-variant-numeric: tabular-nums }
+.nvs .nvs-toolbar > div, .nvs .button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.nvs .button { min-height: 2.45rem; height: auto; line-height: 1.35 }
+.nvs svg { flex: none }
+.nvs .nvs-wall { padding-block-start: .85rem; border-block-start: 1px solid var(--line) }
+.nvs .nvs-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: clamp(.65rem,1.3cqw,1.2rem);
+}
+.nvs .nvs-tile {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: 1fr auto auto;
+  gap: .7rem;
+  background: var(--panel);
+  padding: clamp(.7rem,1.2cqw,1.1rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius,14px);
+}
+.nvs .nvs-tile > header {
+  justify-content: space-between;
+  gap: .35rem;
+  padding: 0;
+  background: transparent;
+}
+.nvs .nvs-tile h3 { font-size: .98rem; line-height: 1.35 }
+.nvs .nvs-tile > header span { font-size: .84rem; color: var(--dim) }
+.nvs .nvs-tile[data-running="true"] > header span { color: var(--ink) }
+.nvs .nvs-tile > header span::before {
+  content: "";
+  display: inline-block;
+  width: .44em;
+  height: .44em;
+  margin-inline-end: .38em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  vertical-align: .1em;
+}
+.nvs .nvs-tile[data-running="true"] > header span::before { background: currentColor }
+.nvs .nvs-tile-screen, .nvs .nvs-rest {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--bg);
+  color: var(--dim);
+}
+.nvs .nvs-tile-screen { aspect-ratio: 8/5; overflow: hidden; white-space: normal; font-size: .87rem }
+.nvs .nvs-tile-screen:enabled { cursor: pointer }
+.nvs .nvs-tile-screen:enabled:hover { border-color: var(--ink); color: var(--ink) }
+.nvs .nvs-tile-screen:disabled { cursor: default; opacity: 1 }
+.nvs .nvs-tile-actions .button:not(.icon) { flex: 1; padding-inline: .5rem; font-size: .9rem }
+.nvs .nvs-rest { align-content: center; gap: .9rem; min-height: 12rem; padding: 1rem; text-align: center }
+.nvs .nvs-stage {
+  position: relative;
+  display: block;
+  width: min(100%,1024px,max(27rem,calc(160dvh - 45rem)));
+  margin: 1.15rem auto;
+  aspect-ratio: 8/5;
+  padding: 0;
+  border: none;
+  outline: 1px solid var(--line);
+  outline-offset: 3px;
+  user-select: none;
+}
+.nvs [data-control="on"] .nvs-stage { touch-action: none; outline: 2px solid var(--ink); cursor: crosshair }
+.nvs :is(.nvs-stage,.nvs-tile-screen) img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+.nvs .nvs-tile-screen { position: relative }
+.nvs .nvs-tile-screen img { object-fit: contain }
+.nvs .nvs-foot { margin-block-start: .65rem; font-size: .86rem }
+.nvs .nvs-info { font-size: .9rem; color: var(--dim); min-width: 0 }
+.nvs .nvs-info summary { width: fit-content; cursor: pointer; color: var(--ink) }
+.nvs .nvs-info p { margin-block-start: .45rem }
+.nvs .nvs-instructions { margin-block-start: .5rem; margin-block-end: .7rem }
+.nvs .nvs-manual { padding-inline-start: .5rem; border-inline-start: 1px solid var(--line) }
+.nvs .nvs-wall { padding-block-start: .7rem; margin-block-start: .65rem }
+.nvs .nvs-tile-screen img { background: var(--bg) }
+.nvs .nvs-detail > .nvs-toolbar h3 { font-size: 1.08rem }
+@container (min-width: 48rem) {
+  .nvs[data-virtual="deck"] > .nvs-toolbar:first-child { float: inline-start; width: auto }
+  .nvs[data-virtual="deck"] > .nvs-toolbar:first-child h2 { flex-basis: auto }
+  .nvs[data-virtual="deck"] > .nvs-info { text-align: end; padding-block: .6rem; margin: 0; min-height: 2.6rem }
+  .nvs[data-virtual="deck"] > .nvs-info summary { margin-inline-start: auto }
+  .nvs[data-virtual="deck"] > .nvs-info p { text-align: start; clear: both }
+  .nvs[data-virtual="deck"] > *:not(:first-child):not(.nvs-info) { clear: both }
+}
+@container (min-width: 66.01rem) {
+  .nvs .nvs-overview { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.15rem }
+  .nvs .nvs-instructions { flex: 1 1 18rem; margin: 0; font-size: .9rem }
+  .nvs .nvs-tiles { gap: .75rem }
+  .nvs .nvs-tile { gap: .45rem; padding: .7rem }
+  .nvs .nvs-tile-screen { max-height: max(6.25rem,calc(50dvh - 20rem)); aspect-ratio: 8/5 }
+  .nvs .nvs-tile-actions .button { min-height: 2.1rem }
+}
+@media (max-height: 825px) {
+  .nvs:not(.nvs-setup) { margin-block: .4rem }
+  @container (min-width: 66.01rem) {
+    .nvs .nvs-tiles { gap: .5rem; margin-block-start: .65rem }
+    .nvs .nvs-tile { gap: .3rem; padding: .5rem }
+    .nvs .nvs-wall { padding-block-start: .5rem; margin-block-start: .45rem }
+  }
+}
+@container (max-width: 66rem) {
+  .nvs .nvs-tiles { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+@container (max-width: 34rem) {
+  .nvs .nvs-tiles { grid-template-columns: minmax(0,1fr) }
+  .nvs .nvs-toolbar :is(p,h3) { flex-basis: 100% }
+}

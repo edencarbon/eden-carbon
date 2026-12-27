@@ -2,7 +2,18 @@
 
 [Italiano](local-assistant.it.md) · [Getting started](START.md) · [Connections](CONNECTIONS.md)
 
-Open the project you want to use. Managing Basalt from EDEN requires a verified Basalt runtime and a compatible model in the current profile. The installer contains neither package. If **Manage Basalt** is absent, you can use [local GGUF chat](START.md) with project memory or connect a [manual service](CONNECTIONS.md). A manual endpoint alone does not enable Basalt controls.
+Open the project you want to use. Managing Basalt from EDEN requires a verified engine and a compatible model in the current profile. Both are optional downloads. You can also use [local GGUF chat](START.md) with project memory or connect a [manual service](CONNECTIONS.md).
+
+## Install Basalt
+
+The managed engine requires Windows x64 and an NVIDIA Blackwell GPU with Compute 12.0. EDEN checks the hardware when you start the engine.
+
+1. Choose **Agents → Profiles → Install Basalt** or **Components → Engines → Basalt**. Keep **Managed by EDEN** selected for chat, agents and NOCA.
+2. Open **Details** to review each file’s size, source, license and SHA-256 hash. The group includes CUDA and FFmpeg libraries. Drivers and model weights are separate. If you already have the original files, select **Import folder**.
+3. Choose **Download and set up**. This authorizes one operation that downloads missing files, verifies the full set and installs Basalt in the current profile. If all the files are present, choose **Verify and install** instead. The engine stays off. You can visit other pages in the same project and chat while setup runs. **Stop** interrupts setup and keeps completed files.
+4. Choose **Manage Basalt**. If the model list is empty, choose **Find Basalt models** with network access enabled. Review the model and its license before downloading.
+
+**Already installed?** Choose **Verify** or **Manage Basalt** even if you deleted the archives. **ZIP only** retrieves the standalone archive for an external server. A manually connected server is available for chat only.
 
 ## Connect a model
 
@@ -66,8 +77,8 @@ Find completed replies under **Recent runs**. Pausing or switching chats interru
 
 Open **Agents → Profiles → NVIDIA NOCA**. Follow **Next step** to prepare the [dedicated Linux environment](NOCA.md) and start a Basalt model in EDEN. Choose **Review connection** and check the model.
 
-Only a personal profile without its own installation can request the default environment. Restored copies cannot borrow it. If you see **Use the default profile’s NOCA environment for this session**, check it only if you want to reserve that environment. To create your own instead, choose **Cancel** and open **Installation and maintenance**.
+Only a personal profile without its own installation can request the default environment. Restored copies cannot borrow it. If you see **Use the default profile’s NOCA environment for this session**, check it only if you want to reserve that environment. To create your own instead, choose **Cancel** and open **Components → NVIDIA NOCA**.
 
-To proceed with the connection, choose **Connect and start NOCA**. If the environment is missing, choose **View setup**.
+To proceed with the connection, choose **Connect and start NOCA**. If the environment is missing, enter `/noca setup` in **Chat** and review the setup button. Setup opens a manual session. Finish any work in temporary Linux desktops, then select **Stop NOCA** before reviewing the Basalt connection again.
 
-Choose **Enter a goal**, type a short request, then select **Review goal → Generate a plan**. You decide which steps to carry out. NOCA cannot see or control the desktop. The optional model checks use synthetic data. **Stop NOCA** releases the environment and leaves the Windows model running.
+Choose **Enter a goal** or type `/noca plan` in **Chat**. Enter a short request, then select **Review goal → Generate a plan**. You decide which steps to carry out. The model cannot see or control your desktop. The optional model checks use synthetic data. **Stop NOCA** releases the environment, discards [temporary Linux desktop](NOCA-CONTROLS.md#use-a-temporary-linux-desktop) files and leaves the Windows model running.

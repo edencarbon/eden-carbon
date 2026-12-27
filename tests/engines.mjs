@@ -7,13 +7,15 @@ await exercise(async({size,shot,page,btn,click,tab,cuda})=>{
  await page.locator('.devicechoice').first().waitFor({timeout:18000})
  const dialog=page.locator('dialog[open]').last()
  await click('Moduli')
+ const card=page.locator('.view-components [data-group=cuda]')
+ await card.waitFor({timeout:18000})
  if(await btn('Importa due ZIP').isVisible()){
    await click('Importa due ZIP')
    await click('Seleziona i due ZIP',dialog)
    console.log(cuda())
    await btn('Rimuovi CUDA').waitFor({timeout:20000})
  }
- await click('Motori')
+ await click('Motori e GPU',card)
  await page.locator('.devicechoice').filter({hasText:'CUDA'}).last().waitFor({timeout:20000})
  const cpu=page.locator('.devicechoice').filter({hasText:'Processore'})
  await cpu.click()

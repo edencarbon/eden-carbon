@@ -84,6 +84,13 @@ export default function ConnectionGuide({manager}: {manager: Managed}) {
       <Option id="mcp" icon={Plug} title="Strumenti MCP" hint="Collega un server MCP e scegli gli strumenti da usare."
         offlineNote={offlineNote} choose={() => go('extensions', 'mcp')}/>
     </ul>
+    {!s.managedInstalled&&!info?.managed&&<div className="connection-install">
+      <Cpu size={18} aria-hidden/>
+      <small>{tr('Basalt gestito da EDEN per chat, agenti e NOCA. Richiede NVIDIA Blackwell.')}</small>
+      <Button className="small" data-connection-install="basalt" onClick={()=>go('components','basalt')}>
+        {tr('Installa Basalt')}<ChevronRight size={16} aria-hidden/>
+      </Button>
+    </div>}
     {s.profile.offline && <div className="connection-offline">
       <LockKeyhole size={16} aria-hidden/>
       <small id={offlineNote}>{tr('Solo locale blocca le API e i server esterni a EDEN.')}</small>

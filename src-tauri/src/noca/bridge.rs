@@ -10,7 +10,7 @@ mod wire;
 use super::{Check, Instance, Service, capabilities::Outcome, dir_only, safe_id};
 use crate::{
     runtime::memory::{HEADROOM, has_room},
-    util::{ensure_project, new_id, now, setting, string},
+    util::{ensure_chat, ensure_project, new_id, now, setting, string},
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
@@ -30,6 +30,7 @@ use wire::Wire;
 const AUTH: &str = "Per collegare NOCA serve un servizio Basalt locale con autenticazione.";
 const BAD_MODEL: &str = "Avvia il modello Basalt da EDEN e verifica la connessione locale.";
 const STALE: &str = "Riapri l’anteprima del collegamento a Basalt.";
+const RESUME: &str = "Aggiorna lo stato di NOCA prima di riprovare.";
 const NO_INSTANCE: &str = "Installa prima l’ambiente NOCA dedicato.";
 const BRIDGE: &str = "Collegamento privato a NOCA non disponibile. Ferma NOCA e riprova.";
 const LEASED: &str = "Un altro profilo sta usando l’ambiente NOCA.";
@@ -211,6 +212,19 @@ impl Link {
     }
 }
 
+fn validate_resume(a: &Value) -> Result<()> {
+    ensure!(
+        a.as_object().is_some_and(|fields| fields.len() == 5)
+            && a["consent"] == true
+            && a["resumeOnly"] == true
+            && ["project", "chat", "ticket"]
+                .iter()
+                .all(|key| safe_id(string(a, key))),
+        RESUME
+    );
+    Ok(())
+}
+
 fn validate(method: &str, a: &Value) -> Result<()> {
     let extra: &[&str] = match method {
         "noca.basalt.preview" => &[],
@@ -264,6 +278,53 @@ impl Service {
             STALE
         );
         Ok(())
+    }
+
+    // The operator lock is held. A local resume has no install fallback and
+    // cannot change the bridge, model, Linux routes or installation receipt.
+    pub(super) fn resume_local_noca(&self, a: &Value) -> Result<Value> {
+        validate_resume(a)?;
+        let project = string(a, "project");
+        let chat = string(a, "chat");
+        self.noca_bridge_scope(project)?;
+        {
+            let db = self.db.try_lock().map_err(|_| anyhow::anyhow!(BUSY))?;
+            ensure_chat(&db, project, chat)?;
+            ensure!(setting(&db, &format!("chat:{project}")) == chat, RESUME);
+        }
+        let link = self.noca_bridge_link();
+        if let Some(link) = link.as_ref() {
+            ensure!(!link.borrowed && link.connected(self), RESUME);
+        }
+        // Resolve only the current profile, even if a managed bridge has
+        // temporarily reserved the standard profile's distribution.
+        let base = self.root.parent().context(RESUME)?;
+        let inst = Instance::at_base(base, false)?.context(RESUME)?;
+        ensure!(inst.registered()?, RESUME);
+        let record = inst.receipt()?;
+        {
+            let mut t = self.noca.tracked.lock().unwrap();
+            t.refresh();
+            let owner = t
+                .lease
+                .as_ref()
+                .is_some_and(|lease| !lease.borrowed && lease.managed == link.is_some());
+            t.session
+                .begin_resume(&inst.id, owner, &record, string(a, "ticket"))?;
+        }
+        inst.linux(
+            self,
+            "NOCA",
+            super::OPERATOR,
+            &["resume"],
+            None,
+            "EDEN_LOCAL_AGENT_READY",
+        )?;
+        self.check_noca()?;
+        let mut t = self.noca.tracked.lock().unwrap();
+        t.refresh();
+        t.session.success(&inst.id, Check::Agent)?;
+        Ok(json!({"resumed":true}))
     }
 
     pub(super) fn noca_bridge_action(&self, method: &str, a: &Value) -> Result<Value> {

@@ -213,11 +213,31 @@ export async function libraryViewScenario(page, expect, problems, capture) {
   await page.locator('.config select').first().selectOption('installed:' + digest(6))
   await expect(detail).toContainText('Strata example')
 
+  // The downloaded detector alone must not offer a working vision engine.
+  const beforeSetup = await report()
+  await row('OmniParser V2').click()
+  await expect(detail.locator('[data-vision-runtime-state="missing"]')).toContainText('ONNX model downloaded')
+  await expect(button('Detect icons and indicators', detail)).toHaveCount(0)
+  await button('Open OmniVision-2 in Components', detail).click()
+  const runtime = page.locator('.pkg-grid [data-group]').first()
+  await expect(runtime).toHaveAttribute('data-group', 'omnivision')
+  await expect(runtime.locator('[data-setup-action="omnivision"]')).toBeDisabled()
+  await expect(button('Import folder', runtime)).toBeEnabled()
+  const afterSetup = await report()
+  assert.equal(afterSetup.vision, beforeSetup.vision, 'opening Components probed the vision engine')
+  assert.deepEqual(afterSetup.changes, beforeSetup.changes, 'opening Components changed local data')
+  await command('runtime-installed')
+  await hub()
+
   for (const [name, action, engine] of [
     ['Qwen3-VL example', 'Describe the image', 'qwen'],
     ['OmniParser V2', 'Detect icons and indicators', 'omni'],
   ]) {
     await row(name).click()
+    if (engine === 'omni') {
+      await expect(detail.locator('[data-vision-runtime-state="installed"]')).toBeVisible()
+      await expect(button('Open OmniVision-2 in Components', detail)).toHaveCount(0)
+    }
     await button(action, detail).click()
     await expect(page.locator('[data-vision-engine="' + engine + '"]')).toHaveAttribute('aria-pressed', 'true')
     await hub()
@@ -289,5 +309,55 @@ export async function libraryViewScenario(page, expect, problems, capture) {
     'restore-bad', 'restore-local', 'model.recover', 'model.use', 'model.inventory', 'download.start',
     'model.inventory', 'restore-download'])
   assert.equal(result.permit, '')
-  console.log('PASS model library, profiles, offline recovery, service choices and both vision destinations')
+
+  // Identical names must stay distinguishable even after filtering to one result.
+  const shared = '#1234abcd'
+  const [left, right] = ['1111', '2222'].map(part => ({
+    prefix: shared + part, label: shared + part + ' · Local model',
+    id: shared.slice(1) + part + '9'.repeat(52),
+  }))
+  async function findTwins(input, rows, wanted) {
+    await input.fill(shared)
+    await expect(rows).toHaveCount(2)
+    for (const twin of [left, right]) await expect(rows.filter({hasText: twin.label})).toBeVisible()
+    await input.fill(wanted.prefix)
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toContainText(wanted.label)
+  }
+  await command('twins')
+  await findTwins(search, library.locator('.modelitem button.grow strong'), right)
+  await expect(detail).toHaveAttribute('data-model-id', right.id)
+  await expect(detail.locator('h2')).toHaveText(right.label)
+  await fit(520)
+  await fit(1360)
+  await page.locator('nav [data-view="chat"]').click()
+  const chatModel = page.locator('.config select').first()
+  for (const twin of [left, right]) {
+    await expect(chatModel.locator('option[value="' + twin.id + '"]')).toHaveText(twin.label)
+  }
+  await command('simple')
+  const picker = page.locator('.easy-bar button').last()
+  await picker.click()
+  await findTwins(filter, choices, right)
+  assert.equal((await report()).selected, digest(3), 'filtering selected a same-name model')
+  await command('pick-second-twin')
+  await choices.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(picker).toContainText(right.label)
+  assert.equal((await report()).selected, right.id)
+  await page.keyboard.press('Control+k')
+  const palette = dialog.locator('.palette')
+  const term = palette.getByRole('combobox')
+  await findTwins(term, palette.locator('[data-palette-kind="model"] [data-palette-pick]'), left)
+  await term.press('Enter')
+  await expect(dialog).toHaveCount(0)
+  await expect(detail).toHaveAttribute('data-model-id', left.id)
+  await expect(detail.locator('h2')).toHaveText(left.label)
+  await expect(row(right.label)).toContainText('In use')
+  const final = await report()
+  assert.equal(final.selected, right.id, 'inspecting the other model changed the chat selection')
+  assert.deepEqual(final.changes, [...result.changes, 'model.use'])
+  assert.deepEqual([...final.faults, ...problems], [])
+  assert.equal(final.permit, '')
+  console.log('PASS model library, same-name GGUF selection and search, profiles, offline recovery, service choices and both vision destinations')
 }

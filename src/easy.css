@@ -237,11 +237,6 @@
   font-size: 1.04rem;
   line-height: 1.5;
 }
-.shell[data-mode='easy'].view-chat .content {
-  width: 100%;
-  max-width: 90rem;
-  align-self: center;
-}
 .shell[data-mode='easy'] .conversation.chat-only .thread {
   max-width: 67rem;
   width: 100%;

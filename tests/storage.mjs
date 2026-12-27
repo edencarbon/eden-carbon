@@ -1,7 +1,6 @@
 import {exercise,data,qa} from './app.mjs'
 import {join} from 'node:path'
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
-import {setTimeout as delay} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 assert.ok(process.argv.includes('--fresh'))
 const pin=JSON.parse(readFileSync('src-tauri/components.json','utf8')).find(v=>v.code==='python')
@@ -25,7 +24,7 @@ await exercise(async({page,size,tab,btn,click,packages,shot})=>{
  packages()
  await btn('Installa e verifica',pythonGroup).waitFor({timeout:20000})
  await click('Installa e verifica',pythonGroup)
- await click('Installa e verifica',box(page))
+ assert.equal(await box(page).count(),0)
  await btn('Verifica',pythonGroup).waitFor({timeout:25000})
  assert.ok(existsSync(python))
  writeFileSync(custom,'not managed by EDEN',{flag:'wx'})
@@ -69,9 +68,14 @@ await exercise(async({page,size,tab,click})=>{
  await tab('storage')
  await page.getByText('Nessun pacchetto da rimuovere').waitFor()
  await tab('components')
+ // The card title and the stored receipt already contain the version.
+ // Only the notification comes from this new verification of python.exe.
+ const verified=page.locator('.toast[role="status"]').getByText(pin.revision,{exact:true})
+ assert.equal(await verified.count(),0)
  await click('Verifica',location(page))
- await location(page).getByText(/3\.13\.17/).first().waitFor()
- await delay(500)
+ await verified.waitFor({timeout:25000})
+ assert.equal(await verified.textContent(),pin.revision)
+ assert.equal(await page.locator('.toast[role="alert"]').count(),0)
  assert.ok(!existsSync(cache)&&existsSync(custom)&&existsSync(python))
  console.log('Python runtime and unrelated file preserved, installer cache remains empty at restart')
 })

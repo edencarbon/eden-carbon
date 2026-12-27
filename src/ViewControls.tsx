@@ -59,6 +59,13 @@ export function useWindowView(zoom:number){
    }
    function key(e:KeyboardEvent){
      if(e.isComposing)return
+     // Capture runs before the desktop's own handler. While controlling it,
+     // Escape releases input and F11 belongs to the focused Linux desktop.
+     if((e.key==='Escape'||e.key==='F11')&&e.target instanceof Element&&
+       e.target.matches(':is([data-control="on"],[data-control="pending"]) [data-virtual="surface"]')){
+       e.preventDefault()
+       return
+     }
      if(e.key==='F11'||e.key==='Escape'&&document.documentElement.classList.contains('window-fullscreen')&&!document.querySelector('dialog[open],.view-menu,.nav-popup')){
        e.preventDefault();e.stopPropagation()
        if(!e.repeat)void toggleFull().catch(fail)

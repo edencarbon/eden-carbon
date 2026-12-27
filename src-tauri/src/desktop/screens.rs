@@ -155,6 +155,32 @@ impl Lease {
     }
 }
 impl Workspace {
+    fn take_target(
+        &self,
+        p: &str,
+        ch: &str,
+        display: &str,
+        session: &str,
+        key: &str,
+    ) -> Result<focus::Target> {
+        // A stale request cannot consume a newer list. Once the session
+        // matches, even a bad key or a failed activation uses up the list.
+        let lease = {
+            let mut list = self.windows.lock().unwrap();
+            ensure!(
+                list.as_ref()
+                    .is_some_and(|l| l.permits(p, ch, display, session)),
+                BLOCKED
+            );
+            list.take().context(BLOCKED)?
+        };
+        lease
+            .windows
+            .into_iter()
+            .find_map(|(k, target)| (k == key).then_some(target))
+            .context(BLOCKED)
+    }
+
     fn drop_list(&self, p: &str, ch: &str, session: &str) {
         let mut slot = self.windows.lock().unwrap();
         if slot
@@ -252,24 +278,13 @@ impl Service {
         }
         let session = id(a, "session")?;
         let key = id(a, "target")?;
-        let lease = {
-            let mut list = self.desktop.windows.lock().unwrap();
-            ensure!(
-                list.as_ref()
-                    .is_some_and(|l| l.permits(p, ch, &selected.key, session)),
-                BLOCKED
-            );
-            list.take().context(BLOCKED)?
-        };
-        let (_, target) = lease
-            .windows
-            .iter()
-            .find(|(k, _)| k == key)
-            .context(BLOCKED)?;
+        let target = self
+            .desktop
+            .take_target(p, ch, &selected.key, session, key)?;
         scope(&*self.conn()?, p, ch)?;
         foreground(&window)?;
         self.desktop_live()?;
-        ensure!(focus::activate(target, selected.bounds), BLOCKED);
+        ensure!(focus::activate(&target, selected.bounds), BLOCKED);
         Ok(Value::Null)
     }
 }

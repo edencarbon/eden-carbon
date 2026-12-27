@@ -9,7 +9,10 @@ fn route() -> Value {
 fn open(agent: bool) -> Session {
     let mut s = Session::default();
     s.claim(ID).unwrap();
-    s.opened(ID, agent).unwrap();
+    s.opened(ID).unwrap();
+    if agent {
+        ok(&mut s, "noca.agent", &json!({"imageConsent":true}));
+    }
     s
 }
 
@@ -41,6 +44,36 @@ fn historical_receipts_cannot_activate_a_router_or_confirm_a_new_agent() {
 }
 
 #[test]
+fn gateway_never_resumes_and_only_its_owner_can_resume_once() {
+    let receipt = json!({"agent":150,"gateway":110});
+    let mut s = open(false);
+    let keys = vec!["8090".to_owned(), "test".to_owned(), "test".to_owned()];
+    s.set_managed(ID, keys.clone()).unwrap();
+    assert_eq!(s.view(Some(ID))["agent"], false);
+    assert!(s.managed_probe(ID, &keys).is_err());
+    assert!(s.resume_offer(ID, false, &receipt).is_none());
+    assert!(s.resume_offer(ID, true, &json!({"gateway":110})).is_none());
+    assert!(s.resume_offer("different", true, &receipt).is_none());
+    let ticket = s.resume_offer(ID, true, &receipt).unwrap().to_owned();
+    assert!(s.begin_resume(ID, false, &receipt, &ticket).is_err());
+    assert!(s.begin_resume(ID, true, &receipt, "stale").is_err());
+    s.begin_resume(ID, true, &receipt, &ticket).unwrap();
+    assert!(s.begin_resume(ID, true, &receipt, &ticket).is_err());
+    assert!(s.managed_probe(ID, &keys).is_err());
+    let next = s.resume_offer(ID, true, &receipt).unwrap().to_owned();
+    s.begin_resume(ID, true, &receipt, &next).unwrap();
+    s.success(ID, Check::Agent).unwrap();
+    assert!(s.resume_offer(ID, true, &receipt).is_none());
+    assert!(s.managed_probe(ID, &keys).is_ok());
+    assert_eq!(s.begin_stop(), Some((ID.to_owned(), true, true)));
+    s.stopped(true, true);
+    s.claim(ID).unwrap();
+    s.opened(ID).unwrap();
+    assert!(s.begin_resume(ID, true, &receipt, &next).is_err());
+    assert!(!s.agent);
+}
+
+#[test]
 fn restart_and_partial_route_writes_invalidate_the_correct_checks() {
     let mut s = open(true);
     ok(&mut s, "noca.routes", &route());
@@ -66,8 +99,8 @@ fn restart_and_partial_route_writes_invalidate_the_correct_checks() {
     s.stopped(true, true);
     assert!(s.begin_stop().is_none());
     s.claim(ID).unwrap();
-    s.opened(ID, true).unwrap();
-    assert!(s.agent && s.route.is_none() && !s.probe && !s.models);
+    s.opened(ID).unwrap();
+    assert!(!s.agent && s.route.is_none() && !s.probe && !s.models);
     assert!(s.prepare(ID, "noca.probe", &Value::Null, &route()).is_err());
 }
 
@@ -95,10 +128,10 @@ fn loss_and_unconfirmed_stop_keep_ownership_and_reject_late_results() {
 fn stop_during_start_and_mismatched_instances_never_show_ready() {
     let mut s = Session::default();
     s.claim(ID).unwrap();
-    assert!(s.opened("different", true).is_err());
+    assert!(s.opened("different").is_err());
     assert_eq!(s.view(Some(ID))["phase"], "starting");
     assert_eq!(s.begin_stop(), Some((ID.to_owned(), false, false)));
-    assert!(s.opened(ID, true).is_err());
+    assert!(s.opened(ID).is_err());
     s.stopped(true, true);
     let mut s = open(true);
     ok(&mut s, "noca.routes", &route());

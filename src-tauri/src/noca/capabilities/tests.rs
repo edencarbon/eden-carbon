@@ -13,7 +13,7 @@ fn saved() -> Value {
 fn ready() -> Result<Session> {
     let mut session = Session::default();
     session.claim(OWNER)?;
-    session.opened(OWNER, false)?;
+    session.opened(OWNER)?;
     let args = saved();
     for method in ["noca.routes", "noca.models"] {
         let step = session.prepare(OWNER, method, &args, &args)?;
@@ -153,7 +153,9 @@ fn only_live_ids_authorize_checks_and_no_result_survives_loss_or_retry() -> Resu
     let mut s = Session::default();
     assert!(!s.verified(OWNER, &route));
     s.claim(OWNER)?;
-    s.opened(OWNER, true)?;
+    s.opened(OWNER)?;
+    let agent = s.prepare(OWNER, "noca.agent", &json!({"imageConsent":true}), &cfg)?;
+    s.success(OWNER, agent)?;
     let apply = s.prepare(OWNER, "noca.routes", &cfg, &cfg)?;
     s.success(OWNER, apply)?;
     let fixed = s.prepare(OWNER, "noca.probe", &cfg, &cfg)?;

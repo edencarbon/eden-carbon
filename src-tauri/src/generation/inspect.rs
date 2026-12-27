@@ -325,6 +325,15 @@ impl Installation {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn locked_fixture(path: &Path) -> Result<Self> {
+        let mut fixture = Self::fixture();
+        fixture
+            .files
+            .push(crate::media::generated::locked_model(path)?);
+        Ok(fixture)
+    }
+
     pub(super) fn inspect(api: &Http, job: &Job, recipe: Recipe, root: PathBuf) -> Result<Self> {
         // Avoid hashing several GiB when the service is absent or incompatible.
         // No prompt, path or model data is included in this initial GET.
@@ -336,9 +345,15 @@ impl Installation {
         let mut done = 0;
         for w in weights {
             job.alive()?;
+            if let Some(owner) = &api.owner {
+                owner.not_revoked()?;
+            }
             job.progress("hash", done, total);
             let f = weigh(&root, w, |n| {
                 job.alive()?;
+                if let Some(owner) = &api.owner {
+                    owner.not_revoked()?;
+                }
                 job.progress("hash", done + n, total);
                 Ok(())
             })?;

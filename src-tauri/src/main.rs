@@ -212,6 +212,13 @@ impl Service {
         self.research.stop();
     }
     fn end_tool_sessions(&self) {
+        self.close_virtual_desktops();
+        self.revoke_tool_access();
+    }
+    // Pausing the queue revokes all access without dropping the supervisor
+    // that owns the temporary files on a running Linux desktop.
+    fn revoke_tool_access(&self) {
+        self.revoke_virtual_views();
         self.relocate.revoke();
         self.routines.revoke_all();
         self.flow_review.revoke();
@@ -340,6 +347,17 @@ impl Service {
                 self.update_action(method, a)
             }
             "noca.status"
+            | "noca.screens.status"
+            | "noca.screens.prepare"
+            | "noca.screens.start"
+            | "noca.screens.stop"
+            | "noca.screens.stopAll"
+            | "noca.screens.open"
+            | "noca.screens.frame"
+            | "noca.screens.arm"
+            | "noca.screens.disarm"
+            | "noca.screens.input"
+            | "noca.screens.close"
             | "noca.setup"
             | "noca.start"
             | "noca.agent"
@@ -515,10 +533,21 @@ impl Service {
 }
 #[tauri::command]
 async fn call(
+    window: tauri::WebviewWindow,
     service: tauri::State<'_, Arc<Service>>,
     method: String,
     args: Value,
 ) -> Result<Value, String> {
+    if matches!(
+        method.as_str(),
+        "noca.screens.input" | "noca.screens.arm" | "noca.screens.open" | "noca.screens.frame"
+    ) && (!window.is_visible().unwrap_or(false)
+        || window.is_minimized().unwrap_or(true)
+        || matches!(method.as_str(), "noca.screens.input" | "noca.screens.arm")
+            && !window.is_focused().unwrap_or(false))
+    {
+        return Err("Sessione dei desktop Linux non disponibile.".into());
+    }
     let s = service.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut args = args;
@@ -532,6 +561,13 @@ async fn call(
                     zeroize::Zeroize::zeroize(value);
                 }
             }
+        }
+        if method == "noca.screens.input"
+            && let Some(Value::String(text)) = args
+                .get_mut("event")
+                .and_then(|event| event.get_mut("text"))
+        {
+            zeroize::Zeroize::zeroize(text);
         }
         if method == "remote.start"
             && let Some(Value::String(password)) = args.get_mut("password")

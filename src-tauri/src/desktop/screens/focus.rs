@@ -452,6 +452,9 @@ pub(super) fn activate(target: &Target, bounds: [i32; 4]) -> bool {
 }
 
 #[cfg(test)]
+mod probe;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

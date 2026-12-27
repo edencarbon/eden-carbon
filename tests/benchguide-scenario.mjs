@@ -182,10 +182,18 @@ export async function benchguideScenario(page,expect,problems,capture){
   await check(null,'Vulkan0')
   // A hidden receipt must never send an archive owner to an empty history.
   await inventory('archives')
+  const baseline=(await report()).scan
   await tab('Modules')
+  const cudaCard=page.locator('.view-components [data-group=cuda]')
+  const gpu=cudaCard.locator('[data-cuda-status]')
+  await expect(cudaCard).toBeVisible()
+  await expect(gpu).toHaveAttribute('data-cuda-status','absent')
+  assert.equal((await report()).scan,baseline)
+  await cudaCard.locator('.cuda-files > summary').click()
   const archive=key=>page.locator('.packagebox').filter({hasText:key+'.zip'})
   const acquire=archive('c').getByRole('button',{name:/^Download /})
-  const install=button('Install from downloads')
+  const install=button('Install and test',cudaCard)
+  await expect(cudaCard.locator('button[data-setup-action=cuda]')).toBeEnabled({timeout:15000})
   await expect(button('Show file',archive('b'))).toBeVisible()
   await expect(archive('c')).toContainText('File missing')
   await expect(install).toHaveCount(0)
@@ -195,9 +203,20 @@ export async function benchguideScenario(page,expect,problems,capture){
   await back()
   await check(null,'Vulkan0')
   await simulate('blocked-zip')
+  await expect(cudaCard.locator('button[data-setup-action=cuda]')).toBeDisabled()
   await expect(archive('c')).toContainText('Check this file')
   await archive('c').getByText('Check this file',{exact:true}).click()
   await expect(archive('c').getByText(/Check the local copy/)).toBeVisible()
+  await expect(acquire).toHaveCount(0)
+  // Detect devices must be reachable here and request exactly one scan.
+  // The bridge rejects downloads and selections while this copy is blocked.
+  const scan=(await report()).scan
+  await command('probe-archives')
+  await button('Detect devices',cudaCard).click()
+  await expect(archive('c')).toContainText('Check this file')
+  await expect(cudaCard.locator('[data-setup-action=cuda]')).toBeDisabled()
+  await check(null,'Vulkan0')
+  assert.equal((await report()).scan,scan+1)
   await expect(acquire).toHaveCount(0)
   await simulate('removed-zip')
   await expect(acquire).toBeEnabled()
@@ -216,6 +235,34 @@ export async function benchguideScenario(page,expect,problems,capture){
   await expect(install).toBeVisible()
   await expect(button('Show file',archive('c'))).toBeVisible()
   await check(null,'Vulkan0')
+  // The explicitly requested native install runs its own one-shot test.
+  // Catalog refresh, setup preflight, receipt checks and reload stay passive.
+  await command('allow-cuda')
+  await install.click()
+  changes.push('install cuda')
+  await expect(cudaCard.locator('[data-cuda-libraries=true]')).toHaveText('Installed')
+  await expect(gpu).toHaveAttribute('data-cuda-status','untested')
+  await expect(gpu).toContainText('Not yet checked')
+  await expect(page.locator('[data-setup-progress=cuda]')).toHaveCount(0)
+  await check(null,'Vulkan0')
+  assert.equal((await report()).scan,baseline+1)
+  for(const [request,message] of [
+    ['probe-driver','check integrity, requirements and drivers'],
+    ['probe-missing','no device available with this driver'],
+    ['probe-ready','Fixture CUDA'],
+  ]){
+    const before=(await report()).scan
+    await command(request)
+    await button('Detect devices',cudaCard).click()
+    const available=request==='probe-ready'
+    await expect(gpu).toHaveAttribute('data-cuda-status',available?'ready':'unavailable')
+    await expect(available?gpu:cudaCard.getByRole('alert')).toContainText(message)
+    await expect(cudaCard.locator('[data-cuda-libraries=true]')).toHaveText('Installed')
+    await check(null,'Vulkan0')
+    assert.equal((await report()).scan,before+1)
+  }
+  await expect(cudaCard.getByRole('alert')).toHaveCount(0)
+  await button('Engines and GPU',cudaCard).click()
   await tab('Service benchmarks')
   await button('Set up Basalt').click()
   await expect(page.locator('[data-adapter="Basalt"]')).toHaveAttribute('aria-pressed','true')

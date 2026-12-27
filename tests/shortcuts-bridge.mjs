@@ -25,6 +25,16 @@ export function shortcutsBridge({origin}) {
   }
   const system={gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:200e9,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,fast:2,available:2},at:now,engine:null,engineAvailable:true,adapters:[]}
+  const packages=['ubuntu','noca','cosign']
+  const inventory={groups:{noca:packages},stage:'',installed:{},packageIssues:{},
+    items:packages.map((code,i)=>({code,component:'package',id:String(i+1).repeat(64),bytes:1000,
+      file:code+'.zip',name:code,repo:'fixture',revision:'v1',source:'https://example.invalid/'+code,
+      url:'https://example.invalid/license',license:'test'}))}
+  const idle={phase:'idle',models:false,routes:false,agent:false,probe:false}
+  const noca={host:{file:true,wsl:true,pending:false,compute:true,hypervisor:true,ready:true},
+    image:'a'.repeat(12),version:'fixture',registered:false,session:false,owned:false,record:{},live:idle}
+  const basalt={connected:true,port:8082,model:'fixture/shared:1',borrow:false}
+  let stopPermitted=false,running=[3],installed=true,permittedStart=false
   state.projects.push({...state.projects[0],id:other,name:f.other})
   let counter=0
   function refresh() {
@@ -40,6 +50,48 @@ export function shortcutsBridge({origin}) {
     if(name==='link')state.connection={id:id(1012),active:true,engine:'Anthropic',authenticated:true,
       cloud:true,model:'fixture-dialogue',host:'api.anthropic.com',port:0,latency:1,tested:now,pending:false}
     else if(name==='rotate')state.connection.id=id(1013)
+    else if(name==='wsl-missing'||name==='wsl-ready'){
+      const ready=name==='wsl-ready'
+      noca.host={...noca.host,ready,wsl:ready}
+    }
+    else if(name==='desktop-off'||name==='desktop-on'){
+      running=name==='desktop-off'?[5]:[3,5]
+      return
+    }
+    else if(name==='missing-image'){
+      installed=false
+      running=[]
+      return
+    }
+    else if(name==='approve-desktop-3'){
+      check(!installed&&!running.length&&!permittedStart,'unexpected start grant')
+      permittedStart=true
+      return
+    }
+    else if(name==='other-chat'){
+      state.chat=id(1004)
+      state.chats=[thread,{...thread,id:state.chat,title:'Second chat',draft:'Other chat draft',refs:[]}]
+    }
+    else if(name==='first-chat'){
+      state.chat=chat
+      state.chats=[thread]
+    }
+    else if(/^locale-(it|en|de|es|fr)$/.test(name))state.profile.locale=name.slice(7)
+    else if(name==='noca-idle'){
+      noca.registered=true
+      noca.record={gateway:now}
+    }
+    else if(name==='noca-open'){
+      check(noca.registered&&!noca.owned,'incorrect NOCA transition')
+      noca.owned=noca.session=true
+      noca.record={gateway:now,port:8090,planning:basalt.model,general:basalt.model,models:now,routes:now}
+      noca.live={...idle,phase:'open',models:true,routes:true,basalt}
+    }
+    else if(name==='authorize-stop'){
+      check(noca.owned&&!stopPermitted,'NOCA stop was already permitted')
+      stopPermitted=true
+      return
+    }
     else if(name==='hold'){hold=true;return}
     else if(name==='release'){
       check(!!release,'no pending write')
@@ -58,10 +110,41 @@ export function shortcutsBridge({origin}) {
     if(method==='remote.signal')return {running:false,expires:null,pending:0}
     check(a.project===state.project && a.chat===state.chat,'unscoped call')
     check(!JSON.stringify(a).includes('argument-must-stay-local'),'command arguments left the composer')
+    if(method==='component.status'||method==='noca.status'){
+      check(exact(a,'project chat'),'unexpected NOCA status payload')
+      return method==='component.status'?inventory:noca
+    }
+    if(method==='noca.screens.status'){
+      check(noca.owned&&exact(a,'project chat'),'unexpected Linux desktop status payload')
+      return {available:true,installed,running,busy:false}
+    }
+    if(method==='noca.screens.prepare'){
+      check(permittedStart&&noca.owned&&!installed&&!running.length&&a.consent===true&&
+        exact(a,'project chat consent'),'unrequested shared image')
+      installed=true
+      return {available:true,installed,running,busy:false}
+    }
+    if(method==='noca.screens.start'){
+      check(permittedStart&&noca.owned&&installed&&!running.length&&a.slot===3&&a.consent===true&&
+        exact(a,'project chat consent slot'),'unrequested desktop start')
+      permittedStart=false
+      running=[3]
+      return {available:true,installed,running,busy:false}
+    }
+    if(method==='noca.stop'){
+      check(stopPermitted&&noca.owned&&a.consent===true&&exact(a,'project chat consent'),'unconfirmed NOCA stop')
+      stopPermitted=false
+      noca.owned=noca.session=false
+      noca.live=idle
+      noca.record={gateway:now}
+      return {forced:false}
+    }
     if(method==='draft'){
       check(exact(a,'project chat text refs') && Array.isArray(a.refs),'invalid draft')
       drafts.push(a.text)
-      const commit=()=>{thread.draft=a.text;thread.refs=a.refs}
+      const destination=state.chats.find(row=>row.id===a.chat)
+      check(!!destination,'unknown fixture chat')
+      const commit=()=>{destination.draft=a.text;destination.refs=a.refs}
       check(!release,'overlapping writes')
       if(hold){
         hold=false

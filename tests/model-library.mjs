@@ -1,6 +1,29 @@
 // Isolated state only. No disk discovery, network, bridge, engine or GPU.
 import { strict as assert } from 'node:assert'
-import { engineChoices, library, managedTarget, matchesModel } from '../src/model-library/logic.ts'
+import { engineChoices, hasOmniReceipt, library, managedTarget, matchesModel, omniRuntimeState } from '../src/model-library/logic.ts'
+import { labeledModels, modelNames } from '../src/model-library/labels.ts'
+
+// Equal display names must remain distinguishable after filtering and when
+// two hashes share the first eight characters. Keep originals untouched.
+{
+  const left = Object.freeze({id:'cafe0000'+'1'.repeat(56), name:'Case A', bytes:42})
+  const right = Object.freeze({id:'cafe0000'+'2'.repeat(56), name:'case  Ａ', bytes:42})
+  const other = Object.freeze({id:'e'.repeat(64), name:'Only one', bytes:42})
+  const models = Object.freeze([left,other,right])
+  const rows = library({models,transfers:[],catalog:[]})
+  const names = modelNames([...models].reverse())
+  assert.deepEqual(rows.map(row=>row.name),['#cafe00001111 · Case A','Only one','#cafe00002222 · case  Ａ'])
+  assert.deepEqual(rows.map(row=>row.name),models.map(m=>names.get(m.id)))
+  assert.equal(rows[0].model,left)
+  assert.deepEqual(rows.filter(row=>matchesModel(row,'#cafe00002222')).map(row=>row.id),[right.id])
+  assert.deepEqual(rows.filter(row=>matchesModel(row,'case A')).map(row=>row.id),[left.id,right.id])
+  assert.deepEqual(labeledModels(models).map(row=>row.name),rows.map(row=>row.name))
+  assert.equal(labeledModels(models)[1],other)
+  assert.equal(modelNames([left,other]).get(left.id),'Case A')
+  assert.equal(left.name,'Case A')
+  const last = {...left,id:left.id.slice(0,63)+'3'}
+  assert.notEqual(modelNames([left,last]).get(left.id),modelNames([left,last]).get(last.id))
+}
 
 const transfer = (id, format, file, extra = {}) => ({
   id, size: 4000, done: 4000, updated: 20, state: 'done', historyEntry: null,
@@ -79,6 +102,19 @@ const projector = transfer('256f3a43bd4205ffef48d6b92715e1e70b5b0e9aef0652258496
 const omni = transfer('cd605c0633d50be46dba060a763840a065b00bcf9d7ab47e8753e91428109357',
   'ONNX', 'icon_detect/model.onnx', {repo: 'hjc4869/OmniParser-v2.0-ONNX'})
 const vision = {models: [{...text, id: qwen.id}], catalog: [], transfers: [qwen, projector, omni]}
+assert.equal(hasOmniReceipt(omni),true)
+for(const row of [projector,{...omni,state:'removed'},{...omni,done:1},{...omni,meta:{...omni.meta,blocked:'blocked'}},
+  ...Object.entries({file:'fixture.onnx',origin:'vendor',container:'GGUF',repo:'another/repo'}).map(([field,value])=>
+    ({...omni,meta:{...omni.meta,[field]:value}}))]){
+  assert.equal(hasOmniReceipt(row),false)
+}
+assert.equal(omniRuntimeState({installed:{python:{version:'3.13'}}}),'missing')
+assert.equal(omniRuntimeState({installed:{omnivision:{version:'2'}}}),'installed')
+assert.equal(omniRuntimeState({installed:{omnivision:{hash:'a'.repeat(64)}}}),'installed')
+for(const value of [undefined,{},null,{installed:null},{installed:[]},{installed:{omnivision:null}},
+  {installed:{omnivision:{}}},{installed:{omnivision:{hash:'bad'}}}]){
+  assert.equal(omniRuntimeState(value),'unknown')
+}
 assert.deepEqual(library(vision).map(i => i.kind), ['chat', 'general', 'hud'])
 assert.equal(library(vision)[0].vision, true)
 assert.equal(library(vision, {missing: [projector.id], recoverable: []})[0].vision, false)

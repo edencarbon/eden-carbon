@@ -47,6 +47,9 @@
 .noca-path > li + li { border-inline-start: 1px solid var(--line); padding-inline-start: 1.25rem }
 .noca-path strong, .noca-quick strong { font-weight: 600; line-height: 1.35; font-size: 1.02rem }
 .noca-next { display: flex; align-items: center; gap: .7rem 1.5rem; justify-content: space-between }
+.noca-action { flex: 1 1 22rem; min-width: 0; max-width: 32rem; align-items: flex-start }
+.noca-next:has(.noca-action) { flex-wrap: wrap }
+.noca-next:has(.noca-action) > div:first-child { flex: 1 1 18rem }
 .noca-next p { line-height: 1.45; margin: .15rem 0 0 }
 .noca-next .button { flex: 0 0 auto }
 .noca-quick { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--gap) }

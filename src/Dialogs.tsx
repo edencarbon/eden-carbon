@@ -1,3 +1,4 @@
+import { labeledModels } from './model-library/labels'
 import {useState} from 'react'
 import {ArrowRight,Plus,ChevronRight,Check,LockKeyhole,Globe,Folder,Copy,ShieldCheck,Notebook,Settings2,Download} from 'lucide-react'
 import {Button,Dialog,Mark,Row,Select,Field,Help} from './ui'
@@ -71,7 +72,7 @@ export function SettingsDialog({page=false}:{page?:boolean}){
  const save=async()=>{await change('options',{value:cfg},'Parametri aggiornati');if(!page)close()}
  const selected=s.models.find(x=>x.id===cfg.model)
  const body=<><div className="formgrid">
- <Field label={tr("Modello")}><Select label={tr("Modello locale")} value={cfg.model} items={s.models.length?s.models.map(m=>[m.id,m.name]):[['',tr('Nessun modello')]]} onChange={model=>set({model})}/></Field>
+ <Field label={tr("Modello")}><Select label={tr("Modello locale")} value={cfg.model} items={s.models.length?labeledModels(s.models).map(m=>[m.id,m.name]):[['',tr('Nessun modello')]]} onChange={model=>set({model})}/></Field>
  <Field label={tr("Compito")}><Select label={tr("Compito attivo")} value={cfg.task} items={tasks.map(t=>[t,tr(t)])} onChange={task=>set({task})}/></Field>
  {s.profile.mode==='advanced'&&([['context','Contesto',512,selected?.context||100000],['limit','Limite risposta',1,16384],['budget','Budget',1,100000000],['temperature','Temperatura',0,2]] as const).map(([k,label,min,max])=>
  <Field label={tr(label)} key={k}><input type="number" aria-label={tr(label)} value={cfg[k]} min={min} max={max} step={k==='temperature'?0.05:1} onChange={e=>set({[k]:Number(e.target.value)})}/></Field>)}</div>

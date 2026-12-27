@@ -310,6 +310,7 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
       case 'remote.signal': return {running:false}
       case 'component.status': return components
       case 'generation.catalog': return {version:pins.version,flags:[],recipes}
+      case 'generation.portable.status': return {state:'idle'}
       case 'comfypack.info': return pins
       case 'job.events': return []
       case 'extension.catalog':

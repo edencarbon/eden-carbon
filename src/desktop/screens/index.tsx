@@ -4,12 +4,11 @@ import {Activity,AppWindow,ArrowDown,ArrowUpRight,Check,ChevronRight,Monitor,Ref
 import {api,confirmAction,current,go,route,stopping} from '../../client'
 import {tr} from '../../i18n'
 import {Button,PageHead} from '../../ui'
-import {Preview} from './Preview'
+import {Preview,type FrameHandler} from './Preview'
 import {applications,geometry,layout,type Display,type WindowList} from './view'
-import type {ImageFrame} from '../pixels'
 import './style.css'
 
-type Props={project:string;chat:string;paused:boolean;pauseNotice:string;onFrame:(frame:ImageFrame)=>void;assistant:()=>void}
+type Props={project:string;chat:string;paused:boolean;pauseNotice:string;onFrame:FrameHandler;assistant:()=>void;returning:boolean}
 const expired='Torna in EDEN e aggiorna le finestre disponibili.'
 const changed='La disposizione degli schermi è cambiata. Aggiorna l’elenco.'
 const messages=[expired,changed,'Esci dallo schermo intero prima di spostare EDEN.','Lo schermo è troppo piccolo per la finestra.']
@@ -57,7 +56,7 @@ function MonitorMap({displays,active,select,disabled}:{displays:Display[];active
      </button>)}
  </div>
 }
-export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant}:Props){
+export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,returning}:Props){
  const [screens,setScreens]=useState<Display[]>([])
  const [active,pick]=useState(''),[sharing,engage]=useState(false)
  const [list,setList]=useState<WindowList>()
@@ -70,6 +69,14 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant}:P
  const preview=useRef<HTMLDivElement>(null)
  const instruction=useId(),windowsId=useId()
  const windowTitle=useRef<HTMLHeadingElement>(null)
+ const mapTitle=useRef<HTMLHeadingElement>(null)
+ // Returning from a discarded frame must not focus the picker or an app.
+ useLayoutEffect(()=>{
+   if(returning&&!document.hidden&&document.activeElement===document.body){
+     mapTitle.current?.focus({preventScroll:true})
+     mapTitle.current?.scrollIntoView({block:'center',inline:'nearest'})
+   }
+ },[returning])
  const chosen=screens.find(m=>m.id===active)
  const scope={project,chat}
  function here(){
@@ -235,7 +242,7 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant}:P
    <div className={'screen-board'+(sharing?' sharing':'')}>
      {!sharing&&<section className="screen-devices panel">
        <header>
-         <h2>{tr('Schermi del PC')}</h2>
+         <h2 ref={mapTitle} tabIndex={-1}>{tr('Schermi del PC')}</h2>
          {!paused&&!busy&&<PreviewJump panel={preview}/>}
          <Button className="icon" label={tr('Aggiorna')} onClick={refresh} disabled={paused||busy}><RefreshCw size={17}/></Button>
        </header>

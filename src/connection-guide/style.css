@@ -52,6 +52,9 @@
 .connection-state > svg { margin-inline-end: .3rem; vertical-align: -.16em }
 .connection-offline { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; color: var(--dim) }
 .connection-offline small { flex: 1 1 14rem; font-size: .92rem }
+.connection-install { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; color:var(--dim) }
+.connection-install small { flex:1 1 16rem; line-height:1.45 }
+.connection-install .button { max-width:100%; white-space:normal }
 @media (forced-colors: active) {
   .connection-paths .button.connection-option:focus-visible { outline-color: Highlight }
   .connection-paths > li + li { border-color: ButtonText }

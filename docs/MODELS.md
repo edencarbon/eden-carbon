@@ -8,6 +8,10 @@ Open **Model Hub → Installed**. The list belongs to the active EDEN profile. A
 4. If EDEN finds a completed file with an incomplete registration, select **Verify and recover**. EDEN checks the full SHA-256 digest and, for chat models, the GGUF header. It leaves the original file and current chat selection intact. Use **Downloads** to resume a partial transfer.
 5. To add your own single GGUF, choose **Import GGUF** and select it through Windows. EDEN reuses a matching managed copy after verification. A new file needs space for a managed copy. Keep the original.
 
+**Two GGUF files with the same name?** Look for a label such as `#1234abcd · Local model` in **Installed** and the chat model picker. The prefix shows the first eight characters of the file’s SHA-256 fingerprint. EDEN extends it if needed. Type the full prefix in **Installed** or press **Ctrl+K** and paste it. Opening the result shows the file details and keeps your current chat model.
+
+**Import succeeded but selection failed?** Choose **Retry selection** or **View in Installed**. The file is already registered. You can select it again without importing another copy.
+
 **Moved a Basalt or Strata file?** In **Installed**, run **Check local files** and select the missing model. Choose **Choose local copy → Select and verify**. EDEN checks the SHA-256 digest and copies the matching file to this profile. Keep enough free space for the copy. This works offline and leaves your original and cleared history intact. If the file is absent and you have no copy, **Download again** lets you review the original repository, revision, file, size, license and digest before confirming. A locked file, a changed copy or a partial file blocks replacement.
 
 **Interrupted during the last step?** In **Downloads**, choose **Resume** for a paused transfer or **Retry** after an error. EDEN checks for a completed model or a complete `.part` file before requesting more data. In offline mode, use **Check local copy** to verify a complete file without connecting. An incomplete transfer still needs the network to finish.
@@ -21,16 +25,27 @@ If a GGUF uses the **second model folder**, reconnect its drive and check again.
 | What you have | Where to use it |
 |---|---|
 | Text GGUF | Choose **Use in chat**. A connected API or local chat service will be disconnected. In an automation setup, **Use in plan** keeps the chat connection. |
-| Basalt | If this profile has the managed engine and recognizes the file, open its setup, review memory and choose **Start and connect Basalt**. Stop the currently running Basalt model before switching. |
-| Strata or an externally managed Basalt file | Start the matching local service, then select **Set up Strata** or **Set up Basalt**. Use the model identifier configured on the server. |
+| Basalt managed by EDEN | Follow [Basalt setup](#set-up-basalt-in-eden). Stop the running Basalt model before switching. |
+| External Basalt server | Choose **Components → Basalt → ZIP only**. Extract and configure it separately, load the model and start the server. Choose **Connect external server** and enter its port and model ID. |
+| Strata | In **Components → Strata**, choose **Verify and show installer** after downloading. Open the EXE in Windows. Load a model and start the server in Strata, then choose **Connect Strata** in EDEN and enter the port and model ID. |
 | Qwen3-VL and its matching projector | Choose **Describe the image** to open Local vision. Both files need the supported revision. |
-| OmniParser V2 | Choose **Detect icons and indicators** for interface analysis. You select the input and review it in Local vision. |
+| OmniParser V2 | The ONNX detector needs the OmniVision-2 CPU runtime. If it is missing, choose **Open OmniVision-2 in Components** to [set it up](DOWNLOADS.md#after-setup). Return to the model and choose **Detect icons and indicators** to review an image in Local vision. |
 | Whisper Tiny | Open **Local voice** to use dictation. |
 | Multilingual E5 | Open **Components** to manage note memory. E5 uses the GGUF format for note retrieval. |
 | Studio image and video weights | Choose **Generate** to manage the recipe and check any exported copies in your selected ComfyUI folder. |
 | Auxiliary file, split GGUF or another package | Check the file details. A separate application or the remaining files may be required. |
 
 Installed files are separate from running services. Opening the list, checking local files and recovering a registration do not start a model, take screenshots or contact a provider.
+
+## Set up Basalt in EDEN
+
+This Windows x64 build targets **NVIDIA Blackwell with Compute Capability 12.0**. Installing the files does not establish GPU compatibility. EDEN checks the GPU and available memory when you start the engine. Without a suitable GPU and driver, use a text GGUF with the CPU engine.
+
+1. Open **Components → Basalt → Managed by EDEN**. Review the 14 packages in **Details**. Choose **Download and set up** once. If you have the files already, use **Import folder** and **Verify and install**.
+2. EDEN automatically checks the packages and the complete file inventory. The installation includes a separate Python interpreter, libraries, CUDA and FFmpeg DLLs for this profile. It leaves drivers unchanged and launches no model. Use **Verify** to recheck the installation later.
+3. Choose **Manage Basalt** to open **Connections → Basalt**. Select a compatible model downloaded separately. If the list is empty, choose **Find Basalt models**. Check the memory estimate and select **Start and connect Basalt**.
+
+The managed engine supports [local agents](AGENTS-GUIDE.md) and [NOCA planning](NOCA.md). [External servers](CONNECTIONS.md#set-up-a-local-service) connect to chat separately.
 
 ## Missing a personal profile after an update?
 
@@ -48,6 +63,10 @@ Apri **Model Hub → Installati**. La lista appartiene al profilo EDEN attivo. O
 4. Se il file è completo ma la registrazione è interrotta, premi **Verifica e recupera**. EDEN confronta l’impronta SHA-256 e controlla l’intestazione dei GGUF per la chat. Conserva il file originale e il modello selezionato. Per un trasferimento parziale usa **Download**.
 5. Per un GGUF singolo già sul PC, scegli **Importa GGUF** e seleziona il file in Windows. Dopo la verifica EDEN riutilizza la copia gestita se è identica. Un file nuovo richiede spazio per la copia. Conserva l’originale.
 
+**Due GGUF con lo stesso nome?** In **Installati** e nella scelta del modello in chat vedrai un’etichetta come `#1234abcd · Modello locale`. Il prefisso mostra i primi otto caratteri dell’impronta SHA-256 del file. EDEN lo allunga se necessario. Scrivilo per intero in **Installati** oppure premi **Ctrl+K** e incollalo. Aprendo il risultato puoi vedere i dettagli senza cambiare il modello della chat.
+
+**Importazione riuscita ma selezione fallita?** Premi **Riprova selezione** o **Vedi in Installati**. Il file è già registrato. Puoi sceglierlo di nuovo senza importare un’altra copia.
+
 **Hai spostato un file Basalt o Strata?** In **Installati**, premi **Controlla i file locali** e seleziona il modello mancante. Scegli **Scegli copia locale → Seleziona e verifica**. EDEN confronta l’impronta SHA-256 e salva una copia identica nel profilo. Serve spazio libero per la copia. Funziona anche offline, conserva il file originale e lascia vuota la cronologia già cancellata. Se il file manca e hai perso la copia, **Scarica di nuovo** ti mostra origine, revisione, nome del file, dimensione, licenza e impronta prima della conferma. Un file bloccato, modificato o parziale impedisce la sostituzione.
 
 **Il download si è interrotto alla fine?** In **Download** premi **Riprendi** se il trasferimento è in pausa oppure **Riprova** dopo un errore. EDEN controlla se il modello o il file `.part` sono già completi prima di chiedere altri dati. In modalità **Solo locale** usa **Verifica copia locale** per verificare un file completo senza collegarti. Per terminare un trasferimento incompleto serve la rete.
@@ -61,16 +80,27 @@ Se un GGUF usa la **seconda cartella dei modelli**, ricollega il disco e ripeti 
 | File | Come usarlo |
 |---|---|
 | GGUF di testo | Seleziona **Usa nella chat**. L’eventuale servizio locale o API si scollega. Durante la preparazione di un’automazione, **Usa nel piano** mantiene la connessione della chat. |
-| Basalt | Se il profilo ha il motore gestito e riconosce il file, apri la configurazione, controlla la memoria e scegli **Avvia e collega Basalt**. Ferma il modello già avviato prima di cambiarlo. |
-| Strata o Basalt gestito da un servizio esterno | Avvia il servizio locale, poi premi **Configura Strata** o **Configura Basalt**. Usa l’identificatore del modello impostato nel server. |
+| Basalt gestito da EDEN | Segui la [configurazione di Basalt](#configurare-basalt-in-eden). Ferma il modello già avviato prima di cambiarlo. |
+| Server Basalt esterno | Scegli **Componenti → Basalt → Solo ZIP**. Estrai e configura Basalt separatamente, carica il modello e avvia il server. Premi **Collega server esterno** e inserisci la porta e l’ID del modello. |
+| Strata | Dopo il download scegli **Componenti → Strata → Verifica e mostra installer**. Apri il file EXE in Windows. Carica un modello e avvia il server in Strata, poi premi **Collega Strata** in EDEN e inserisci la porta e l’ID del modello. |
 | Qwen3-VL con il proiettore corrispondente | Premi **Descrivi l’immagine** per aprire Visione locale. Servono entrambi i file della revisione supportata. |
-| OmniParser V2 | Scegli **Rileva icone e indicatori** per analizzare un’interfaccia. In Visione locale scegli e controlli l’immagine. |
+| OmniParser V2 | Il rilevatore ONNX richiede il motore CPU OmniVision-2. Se manca, scegli **Apri OmniVision-2 in Componenti** per [configurarlo](DOWNLOADS.md#dopo-la-configurazione). Torna al modello e scegli **Rileva icone e indicatori** per controllare un’immagine in Visione locale. |
 | Whisper Tiny | Apri **Voce locale** per usare la dettatura. |
 | Multilingual E5 | Apri **Componenti** per gestire la memoria delle note. E5 usa il formato GGUF per cercare nelle note. |
 | Pesi per immagini e video di Studio | Apri **Genera** per gestire la ricetta e controllare le copie esportate nella cartella ComfyUI che hai scelto. |
 | File ausiliario, GGUF suddiviso o altro pacchetto | Consulta i dettagli del file. Può servire un altro programma o il resto del pacchetto. |
 
 I modelli installati e i servizi in esecuzione sono distinti. Consultare la lista, controllare i file e recuperare una registrazione non avvia modelli, non cattura lo schermo e non contatta fornitori.
+
+## Configurare Basalt in EDEN
+
+Questa versione per Windows x64 richiede una **GPU NVIDIA Blackwell con Compute Capability 12.0**. L’installazione dei file da sola non conferma la compatibilità. EDEN controlla la GPU e la memoria disponibile all’avvio del motore. Se non hai una GPU e un driver adatti, usa un GGUF di testo con il motore CPU.
+
+1. Apri **Componenti → Basalt → Gestito da EDEN**. Controlla i 14 pacchetti in **Dettagli**. Premi una volta **Scarica e configura**. Se hai già i file, scegli **Importa cartella** e **Verifica e installa**.
+2. EDEN controlla automaticamente i pacchetti e l’inventario completo dei file. L’installazione include un interprete Python separato, le librerie e le DLL CUDA e FFmpeg per questo profilo. Lascia invariati i driver e non avvia modelli. Puoi ripetere il controllo con **Verifica**.
+3. Premi **Gestisci Basalt** per aprire **Connessioni → Basalt**. Seleziona un modello compatibile scaricato separatamente. Se la lista è vuota, scegli **Cerca modelli Basalt**. Controlla la stima della memoria e premi **Avvia e collega Basalt**.
+
+Con il motore gestito puoi usare gli [agenti locali](AGENTS-GUIDE.md#il-tuo-primo-agente-locale) e i [piani di NOCA](NOCA.md). I [server esterni](CONNECTIONS.md#set-up-a-local-service) si collegano separatamente alla chat.
 
 ## Manca un profilo personale dopo l’aggiornamento?
 

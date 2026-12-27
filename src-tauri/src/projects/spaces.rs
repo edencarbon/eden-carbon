@@ -22,7 +22,7 @@ fn summary(db: &Connection, sid: &str) -> Result<Value> {
     item["digest"] = json!(hash(serde_json::to_string(&(&item, children))?.as_bytes()));
     Ok(item)
 }
-fn fallback(root: &Path, db: &Connection, sid: &str) -> Result<()> {
+fn fallback(app: &Service, db: &Connection, sid: &str) -> Result<()> {
     let active = setting(db, "project");
     if !db.has_row(
         "SELECT 1 FROM projects WHERE id=? AND space=?",
@@ -30,6 +30,7 @@ fn fallback(root: &Path, db: &Connection, sid: &str) -> Result<()> {
     )? {
         return Ok(());
     }
+    app.check_desktop_project_change()?;
     // Avoid selecting another private project, even in a profile with no public projects.
     let candidate:Option<String>=db.query_row("SELECT p.id FROM projects p JOIN spaces s ON s.id=p.space WHERE p.space<>? AND s.private=0 AND p.archived=0 ORDER BY p.favorite DESC,p.modified DESC,p.rowid LIMIT 1",[sid],|r|r.get(0)).optional()?;
     let next = if let Some(pid) = candidate {
@@ -47,7 +48,7 @@ fn fallback(root: &Path, db: &Connection, sid: &str) -> Result<()> {
             params![space, name],
         )?;
         let p = new_id();
-        store::project(root, db, &space, &p, "Generale")?;
+        store::project(&app.root, db, &space, &p, "Generale")?;
         p
     };
     set(db, "project", &json!(next))
@@ -109,7 +110,7 @@ impl Service {
                     !removed && a["confirmed"] == true,
                     "Conferma la rimozione dello spazio"
                 );
-                fallback(&self.root, &tx, sid)?;
+                fallback(self, &tx, sid)?;
                 tx.execute("INSERT INTO space_bin VALUES(?,?)", params![sid, now()])?;
                 tx.execute(
                     "UPDATE projects SET archived=archived+3 WHERE space=?",
