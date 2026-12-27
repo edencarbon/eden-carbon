@@ -64,11 +64,11 @@ Per un piano scritto nell’ambiente Linux dedicato apri **Agenti → Profili �
 
 ## Pulisci la cronologia dei download
 
-Quando i trasferimenti sono terminati, premi **Cronologia download** in fondo alla finestra. Puoi anche aprire **Download** e scorrere fino a **Cronologia**.
+Apri **Download** e scorri fino a **Cronologia**, sotto **Coda download**. In fondo alla finestra puoi anche premere **Cronologia download** se compare. Se la lista è vuota il pulsante si chiama **Apri download**.
 
-Se un download si interrompe, apri **Download → Mostra errori**. Controlla il motivo e premi **Riprova**. Per un trasferimento in pausa premi **Riprendi**. Se hai già il file completo, usa **Verifica copia locale** quando disponibile.
+Se un download si interrompe, premi **Download da controllare** in fondo alla finestra o apri **Download → Mostra errori**. Controlla il motivo e premi **Riprova**. Per un trasferimento in pausa premi **Riprendi**. Se hai già il file completo, usa **Verifica copia locale** quando disponibile.
 
-Per pulire la lista, scorri sotto **Coda download** o premi **Cronologia** se visibile.
+Scegli quali voci togliere dalla cronologia.
 
 - Per una voce, premi **Rimuovi** oppure **Nascondi** se è rimasto un file parziale. Conferma con **Rimuovi dalla cronologia**.
 - Per le sole voci visibili, cerca un nome o applica un filtro, poi premi **Rimuovi risultati** e conferma.

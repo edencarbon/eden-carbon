@@ -5,15 +5,19 @@ import { api, notify } from './client'
 import { language, tr } from './i18n'
 import { RichText } from './Chat'
 import readme from '../README.md?raw'
-import guideIt from '../README.it.md?raw'
+import readmeIt from '../README.it.md?raw'
 import privacy from '../PRIVACY.md?raw'
 import license from '../LICENSE?raw'
 import thirdParty from '../THIRD_PARTY_NOTICES.md?raw'
 import './reference.css'
 
 // Keep the GitHub artwork and navigation out of the offline Markdown viewer.
-const firstStep = readme.indexOf('## Start a conversation')
-const guideEn = firstStep < 0 ? readme : '# EDEN Carbon\n\n' + readme.slice(firstStep)
+function productGuide(source: string, heading: string) {
+  const firstStep = source.indexOf('## ' + heading)
+  return firstStep < 0 ? source : '# EDEN Carbon\n\n' + source.slice(firstStep)
+}
+const guideEn = productGuide(readme, 'Start a conversation')
+const guideIt = productGuide(readmeIt, 'Prima chat')
 
 interface Package {
   ecosystem: string

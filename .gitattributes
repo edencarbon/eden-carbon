@@ -1,3 +1,18 @@
+# Preserve byte-for-byte inputs to Vite, the embedded Markdown and Rust on Windows.
+.gitattributes text eol=lf
+.gitignore text eol=lf
+LICENSE text eol=lf
+*.html text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.svg text eol=lf
+*.sql text eol=lf
+*.toml text eol=lf
+Cargo.lock text eol=lf
+*.py text eol=lf
+*.nsi text eol=lf
+*.ps1 text eol=lf
+*.yml.example text eol=lf
 *.sh text eol=lf
 *.rs text eol=lf
 *.tsx text eol=lf

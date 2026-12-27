@@ -26,7 +26,7 @@ def stage():
     obj={"version":BUILD,"archive":NAME,"sha256":SHA,"files":{n:hashlib.sha256((OUT/n).read_bytes()).hexdigest() for n in sorted(names)}}
     lock=ROOT/"src-tauri"/"engine.lock.json"
     if lock.is_file() and json.loads(lock.read_text('utf-8'))!=obj: raise ValueError("Engine manifest mismatch")
-    if not lock.exists(): lock.write_text(json.dumps(obj,indent=2)+"\n","utf-8")
+    if not lock.exists(): lock.write_text(json.dumps(obj,indent=2)+"\n","utf-8",newline="\n")
     vk=get(f"https://github.com/ggml-org/llama.cpp/releases/download/{BUILD}/{VK_NAME}",VK_SHA,CACHE/VK_NAME)
     with zipfile.ZipFile(vk) as z:
         body=z.read("ggml-vulkan.dll")

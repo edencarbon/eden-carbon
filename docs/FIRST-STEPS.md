@@ -64,11 +64,11 @@ For a written plan in a dedicated Linux environment, open **Agents → Profiles 
 
 ## Clear download history
 
-When transfers have finished, select **Download history** at the bottom of the window. You can also open **Downloads** and scroll to **History**.
+Open **Downloads** and scroll to **History**, below **Download queue**. You can also select **Download history** at the bottom of the window when it appears. If the list is empty, the shortcut reads **Open downloads**.
 
-If a download fails, open **Downloads → Show errors**. Check the reason and select **Retry**. For a paused transfer, select **Resume**. If the file is complete, use **Check local copy** when available.
+If a download fails, select **Downloads to review** at the bottom of the window or open **Downloads → Show errors**. Check the reason and select **Retry**. For a paused transfer, select **Resume**. If the file is complete, use **Check local copy** when available.
 
-To clear the list, scroll below **Download queue** or select **History** if visible.
+Choose which entries to remove from history.
 
 - For one entry, select **Remove** or, if a partial file remains, **Hide**. Confirm with **Remove from history**.
 - For the visible entries only, search by name or apply a filter, then select **Clear matching entries** and confirm.

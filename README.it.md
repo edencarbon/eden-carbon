@@ -32,6 +32,8 @@ EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi
 
 | Obiettivo | Dove andare | Cosa puoi controllare |
 | --- | --- | --- |
+| Ritrovare un modello scaricato | [Model Hub → Installati](docs/MODELS.md#modelli-locali) | Verifica il profilo e premi **Controlla i file locali**. Per un file completo ancora da registrare scegli **Verifica e recupera**. |
+| Cancellare le voci dei download | [Download → Cronologia](docs/DOWNLOADS.md#download-in-italiano) | Rimuovi una voce, filtra i risultati o scegli **Svuota cronologia**. I file e i modelli restano sul PC. |
 | Chiedere una risposta a un agente | [Agenti → Profili](docs/AGENTS-GUIDE.md#il-tuo-primo-agente-locale) | Controlla il modello, premi **Assegna** accanto a un ruolo e descrivi il risultato che vuoi ottenere. |
 | Confrontare più risposte alla stessa domanda | [Agenti → Squadra parallela](docs/local-assistant.it.md#confronta-più-ruoli) | Controlla le istruzioni di ogni ruolo. Tutti usano lo stesso modello Basalt e rispondono separatamente. |
 | Lavorare su più monitor | [Home → Schermi](docs/DESKTOP.md#schermi-in-italiano) | Sposta EDEN, passa a un’app o scegli una sorgente per l’anteprima. Gli agenti non ricevono il video. |
