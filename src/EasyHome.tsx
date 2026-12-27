@@ -7,39 +7,33 @@ import {
   FileText,
   Folder,
   History,
-  Import,
   MessageSquare,
-  NotebookPen,
+  Boxes,
+  Monitor,
   Plug,
   Search,
 } from 'lucide-react'
+import type {ReactNode} from 'react'
 import { Goal } from './launch/Goal'
 import { ManagedHome } from './managed'
 import type { Managed } from './managed/useManaged'
 import { date, getModel, getProject, getSpace, go, open, selectChat, useStateData } from './client'
 import { greet, localTitle, spaceName, tr, userLabel } from './i18n'
 import { pickModel } from './Hub'
+import { ModelSetup } from './ModelSetup'
 import { Button, PageHead } from './ui'
 import './easy.css'
 
-function StartHere({manager}: {manager: Managed}) {
+function StartHere({manager,advanced}: {manager: Managed;advanced:boolean}) {
   const s = useStateData()
   return <>
-    <Goal key={s.project}/>
+    <Goal key={s.project} compact={advanced}/>
     <ManagedHome owner={manager}/>
-    {!s.connection?.active && !getModel(s) && !manager.status?.choices.length &&
-      <div className="goal-setup">
-        <p>{tr('Scarica un modello sul PC per chattare anche senza Internet. Se ne hai già uno, puoi importarlo.')}</p>
-        <div className="actions wrap">
-          <Button primary onClick={() => go('hub')}><Box size={18}/>{tr('Scegli modello')}</Button>
-          <Button onClick={pickModel}><Import size={18}/>{tr('Importa GGUF')}</Button>
-          <Button className="plain" onClick={() => go('connections', 'api')}><Plug size={18}/>{tr('Collega API')}</Button>
-        </div>
-      </div>}
+    {!s.connection?.active && !getModel(s) && !manager.status?.choices.length && <ModelSetup place="home" onImport={pickModel}/>}
   </>
 }
 
-export default function EasyHome({manager}: {manager: Managed}) {
+export default function EasyHome({manager,advanced=false,children}: {manager: Managed; advanced?:boolean;children?:ReactNode}) {
   const s = useStateData()
   const recent = [
     ...s.chats
@@ -64,13 +58,13 @@ export default function EasyHome({manager}: {manager: Managed}) {
     .sort((a, b) => b.time - a.time)
     .slice(0, 4)
   const shortcuts = [
-    [MessageSquare, 'Apri chat', () => go('chat')],
-    [NotebookPen, 'Nuova nota', () => go('library', 'new')],
-    [FilePlus2, 'Analizza file', () => go('chat', 'attach')],
-    [Search, 'Cerca nelle note', () => go('search')],
+    [Box, 'I miei modelli', 'Trova i file già scaricati', () => go('hub','installed')],
+    [Plug, 'Connessioni', 'Collega Basalt o una chiave API', () => go('connections')],
+    [Boxes, 'Agenti', 'Scegli un ruolo e assegna un compito', () => go('agents')],
+    [Monitor, 'Schermi', 'Guarda uno schermo o passa a un’app', () => go('desktop','screens')],
   ] as const
   return (
-    <div className="easy-home">
+    <div className="easy-home start-desk">
       <PageHead
         title={
           s.profile.name === 'Utente' && s.profile.greeting === 'Bentornato'
@@ -90,15 +84,17 @@ export default function EasyHome({manager}: {manager: Managed}) {
           <ChevronDown size={17} />
         </Button>
       </PageHead>
-      <StartHere manager={manager} />
+      <StartHere manager={manager} advanced={advanced} />
       <div className="easy-columns">
         <section className="easy-links">
-          <h2>{tr('Azioni rapide')}</h2>
+          <header className="inline spread start-heading"><h2>{tr('Azioni rapide')}</h2>
+            {!(s.connection?.managed && s.connection.active && manager.status?.ready) && <Button className="plain small" onClick={()=>go('chat')}><MessageSquare size={16}/>{tr('Apri chat')}</Button>}
+          </header>
           <div>
-            {shortcuts.map(([Icon, label, handler]) => (
-              <Button key={label} onClick={handler}>
+            {shortcuts.map(([Icon, label, detail, handler]) => (
+              <Button key={label} label={tr(label)} onClick={handler}>
                 <Icon size={22} />
-                <span>{tr(label)}</span>
+                <span>{tr(label)}<small>{tr(detail)}</small></span>
                 <ArrowUpRight size={17} />
               </Button>
             ))}
@@ -126,11 +122,18 @@ export default function EasyHome({manager}: {manager: Managed}) {
               <div>
                 <h3>{tr('Un nuovo progetto')}</h3>
                 <p>{tr('Le chat e le note di questo progetto appariranno qui.')}</p>
+                <Button className="plain small" onClick={()=>go('library','new')}>{tr('Nuova nota')}<ArrowUpRight size={15}/></Button>
               </div>
             </div>
           )}
         </section>
       </div>
+      <div className="start-extras">
+        <Button className="plain small" onClick={()=>go('chat','attach')}><FilePlus2 size={16}/>{tr('Analizza file')}</Button>
+        <Button className="plain small" onClick={()=>go('search')}><Search size={16}/>{tr('Cerca nelle note')}</Button>
+        {recent.length>0&&<Button className="plain small" onClick={()=>go('library','new')}><FileText size={16}/>{tr('Nuova nota')}</Button>}
+      </div>
+      {children}
     </div>
   )
 }

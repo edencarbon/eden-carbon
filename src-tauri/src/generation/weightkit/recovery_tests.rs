@@ -33,6 +33,45 @@ fn weight_recovery_accepts_only_the_full_native_snapshot() -> Result<()> {
 }
 
 #[test]
+fn inventory_checks_only_the_pinned_studio_copy() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let s = Service::open(
+        temp.path().join("test"),
+        PathBuf::new(),
+        false,
+        Box::new(|_| {}),
+    )?;
+    s.offline.store(true, SeqCst);
+    let scope = {
+        let db = s.conn()?;
+        let project = setting(&db, "project");
+        let chat = setting(&db, &format!("chat:{}", project.as_str().unwrap()));
+        json!({"project":project,"chat":chat})
+    };
+    for recipe in [Recipe::Image, Recipe::Video] {
+        let weight = &recipe.weights()[0];
+        let mut item = Source::for_recipe(recipe).item(recipe, weight)?;
+        s.transfer_update(&item, weight.bytes, "done", "", 0.)?;
+        let missing = json!({"missing":[weight.sha256],"recoverable":[]});
+        assert_eq!(s.dispatch("model.inventory", &scope)?, missing);
+        let path = s.download_path(&item)?;
+        fs::write(&path, b"tiny fixture")?;
+        assert_eq!(s.dispatch("model.inventory", &scope)?, missing);
+        // A syntactically valid Hub filename cannot redirect an official pin.
+        item["file"] = json!("unknown.safetensors");
+        hub::validate_item(&item)?;
+        s.transfer_update(&item, weight.bytes, "done", "", 0.)?;
+        assert_eq!(
+            s.dispatch("model.inventory", &scope)?,
+            json!({"missing":[],"recoverable":[],"unchecked":[weight.sha256]})
+        );
+        assert_eq!(fs::read(&path)?, b"tiny fixture");
+        s.transfer_update(&item, 0, "paused", "", 0.)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn weight_writer_checks_the_original_offset_before_restart_or_append() -> Result<()> {
     let temp = tempfile::tempdir()?;
     let item = fixture()?;
@@ -81,9 +120,27 @@ fn failed_cancellation_reports_remaining_bytes_and_can_be_retried() -> Result<()
     )?);
     assert_eq!(fs::read(&part)?, b"one");
     assert!(!s.transfers.lock().unwrap().contains_key(id));
+    // Hide the failure, then retry while the partial is still in use.
+    let entry: i64 =
+        s.conn()?
+            .query_row("SELECT entry FROM download_history WHERE id=?", [id], |r| {
+                r.get(0)
+            })?;
+    s.dispatch(
+        "download.clearHistory",
+        &json!({"entries":[entry],"consent":true}),
+    )?;
+    assert!(s.dispatch("download.cancel", &request).is_err());
+    assert!(s.conn()?.has_row(
+        "SELECT 1 FROM transfers WHERE id=? AND state='error' AND done=3",
+        [id]
+    )?);
+    assert!(!s.conn()?.has_row("SELECT 1 FROM download_history", [])?);
+    assert_eq!(fs::read(&part)?, b"one");
     drop(held);
     s.dispatch("download.cancel", &request)?;
     assert!(!part.exists() && !target.exists());
+    assert!(!s.conn()?.has_row("SELECT 1 FROM download_history", [])?);
     assert!(s.conn()?.has_row(
         "SELECT 1 FROM transfers WHERE id=? AND state='cancelled' AND done=0",
         [id]

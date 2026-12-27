@@ -1,0 +1,8 @@
+.profile-choices {display:grid;min-width:0;gap:10px}
+.profile-choices>div {display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);min-height:60px;flex-wrap:wrap}
+.profile-choices>div>strong {flex:1;min-width:8rem}
+.profile-choices>div>span {display:flex;align-items:center;gap:6px;color:var(--dim)}
+.profile-choices>small {line-height:1.55;color:var(--dim)}
+.profile-identity {flex-wrap:wrap}
+.profile-identity>div {flex:1;min-width:8rem}
+.profile-identity .button {margin-inline-start:auto}

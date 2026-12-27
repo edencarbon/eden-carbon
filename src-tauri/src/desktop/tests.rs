@@ -1,5 +1,22 @@
 use super::*;
 #[test]
+fn screen_still_is_bound_to_the_reviewed_source() -> Result<()> {
+    let workspace = Workspace::default();
+    let (p, ch) = (new_id(), new_id());
+    let data = [11u8, 24, 57, 249];
+    let mut op = json!({"source":"screen-still","width":2,"height":2,"language":"en-US","sha256":hash(&data),"consent":true,"reviewed":true});
+    let ticket = workspace.begin(&p, &ch, &op, || Ok(()))?;
+    op["session"] = ticket["session"].clone();
+    op["gray"] = STANDARD.encode(data).into();
+    let approved = workspace.start(&p, &ch, &op)?;
+    assert_eq!(approved.frame(&op)?.gray.as_slice(), &data);
+    for bad in ["window", "file", "monitor", "live"] {
+        op["source"] = bad.into();
+        assert!(approved.frame(&op).is_err());
+    }
+    Ok(())
+}
+#[test]
 fn desktop_rejects_empty_or_inconsistent_gray8() {
     for bad in [
         "",

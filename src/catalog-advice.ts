@@ -13,6 +13,13 @@ export function candidate(files:Catalog[],selected:string):Catalog|undefined{
     ??files[0]
 }
 
+// A cleared, empty failure has no row to open in Downloads. Let the usual
+// review dialog request a fresh download. Retain every resumable partial.
+export function catalogTransfer(file:Catalog,transfers:Transfer[]){
+  return transfers.find(t=>t.id===file.id&&t.state!=='removed'&&t.state!=='cancelled'
+    &&!(t.state==='error'&&t.done===0&&t.historyEntry===null))
+}
+
 // A digest can be reused by several repositories or different package kinds.
 // Only present file-management actions for the package actually selected.
 export function samePackage(file:Catalog,transfer:Transfer){

@@ -1,0 +1,87 @@
+/* One launch surface for both modes. Keep the primary action and project stable. */
+.view-home .content {padding-block:clamp(.8rem, 2.4vh, 2rem) 1.5rem}
+.easy-home.start-desk {gap:clamp(1.05rem,2.1vh,1.9rem); padding-block:0; justify-content:flex-start}
+.start-desk .goal.panel {padding:clamp(1.05rem,1.55vw,1.65rem); gap:.95rem; grid-template-columns:minmax(0,1fr)}
+.start-desk .goal-top h2 {font-size:clamp(1.15rem,1.35vw,1.6rem); font-weight:550; letter-spacing:-.02em}
+.start-desk .goal-field {align-items:center; padding:.52rem .68rem}
+.start-desk .goal-field textarea {font-size:1.09rem; font-weight:400; line-height:1.48}
+.start-desk .goal-modes {gap:.36rem}
+.start-desk .goal-modes .button {
+  min-height:2.55rem;
+  padding:.42rem .82rem;
+  border-radius:.58rem;
+  gap:.52rem;
+  color:var(--dim);
+  justify-content:center;
+  line-height:1.25;
+}
+.start-desk .goal-modes .button[aria-pressed=true],
+.start-desk .goal-modes .button[aria-pressed=true]:not(:disabled):hover {
+  color:var(--ink);
+  background:var(--hover);
+  box-shadow:inset 0 0 0 1px var(--over);
+}
+.start-desk .goal-modes .button:focus-visible {outline-offset:-2px;box-shadow:none}
+.start-desk .goal-info {min-height:1.32rem}
+.start-desk .goal-info small {font-size:.92rem}
+.start-desk .goal-setup {gap:.6rem 1rem}
+.start-desk .easy-columns {align-items:stretch;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:clamp(1.4rem,3vw,3.8rem)}
+.start-desk .easy-columns h2 {font-weight:620;font-size:1.22rem}
+.start-desk .start-heading {gap:.4rem;flex-wrap:wrap}
+.start-desk .start-heading .button,.start-desk .empty-recents .button {border:0; background:transparent;padding:.34rem .45rem; color:var(--dim); min-height:2.35rem; font-size:.94rem; gap:.45rem}
+.start-desk .start-heading .button:hover,.start-desk .empty-recents .button:hover {background:var(--hover);color:var(--ink)}
+.start-desk .easy-links>div {gap:.68rem; grid-auto-rows:minmax(5.25rem,1fr)}
+.start-desk .easy-links>div>.button {font-size:1.02rem; font-weight:570;gap:.88rem; padding:1rem 1.08rem; background:var(--panel); line-height:1.3}
+.start-desk .easy-links>div>.button:hover {background:var(--soft);border-color:var(--quiet)}
+.start-desk .easy-links>div>.button>svg:first-child {color:var(--silver); flex:none}
+.start-desk .easy-links>div>.button>svg:last-child {width:15px;flex:none; color:var(--dim)}
+.start-desk .easy-links>div>.button span {display:grid;min-width:0;gap:.34rem}
+.start-desk .easy-links>div>.button small {font-size:.9rem; color:var(--dim); font-weight:400; line-height:1.28}
+.start-desk .easy-recents .empty-recents {padding:1.15rem 1rem; gap:1.2rem}
+.start-desk .empty-recents .button {margin-top:.45rem; margin-inline-start:-.45rem;color:var(--ink)}
+.start-extras {display:flex;flex-wrap:wrap;gap:.15rem .8rem;align-items:center; margin-top:-.6rem}
+.start-extras .button {font-size:.93rem;gap:.5rem;color:var(--dim);padding:.55rem .5rem;min-height:2.3rem}
+.start-extras .button:hover {color:var(--ink)}
+.start-desk .config.panel {padding-block:.8rem}
+.resource-strip .gauges {gap:.8rem}
+.resource-strip .button.gauge {height:auto;min-height:4.15rem;padding:.7rem 1rem;gap:.3rem; background:var(--panel)}
+.resource-strip .button.gauge:hover {background:var(--soft)}
+.resource-strip .gauge strong {font-size:1.1rem; letter-spacing:0;font-weight:580}
+.resource-strip .gauge>span {font-size:.92rem}
+.resource-strip .gauge i {height:1.16rem;gap:.16rem;align-self:center}
+.resource-strip .gauge b {max-width:.22rem}
+.start-desk .managed-home {padding:.95rem 1.15rem; background:transparent}
+.start-desk .managed-home h2 {font-weight:580;font-size:1.04rem;letter-spacing:-.01em;line-height:1.38}
+.start-desk .managed-home .managed-actions {gap:.55rem}
+.start-desk .managed-home .managed-actions .button {min-height:2.42rem;font-size:.95rem; padding:.54rem .86rem}
+.start-desk .managed-home .managed-actions .managed-state {font-size:.92rem}
+.start-desk .managed-home .managed-summary>div>small {font-size:.91rem}
+@media(min-width:1040px){
+  .start-desk .goal-compact .goal-top:has(+.goal-field) {justify-content:flex-start}
+  .start-desk .goal-compact .goal-field textarea {min-height:3rem;padding-block:.72rem}
+}
+@media(max-width:1060px) {
+  .start-desk .easy-links>div>.button {padding:.95rem;gap:.8rem}
+  .start-desk .easy-links>div>.button>svg:last-child{display:none}
+}
+@media(max-width:910px){
+  .start-desk .easy-columns {grid-template-columns:minmax(0,1fr);gap:1.35rem}
+  .start-desk .goal-top {gap:.7rem}
+  .start-desk .easy-links>div,.start-desk .empty-recents,.start-desk .easy-recents>.button:first-of-type {margin-top:.7rem}
+  .resource-strip .gauges {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:590px) {
+  .start-desk .easy-links>div {grid-template-columns:minmax(0,1fr); grid-auto-rows:minmax(4.5rem,auto)}
+  .start-desk .easy-links>div>.button>svg:last-child{display:block}
+  .start-desk .goal.panel {padding:.9rem}
+  .start-desk .goal-info .goal-model {max-width:100%}
+  .start-desk .goal-info .goal-model span {overflow:hidden;white-space:nowrap; text-overflow:ellipsis}
+  .start-desk .goal-field {align-items:stretch;flex-direction:column; gap:.4rem; padding:.55rem}
+  .start-desk .goal-field textarea {flex:1 0 auto;min-height:4.8rem}
+  .start-desk .goal-modes .button {font-size:.95rem;min-height:2.25rem;gap:.42rem;padding:.32rem .62rem}
+  .resource-strip .gauge i {display:none}
+}
+@media(max-width:350px) {.resource-strip .gauges {grid-template-columns:1fr}}
+@media(forced-colors:active){
+  .goal-field:focus-within,.composer:focus-within,.searchbox:focus-within {outline:2px solid Highlight !important}
+}

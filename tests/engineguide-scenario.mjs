@@ -29,6 +29,10 @@ export async function engineguideScenario(page,expect,problems,capture){
   const row=label=>page.locator('.transfer').filter({has:page.getByRole('heading',{name:label,exact:true})})
   const adapter=name=>page.locator('[data-adapter="'+name+'"]')
   const pack=code=>page.locator('[data-group="'+code+'"]')
+  const strata=pack('strata')
+  const installer=strata.locator('[data-strata-step="installer"]')
+  const server=strata.locator('[data-strata-step="server"]')
+  const reveal=strata.locator('[data-strata-reveal]')
   const alias=page.getByLabel('Model ID',{exact:true})
   const key=page.getByLabel('Optional key',{exact:true})
   const port=page.getByLabel('Port',{exact:true})
@@ -50,6 +54,17 @@ export async function engineguideScenario(page,expect,problems,capture){
   async function downloads(){
     await page.locator('footer.statusfooter button.plain').click()
     await expect(row('S weights')).toBeVisible()
+  }
+  async function linkedStrata(active){
+    await downloads()
+    await button('Open components',row('Strata fixture')).click()
+    await expect(strata.locator('.pkg-size')).toHaveText('Installer downloaded')
+    await expect(server.locator('[data-strata-status]')).toHaveText(active?'Chat connected':'Test successful')
+    await expect(server).toContainText(f.alias)
+    await expect(server).toContainText('127.0.0.1:'+f.port)
+    await button('Manage connection',server).click()
+    await expect(button(active?'Open chat':'Use in chat')).toBeVisible()
+    await check(active?'Strata':null)
   }
   async function choose(engine){
     await button('Set up '+engine,row(engine==='Basalt'?'B weights':'S weights')).click()
@@ -131,15 +146,54 @@ export async function engineguideScenario(page,expect,problems,capture){
   await expect(page.locator('[data-group]').first()).toHaveAttribute('data-group','basalt')
   await expect(pack('basalt')).toContainText('Files verified')
   await expect(pack('basalt').locator('[data-gpu-hint]')).toContainText('12.0')
-  await expect(pack('strata').getByRole('button',{name:/^Download/})).toBeDisabled()
-  await button('Set up Strata',pack('strata')).click()
+  // An external installation never requires a second installer, even with no free disk space.
+  await expect(strata.getByRole('button',{name:/^Download/})).toBeDisabled()
+  await expect(installer).toContainText('Already installed Strata? Go to step 2.')
+  await expect(reveal).toHaveCount(0)
+  await expect(server).toContainText('Local Strata server')
+  await expect(server.locator('[data-strata-status]')).toHaveCount(0)
+  await button('Connect Strata',server).click()
   await form('Strata')
   await expect(guide.locator('[data-guide-revision]')).toHaveCount(0)
   await expect(ctl('weights')).toHaveText('Downloaded files · 1')
   await expect(guide.locator('[data-gpu-hint="family"]')).toContainText('RX 7900')
   await ctl('package').click()
   await expect(page.locator('[data-group]').first()).toHaveAttribute('data-group','strata')
-  await button('Set up Strata',pack('strata')).click()
+  // A download must never activate the server, launch the installer or silently reveal it.
+  await simulate('strata-archive')
+  await expect(strata.locator('.pkg-size')).toHaveText('Installer downloaded')
+  await expect(installer.locator('code')).toHaveText('Strata-fixture-windows-x64-setup.exe')
+  await expect(server.locator('[data-strata-status]')).toHaveCount(0)
+  await page.setViewportSize({width:540,height:740})
+  for(const [lang,label] of [['it','Verifica e mostra installer'],['es','Verificar y mostrar el instalador'],
+    ['fr','Vérifier et afficher le programme d’installation'],['de','Installationsdatei prüfen und anzeigen'],
+    ['en','Verify and show installer']]){
+    await simulate(lang)
+    await expect(reveal).toHaveText(label)
+    const overflow=await strata.evaluate(el=>Math.max(
+      ...[el,...el.querySelectorAll('button,[data-strata-step]')].map(n=>n.scrollWidth-n.clientWidth)))
+    assert.ok(overflow<=1,'Strata card overflow '+lang+' '+overflow)
+  }
+  await page.setViewportSize({width:1440,height:900})
+  await simulate('stop')
+  await expect(reveal).toBeDisabled()
+  await simulate('resume')
+  await check()
+  for(const [cause,message] of [
+    ['error','Do not run it.'],['missing','Download not found'],
+    ['explorer','File Explorer is unavailable'],['stop','Check cancelled.'],
+  ]){
+    await command('allow-installer-'+cause)
+    await reveal.click()
+    changes.push('allow-installer-'+cause)
+    await expect(page.locator('.toast[role="alert"]')).toContainText(message)
+    await page.locator('.toast[role="alert"] button').click()
+  }
+  await command('allow-installer')
+  await reveal.click()
+  changes.push('installer verified')
+  await check()
+  await button('Connect Strata',server).click()
   await ctl('models').click()
   const filters=page.locator('.discovery .chipline')
   const query=page.getByLabel('Search by name or family',{exact:true})
@@ -169,6 +223,10 @@ export async function engineguideScenario(page,expect,problems,capture){
 
   await downloads()
   await choose('Basalt')
+  await ctl('weights').click()
+  await expect(page.locator('.model-library .modelitem.active')).toContainText('B weights')
+  await downloads()
+  await choose('Basalt')
   await ctl('models').click()
   await expect(button('Basalt',filters)).toHaveAttribute('aria-pressed','true')
   await button('Reset',page.locator('.discovery')).click()
@@ -194,6 +252,8 @@ export async function engineguideScenario(page,expect,problems,capture){
   }
   await page.setViewportSize({width:1440,height:900})
   await ctl('weights').click()
+  await expect(page.locator('.model-library .modelitem.active')).toContainText('S weights')
+  await downloads()
   await choose('Strata')
   await form('Strata')
   await check()
@@ -220,11 +280,13 @@ export async function engineguideScenario(page,expect,problems,capture){
   changes.push('test Strata')
   await expect(button('Use in chat')).toBeVisible()
   await check()
+  await linkedStrata(false)
   await command('allow-use')
   await button('Use in chat').click()
   changes.push('use Strata')
   await expect(button('Open chat')).toBeVisible()
   await check('Strata')
+  await linkedStrata(true)
 
   // Retain the requested destination but never silently revoke the current session.
   await downloads()

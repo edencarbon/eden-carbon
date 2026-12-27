@@ -5,6 +5,7 @@ import {
   ClipboardPaste,
   FileImage,
   LockKeyhole,
+  Monitor,
   RefreshCw,
   ScanEye,
   ScanText,
@@ -12,7 +13,7 @@ import {
   Square,
   Trash2,
 } from 'lucide-react'
-import { api, current, getChat, go, notify, refresh, useStateData } from './client'
+import { api, current, getChat, go, notify, refresh, route, stopping, useStateData } from './client'
 import { language, regional, tr } from './i18n'
 import { Button, Dialog, PageHead, Select } from './ui'
 import type { State } from './types'
@@ -30,6 +31,7 @@ import {
   type Limits,
 } from './desktop/pixels'
 import { canCapture, windowImage } from './desktop/window'
+import { ScreenDesk } from './desktop/screens'
 import './desktop.css'
 
 type Running = 'file' | 'window' | 'ocr' | 'save'
@@ -41,7 +43,6 @@ const labels: Record<Running, string> = {
   save: 'Salvataggio bozza…',
 }
 const expired = 'Autorizzazione per l’immagine scaduta'
-const halted = 'Arresto globale attivo. Riabilita le richieste'
 function friendly(tag: string) {
   try {
     return (new Intl.DisplayNames([regional()], { type: 'language' }).of(tag) || tag) + ' · ' + tag
@@ -49,10 +50,15 @@ function friendly(tag: string) {
     return tag
   }
 }
-function Workspace({ s }: { s: State }) {
+function Workspace({ s, entry }: { s: State; entry?:string }) {
   const { project, chat } = s
   const scope = { project, chat }
-  const paused = s.stopped || s.paused
+  const pendingStop = stopping.use() > 0
+  const paused = pendingStop || s.stopped || s.paused
+  // The global banner distinguishes pause from stop and owns the resume button.
+  const pauseNotice = s.paused ? tr('Per continuare, premi «Riattiva coda». L’anteprima resta spenta.')
+    : s.stopped ? tr('Arresto globale attivo') : tr('Interruzione in corso')
+  const [screens, setScreens] = useState(entry === 'screens')
   const [ask, askWindow] = useState(false)
   const [limits, available] = useState<Limits>()
   const [locale, setLocale] = useState('')
@@ -60,7 +66,8 @@ function Workspace({ s }: { s: State }) {
   const [image, show] = useState<ImageFrame>()
   const [area, select] = useState<Area | null>(null)
   const [lines, result] = useState<string[]>()
-  const [vision, setVision] = useState(false)
+  const [vision, setVision] = useState(entry === 'vision' || entry === 'vision:general' || entry === 'vision:hud')
+  const [preferred, prefer] = useState<'omni'|'qwen'|undefined>(entry === 'vision:hud' ? 'omni' : entry === 'vision:general' ? 'qwen' : undefined)
   const [frame, setFrame] = useState<VisionFrame>()
   const [checked, consent] = useState(false)
   const [stage, busy] = useState<Running>()
@@ -85,6 +92,7 @@ function Workspace({ s }: { s: State }) {
   function clear(reason = '') {
     dispose()
     setVision(false)
+    prefer(undefined)
     setFrame(undefined)
     show(undefined)
     result(undefined)
@@ -96,7 +104,7 @@ function Workspace({ s }: { s: State }) {
   }
   function here() {
     const state = current()
-    return state.project === project && state.chat === chat && !state.stopped && !state.paused
+    return !stopping.get() && state.project === project && state.chat === chat && !state.stopped && !state.paused
   }
   function start(kind: Running) {
     if (owner.current.job || !here()) return
@@ -116,7 +124,7 @@ function Workspace({ s }: { s: State }) {
   }
   useEffect(() => {
     let live = true
-    if (!paused) {
+    if (!paused && !screens) {
       wait(true)
       api<Limits>('desktop.inventory', scope)
         .then((info) => {
@@ -134,7 +142,7 @@ function Workspace({ s }: { s: State }) {
     return () => {
       live = false
     }
-  }, [reload, paused])
+  }, [reload, paused, screens])
   useEffect(() => {
     mounted.current = true
     const hide = () => {
@@ -275,9 +283,22 @@ function Workspace({ s }: { s: State }) {
       scaled = fitted(image.canvas, limits)
     } catch {}
   const step = lines || frame?.phase === 'result' ? 2 : image ? 1 : 0
+  if(screens)return <ScreenDesk project={project} chat={chat} paused={paused} pauseNotice={pauseNotice}
+    assistant={()=>setScreens(false)}
+    onFrame={value=>{
+      if(!mounted.current||!here()||document.hidden||owner.current.canvas){discard(value.canvas);return}
+      owner.current.canvas=value.canvas
+      owner.current.timeout=window.setTimeout(()=>clear(expired),600000)
+      setScreens(false)
+      setVision(false)
+      show(value)
+    }}/>
   return (
     <>
       <PageHead title={tr('Assistente desktop')}>
+        {!image&&!stage&&<Button disabled={paused} onClick={()=>{clear();setScreens(true)}} data-desk-screens="">
+          <Monitor size={17}/>{tr('Schermi')}
+        </Button>}
         {(image || stage) && (
           <Button disabled={stage === 'save'} data-desk-clear="" onClick={() => clear()}>
             {processing ? <Square /> : <Trash2 />}
@@ -301,8 +322,8 @@ function Workspace({ s }: { s: State }) {
           </div>
         </div>
         {(error || paused) && (
-          <p role="alert" className="desk-alert">
-            {tr(paused ? halted : error)}
+          <p role={paused ? 'status' : 'alert'} className="desk-alert">
+            {paused ? pauseNotice : tr(error)}
           </p>
         )}
         {stage && (
@@ -416,6 +437,7 @@ function Workspace({ s }: { s: State }) {
               <Vision
                 project={project}
                 chat={chat}
+                preferred={preferred}
                 image={image}
                 selecting={!!area}
                 busy={!!stage}
@@ -569,5 +591,10 @@ function Workspace({ s }: { s: State }) {
 
 export default function DesktopAssistant() {
   const s = useStateData()
-  return <Workspace s={s} key={s.project + '/' + s.chat} />
+  const page=route.use()
+  const [visit, setVisit] = useState({page, index:0})
+  // A fresh command, even for the same route, ends the previous capture.
+  // A local handoff to the crop editor keeps the current owner.
+  if(visit.page!==page)setVisit({page,index:visit.index+1})
+  return <Workspace s={s} entry={page.target} key={JSON.stringify([s.project,s.chat,visit.index])} />
 }

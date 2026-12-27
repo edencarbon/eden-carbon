@@ -13,7 +13,7 @@ export function engineguideBridge({origin,fixture:f}) {
   const pin=(engine,key,format)=>({id:key.repeat(64),repo:'test/app',origin:'vendor',code:engine.toLowerCase(),
     name:engine+' fixture',file:'app.'+format.toLowerCase(),format,revision:'fixture-1',bytes:1234,
     source:'https://example.invalid/app',url:'https://example.invalid/license',license:'Fixture',component:'package'})
-  const items=[pin('Basalt','b','ZIP'),pin('Strata','c','EXE')]
+  const items=[pin('Basalt','b','ZIP'),{...pin('Strata','c','EXE'),file:'Strata-fixture-windows-x64-setup.exe'}]
   const inventory={items,groups:{basalt:['basalt'],strata:['strata']},stage:'',installed:{}}
   const transfer=(meta,state='done')=>({id:meta.id,state,done:state==='done'?meta.bytes:2,
     size:meta.bytes,updated:now,reason:'',meta})
@@ -46,8 +46,27 @@ export function engineguideBridge({origin,fixture:f}) {
       callbacks.get(handler)?.({event,id:handler,payload:{kind:'refresh'}})
     }
   }
+  const installerErrors=new Map([
+    ['allow-installer-error','Il file non corrisponde all’installer ufficiale. Non eseguirlo. Controlla il pacchetto in Componenti.'],
+    ['allow-installer-missing','Download assente'],
+    ['allow-installer-explorer','Esplora file non disponibile'],
+    ['allow-installer-stop','Importazione interrotta'],
+  ])
   function command(name){
+    if(installerErrors.has(name)){
+      check(!permit,'unused approval')
+      permit=name
+      return
+    }
     switch(name){
+      case 'strata-archive':
+        check(!state.transfers.some(t=>t.id===items[1].id),'duplicate Strata installer')
+        state.transfers.push({...transfer(items[1]),historyEntry:33})
+        break
+      case 'allow-installer':
+        check(!permit,'unused approval')
+        permit=name
+        return
       case 'allow-file':case 'allow-original':
         check(!permit,'unused folder approval')
         permit=name==='allow-file'?'download.folder':'open.folder'
@@ -92,6 +111,16 @@ export function engineguideBridge({origin,fixture:f}) {
     if(method==='component.status'){
       check(exact(a,'project chat'),'unexpected inventory parameters')
       return inventory
+    }
+    if(method==='download.folder'&&a.id===items[1].id){
+      check((permit==='allow-installer'||installerErrors.has(permit))&&exact(a,'project chat id')&&
+        state.transfers.some(t=>t.id===a.id&&t.state==='done')&&!state.stopped&&!state.paused,
+        'unexpected Strata installer reveal')
+      const failed=installerErrors.get(permit)
+      changes.push(failed?permit:'installer verified')
+      permit=''
+      if(failed)throw Error(failed)
+      return null
     }
     check(permit===method,'unexpected IPC '+method)
     permit=''

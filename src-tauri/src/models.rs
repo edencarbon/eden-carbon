@@ -23,6 +23,44 @@ use windows_sys::Win32::Storage::FileSystem::{
     GetFileInformationByHandle,
 };
 
+mod library;
+#[cfg(test)]
+mod network_tests;
+
+const INSTALLER_UNAVAILABLE: &str =
+    "Installer non disponibile. Controlla il pacchetto in Componenti e riprova.";
+const INSTALLER_CHANGED: &str = "Il file non corrisponde all’installer ufficiale. Non eseguirlo. Controlla il pacchetto in Componenti.";
+
+const TIMED_OUT: &str = "Tempo scaduto. Controlla la connessione e premi Riprova.";
+const UNREACHABLE: &str = "Connessione non riuscita. Controlla la rete e premi Riprova.";
+const INTERRUPTED: &str = "Rete interrotta. Premi Riprova per continuare.";
+const ACCESS_DENIED: &str = "Accesso negato. Verifica le autorizzazioni alla fonte.";
+const NOT_FOUND: &str = "File non disponibile alla fonte. Controlla il catalogo.";
+const SERVER_ERROR: &str = "Il server non ha accettato il download. Riprova più tardi.";
+const RESTARTED: &str = "Il server non supporta la ripresa. Download ricominciato da zero.";
+const RETRIES: [&str; 2] = [
+    "Nuovo tentativo automatico (2 di 3)",
+    "Nuovo tentativo automatico (3 di 3)",
+];
+
+// Never persist reqwest's diagnostic: it can contain a signed redirect URL.
+fn request_failure(error: &reqwest::Error) -> &'static str {
+    match error.status().map(|status| status.as_u16()) {
+        Some(401 | 403) => ACCESS_DENIED,
+        Some(404 | 410) => NOT_FOUND,
+        Some(_) => SERVER_ERROR,
+        None if error.is_timeout() => TIMED_OUT,
+        None if error.is_redirect() => SERVER_ERROR,
+        None => UNREACHABLE,
+    }
+}
+
+fn ordinary_model(item: &Value) -> bool {
+    item["component"].is_null()
+        && item["weightkit"] != true
+        && !comfypack::reserved(string(item, "id"))
+}
+
 // Only absence means zero bytes. A transient metadata error must not turn a
 // resumed transfer into a new full request that truncates its existing data.
 fn partial_length(path: &Path) -> Result<u64> {
@@ -171,9 +209,51 @@ impl Service {
         let id = digest_id(mid)?;
         Ok(directory(&self.root, "Modelli")?.join(format!("{id}.gguf")))
     }
+
+    // Component inventory deliberately only probes metadata. Re-check the
+    // actual EXE on explicit reveal, hashing the locked handle itself. Keep
+    // that handle and its parent directories pinned until Explorer starts.
+    fn checked_installer(&self, path: &Path, pin: &Value) -> Result<(Vec<fs::File>, fs::File)> {
+        ensure!(
+            pin["component"] == "package"
+                && pin["code"] == "strata"
+                && path.file_name().is_some_and(|s| s == string(pin, "file"))
+                && path
+                    .extension()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("exe")),
+            INSTALLER_UNAVAILABLE
+        );
+        let pins = crate::storage::relocate::pin_directories(
+            path.parent().context(INSTALLER_UNAVAILABLE)?,
+        )
+        .context(INSTALLER_UNAVAILABLE)?;
+        let meta = path.symlink_metadata().context(INSTALLER_UNAVAILABLE)?;
+        ensure!(
+            meta.is_file() && meta.file_attributes() & (0x400 | 0x1000 | 0x40000 | 0x400000) == 0,
+            INSTALLER_UNAVAILABLE
+        );
+        let file = crate::media::locked_local_input(path).context(INSTALLER_UNAVAILABLE)?;
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: the live file owns this handle and info is an initialized output buffer.
+        ensure!(
+            unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } != 0
+                && info.nNumberOfLinks == 1,
+            INSTALLER_UNAVAILABLE
+        );
+        let bytes = pin["bytes"].as_u64().context(INSTALLER_UNAVAILABLE)?;
+        ensure!(
+            file.metadata()?.len() == bytes && self.hash_model(&file, bytes)? == string(pin, "id"),
+            INSTALLER_CHANGED
+        );
+        Ok((pins, file))
+    }
+
     pub fn model_action(self: &Arc<Self>, method: &str, a: &Value) -> Result<Value> {
         let mid = string(a, "id");
         match method {
+            "model.inventory" => self.model_inventory(a),
+            "model.recover" => self.recover_model(a),
+            "model.restorePackage" => self.restore_package(a),
             "hub.search" | "hub.files" => self.hub(method, a),
             "download.location" | "download.verify" | "download.remove" => {
                 let item = self.saved_download(mid)?;
@@ -207,12 +287,7 @@ impl Service {
                                 && !self.transfers.lock().unwrap().contains_key(mid),
                             "Conferma la rimozione e attendi il download"
                         );
-                        ensure!(
-                            file_hash(&path)? == mid,
-                            "Il file è stato modificato. Rimozione automatica bloccata"
-                        );
-                        fs::remove_file(path)?;
-                        self.transfer_update(&item, 0, "removed", "Copia rimossa", 0.)?;
+                        self.remove_download_copy(&item, &path)?;
                         Ok(Value::Null)
                     }
                 }
@@ -228,7 +303,15 @@ impl Service {
                 } else {
                     self.download_path(&item)?
                 };
-                checked_file(&path)?;
+                let _installer = if item["component"] == "package" && item["code"] == "strata" {
+                    // Never accept a file name or digest from the webview.
+                    let pin = crate::components::pin("strata")?;
+                    ensure!(&item == pin && pin["id"] == mid, INSTALLER_UNAVAILABLE);
+                    Some(self.checked_installer(&path, pin)?)
+                } else {
+                    checked_file(&path)?;
+                    None
+                };
                 let exe = crate::hardware::system_dir()
                     .and_then(|s| s.parent().map(|p| p.join("explorer.exe")))
                     .context("Esplora file non disponibile")?;
@@ -323,6 +406,10 @@ impl Service {
                     .try_lock()
                     .map_err(|_| anyhow::anyhow!("Motore occupato"))?;
                 let file = self.model_file(mid)?;
+                ensure!(
+                    !self.transfers.lock().unwrap().contains_key(mid),
+                    "Trasferimento già attivo"
+                );
                 ensure!(
                     !self.runtime.is_loaded(mid),
                     "Scarica prima il modello dalla RAM in Sistema"
@@ -445,8 +532,25 @@ impl Service {
             checked_file(&path)?;
             fs::remove_file(&path)?;
         }
-        self.transfer_update(&item, 0, "cancelled", "Annullato", 0.)?;
+        self.record_discard(&item, 0, "cancelled", "Annullato")?;
         Ok(Value::Null)
+    }
+
+    fn record_discard(&self, item: &Value, n: u64, state: &str, reason: &str) -> Result<()> {
+        // Discarding an unsuccessful attempt is not a new download. Update
+        // that attempt in place so its history stays visible or hidden even
+        // if the user cleared it while the file was being removed.
+        let updated = self.conn()?.execute(
+            "UPDATE transfers SET state=?,done=?,updated=?,reason=? WHERE id=? AND state='error'",
+            params![state, n as i64, now(), reason, string(item, "id")],
+        )?;
+        if updated == 0 {
+            // A queued, running or paused attempt still needs its first result.
+            return self.transfer_update(item, n, state, reason, 0.);
+        }
+        // A generic progress event would temporarily reset historyEntry.
+        self.emit(json!({"kind":"refresh"}));
+        Ok(())
     }
 
     fn discard_comfy_partial(&self, item: &Value, path: &Path) -> Result<()> {
@@ -472,7 +576,7 @@ impl Service {
                         .unwrap_or_default()
                         .min(size)
                 });
-            self.transfer_update(item, n, "error", &cut(&e.to_string(), 220), 0.)?;
+            self.record_discard(item, n, "error", &cut(&e.to_string(), 220))?;
         }
         result
     }
@@ -493,8 +597,9 @@ impl Service {
         let owned_id = digest_id(string(&item, "id"))?.to_owned();
         let mid = owned_id.as_str();
         let managed = comfypack::managed(&item);
+        let ordinary = ordinary_model(&item);
         ensure!(
-            intent != Intent::Recheck || managed,
+            intent != Intent::Recheck || managed || ordinary,
             "Download non coerente"
         );
         ensure!(
@@ -504,9 +609,10 @@ impl Service {
             "Trasferimenti sospesi. Controlla Solo locale e l’arresto globale"
         );
         ensure!(
-            !self
-                .conn()?
-                .has_row("SELECT 1 FROM models WHERE id=?", [mid])?,
+            (ordinary && intent != Intent::Fresh && item["external"] != true)
+                || !self
+                    .conn()?
+                    .has_row("SELECT 1 FROM models WHERE id=?", [mid])?,
             "Modello già presente"
         );
         let dest = self.download_path(&item)?;
@@ -544,6 +650,18 @@ impl Service {
             let partial = self.partial_path(&item)?;
             let (done, local) = if managed {
                 self.prepare_comfy_transfer(&item, intent, &dest, &partial)?
+            } else if ordinary {
+                if intent != Intent::Fresh {
+                    ensure!(
+                        self.saved_download(mid)? == item && self.conn()?.has_row(
+                            "SELECT 1 FROM transfers WHERE id=? AND (state IN ('paused','error')
+                             OR (state='cancelled' AND ?))",
+                            params![mid, intent == Intent::Resume],
+                        )?,
+                        "Download non coerente"
+                    );
+                }
+                self.prepare_model_transfer(&item, intent, &dest, &partial)?
             } else {
                 (partial_length(&partial)?, None)
             };
@@ -562,7 +680,7 @@ impl Service {
             ensure!(
                 !self.emergency.load(SeqCst)
                     && !self.closing.load(SeqCst)
-                    && (!managed || !self.paused.load(SeqCst))
+                    && (!(managed || local.is_some()) || !self.paused.load(SeqCst))
                     && (local.is_some() || !self.offline.load(SeqCst)),
                 "Trasferimento fermato"
             );
@@ -637,28 +755,53 @@ impl Service {
         let (status, reason) = match state {
             1 => ("paused", "In pausa".into()),
             2 => ("cancelled", "Annullato".into()),
-            _ if error.to_string().contains("http") => (
-                "error",
-                "Trasferimento non completato. Verifica la rete".into(),
-            ),
-            _ => ("error", cut(&error.to_string(), 220)),
+            _ => {
+                let message = if let Some(source) = error.downcast_ref::<reqwest::Error>() {
+                    request_failure(source).into()
+                } else if error.to_string().contains("http") {
+                    UNREACHABLE.into()
+                } else {
+                    cut(&error.to_string(), 220)
+                };
+                ("error", message)
+            }
         };
         self.transfer_update(item, n, status, &reason, 0.)
     }
     pub fn inspect_import(&self, path: PathBuf) -> Result<Value> {
         let info = gguf::inspect(&path)?;
         let ticket = new_id();
-        let data = json!({"name":path.file_name().unwrap_or_default().to_string_lossy(),"bytes":info.bytes,"arch":info.arch,"context":info.context,"ticket":ticket});
+        let data = json!({"name":path.file_name().unwrap_or_default().to_string_lossy(),"bytes":info.bytes,"arch":info.arch,"context":info.context,"ticket":ticket,
+            "checkExisting":self.may_have_copy(&path, info.bytes)?});
         *self.import.lock().unwrap() = Some(Import { file: path, ticket });
         Ok(data)
     }
     pub fn import_model(&self, src: &Path) -> Result<Value> {
         let _admission = self.relocate.admit()?;
         let info = gguf::inspect(src)?;
+        let mut input = fs::File::options().read(true).share_mode(1).open(src)?;
+        if self.may_have_copy(src, info.bytes)? {
+            // A name or length match is only a reason to check. Compare the
+            // full content before reserving scratch space for a second copy.
+            let mid = self.hash_model(&input, info.bytes)?;
+            let target = self.import_location(&mid)?;
+            if target.existing() {
+                let reader = target.reader(info.bytes)?;
+                ensure!(
+                    src == target.path() || self.hash_model(reader, info.bytes)? == mid,
+                    "Una copia locale è danneggiata. Rimuovi prima la copia gestita"
+                );
+                let saved = gguf::inspect(target.path())?;
+                let name = self.import_name(&mid, src);
+                let mut result = self.register(&mid, &name, "Importazione locale", &saved)?;
+                result["reused"] = json!(true);
+                return Ok(result);
+            }
+            input.rewind()?;
+        }
         let dir = directory(&self.root, "Modelli")?;
         space_ok(&dir, info.bytes)?;
         let mut file = tempfile::NamedTempFile::new_in(&dir)?;
-        let mut input = fs::File::open(src)?;
         let mut buf = vec![0u8; 1024 * 1024];
         let mut copied = 0u64;
         let mut clock = Instant::now();
@@ -695,11 +838,15 @@ impl Service {
         } else {
             file.persist_noclobber(dest).map_err(|e| e.error)?;
         }
-        let cat = catalog_item(&mid).unwrap_or_default();
+        let name = self.import_name(&mid, src);
+        self.register(&mid, &name, "Importazione locale", &info)
+    }
+    fn import_name(&self, mid: &str, src: &Path) -> String {
+        let cat = catalog_item(mid).unwrap_or_default();
         let name = cat["name"]
             .as_str()
             .unwrap_or_else(|| src.file_stem().and_then(|v| v.to_str()).unwrap_or("GGUF"));
-        self.register(&mid, &cut(name, 110), "Importazione locale", &info)
+        cut(name, 110)
     }
     fn register(&self, mid: &str, name: &str, source: &str, info: &gguf::Info) -> Result<Value> {
         self.conn()?.execute("INSERT OR IGNORE INTO models(id,name,bytes,source,installed,context,architecture) VALUES(?,?,?,?,?,?,?)",params![mid,name,info.bytes as i64,source,now(),info.context as i64,info.arch])?;
@@ -734,6 +881,9 @@ impl Service {
         if let Some(source) = local {
             let target = self.download_path(item)?;
             let partial = self.partial_path(item)?;
+            if ordinary_model(item) {
+                return self.recheck_model_transfer(item, source, flag, &target, &partial);
+            }
             return self.recover_comfy_file(item, source, flag, &target, &partial);
         }
         if item["component"] == "comfypack" {
@@ -753,14 +903,14 @@ impl Service {
         } else {
             crate::hub::file_url(item)?
         };
-        // Only the pinned Tiny weight uses Hugging Face's CDN instead of the package hosts.
-        let speech_weight = item["component"] == "package"
+        // Only these digest-pinned data files use the model CDN.
+        let pinned_weight = item["component"] == "package"
             && crate::components::pinned(string(item, "id"))
-                .is_some_and(|p| p["code"] == "whisper-tiny");
+                .is_some_and(|p| matches!(string(&p, "code"), "whisper-tiny" | "recall-e5"));
         let http = reqwest::Client::builder()
             .https_only(true)
             .user_agent("EDEN-Carbon/0.1")
-            .redirect(download_policy(component && !speech_weight))
+            .redirect(download_policy(component && !pinned_weight))
             .connect_timeout(Duration::from_secs(12))
             .read_timeout(Duration::from_secs(35))
             .build()?;
@@ -783,6 +933,27 @@ impl Service {
           }
         })
     }
+    // Both failed connections and broken bodies spend the same two retries.
+    // Announce the next attempt once, before the backoff. The next request
+    // keeps that notice until data starts flowing or another failure occurs.
+    async fn wait_for_retry(
+        &self,
+        item: &Value,
+        offset: u64,
+        failures: &mut usize,
+        message: &'static str,
+    ) -> Result<()> {
+        let notice = RETRIES.get(*failures).context(message)?;
+        *failures += 1;
+        self.transfer_update(item, offset, "running", notice, 0.)?;
+        let unit = if cfg!(test) {
+            Duration::from_millis(40)
+        } else {
+            Duration::from_secs(1)
+        };
+        tokio::time::sleep(unit * *failures as u32).await;
+        Ok(())
+    }
     async fn receive(
         &self,
         item: &Value,
@@ -795,6 +966,16 @@ impl Service {
         let final_path = self.download_path(item)?;
         let partial = self.partial_path(item)?;
         let managed = comfypack::managed(item);
+        let ordinary = ordinary_model(item);
+        // Keep the original download directory pinned until publication.
+        // A queue wait can outlive a restore, import or reconnected drive.
+        let _model_pins = if ordinary {
+            Some(crate::storage::relocate::pin_directories(
+                final_path.parent().context("Cartella non valida")?,
+            )?)
+        } else {
+            None
+        };
         let _asset_guards = if managed {
             Some(comfypack::protect(item, &final_path, &partial)?)
         } else {
@@ -813,8 +994,16 @@ impl Service {
         let component = item["component"].is_string();
 
         let mut failures = 0;
+        let mut progress_reason = "";
         loop {
             check()?;
+            if ordinary {
+                let (_, local) =
+                    self.prepare_model_transfer(item, Intent::Resume, &final_path, &partial)?;
+                if let Some(source) = local {
+                    return self.recheck_model_transfer(item, source, flag, &final_path, &partial);
+                }
+            }
             let mut offset = if managed {
                 comfypack::partial_len(item, &partial)?
             } else {
@@ -832,21 +1021,22 @@ impl Service {
                 break;
             }
             space_ok(&self.root, expected - offset)?;
-            self.transfer_update(item, offset, "running", "", 0.)?;
+            if failures == 0 {
+                self.transfer_update(item, offset, "running", "", 0.)?;
+            }
             let requested = offset;
             let mut request = client.get(url);
             if offset > 0 {
                 request = request.header(header::RANGE, format!("bytes={offset}-"));
             }
-            let response = request.send().await.and_then(|r| r.error_for_status());
-            if response.is_err() && failures < 2 {
-                failures += 1;
-                tokio::time::sleep(Duration::from_secs(failures)).await;
-                continue;
-            }
-            let mut response = response.map_err(|_| {
-                anyhow::anyhow!("Download non raggiungibile. Controlla la rete e riprova")
-            })?;
+            let mut response = match request.send().await.and_then(|r| r.error_for_status()) {
+                Ok(response) => response,
+                Err(error) => {
+                    self.wait_for_retry(item, offset, &mut failures, request_failure(&error))
+                        .await?;
+                    continue;
+                }
+            };
             if response.status() == 206 {
                 let range = response
                     .headers()
@@ -858,13 +1048,18 @@ impl Service {
                     "Ripresa non valida. Annulla e ricomincia"
                 );
             } else {
-                ensure!(response.status() == 200, "Risposta HTTP non valida");
+                ensure!(response.status() == 200, SERVER_ERROR);
                 offset = 0;
             }
             if let Some(n) = response.content_length() {
                 ensure!(n == expected - offset, "Dimensione pubblicata cambiata");
             }
             check()?;
+            if ordinary {
+                // A download must never truncate the pending copy if a
+                // complete model was restored while the server responded.
+                self.ensure_unpublished(item, &final_path)?;
+            }
             let mut f = if managed {
                 // If the server ignores Range, verify the original length
                 // again before truncating and budget for the missing bytes.
@@ -873,13 +1068,8 @@ impl Service {
                 partial_writer(&partial, requested, offset)?
             };
             if requested > 0 && offset == 0 {
-                self.transfer_update(
-                    item,
-                    0,
-                    "running",
-                    "Ripresa non disponibile, riavvio del file",
-                    0.,
-                )?;
+                progress_reason = RESTARTED;
+                self.transfer_update(item, 0, "running", progress_reason, 0.)?;
             }
             let mut prev = offset;
             let mut timer = Instant::now();
@@ -887,7 +1077,7 @@ impl Service {
             let mut flushed = offset;
             let mut cap = self.downloads.per_slot_cap();
             let mut defer = self.downloads.defer_inference();
-            loop {
+            let incomplete = loop {
                 check()?;
                 if defer && self.active.lock().unwrap().is_some() {
                     self.transfer_update(
@@ -902,14 +1092,20 @@ impl Service {
                         check()?;
                         tokio::time::sleep(Duration::from_millis(200)).await;
                     }
+                    // The user can lift the wait and change the bandwidth
+                    // limit together. A stale defer flag would reset the
+                    // sampling clock on every chunk while generation runs.
+                    defer = self.downloads.defer_inference();
+                    cap = self.downloads.per_slot_cap();
                     timer = Instant::now();
                     self.transfer_metrics(mid, offset - prev, 0);
                     prev = offset;
-                    self.transfer_update(item, offset, "running", "", 0.)?;
+                    self.transfer_update(item, offset, "running", progress_reason, 0.)?;
                 }
                 let block = match response.chunk().await {
                     Ok(Some(v)) => v,
-                    _ => break,
+                    Err(error) if error.is_timeout() => break TIMED_OUT,
+                    _ => break INTERRUPTED,
                 };
                 let n = block.len() as u64;
                 ensure!(offset + n <= expected, "File più grande del previsto");
@@ -932,13 +1128,13 @@ impl Service {
                         flush_start = Instant::now()
                     }
                     self.transfer_metrics(mid, bytes, disk);
-                    self.transfer_update(item, offset, "running", "", speed)?;
+                    self.transfer_update(item, offset, "running", progress_reason, speed)?;
                     cap = self.downloads.per_slot_cap();
                     defer = self.downloads.defer_inference();
                     timer = Instant::now();
                     prev = offset;
                 }
-            }
+            };
             check()?;
             f.sync_all()?;
             self.transfer_metrics(mid, offset - prev, offset - flushed);
@@ -946,11 +1142,10 @@ impl Service {
             if offset == expected {
                 break;
             }
-            failures += 1;
-            ensure!(failures <= 2, "Rete interrotta. Riprendi per continuare");
-            tokio::time::sleep(Duration::from_secs(failures)).await;
+            self.wait_for_retry(item, offset, &mut failures, incomplete)
+                .await?;
         }
-        self.transfer_update(item, expected, "checking", "", 0.)?;
+        self.transfer_update(item, expected, "checking", progress_reason, 0.)?;
         check()?;
         let verify = |file: &std::path::Path| {
             if managed {
@@ -975,6 +1170,8 @@ impl Service {
         check()?;
         if managed {
             self.publish_comfy_file(item, &partial, &final_path, flag, false)?;
+        } else if ordinary {
+            library::publish_model(&partial, &final_path)?;
         } else if final_path.try_exists()? {
             checked_file(&final_path)?;
             ensure!(
@@ -988,7 +1185,7 @@ impl Service {
         if let Some(info) = info {
             self.register(mid, string(item, "name"), string(item, "repo"), &info)?;
         }
-        self.transfer_update(item, expected, "done", "", 0.)?;
+        self.transfer_update(item, expected, "done", progress_reason, 0.)?;
         Ok(())
     }
 }
@@ -998,11 +1195,48 @@ mod tests {
     use super::*;
     use std::io::{BufRead, BufReader};
     use std::net::TcpListener;
-    fn fixture(data: &[u8], id: String) -> Value {
+
+    #[test]
+    fn strata_installer_reveal_checks_the_bytes_on_a_locked_handle() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let s = Service::open(
+            dir.path().join("Data"),
+            PathBuf::new(),
+            false,
+            Box::new(|_| {}),
+        )?;
+        s.offline.store(true, SeqCst);
+        let bytes = b"synthetic fixture only";
+        let mut pin = crate::components::pin("strata")?.clone();
+        let path = s.download_path(&pin)?;
+        pin["id"] = json!(hash(bytes));
+        pin["bytes"] = json!(bytes.len());
+        assert!(s.checked_installer(&path, &pin).is_err());
+        fs::write(&path, bytes)?;
+        let held = s.checked_installer(&path, &pin)?;
+        assert!(fs::write(&path, b"cannot replace").is_err());
+        drop(held);
+        assert_eq!(fs::read(&path)?, bytes);
+        let alias = dir.path().join("alias");
+        fs::hard_link(&path, &alias)?;
+        assert!(s.checked_installer(&path, &pin).is_err());
+        fs::remove_file(alias)?;
+        let changed = vec![b'x'; bytes.len()];
+        fs::write(&path, &changed)?;
+        assert_eq!(
+            s.checked_installer(&path, &pin).unwrap_err().to_string(),
+            INSTALLER_CHANGED
+        );
+        assert_eq!(fs::read(path)?, changed);
+        s.close();
+        Ok(())
+    }
+
+    pub(super) fn fixture(data: &[u8], id: String) -> Value {
         json!({"origin":"hf","file":"folder/test.strata","repo":"lab/fixture","revision":"a".repeat(40),
           "name":"Test","id":id,"external":true,"container":"Strata","license":"test","bytes":data.len(),"blocked":""})
     }
-    fn request_offset(input: impl Read) -> Result<Option<usize>> {
+    pub(super) fn request_offset(input: impl Read) -> Result<Option<usize>> {
         let mut reader = BufReader::new(input.take(16 * 1024));
         let mut line = String::new();
         reader.read_line(&mut line)?;
@@ -1035,6 +1269,33 @@ mod tests {
         }
     }
 
+    pub(super) fn accept_fixture(
+        listener: &TcpListener,
+        started: Instant,
+    ) -> Result<std::net::TcpStream> {
+        loop {
+            ensure!(
+                started.elapsed() < Duration::from_secs(8),
+                "Fixture accept timed out"
+            );
+            let req = match listener.accept() {
+                Ok((socket, _)) => socket,
+                Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(10));
+                    continue;
+                }
+                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e.into()),
+            };
+            // On Windows a connection may inherit the listener's mode.
+            // Keep accept bounded but wait for the full request on this socket.
+            req.set_nonblocking(false)?;
+            req.set_read_timeout(Some(Duration::from_secs(4)))?;
+            req.set_write_timeout(Some(Duration::from_secs(4)))?;
+            return Ok(req);
+        }
+    }
+
     fn server(
         data: Vec<u8>,
         interrupt: bool,
@@ -1047,24 +1308,7 @@ mod tests {
             let started = Instant::now();
             let target = if interrupt { 2 } else { 1 };
             while offsets.len() < target {
-                ensure!(
-                    started.elapsed() < Duration::from_secs(8),
-                    "Fixture accept timed out"
-                );
-                let mut req = match s.accept() {
-                    Ok((socket, _)) => socket,
-                    Err(e) if e.kind() == ErrorKind::WouldBlock => {
-                        std::thread::sleep(Duration::from_millis(10));
-                        continue;
-                    }
-                    Err(e) if e.kind() == ErrorKind::Interrupted => continue,
-                    Err(e) => return Err(e.into()),
-                };
-                // On Windows a connection may inherit the listener's mode.
-                // Keep accept bounded but wait for the full request on this socket.
-                req.set_nonblocking(false)?;
-                req.set_read_timeout(Some(Duration::from_secs(4)))?;
-                req.set_write_timeout(Some(Duration::from_secs(4)))?;
+                let mut req = accept_fixture(&s, started)?;
                 let range = request_offset(&req)?;
                 let offset = range.unwrap_or(0);
                 ensure!(offset < data.len(), "Offset outside fixture");

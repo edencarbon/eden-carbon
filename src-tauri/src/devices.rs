@@ -330,6 +330,7 @@ impl Service {
                     store::options(&db, p)
                 };
                 let mut data = self.devices()?;
+                data["packageIssues"] = self.cuda_issues()?;
                 data["advice"] = self.advice(&cfg)?;
                 data["prompt"] = json!(crate::benchmark::PROMPT);
                 data["effective"] = json!(self.resolved_backend(&cfg));

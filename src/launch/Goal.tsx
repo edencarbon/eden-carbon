@@ -5,7 +5,8 @@ import { tr } from '../i18n'
 import { runCommand, serviceAction } from '../registry'
 import { Button } from '../ui'
 import { destinations, destinationText, fits, suggested, type Destination } from './intent'
-import { openDraft } from './open'
+import { openDraft, openTeam } from './open'
+import { managedSession } from '../agents-guide/routing'
 import './goal.css'
 
 const modes = {
@@ -35,11 +36,14 @@ export function Goal({ compact = false }: { compact?: boolean }) {
   })
   const service = serviceAction(text)
   const hint = suggested(text)
-  const mode = choice || (text.trim() ? hint : 'automations')
-  const prompt = destinationText(mode,text)
-  const valid = service ? !service.extra : fits(mode, prompt)
   const local = getModel(s)
   const api = s.connection?.active ? s.connection : null
+  const managed = managedSession(s)
+  const startWithChat = !local && !!(s.managedInstalled || api)
+  const mode = choice || (text.trim() ? hint : startWithChat ? 'chat' : 'automations')
+  const team = mode==='automations' && !local && !!managed && !service
+  const prompt = destinationText(mode,text)
+  const valid = service ? !service.extra : team ? new TextEncoder().encode(prompt).length<=4000 : fits(mode, prompt)
   const ready = !!local || !!api
   const [busy, lock] = useState(false)
   const select = (kind: Destination) => {
@@ -55,6 +59,7 @@ export function Goal({ compact = false }: { compact?: boolean }) {
       try { sessionStorage.removeItem(key); sessionStorage.removeItem(modeKey) } catch {}
       return runCommand(service.command)
     }
+    if (team) return openTeam(s, prompt)
     if (mode !== 'chat') return openDraft(mode, s.project, prompt)
     lock(true)
     try {
@@ -64,8 +69,11 @@ export function Goal({ compact = false }: { compact?: boolean }) {
     } finally { lock(false) }
   }
   const helper = service ? service.extra ? 'Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.' : service.command.help
+    : team ? !valid ? 'Riduci l’obiettivo della squadra a 4.000 byte.' : s.stopped || s.paused ? 'Riattiva coda' :
+      'Basalt è collegato. Scegli i ruoli e controlla le richieste prima di avviare la squadra.'
     : !valid
     ? mode === 'automations' ? 'Riduci l’obiettivo a 8.000 byte.' : mode==='chat' ? 'Bozza troppo lunga' : 'Riduci il prompt a 700 caratteri.'
+    : mode === 'automations' && !local ? 'Puoi preparare il piano ora. Per eseguirlo in sequenza scegli un modello GGUF.'
     : mode === 'automations' ? 'Scegli i passaggi e approva il piano. Gli agenti lavorano in sequenza sul PC.'
     : mode === 'chat' ? ready ? 'Potrai rileggere il testo prima di inviarlo.' : 'Scegli un modello o collega un servizio per inviare un messaggio.'
     : mode === 'video' ? 'Dal testo a un breve video con Wan 2.1 e ComfyUI sul PC.' : 'Dal testo a un’immagine con Stable Diffusion e ComfyUI sul PC.'
@@ -101,14 +109,18 @@ export function Goal({ compact = false }: { compact?: boolean }) {
             void next()
           }
         }}/>
-      <Button primary disabled={!valid || busy} onClick={next}>
-        {tr(service?.command.name || (mode === 'chat' && !text.trim() ? 'Nuova chat' : modes[mode].action))}
+      <Button primary disabled={!valid || busy || team&&(s.paused||s.stopped)} onClick={next}>
+        {tr(service?.command.name || (team ? 'Prepara la squadra' : mode === 'chat' && !text.trim() ? 'Nuova chat' : modes[mode].action))}
         <ArrowRight size={17}/>
       </Button>
     </div>
     <div className="goal-info">
       <small id={detail} role="status">{tr(helper)}</small>
-      {!compact && ready && (mode==='chat' || mode==='automations') && <>
+      {team&&<Button className="small plain goal-model" disabled={!fits('automations',prompt)||busy}
+        onClick={()=>openDraft('automations',s.project,prompt)}>
+        <Network size={15}/><span>{tr('Piano in sequenza con GGUF')}</span><ArrowRight size={14}/>
+      </Button>}
+      {!team && !compact && ready && (mode==='chat' || mode==='automations') && <>
         {mode==='chat' && api ?
           <Button className="small plain goal-model" onClick={()=>go('connections',api.cloud?'api':undefined)}>
             <Plug size={15}/><span>{api.engine} · {api.model}</span><ArrowRight size={14}/>

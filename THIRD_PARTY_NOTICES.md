@@ -28,6 +28,8 @@ Refer to the [Mozilla distribution FAQ](https://www.mozilla.org/en-US/MPL/2.0/FA
 
 No model weights, Whisper binaries, CUDA package, GPU driver, Python environment, PyTorch wheel, FFmpeg binary, NOCA executable, Ubuntu installation, Docker image or paid service entitlement is distributed in this source repository. Their publishers have separate terms. Check the precise file and version in [components.json](src-tauri/components.json), [cuda.json](src-tauri/cuda.json) or the model card. A catalog label is a publisher description, not a grant of rights or a compatibility guarantee. Observe restrictions on use, access and redistribution.
 
+Optional semantic search uses [Multilingual E5 Small](https://huggingface.co/intfloat/multilingual-e5-small). The [Q8_0 conversion by cstr](https://huggingface.co/cstr/multilingual-e5-small-GGUF/tree/178420da727e544c2689e89b6648b205ad176eda) is listed as MIT in the component manifest. The model is a separate download. See the [local assistant guide](docs/local-assistant.md) for import and removal of the local index.
+
 Creative generation is optional. The preview does not include ComfyUI or the Stable Diffusion and Wan model files. The [generation guide](docs/GENERATION.md) identifies the external components, the supported recipes and their publishers. Review each selected archive, model card and applicable license before downloading, using or sharing it. A model license does not apply to every other package in its workflow.
 
 This inventory supports review. It does not certify third-party compliance, privacy compliance, trademark clearance or readiness to publish an executable.

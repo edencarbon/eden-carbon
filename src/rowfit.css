@@ -36,6 +36,13 @@
 .mapgrid .notelist > .note-pages ~ .note-pages { position: static }
 
 /* The combobox keeps DOM focus while the selected row changes. */
+@media (max-width: 520px) {
+  dialog:has(.palette) > form > header h2 {
+    font-size: 1.15rem;
+    line-height: 1.28;
+    text-wrap: balance;
+  }
+}
 .palette-match { display: flex }
 .palette [aria-selected=true] > .suggestion,
 .palette [aria-selected=true] .listrow { background: var(--mapgrid) }

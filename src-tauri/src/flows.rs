@@ -695,6 +695,7 @@ impl Service {
                 self.desktop.select_chat(p, &chat);
                 self.vision.select_chat(p, &chat);
                 self.parallel.select_chat(p, &chat);
+                self.recall.stop();
                 self.managed_media.select_chat(p, &chat);
                 self.cancel_managed_start();
             } else {

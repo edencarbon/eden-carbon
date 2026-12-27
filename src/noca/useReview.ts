@@ -3,6 +3,7 @@ import {api,current,useStateData} from '../client'
 import {validTicket} from '../noca-state'
 
 export const expired = 'La verifica è scaduta o è cambiata. Riapri l’anteprima.'
+export const missingEnvironment = 'Installa prima l’ambiente NOCA dedicato.'
 const known = new Set([
   'Attendi la fine dell’operazione in corso',
   'Verifica gli ID dei modelli NOCA nella sessione attuale.',
@@ -12,7 +13,7 @@ const known = new Set([
   'Per collegare NOCA serve un servizio Basalt locale con autenticazione.',
   'Avvia il modello Basalt da EDEN e verifica la connessione locale.',
   'Riapri l’anteprima del collegamento a Basalt.',
-  'Installa prima l’ambiente NOCA dedicato.',
+  missingEnvironment,
   'Collegamento privato a NOCA non disponibile. Ferma NOCA e riprova.',
   'Un altro profilo sta usando l’ambiente NOCA.',
   'Ferma la sessione NOCA prima di riavviare.',

@@ -1,0 +1,5 @@
+Tempo di connessione scaduto.|Connection timed out.|Tiempo de conexión agotado.|Délai de connexion dépassé.|Zeitüberschreitung der Verbindung.
+Connessione non riuscita.|Connection failed.|Error de conexión.|Échec de la connexion.|Verbindung fehlgeschlagen.
+Connessione interrotta.|Connection lost.|Conexión interrumpida.|Connexion interrompue.|Verbindung unterbrochen.
+Dati ricevuti. Premi Riprendi per verificare il file.|Data received. Select Resume to verify the file.|Datos recibidos. Pulsa Reanudar para verificar el archivo.|Données reçues. Cliquez sur Reprendre pour vérifier le fichier.|Daten empfangen. Wähle Fortsetzen, um die Datei zu prüfen.
+Il server ha rifiutato il download.|The server declined the download.|El servidor rechazó la descarga.|Le serveur a refusé le téléchargement.|Der Server hat den Download abgelehnt.

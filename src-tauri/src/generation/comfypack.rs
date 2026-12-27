@@ -137,6 +137,10 @@ pub(crate) fn saved(item: &Value) -> Result<Value> {
     Ok(Pin::from_item(item)?.item())
 }
 
+pub(crate) fn validate_weight(item: &Value) -> Result<()> {
+    weightkit::pinned(item).map(|_| ())
+}
+
 fn info() -> Value {
     json!({"version":VERSION,"release":RELEASE,"license":LICENSE,"taesd":TAESD,
            "dependencies":DEPENDENCIES,"files":PINS.iter().map(Pin::public).collect::<Vec<_>>()})

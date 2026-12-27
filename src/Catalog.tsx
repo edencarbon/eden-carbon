@@ -4,10 +4,11 @@ import {Box,ArrowRight,Check,ChevronRight,Copy,Download,FileBox,FolderOpen,HardD
 import {action,api,change,confirmAction,exportText,formatBytes,go,notify,open,telemetry,useStateData,statusLabel} from './client'
 import {Button,Empty,Row,Select,SearchBox} from './ui'
 import type {Catalog,System,Transfer} from './types'
-import {candidate,hostEstimate,samePackage} from './catalog-advice'
+import {candidate,catalogTransfer,hostEstimate,samePackage} from './catalog-advice'
 import {useFreshReading} from './pressure/fresh'
 import {UseModel} from './continuity'
 import {weightEngine} from './engineguide/logic'
+import {library} from './model-library/logic'
 import './catalog.css'
 interface Hit {name:string;revision:string;downloads:number;likes:number;kind?:string;license?:string;updated?:string;tags:string[];formats:string[];variants:string[];quants:string[];count:number}
 type Page={items:Hit[];cursor?:string}
@@ -28,15 +29,15 @@ function source(repo:string,rev?:string){
 }
 export const destination=(f:Catalog)=>f.external?(f.container==='Basalt'||f.container==='Strata'?tr('{engine} · servizio separato',{engine:f.container}):f.container==='GGUF'?tr('GGUF ausiliario o diviso · solo file'):tr('Solo file · programma esterno')):tr('GGUF · chat locale da verificare')
 
-export function PackageActions({t}:{t:Transfer}){
+export function PackageActions({t,history=false,hideSetup=false}:{t:Transfer;history?:boolean;hideSetup?:boolean}){
  const engine=weightEngine(t)
  const copy=async()=>{const p=await api<string>('download.location',{id:t.id});await navigator.clipboard.writeText(p);notify('Percorso del file copiato')}
  return <div className="actions wrap package-actions">
  <Button onClick={()=>api('download.folder',{id:t.id})}><FolderOpen size={17}/>{tr("Mostra file")}</Button>
  <Button className="icon" label={tr("Copia percorso")} onClick={copy}><Copy size={17}/></Button>
  <Button className="icon" label={tr("Verifica integrità")} onClick={()=>change('download.verify',{id:t.id},'Integrità confermata')}><ShieldCheck size={18}/></Button>
- <Button label={tr("Rimuovi file gestito")} className="icon" onClick={()=>confirmAction(tr("Rimuovi copia gestita"),tr('Eliminerò solo la copia verificata di {file}. Verifica prima che nessun altro programma la stia usando.',{file:t.meta.file}),tr("Rimuovi"),()=>change('download.remove',{id:t.id,consent:true},'File rimosso'))}><Trash2 size={17}/></Button>
- {engine&&<Button data-connect-engine={engine} onClick={()=>go('connections',engine)}>{tr('Configura {engine}',{engine})} <ArrowRight size={16}/></Button>}
+ {!history&&<Button label={tr("Rimuovi file gestito")} className="icon" onClick={()=>confirmAction(tr("Rimuovi copia gestita"),tr('Eliminerò solo la copia verificata di {file}. Verifica prima che nessun altro programma la stia usando.',{file:t.meta.file}),tr("Rimuovi"),()=>change('download.remove',{id:t.id,consent:true},'File rimosso'))}><Trash2 size={17}/></Button>}
+ {engine&&!hideSetup&&<Button data-connect-engine={engine} onClick={()=>go('connections',engine)}>{tr('Configura {engine}',{engine})} <ArrowRight size={16}/></Button>}
  </div>
 }
 export function CatalogMemory({file,sys:reading,compact=false}:{file:Catalog;sys?:System;compact?:boolean}){
@@ -58,21 +59,28 @@ export function CatalogMemory({file,sys:reading,compact=false}:{file:Catalog;sys
  <small>{tr('EDEN ricontrolla la memoria al caricamento. La compatibilità dipende anche dal contesto e dall’architettura supportata da llama.cpp.')}</small>
  </div>
 }
-function FileChoices({hit,items,format}:{hit:Hit;items:Catalog[];format:string}){
+type LocalLink={onInstalled?:(id:string)=>void}
+function FileChoices({hit,items,format,onInstalled}:{hit:Hit;items:Catalog[];format:string}&LocalLink){
  const s=useStateData(),sys=telemetry.use().at(-1)
  const [q,Q]=useState(''),[max,M]=useState(''),[kind,K]=useState(format),[chat,onlyChat]=useState(false),[selected,S]=useState(''),[minContext,context]=useState(0)
  const filtered=items.filter(f=>(!kind||f.container?.toLowerCase()===kind)&&(!chat||!f.external)&&(!max||f.bytes<=Number(max)*1e9)&&(!minContext||Number(f.context||0)>=minContext)&&[f.file,f.format].join(' ').toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>a.bytes-b.bytes)
  const f=candidate(filtered,selected)
- const t=f&&s.transfers.find(t=>t.id===f.id&&t.state!=='removed')
+ const t=f&&catalogTransfer(f,s.transfers)
  const installed=f&&s.models.some(m=>m.id===f.id)
+ const listed=t?.state==='done'&&library(s).some(m=>m.id===t.id)
+ const showCopy=f&&<Button primary onClick={()=>onInstalled?onInstalled(f.id):go('hub','installed:'+f.id)}>{tr('Vedi in Installati')} <ArrowRight size={18}/></Button>
  const low=!!f&&!!sys&&f.bytes>sys.diskFree
  return <>
  <div className="inline spread"><h2>{tr("File disponibili")}</h2><Button className="icon" label={tr("Copia link alla revisione")} onClick={()=>source(hit.name,hit.revision)}><Copy size={17}/></Button></div>
  <strong className="repository">{hit.name}</strong>
  {f&&<div className="selectedfile"><div><strong>{f.format}</strong><small>{f.file}</small></div>
  {f.blocked?<p className="callout">{tr(f.blocked)}</p>
-  :installed?f.external?<p>{tr('Un GGUF installato ha già lo stesso SHA-256.')}</p>:<UseModel id={f.id}/>
-  :t&&samePackage(f,t)?<PackageActions t={t}/>
+  :installed?f.external?<><p>{tr('Un GGUF installato ha già lo stesso SHA-256.')}</p>{showCopy}</>:<UseModel id={f.id}/>
+  :t&&samePackage(f,t)?<><PackageActions t={t}/>{listed&&weightEngine(t)&&showCopy}</>
+  :listed?showCopy
+  :t?.state==='done'&&t.meta.component==='cuda'?<Button onClick={()=>go('bench','Moduli')}>{tr('Motori e GPU')}</Button>
+  :t?.state==='done'&&t.meta.component?<Button onClick={()=>go('components',t.meta.component==='comfypack'?'comfypack:'+t.id:t.meta.code)}>{tr('Apri componenti')}</Button>
+  :t?.state==='done'&&t.historyEntry===null?<p>{tr('La registrazione di questo file è incompleta. Controlla i file locali in Installati.')}</p>
   :t&&['running','checking','paused','queued','error','done'].includes(t.state)?<Button primary onClick={()=>go('downloads')}>{tr("Download")} · {statusLabel(t.state)} <ArrowRight size={18}/></Button>:<>
  {low&&<p role="alert">{tr("Spazio insufficiente per questo file.")}</p>}
  <Button primary disabled={!f.ticket||low||s.profile.offline||s.stopped} onClick={()=>open('download',f)}><Download size={18}/>{tr("Scarica")} {formatBytes(f.bytes)}</Button>
@@ -95,7 +103,7 @@ function FileChoices({hit,items,format}:{hit:Hit;items:Catalog[];format:string})
  </>}
  </>
 }
-export default function CatalogSearch({preset}:{preset?:Pick<Filters,'format'|'query'>}){
+export default function CatalogSearch({preset,onInstalled}:{preset?:Pick<Filters,'format'|'query'>}&LocalLink){
  const s=useStateData(),[filters,set]=useState<Filters>(()=>({...empty,...preset})),[sent,last]=useState<Filters>(),[results,show]=useState<Hit[]>([]),[next,more]=useState<string>(),[hit,select]=useState<Hit>(),[files,details]=useState<Catalog[]>()
  const [busy,B]=useState(''),[error,E]=useState(''),[narrow,N]=useState(''),[license,L]=useState(''),[task,F]=useState(''),[likedOnly,likeOnly]=useState(false)
  const seq=useRef(0),aside=useRef<HTMLElement>(null)
@@ -172,7 +180,7 @@ export default function CatalogSearch({preset}:{preset?:Pick<Filters,'format'|'q
  {!sent&&<div className="hubintro"><SlidersHorizontal size={23}/><div><h3>{tr("Motori, formati e varianti")}</h3><p className="muted">{tr("Puoi cercare anche solo per formato o variante. Le diciture Abliterated, Uncensored e Unrestricted sono etichette degli autori. Non certificano comportamento, qualità o licenza.")}</p></div></div>}
  </section>
  <aside ref={aside} className="panel column catalogside">
- {hit&&files&&filtered.includes(hit)?<FileChoices key={hit.name+hit.revision} hit={hit} items={files} format={sent?.format||''}/>:busy==='files'?<p role="status">{tr('Verifica dei file di {name}…',{name:hit?.name||''})}</p>:<>
+ {hit&&files&&filtered.includes(hit)?<FileChoices key={hit.name+hit.revision} hit={hit} items={files} format={sent?.format||''} onInstalled={onInstalled}/>:busy==='files'?<p role="status">{tr('Verifica dei file di {name}…',{name:hit?.name||''})}</p>:<>
  <h2>{tr("Prima di scaricare")}</h2>
  <div className="hubintro"><FileBox/><div><h3>GGUF</h3><p className="muted">{tr("Scegli un file singolo per provarlo nella chat locale con CPU, Vulkan o CUDA.")}</p></div></div>
  <div className="hubintro"><HardDrive/><div><h3>{tr("Basalt, Strata e altri")}</h3><p className="muted">{tr("Scarica i pesi dal launcher. Per usarli, caricali nel servizio compatibile e collegalo a EDEN.")}</p></div></div>

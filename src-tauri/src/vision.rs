@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 mod omni;
+pub(crate) use omni::{DIGEST as DETECTOR_ID, check_detector_receipt};
 mod session;
 #[cfg(test)]
 mod tests;

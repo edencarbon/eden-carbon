@@ -1,0 +1,2 @@
+Per continuare, premi «Riattiva coda». L’anteprima resta spenta.|To continue, select “Resume queue”. The preview stays off.|Para continuar, pulsa «Reanudar cola». La vista previa seguirá desactivada.|Pour continuer, choisissez « Reprendre la file ». L’aperçu reste désactivé.|Wähle „Warteschlange fortsetzen“, um fortzufahren. Die Vorschau bleibt aus.
+Incarico in sospeso con riferimenti al progetto.|Pending task with project references.|Tarea pendiente con referencias del proyecto.|Tâche en attente avec des références du projet.|Ausstehender Auftrag mit Projektverweisen.

@@ -9,15 +9,18 @@ const options = [
   ['advanced', 'Avanzata', 'Tutti i parametri a vista, agenti e strumenti di sistema nella barra principale.'],
 ] as const
 
-export function ModeSwitch({ explain = false }: { explain?: boolean }) {
+type Mode = (typeof options)[number][0]
+
+export function ModeSwitch({ explain = false, onSelect }: { explain?: boolean; onSelect?: (mode: Mode) => Promise<void> }) {
   const s = useStateData(),
     hard = s.profile.mode === 'advanced'
   const [busy, setBusy] = useState(false)
-  async function select(mode: string) {
+  async function select(mode: Mode) {
     if (busy || current().profile.mode === mode) return
     setBusy(true)
     try {
-      await change('profile', { value: { ...current().profile, mode } })
+      if (onSelect) await onSelect(mode)
+      else await change('profile', { value: { ...current().profile, mode } })
     } finally {
       setBusy(false)
     }

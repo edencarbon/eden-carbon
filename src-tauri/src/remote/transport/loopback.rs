@@ -45,6 +45,7 @@ fn service(work: &Path) -> Result<Arc<Service>> {
         runtime: Default::default(),
         managed: Default::default(),
         parallel: Default::default(),
+        recall: Default::default(),
         emergency: false.into(),
         paused: false.into(),
         offline: false.into(),

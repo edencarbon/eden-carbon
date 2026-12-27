@@ -8,7 +8,7 @@ pub(super) struct Approval {
     pub(super) height: u32,
     pub(super) language: String,
     pub(super) digest: String,
-    window: bool,
+    source: crate::desktop::ImageSource,
     prompt_hash: String,
 }
 
@@ -38,11 +38,7 @@ impl Approval {
             "omni" => Engine::Omni,
             _ => bail!(INVALID),
         };
-        let window = match string(a, "source") {
-            "file" => false,
-            "window" => true,
-            _ => bail!(INVALID),
-        };
+        let source = crate::desktop::ImageSource::read(a).context(INVALID)?;
         let size = |name: &str| {
             a[name]
                 .as_u64()
@@ -69,7 +65,7 @@ impl Approval {
             engine,
             width,
             height,
-            window,
+            source,
             language: language.into(),
             digest: digest.into(),
             prompt_hash: hash(prompt.as_bytes()),

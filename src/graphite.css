@@ -69,8 +69,7 @@
 :root[data-theme='graphite'] :focus-visible { outline-color: var(--graphite-cyan); }
 :root[data-theme='graphite'] :is(.goal-field, .composer, .searchbox):focus-within {
   border-color: var(--graphite-cyan);
-  outline: 2px solid var(--graphite-cyan);
-  outline-offset: 2px;
+  outline: none;
 }
 :root[data-theme='graphite'] :is(.button.primary, .question) { transition-property: box-shadow; }
 :root[data-theme='graphite'] .question:hover { color: var(--inverse); }

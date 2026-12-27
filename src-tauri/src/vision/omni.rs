@@ -20,7 +20,7 @@ const FAMILY: &str = "OmniVision-2";
 const MODEL: &str = "OmniParser-v2.0/icon_detect_v3";
 const REPO: &str = "hjc4869/OmniParser-v2.0-ONNX";
 const ARTIFACT: &str = "icon_detect/model.onnx";
-const DIGEST: &str = "cd605c0633d50be46dba060a763840a065b00bcf9d7ab47e8753e91428109357";
+pub(crate) const DIGEST: &str = "cd605c0633d50be46dba060a763840a065b00bcf9d7ab47e8753e91428109357";
 const BYTES: u64 = 116_430_055;
 const MEMORY: usize = 2 * 1024 * 1024 * 1024;
 const MAX_OUTPUT: usize = 32 * 1024;
@@ -49,6 +49,13 @@ fn pinned(item: &Value) -> Result<()> {
             && item["container"] == "ONNX",
         UNAVAILABLE
     );
+    Ok(())
+}
+
+pub(crate) fn check_detector_receipt(item: &Value) -> Result<()> {
+    pinned(item)?;
+    // This is the export repository's declared value, not a grant of rights.
+    ensure!(item["license"] == "other", UNAVAILABLE);
     Ok(())
 }
 

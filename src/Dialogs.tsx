@@ -4,6 +4,7 @@ import {Button,Dialog,Mark,Row,Select,Field,Help} from './ui'
 import {api,change,go,close,dismiss,modal,open,notify,getChat,getSpace,getProject,current,refresh,route,chooseProject,setSettings,useStateData,listObjects,date,exportText,fail} from './client'
 import {pages,registry} from './registry'
 import Palette from './Palette'
+import {ProfileSwitcher} from './ProfileSwitcher'
 import {DownloadDialog,ImportDialog,pickModel} from './Hub'
 import {Delegate,EditAgent} from './Agents'
 import {HistoryDialog} from './Chat'
@@ -46,7 +47,9 @@ function ProfileDialog(){
   const r=new FileReader();r.onload=()=>set({avatar:String(r.result)});r.readAsDataURL(f)
  }
  return <Dialog wide title={tr("Profilo locale")} submit={async()=>{await change('profile',{value:{...p,name:p.name.trim()||'Utente'}},'Profilo salvato');close()}} footer={<><Button className="plain" onClick={reset}>{tr("Ripristina")}</Button><Button onClick={close}>{tr("Annulla")}</Button><Button primary type="submit">{tr("Salva")}</Button></>}>
- <div className="inline"><Avatar profile={p}/><h3>{greet(p.greeting)}, {userLabel(p.name||'Utente')}</h3></div>
+ <div className="inline profile-identity"><Avatar profile={p}/><div><h3>{greet(p.greeting)}, {userLabel(p.name||'Utente')}</h3>
+ {!s.restored&&<small>{s.personalProfile?tr('Profilo personale'):tr('Profilo standard')}</small>}</div>
+ {!s.restored&&<Button onClick={()=>open('profiles')}>{tr('Cambia profilo')}<ChevronRight size={16}/></Button>}</div>
  <div className="formgrid"><label>{tr("Nome visualizzato")}<input data-focus value={p.name} onChange={e=>set({name:e.target.value})} maxLength={45}/></label>
  <label>{tr("Saluto")}<input value={p.greeting} onChange={e=>set({greeting:e.target.value})} maxLength={48}/></label>
  <label>{tr("Iniziali")}<input value={p.initials||''} onChange={e=>set({initials:e.target.value.slice(0,2).toUpperCase()})} maxLength={2}/></label>
@@ -120,6 +123,7 @@ function OneDialog(d:DialogData){
  case 'editAgent':return <EditAgent agent={data}/>
  case 'intro':return <Intro/>
  case 'profile':return <ProfileDialog/>
+ case 'profiles':return <ProfileSwitcher/>
  case 'settings':return <SettingsDialog/>
  case 'presets':return <PresetsDialog/>
  case 'palette':return <Palette key={s.project}/>

@@ -17,6 +17,7 @@ const profile = (options: Options) =>
   [kilo(options.context), tr('Richieste parallele · {count}', { count: options.parallel }), tr(reasoning[options.reasoning])].join(' · ')
 const manage = () => go('connections', 'managed')
 function modelName(status: Status) {
+  if (status.ready && !status.selected && status.model) return status.model
   const choice = status.choices.find((model) => model.id === defaults(status).id)
   return choice?.name || status.name || status.model || tr('Scegli un modello')
 }
@@ -33,8 +34,8 @@ export function ManagedPicker({status}: {status: Status}) {
   </Button>
 }
 
-type OperationProps = { owner: Managed; status: Status; options: Options; compact?: boolean }
-function Actions({ owner, status, options, compact }: OperationProps) {
+type OperationProps = { owner: Managed; status: Status; options: Options; compact?: boolean; switching?: boolean }
+function Actions({ owner, status, options, compact, switching }: OperationProps) {
   const s = useStateData()
   const access = controls(s, status, options)
   const { action, run, reading, stale } = owner
@@ -49,18 +50,18 @@ function Actions({ owner, status, options, compact }: OperationProps) {
       <span role="status" data-managed="state" className="managed-state">
         {access.attached && !action && <Check size={16} aria-hidden />}{tr(stale ? 'Stato da verificare' : label)}
       </span>
-      {showStart && !stale && (!compact || access.valid) && (
+      {showStart && !!status.choices.length && !stale && (!compact || access.valid) && (
         <Button data-managed="start" primary disabled={blocked || !access.start}
           onClick={() => { void run('start', options) }}>
           <Play size={16} aria-hidden />{tr('Avvia e collega Basalt')}
         </Button>
       )}
-      {access.ready && !s.connection && !access.mismatch && !stale &&
+      {!switching && access.ready && !s.connection && !access.mismatch && !stale &&
         <Button data-managed="attach" primary disabled={blocked || !access.attach}
           onClick={() => { void run('attach', options) }}>
           <Plug size={17} aria-hidden />{tr('Collega alla chat')}
         </Button>}
-      {access.attached && !stale && (
+      {!switching && access.attached && !stale && (
         <>
           <Button data-managed="chat" primary onClick={() => go('chat')}>{tr('Apri chat')} <ArrowRight size={16} aria-hidden /></Button>
           <Button data-managed="team" onClick={()=>go('agents','parallel')}>{tr('Squadra parallela')}</Button>
@@ -69,15 +70,21 @@ function Actions({ owner, status, options, compact }: OperationProps) {
           </Button>}
         </>
       )}
-      <Button data-managed="stop" disabled={!canStop || action === 'stop'}
+      {(!compact || canStop || action==='stop')&&<Button data-managed="stop" disabled={!canStop || action === 'stop'}
         onClick={() => { void run('stop', options) }}>
         <Square size={15} aria-hidden />{tr('Ferma Basalt')}
-      </Button>
-      {compact && <Button data-managed="manage" onClick={manage}>
-        <SlidersHorizontal size={17} aria-hidden />{tr('Gestisci Basalt')}
+      </Button>}
+      {access.idle && !stale && !status.choices.length && (
+        <Button data-managed="find" primary onClick={()=>go('hub',s.profile.offline?'installed':'Basalt')}>
+          <Cpu size={17} aria-hidden/>{tr(s.profile.offline?'I miei modelli':'Cerca modelli Basalt')}
+        </Button>
+      )}
+      {compact && <Button data-managed="manage" onClick={manage}
+        primary={showStart && !stale && !access.valid && !!status.choices.length}>
+        <SlidersHorizontal size={17} aria-hidden />{tr(showStart && !stale && !access.valid && status.choices.length?'Scegli modello Basalt':'Gestisci Basalt')}
       </Button>}
     </div>
-    {!compact && !s.restored && (
+    {!compact && !switching && !s.restored && (
       <div className="managed-boot">
         <label className="check">
           <input type="checkbox" data-managed="autostart" checked={!!status.autoStart}
@@ -110,19 +117,27 @@ function Actions({ owner, status, options, compact }: OperationProps) {
 
 export function ManagedHome({ owner }: { owner: Managed }) {
   const { status } = owner
-  if (!status) return null
+  if (!status) return owner.stale ? <section className="panel managed-home" data-managed="unavailable">
+    <div className="managed-summary">
+      <p role="status">{tr('Impossibile verificare lo stato di Basalt. Aggiorna prima di riprovare.')}</p>
+      <Button disabled={owner.reading} onClick={owner.read}><RefreshCw size={17}/>{tr('Riprova')}</Button>
+    </div>
+  </section> : null
   const options = defaults(status)
   const estimate = memory(status, options)
   return <section className="panel managed-home" data-managed="home" aria-label={tr('Basalt sul PC')}>
     <div className="managed-summary">
       <div>
-        <h2>Basalt · <bdi>{modelName(status)}</bdi></h2>
-        {(options.id || status.ready) && <small>{profile(options)}</small>}
-        {estimate.requiredMiB !== undefined && !estimate.changed && (
-          <small>{tr('VRAM stimata · {amount}', { amount: mib(estimate.requiredMiB) })}
-            {estimate.reserveMiB !== undefined && <> · {tr('Riserva inclusa · {amount}', { amount: mib(estimate.reserveMiB) })}</>}
-          </small>
-        )}
+        <h2>Basalt{(options.id || status.ready) && <> · <bdi>{modelName(status)}</bdi></>}</h2>
+        {(options.id || status.ready) ? <details className="managed-summary-details">
+          <summary>{tr('Dettagli del modello')}</summary>
+          <small>{profile(options)}</small>
+          {estimate.requiredMiB !== undefined && !estimate.changed && (
+            <small>{tr('VRAM stimata · {amount}', { amount: mib(estimate.requiredMiB) })}
+              {estimate.reserveMiB !== undefined && <> · {tr('Riserva inclusa · {amount}', { amount: mib(estimate.reserveMiB) })}</>}
+            </small>
+          )}
+        </details> : <small>{tr(status.choices.length?'Scegli il modello e avvia Basalt da EDEN.':'Nessun modello Basalt verificato in questo profilo.')}</small>}
       </div>
       <Actions owner={owner} status={status} options={options} compact />
     </div>
@@ -156,13 +171,21 @@ function Monitor({ status, options }: { status: Status; options: Options }) {
   </aside>
 }
 
-function Launch({ owner, status }: { owner: Managed; status: Status }) {
+type Selection = {owner: Managed; status: Status; initialId?: string}
+function Launch({ owner, status, initialId, choose }: Selection & {choose?: (id: string) => void}) {
   const s = useStateData()
-  const [options, set] = useState(() => defaults(status))
+  const [options, set] = useState(() => {
+    const prefs = defaults(status)
+    if (!initialId || status.ready || !['idle', 'error'].includes(status.state)) return prefs
+    // Never substitute another model if the selected file disappeared.
+    return {...prefs, id: status.choices.find(choice => choice.id === initialId)?.id ?? ''}
+  })
   const access = controls(s, status, options)
   const edit = access.idle && !owner.action && !owner.stale && !access.mismatch
   const numberValid = Number.isInteger(options.parallel) && options.parallel >= 1 && options.parallel <= 64
   const selected = status.choices.find((choice) => choice.id === options.id)
+  const requested = status.choices.find(choice => choice.id === initialId)
+  const switching = !!initialId && access.ready && initialId !== status.selected
   return <div data-managed="panel" className="managed-layout">
     <section className="panel managed-main">
       <header>
@@ -175,7 +198,9 @@ function Launch({ owner, status }: { owner: Managed; status: Status }) {
           <RefreshCw size={17} />
         </Button>
       </header>
-      <p>{tr('EDEN gestisce un solo modello Basalt su questo PC. Per ogni messaggio puoi controllare il testo prima di confermare.')}</p>
+      {!switching && <p>{tr('EDEN gestisce un solo modello Basalt su questo PC. Per ogni messaggio puoi controllare il testo prima di confermare.')}</p>}
+      {initialId && !requested &&
+        <p role="status">{tr('Questo modello non è più disponibile. Controlla i file locali in Model Hub.')}</p>}
       {access.idle && !owner.action ? <>
         {status.choices.length ? <div className="managed-fields">
           <div className="managed-model">
@@ -183,7 +208,7 @@ function Launch({ owner, status }: { owner: Managed; status: Status }) {
             <Select label={tr('Modello Basalt')} disabled={!edit} value={selected?.id || ''}
               items={[...(!selected ? [['', tr('Scegli un modello')] as [string,string]] : []),
                 ...status.choices.map((choice) => [choice.id, choice.name + ' · ' + formatBytes(choice.bytes)] as [string,string])]}
-              onChange={(id) => set({ ...options, id })} />
+              onChange={(id) => {set({ ...options, id }); choose?.(id)}} />
           </div>
           <div>
             <label>{tr('Contesto')}</label>
@@ -208,19 +233,36 @@ function Launch({ owner, status }: { owner: Managed; status: Status }) {
         </div> : <p className="managed-note">{tr('Nessun modello Basalt verificato in questo profilo.')}</p>}
       </> : (
         <div className="managed-summary">
-          <h3><bdi>{selected?.name || modelName(status)}</bdi></h3>
+          {switching && <small>{tr('Modello caricato')}</small>}
+          <h3><bdi>{access.ready ? modelName(status) : selected?.name || modelName(status)}</bdi></h3>
           <small>{profile(options)}</small>
-          <small>{tr('Per cambiare modello o parametri, ferma Basalt e avvialo di nuovo.')}</small>
+          {!switching && <small>{tr('Per cambiare modello o parametri, ferma Basalt e avvialo di nuovo.')}</small>}
         </div>
       )}
-      <Actions owner={owner} status={status} options={options} />
+      {switching && <div className="managed-note" data-managed="switch" role="status">
+        <span>
+          {requested && <strong>{tr('Hai scelto {name}.', {name: requested.name})}</strong>}
+          <small>{tr('Per cambiare modello, ferma Basalt e controlla la nuova selezione prima di avviarlo.')}</small>
+        </span>
+        <Button data-managed="keep" disabled={!!owner.action} onClick={manage}>{tr('Mantieni il modello attuale')}</Button>
+      </div>}
+      <Actions owner={owner} status={status} options={options} switching={switching} />
       <small>{tr('Scollegando la chat, il modello resta caricato. Fermando Basalt interrompi le sue richieste.')}</small>
     </section>
     <Monitor status={status} options={options} />
   </div>
 }
 
-export function ManagedPanel({ owner }: { owner: Managed }) {
+// Keep a deep link through a manual stop. A later choice in the same form
+// replaces that request and must survive the transition to the ready state.
+function SelectionPanel({owner, status, initialId}: Selection) {
+  const [requested, choose] = useState(initialId)
+  const key = JSON.stringify([status.selected, status.context, status.parallel, status.reasoning,
+    status.state === 'idle' || status.state === 'error'])
+  return <Launch key={key} owner={owner} status={status} initialId={requested} choose={initialId ? choose : undefined}/>
+}
+
+export function ManagedPanel({ owner, initialId }: { owner: Managed; initialId?: string }) {
   const { status } = owner
   if (!status) return <div className="panel managed-note">
     {owner.reading ? <p role="status">{tr('Verifica in corso…')}</p> : <>
@@ -228,6 +270,5 @@ export function ManagedPanel({ owner }: { owner: Managed }) {
       {owner.scope && <Button onClick={owner.read}>{tr('Riprova')}</Button>}
     </>}
   </div>
-  const key = JSON.stringify([owner.scope, status.selected, status.context, status.parallel, status.reasoning])
-  return <Launch key={key} owner={owner} status={status} />
+  return <SelectionPanel key={JSON.stringify([owner.scope, initialId])} owner={owner} status={status} initialId={initialId} />
 }

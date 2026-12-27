@@ -3,6 +3,7 @@ import { Cpu, FileArchive, FolderOpen, Layers, Monitor, ShieldCheck } from 'luci
 import { tr } from '../../i18n'
 import { Button } from '../../ui'
 import { launchPreview, type Archive } from './archive'
+import { LaunchCopy } from './LaunchCopy'
 
 export function Guide({file, port}: {file: Archive, port: string}) {
   const [cpu, setCpu] = useState(false)
@@ -22,7 +23,7 @@ export function Guide({file, port}: {file: Archive, port: string}) {
       <Layers aria-hidden="true"/>
       <div>
         <h3>2 · {tr('Prepara i pesi della ricetta')}</h3>
-        <p>{tr('In Genera apri Pesi per ComfyUI e scegli la cartella models della nuova copia.')}</p>
+        <p>{tr('Apri Genera → Prima volta → Pesi per ComfyUI e scegli la cartella models della nuova copia.')}</p>
         <div className="cpk-tree" dir="ltr">
           <code><FolderOpen size={16} aria-hidden="true"/>ComfyUI_windows_portable</code>
           <code>├─ python_embeded\python.exe</code>
@@ -48,6 +49,7 @@ export function Guide({file, port}: {file: Archive, port: string}) {
         {preview ? <pre tabIndex={0} dir="ltr" aria-label={tr('Anteprima di avvio · {engine}', {engine: cpu ? 'CPU' : accelerator})}>
           {preview}
         </pre> : <p role="alert">{tr('Inserisci una porta da 1024 a 65535.')}</p>}
+        {preview && <LaunchCopy key={preview} port={port} cpu={cpu && !!file.cuda}/>}
         <small>{tr('Il processo esterno gestisce memoria e rete. L’opzione --offline non lo isola dalla rete. Su un PC instabile rimanda l’avvio.')}</small>
       </div>
     </li>

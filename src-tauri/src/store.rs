@@ -20,6 +20,7 @@ pub fn init(root: &Path) -> Result<Connection> {
     let version = crate::storage::relocate::check_store(&db)?;
     db.execute_batch(include_str!("schema.sql"))?;
     let tx = db.transaction()?;
+    crate::downloads::init_history(&tx)?;
     // Active secondary locations stay at v2 until the user returns.
     if version == 0 {
         tx.pragma_update(None, "user_version", 1_i64)?;
@@ -213,6 +214,7 @@ impl Service {
             .to_owned();
         ensure_chat(&c, &p, &ch)?;
         let mut result = json!({
+            "personalProfile":setting(&c,"setupOwner").as_str().is_some_and(|id|self.root.parent().and_then(Path::file_name).is_some_and(|name|name==id)),
             "managedInstalled":self.managed_installed(),
             "managedBusy":self.managed.busy(),
             "restored":setting(&c,"restored"),"profile":setting(&c,"profile"),"update":crate::updates::snapshot(&c),"intro":setting(&c,"intro"),"project":p,"chat":ch,
@@ -223,7 +225,7 @@ impl Service {
             "chats":rows(&c,"SELECT id,title,modified,CASE WHEN id=? THEN draft ELSE '' END draft, CASE WHEN id=? THEN refs ELSE '[]' END refs_json FROM chats WHERE project=? ORDER BY modified DESC,rowid DESC",params![ch,ch,p])?,
             "models":rows(&c,"SELECT * FROM models ORDER BY installed DESC",[])?,
             "messages":rows(&c,"SELECT * FROM (SELECT seq,id,role,text,status,created,meta meta_json FROM messages WHERE chat=? ORDER BY seq DESC LIMIT 200) ORDER BY seq",[&ch])?,
-            "transfers":rows(&c,"SELECT id,state,size,done,updated,reason,meta meta_json FROM transfers ORDER BY updated DESC",[])?,
+            "transfers":rows(&c,"SELECT t.id,t.state,t.size,t.done,t.updated,t.reason,t.meta meta_json,h.entry historyEntry FROM transfers t LEFT JOIN download_history h ON h.id=t.id ORDER BY t.updated DESC",[])?,
             "notes":rows(&c,"SELECT id,title,kind,modified,rev,excluded,favorite,archived,substr(content,1,145) excerpt FROM notes WHERE project=? ORDER BY favorite DESC,modified DESC",[&p])?,
             "objects":rows(&c,"SELECT id,name,kind,modified,rev,CASE WHEN kind IN ('preset','agent','delegation','flow','bookmark','canvas','arena','benchmark','schedule') THEN data WHEN kind='studio' THEN json_object('type',substr(json_extract(data,'$.type'),1,16),'version',cast(json_extract(data,'$.version') as integer)) ELSE '{}' END AS data_json FROM objects WHERE project=? ORDER BY modified DESC",[&p])?,
             "assets":rows(&c,"SELECT id,name,kind,bytes,created FROM assets WHERE project=? ORDER BY created DESC",[&p])?,
@@ -577,6 +579,7 @@ impl Service {
                 self.desktop.select_chat(p, chat);
                 self.vision.select_chat(p, chat);
                 self.parallel.select_chat(p, chat);
+                self.recall.stop();
                 self.managed_media.select_chat(p, chat);
                 self.cancel_managed_start();
             }

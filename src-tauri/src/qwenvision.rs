@@ -2,13 +2,11 @@
 //! installation.lane and runtime.lane. Never use or replace a chat endpoint.
 use crate::{
     Service,
+    local_cpu::{self, ALIAS, CONTEXT, MAX_REQUEST, VISION_BYTES as JOB_BYTES, VISUAL},
     media::locked_local_input,
-    runtime::{
-        memory::{HEADROOM, has_room},
-        verify_engine,
-    },
+    runtime::memory::{HEADROOM, has_room},
     storage::relocate::Target,
-    util::{DbQuery, hash, new_id, string},
+    util::{DbQuery, hash, string},
     vision::Input,
 };
 use anyhow::{Context, Result, ensure};
@@ -17,15 +15,14 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{Read, Seek};
-use std::net::{Ipv4Addr, TcpListener};
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+#[cfg(test)]
+use std::time::Duration;
+use std::time::Instant;
 use zeroize::Zeroizing;
 
-mod process;
 #[cfg(test)]
 mod tests;
-mod transport;
 
 const REPO: &str = "Qwen/Qwen3-VL-4B-Instruct-GGUF";
 const TEXT: Artifact = Artifact {
@@ -40,12 +37,9 @@ const PROJECTOR: Artifact = Artifact {
     bytes: 836_180_256,
     external: true,
 };
-const ALIAS: &str = "eden-vision";
-const CONTEXT: usize = 4096;
-const VISUAL: usize = 768;
+pub(crate) const PROJECTOR_ID: &str = PROJECTOR.sha;
+pub(crate) const TEXT_ID: &str = TEXT.sha;
 const OUTPUT: usize = 192;
-const MAX_REQUEST: usize = 6 * 1024 * 1024;
-const JOB_BYTES: u64 = 6600 * 1024 * 1024;
 const FAILED: &str =
     "Analisi interrotta. Verifica i componenti e la memoria disponibile prima di riprovare.";
 const MISSING: &str = "Impossibile verificare i componenti di visione.";
@@ -108,6 +102,32 @@ impl Artifact {
     }
 }
 
+// A removed projector can only be offered again for this exact, registered
+// text model in the same profile. This checks receipts, not user files.
+pub(crate) fn check_projector_receipt(db: &rusqlite::Connection, projection: &Value) -> Result<()> {
+    PROJECTOR.check(projection)?;
+    let raw: String = db.query_row(
+        "SELECT t.meta FROM transfers t JOIN models m ON m.id=t.id
+         WHERE t.id=?1 AND t.size=?2 AND t.done=t.size AND t.state='done'
+           AND m.bytes=t.size AND m.context>=?3",
+        rusqlite::params![TEXT.sha, TEXT.bytes as i64, CONTEXT as i64],
+        |r| r.get(0),
+    )?;
+    let text = crate::util::parse(&raw);
+    TEXT.check(&text)?;
+    ensure!(
+        text["weightkit"].is_null() && text["revision"] == projection["revision"],
+        MISSING
+    );
+    Ok(())
+}
+
+pub(crate) fn registered_text(app: &Service) -> Result<Target> {
+    let text = app.registered_model(TEXT.sha)?;
+    text.reader(TEXT.bytes)?;
+    Ok(text)
+}
+
 struct Files {
     dir: PathBuf,
     text: Target,
@@ -130,8 +150,7 @@ impl Files {
         );
         // Keep the registered active GGUF location (including relocated
         // directory handles) and both files pinned for the whole child lifetime.
-        let text = app.registered_model(TEXT.sha)?;
-        text.reader(TEXT.bytes)?;
+        let text = registered_text(app)?;
         let key = hash(format!("{REPO}@{}", string(&projection, "revision")).as_bytes());
         let projector = app
             .root
@@ -146,19 +165,7 @@ impl Files {
             MISSING
         );
         let dir = app.engine_dir.clone();
-        let manifest: Value = serde_json::from_str(include_str!("../engine.lock.json"))?;
-        let files = manifest["files"].as_object().context(MISSING)?;
-        ensure!(
-            manifest["version"] == "b13665"
-                && files.contains_key("mtmd.dll")
-                && files.contains_key("llama-server.exe"),
-            MISSING
-        );
-        let engine = files
-            .keys()
-            .map(|name| locked_local_input(&dir.join(name)))
-            .collect::<Result<Vec<_>>>()?;
-        verify_engine(&dir)?;
+        let engine = local_cpu::pin_engine(&dir)?;
         Ok(Self {
             dir,
             text,
@@ -346,13 +353,14 @@ pub(crate) fn analyze(service: &Service, input: Input<'_>) -> Result<String> {
     TEXT.verify(files.text.reader(TEXT.bytes)?, &input)?;
     PROJECTOR.verify(&files.projection, &input)?;
     let body = payload(&input)?;
-    let reserve = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
-    let port = reserve.local_addr()?.port();
-    let key = Zeroizing::new(format!("{}{}", new_id(), new_id()));
-    let child = process::Server::launch(&files, reserve, &key, &input)?;
-    let mut local = transport::Local::new(&child, &input, port, &key);
-    local.ready()?;
-    let result = local.complete(&body)?;
+    let result = local_cpu::vision(
+        &files.dir,
+        files.text.path(),
+        &files.projector,
+        input.deadline,
+        input.cancelled,
+        &body,
+    )?;
     drop(body);
     alive(&input)?;
     answer(result, input.language)

@@ -1,0 +1,90 @@
+.view-noca .noca-overview {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 1.15rem;
+  padding: clamp(1rem, 1.7vw, 1.75rem);
+}
+.noca-overview :is(button, p, span, li, div), .noca-quick :is(button, span),
+.noca-installation, .noca-installation summary, .noca-log, .noca-log summary {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.noca-overview small, .noca-quick small, .noca-installation > summary small {
+  display: block;
+  line-height: 1.45;
+  font-size: .92rem;
+  font-weight: 400;
+  color: var(--dim);
+}
+.noca-overview .noca-session > span {
+  display: flex;
+  align-items: baseline;
+  gap: .55rem 1rem;
+  flex-wrap: wrap;
+}
+.noca-overview .noca-session strong { font-size: 1.18rem }
+.noca-path, .noca-quick {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: stretch;
+}
+.noca-path {
+  border-block: 1px solid var(--line);
+  padding-block: 1.1rem;
+}
+.noca-path > li, .noca-quick > .button.plain {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: .75rem;
+  text-align: start;
+  padding-inline-end: 1rem;
+}
+.noca-path > li + li { border-inline-start: 1px solid var(--line); padding-inline-start: 1.25rem }
+.noca-path strong, .noca-quick strong { font-weight: 600; line-height: 1.35; font-size: 1.02rem }
+.noca-next { display: flex; align-items: center; gap: .7rem 1.5rem; justify-content: space-between }
+.noca-next p { line-height: 1.45; margin: .15rem 0 0 }
+.noca-next .button { flex: 0 0 auto }
+.noca-quick { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--gap) }
+.noca-quick .button.plain {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 1rem clamp(1rem, 1.7vw, 1.75rem);
+  border-radius: var(--radius);
+}
+.noca-quick .button.plain:hover { background: var(--tile) }
+.noca-installation > summary, .noca-log > summary {
+  cursor: pointer;
+  line-height: 1.45;
+  font-weight: 550;
+  padding: .5rem 0;
+}
+.noca-installation > summary {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 1rem clamp(1rem, 1.7vw, 1.75rem);
+}
+.noca-installation > summary:hover { background: var(--tile) }
+.noca-installation > summary small { margin-inline-start: 1.1rem }
+.noca-installation > div { margin-top: .75rem; display: grid; grid-template-columns: minmax(0,1fr); gap: var(--gap) }
+.noca-installation [data-step]:focus { outline: 2px solid var(--ink); outline-offset: 3px }
+.noca-log > summary { color: var(--dim) }
+.noca-log > summary:hover { color: var(--ink) }
+.noca-log .rows { margin-block: .8rem }
+.noca-grid [data-step], .noca-grid [data-noca] { scroll-margin-block: 2rem }
+@media (max-width: 55rem) {
+  .noca-path { grid-template-columns: minmax(0,1fr); gap: .8rem }
+  .noca-path > li + li { padding-inline-start: 0; border-inline-start: none }
+  .noca-path > li { padding-inline-end: 0 }
+  .noca-next { flex-wrap: wrap }
+}
+@media (max-width: 41rem) {
+  .noca-quick { grid-template-columns: minmax(0,1fr) }
+  .noca-next .button { width: 100%; max-width: 100% }
+  .view-noca .pagehead { flex-wrap: wrap }
+}

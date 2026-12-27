@@ -96,7 +96,7 @@ export default function ImagePanel({ image, selection, choose, apply, editable }
       <div className="desk-row desk-meta">
         <span>
           <Scan />
-          {tr(image.source === 'window' ? 'Finestra acquisita' : 'Immagine locale')} · {canvas.width} ×{' '}
+          {tr(image.source === 'screen-still' ? 'Fotogramma dello schermo' : image.source === 'window' ? 'Finestra acquisita' : 'Immagine locale')} · {canvas.width} ×{' '}
           {canvas.height} px
         </span>
         <span>

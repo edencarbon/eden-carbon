@@ -317,6 +317,7 @@ impl Service {
                                 service.paused.store(true, SeqCst);
                                 service.vision.revoke_all();
                                 service.parallel.revoke_all();
+                                service.recall.stop();
                                 service.managed_media.revoke_all();
                                 service.cancel_managed_start();
                                 service.emit(json!({"kind":"error","message":"Salvataggio non riuscito. Coda sospesa, controlla il disco."}));
@@ -328,6 +329,7 @@ impl Service {
                             service.paused.store(true, SeqCst);
                             service.vision.revoke_all();
                             service.parallel.revoke_all();
+                            service.recall.stop();
                             service.managed_media.revoke_all();
                             service.cancel_managed_start();
                             service.emit(json!({"kind":"error","message":"Coda sospesa. Impossibile leggere l’archivio."}));

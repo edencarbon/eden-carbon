@@ -16,6 +16,7 @@ mod journal;
 pub(crate) mod tests;
 
 use disk::{Locations, Stamp};
+pub(crate) use disk::{chain as pin_directories, directory_handle as pin_directory};
 use journal::{Group, Phase};
 
 const BAD: &str = "Rivedi la destinazione e conferma di nuovo lo spostamento.";

@@ -1,15 +1,13 @@
-import {Goal} from './launch/Goal'
 import {contextHistory, fixedPoints, metricHistory, readings, responses} from './launch/metrics'
 import EasyHome from './EasyHome'
-import {ManagedHome} from './managed'
+import SystemService,{activeService} from './managed/SystemService'
 import {useManaged} from './managed/useManaged'
 import WindowsMemory from './pressure'
 import {useState} from 'react'
-import {MessageSquare,FileText,Folder,Workflow,Box,Activity,Search,ArrowRight,Plus,BookOpen,Monitor,Power,LoaderCircle,Check,ChartSpline,HardDrive} from 'lucide-react'
+import {ArrowRight,Power,Check,ChartSpline,HardDrive,LoaderCircle,Activity,Monitor} from 'lucide-react'
 import {Button,Help,PageHead,Row,Empty} from './ui'
 import {MainActions,ConfigBar} from './controls'
-import {change,api,measure,notify,formatBytes,newChat,getModel,getProject,go,open,time,kilo,gb,telemetry,useStateData,selectChat,statusLabel} from './client'
-import type {View} from './types'
+import {api,measure,notify,formatBytes,getModel,go,time,kilo,gb,telemetry,useStateData,route,open} from './client'
 export function Gauge({label,value,percent,active,click}:{label:string;value:string;percent:number;active?:boolean;click:()=>void}){
  return <Button className={'gauge '+(active?'active':'')} onClick={click} hint={tr(label)+' · '+value}>
  <span>{tr(label)}</span><div><strong>{value}</strong><i aria-hidden="true">{Array.from({length:16},(_,i)=><b key={i} className={i<Math.round(16*percent)?'on':''}/>)}</i></div></Button>
@@ -25,79 +23,93 @@ function MeterPanel({focus}:{focus:number}){
  const label=[gpu?.name?.replace(/^(?:NVIDIA\s+)?(?:GeForce\s+)?(?:AMD\s+)?/i,'')||'Processore',gpu?'Memoria video':'Memoria RAM',gpu?'Memoria RAM':'Disco locale','Contesto'][focus]
  const latest=contextHistory(s.messages)
  const series=focus===3?latest.map(m=>m.percent):metricHistory(rows,focus)
- const used=latest.at(-1)?.used??0
+ const service=activeService(s), used=latest.at(-1)?.used
+ const limit=latest.at(-1)?.limit??(service?service.context:s.settings.context)
  const memory=(focus===0||focus===1)&&gpu?gpu.total-gpu.used:sys?.available
  const activity=series.at(-1)
  return <aside className="panel meter"><div className="meter-heading"><h2 title={focus===0?gpu?.name:undefined}>{tr(label)}<Help topic={tr(label)} text={tr(focus===3?'Token dell’ultima richiesta completa, inclusa la risposta. Il grafico mostra una misura per risposta.':'Le misure sono campioni reali raccolti con l’app aperta. Il grafico parte dalla prima lettura e si aggiorna ogni due secondi.')}/></h2>
  {sys&&<small className="meter-time" title={tr("Ultima misura ·")+' '+time(sys.at)}>{time(sys.at)}</small>}</div>
  <div className="chartwrap"><LineChart count={focus===3?responses:readings} aria={tr('Storico · {metric}',{metric:tr(label)})} series={series}/>{!series.length&&<small>{tr("In attesa di misure")}</small>}</div>
  <div className="rows">
- <Row label={tr([gpu?'Utilizzo GPU':'Utilizzo CPU','Memoria usata',gpu?'RAM usata':'Spazio usato','Token utilizzati'][focus])}>{focus===3?used.toLocaleString(regional()):activity===undefined?'—':Math.round(activity)+'%'}</Row>
- <Row label={focus===3?tr("Finestra"):focus===2&&!gpu?tr("Spazio libero"):tr("Memoria libera")}>{focus===3?tr('{count} token',{count:kilo(latest.at(-1)?.limit??s.settings.context)}):focus===2&&!gpu?formatBytes(sys?.diskFree):memory!=null?gb(memory)+' GB':'—'}</Row>
- <Row label={tr("Motore")} onClick={()=>go('map')}>{sys?.engine?'llama.cpp · '+sys.engine.backend:model?tr("Su richiesta"):tr("Nessun modello")}</Row>
+ <Row label={tr([gpu?'Utilizzo GPU':'Utilizzo CPU','Memoria usata',gpu?'RAM usata':'Spazio usato','Token utilizzati'][focus])}>{focus===3?used?.toLocaleString(regional())??'—':activity===undefined?'—':Math.round(activity)+'%'}</Row>
+ <Row label={focus===3?tr("Finestra"):focus===2&&!gpu?tr("Spazio libero"):tr("Memoria libera")}>{focus===3?limit?tr('{count} token',{count:kilo(limit)}):'—':focus===2&&!gpu?formatBytes(sys?.diskFree):memory!=null?gb(memory)+' GB':'—'}</Row>
+ {service?<Row label={tr('Servizio attivo')} onClick={service.manage}><bdi>{service.engine}</bdi></Row>
+ :<Row label={tr("Motore")} onClick={()=>go('map')}>{sys?.engine?'llama.cpp · '+sys.engine.backend:model?tr("Su richiesta"):tr("Nessun modello")}</Row>}
  </div>
  </aside>
 }
 function Gauges({focus,setFocus,system}:{focus:number;setFocus:(n:number)=>void;system:boolean}){
  const s=useStateData(),sys=telemetry.use().at(-1),gpu=sys?.gpu
  const latest=contextHistory(s.messages).at(-1)
- const tokens=latest?.used??0,limit=latest?.limit??s.settings.context
+ const service=activeService(s), tokens=latest?.used??0
+ const limit=latest?.limit??(service?service.context:s.settings.context)
  const ram:[string,string,number]=[system?'RAM usata':'RAM',sys?gb(sys.used)+' / '+gb(sys.total)+(system?' GiB':' GB'):'—',sys?sys.used/sys.total:0]
  const data:Array<[string,string,number]>=[
   [gpu?'GPU · '+gpu.name.replace(/^(?:NVIDIA\s+)?(?:GeForce\s+)?(?:AMD\s+)?/i,''):'CPU'+(sys?' · '+tr('{count} thread',{count:sys.cores}):''),sys&&(gpu||sys.cpu!=null)?Math.round(gpu?.load??sys.cpu??0)+'%':'—',(gpu?.load??sys?.cpu??0)/100],
   gpu?['VRAM',gb(gpu.used)+' / '+gb(gpu.total)+' GB',gpu.used/gpu.total]:ram,
   gpu?ram:['Disco · spazio libero',formatBytes(sys?.diskFree),sys?sys.diskFree/sys.diskTotal:0],
-  ['Contesto',kilo(tokens)+' / '+kilo(limit),tokens/limit]
+  [service&&latest?'Ultima richiesta':'Contesto',limit?kilo(tokens)+' / '+kilo(limit):'—',limit?tokens/limit:0]
  ]
  return <div className="gauges">{data.map(([label,value,pct],i)=><Gauge key={i} label={label} percent={pct} value={value} active={i===focus} click={()=>setFocus(i)}/>)}</div>
 }
-import {greet,tr,regional,spaceName,localTitle,userLabel} from './i18n'
-function Quick(){
- const s=useStateData(), model=getModel(s)
- const quick:[React.ElementType,string,()=>unknown][]=[
- [MessageSquare,'Nuova chat',()=>newChat()],[Search,'Cerca nelle note',()=>go('search')],[FileText,'Analizza file',()=>go('chat','attach')],
- [Box,'Model Hub',()=>go('hub')],s.profile.mode==='advanced'?[Workflow,'Studio nodi',()=>go('nodes')]:[FileText,'Biblioteca',()=>go('library')],[Folder,'Grafo note',()=>go('graph')]]
- const chats=s.chats.filter(c=>c.title!=='Nuova chat'||c.draft).slice(0,3)
- return <article className="panel quick"><h2>{tr("Azioni rapide")}</h2>
- <div className="quickgrid">{quick.map(([Icon,name,fn])=><Button key={name} onClick={fn}><Icon/>{tr(name)}</Button>)}</div>
- <div className="rows recents">
- {chats.length?chats.map(c=><Row key={c.id} label={localTitle(c.title)} onClick={()=>selectChat(c.id)}>{c.draft?tr("Bozza"):tr("Chat")} · {new Date(c.modified).toLocaleDateString(regional(),{day:'numeric',month:'short'})}</Row>):<>
- <Row label={tr("Progetto attivo")} onClick={()=>open('chooseProject')}>{localTitle(getProject(s).name)}<ArrowRight size={17}/></Row>
- <Row label={tr("Modello locale")} onClick={()=>go('hub')}>{model?.name||tr("Scegli un modello")}<ArrowRight size={17}/></Row>
- <Row label={tr("Biblioteca")} onClick={()=>go('library')}>{s.notes.filter(n=>!n.archived).length} {tr("note")}<ArrowRight size={17}/></Row>
- </>}
- </div></article>
+import {tr,regional} from './i18n'
+function initialGauge(){
+ const target=route.get().target
+ return target&&/^[0-3]$/.test(target)?Number(target):0
+}
+function ResourceStrip(){
+ return <div className="resource-strip">
+  <Gauges focus={-1} setFocus={index=>go('system',String(index))} system={false}/>
+ </div>
+}
+function Start({advanced,manager}:{advanced:boolean;manager:ReturnType<typeof useManaged>}){
+ return <EasyHome manager={manager} advanced={advanced}>
+   {advanced && <ConfigBar managed={manager.status}/>}
+   {advanced && <ResourceStrip/>}
+ </EasyHome>
 }
 function Processes(){
  const s=useStateData(), sys=telemetry.use().at(-1), model=s.models.find(m=>m.id===sys?.engine?.model),selected=getModel(s)
+ const service=activeService(s),loaded=!!sys?.engine
+ const context=loaded?sys.engine?.context:service?undefined:s.settings.context
  const busy=s.jobs.filter(j=>j.status==='running').length
  async function engine(){
-  if(!selected&&!model)return go('hub')
-  if(model)await api('engine.unload')
+  if(!selected&&!loaded)return go('hub')
+  if(loaded)await api('engine.unload')
   else await api('engine.load')
-  await measure();notify(model?'Modello scaricato dalla RAM':'Modello pronto')
+  await measure();notify(loaded?'Modello scaricato dalla RAM':'Modello pronto')
  }
  return <article className="panel processes"><h2>{tr("Processi locali")}</h2>
  <div className="rows">
- <Row label={tr("Modello caricato")} onClick={()=>go('hub')}>{model?.name||tr("Nessuno")}</Row>
- <Row label={tr("Motore di inferenza")} onClick={()=>go('bench')}>{sys?.runtime||'—'} · {sys?.engine?.backend||(s.settings.backend&&s.settings.backend!=='auto'?s.settings.backend:tr('Automatico'))}</Row>
- <Row label={tr("Thread di generazione")}>{sys?.engine?.threads||sys?.threads||'—'}</Row>
+ {service&&!loaded?<Row label={tr(selected?'GGUF selezionato':'Modelli GGUF')} onClick={()=>go('hub','installed')}>
+   {selected?<bdi>{selected.name}</bdi>:s.models.length+' '+tr('installati')}
+ </Row>:<>
+   <Row label={tr(service?'GGUF caricato':'Modello caricato')} onClick={()=>go('hub',model?'installed:'+model.id:'installed')}>
+     {model?<bdi>{model.name}</bdi>:loaded?tr('Non disponibile'):sys?tr('Nessuno'):tr('In attesa di misure')}
+   </Row>
+   <Row label={tr(service?'Motore GGUF':'Motore di inferenza')} onClick={()=>go('bench')}>{sys?.runtime||'—'} · {sys?.engine?.backend||(s.settings.backend&&s.settings.backend!=='auto'?s.settings.backend:tr('Automatico'))}</Row>
+   <Row label={tr("Thread di generazione")}>{sys?.engine?.threads||sys?.threads||'—'}</Row>
+ </>}
  {sys?.gpuMonitor===false&&<Row label={tr("Monitoraggio GPU")} onClick={()=>go('settings','hardware')}>{tr('Disattivato')}</Row>}
  <Row label={tr("Lavori in corso")} onClick={()=>go('agents')}>{busy}</Row>
- <Row label={tr("Contesto per richiesta")}>{tr('{count} token',{count:(sys?.engine?.context??s.settings.context).toLocaleString(regional())})}</Row>
+ {context!=null&&context>0&&<Row label={tr(service?'Contesto GGUF':'Contesto per richiesta')}>{tr('{count} token',{count:context.toLocaleString(regional())})}</Row>}
  </div>
- <div className="actions stretch"><Button primary onClick={()=>go('bench')}>{tr("Motori e GPU")}</Button><Button onClick={()=>open('settings')}>{tr("Limiti")}</Button><Button onClick={engine} disabled={busy>0} hint={busy?tr("Attendi la fine del lavoro"):model?tr("Libera la RAM senza eliminare il file"):tr("Avvia il motore locale")}>{model?tr("Libera memoria"):selected?tr("Carica modello"):tr("Scegli modello")}</Button></div></article>
+ <div className="actions stretch"><Button primary onClick={()=>go('bench')}>{tr("Motori e GPU")}</Button><Button onClick={()=>open('settings')}>{tr("Limiti")}</Button>
+   <Button onClick={engine} disabled={busy>0} hint={busy?tr("Attendi la fine del lavoro"):loaded?tr("Libera la RAM senza eliminare il file"):selected?tr("Avvia il motore locale"):tr('Apri Model Hub')}>
+     {service?tr(loaded?'Libera GGUF':selected?'Carica GGUF':'Scegli GGUF'):tr(loaded?'Libera memoria':selected?'Carica modello':'Scegli modello')}
+   </Button>
+ </div></article>
 }
 export default function Home({system=false}:{system?:boolean}){
- const s=useStateData(),[focus,setFocus]=useState(0)
+ const s=useStateData(),[focus,setFocus]=useState(()=>system ? initialGauge():0)
  const manager=useManaged(!system)
- if(!system&&s.profile.mode!=='advanced')return <EasyHome manager={manager}/>
- return <><PageHead title={system?tr('Risorse di sistema'):s.profile.name==='Utente'&&s.profile.greeting==='Bentornato'?tr('Panoramica'):greet(s.profile.greeting)+', '+userLabel(s.profile.name)}><MainActions/></PageHead>
- {!system&&<Goal compact key={s.project}/>}
- {!system&&<ManagedHome owner={manager}/>}
- <ConfigBar managed={manager.status}/><Gauges focus={focus} setFocus={setFocus} system={system}/>
- {system&&<WindowsMemory/>}
- <div className="homegrid">{system?<Processes/>:<Quick/>}<MeterPanel focus={focus}/></div></>
+ if(!system)return <Start advanced={s.profile.mode==='advanced'} manager={manager}/>
+ const service=activeService(s)
+ return <><PageHead title={tr('Risorse di sistema')}><MainActions/></PageHead>
+  {service?<SystemService service={service}/>:<ConfigBar/>}
+  <Gauges focus={focus} setFocus={setFocus} system/>
+  <WindowsMemory/>
+  <div className="homegrid"><Processes/><MeterPanel focus={focus}/></div></>
 }
 export function Requirements(){
  const sys=telemetry.use().at(-1),[verified,setVerified]=useState('')

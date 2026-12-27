@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { fail } from './client'
 import { tr } from './i18n'
+import { beforeMinimize } from './desktop/screens/minimize'
 
 // Title bar operations stay available in the active HTML dialog's top layer.
 // Only the unoccupied header surface has data-tauri-drag-region.
@@ -38,7 +39,10 @@ export function WindowButtons({ floating = false }: { floating?: boolean }) {
         className="win-min"
         aria-label={tr('Riduci a icona')}
         title={tr('Riduci a icona')}
-        onClick={() => void getCurrentWindow().minimize().catch(fail)}
+        onClick={() => {
+          beforeMinimize()
+          void getCurrentWindow().minimize().catch(fail)
+        }}
       >
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path d="M1 6.5h10" />

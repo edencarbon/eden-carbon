@@ -2,7 +2,7 @@
 
 [Italiano](local-assistant.it.md) · [Getting started](START.md) · [Connections](CONNECTIONS.md)
 
-Open the project you want to use. The instructions below apply when this profile already has a verified Basalt runtime and a compatible model. The installer contains neither package. If **Manage Basalt** is absent, [local GGUF chat](START.md) and [manual services](CONNECTIONS.md) remain available. A manual endpoint alone does not enable these controls.
+Open the project you want to use. Managing Basalt from EDEN requires a verified Basalt runtime and a compatible model in the current profile. The installer contains neither package. If **Manage Basalt** is absent, you can use [local GGUF chat](START.md) with project memory or connect a [manual service](CONNECTIONS.md). A manual endpoint alone does not enable Basalt controls.
 
 ## Connect a model
 
@@ -12,6 +12,22 @@ Open the project you want to use. The instructions below apply when this profile
 4. To reuse this setup, turn on **Load the model when EDEN opens to this project** in **Manage Basalt**. It uses GPU memory on launch. The option starts off, applies to the selected project, and clears if the launch settings change or automatic loading fails. Restored copies never load automatically.
 
 **Disconnect chat** keeps the process loaded. **Stop Basalt** frees it and interrupts its active requests. Turn off automatic loading separately to keep the model unloaded at the next launch.
+
+## Search your project notes
+
+Save a note with some text in the **Library**. Open **Chat → Memory** with a local GGUF or Basalt managed by EDEN. With Basalt connected, you can also open **Memory** beside the shared goal in **Agents → Parallel team**. Enter a question and choose **Search notes**. Keyword search works without any downloads.
+
+Search covers active notes and reports in the current project. It skips archived and excluded items. Open a note and choose **Exclude from memory** to leave it out of searches or **Include in memory** to bring it back.
+
+To find related ideas even in another language, you can use **Multilingual E5 Small · Q8_0**. E5 runs on the CPU and stores a numerical index of note passages on your PC.
+
+1. Under **Memory → Semantic index**, choose **Download**. E5 is also available under **Components → Environments**. With **Local only** enabled, choose **Import folder** and select the folder containing `multilingual-e5-small-q8_0.gguf`. EDEN copies and verifies the file.
+2. Return to **Semantic index**. Set **Keep new entries for** to 7, 30 or 90 days, or choose **Until deleted**. Select **Create local index**. You can choose **Stop** and then **Resume indexing**. If you edit a note, index it again to find it by meaning.
+3. Leave **Include similar meanings** checked and repeat the search. If the engine is busy, clear this option to search by keyword alone.
+
+With either type of search, read the passages and choose **Add to draft**. For a team, choose a role or **Entire team**, then **Add to context**. Review the text before sending.
+
+To clear this project’s index, choose **Semantic index → Delete index** and confirm. Notes, reports and any passages you already copied stay in place.
 
 ## Dictate a question
 

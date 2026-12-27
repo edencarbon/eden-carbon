@@ -67,6 +67,7 @@ if (!existsSync(source) && !existsSync(part)) {
       await page.locator('.view-chat').waitFor({ timeout: 30000 })
       return
     }
+    await click('Consigliati')
     await page.locator('.modelitem button.grow').filter({ hasText: smol.name }).click()
     await click('Scarica modello')
     const box = page.locator('dialog[open]').last()

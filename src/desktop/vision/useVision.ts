@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, current, route } from '../../client'
+import { api, current, route, stopping } from '../../client'
 import { language } from '../../i18n'
 import type { Area, ImageFrame } from '../pixels'
 import {
@@ -15,6 +15,7 @@ export type VisionFrame = {
 }
 export type VisionProps = Scope & {
   busy: boolean
+  preferred?: Engine
   image?: ImageFrame
   selecting: boolean
   frame?: VisionFrame
@@ -31,7 +32,7 @@ type Work = {
 }
 const failed = 'Analisi interrotta. Verifica i componenti e la memoria disponibile prima di riprovare.'
 
-export function useVision({ project, chat, image, selecting, busy, frame, show }: VisionProps) {
+export function useVision({ project, chat, image, selecting, busy, frame, show, preferred }: VisionProps) {
   const [capabilities, list] = useState<Capability[]>()
   const [retry, refresh] = useState(0)
   const [engine, choose] = useState<Engine>()
@@ -48,7 +49,7 @@ export function useVision({ project, chat, image, selecting, busy, frame, show }
   function here() {
     const s = current()
     return !document.hidden && route.get().view === 'desktop' && !!s &&
-      s.project === project && s.chat === chat && !s.stopped && !s.paused && language() === locale
+      !stopping.get() && s.project === project && s.chat === chat && !s.stopped && !s.paused && language() === locale
   }
   function active(work: Work) {
     return owner.current === work && !work.stop.signal.aborted && here()
@@ -88,7 +89,9 @@ export function useVision({ project, chat, image, selecting, busy, frame, show }
     void api('vision.inventory', scope)
       .then(inventory)
       .then((items) => {
-        if (live) list(items)
+        if (!live) return
+        list(items)
+        if (preferred && items.some(item=>item.id===preferred && item.ready)) choose(preferred)
       })
       .catch(() => {
         if (live) {

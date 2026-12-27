@@ -19,6 +19,16 @@ import { flowScenario } from './flow-scenario.mjs'
 import { recoveryBridge } from './recovery-bridge.mjs'
 import { recoveryScenario } from './recovery-scenario.mjs'
 import { parallelteamBridge } from './parallelteam-bridge.mjs'
+import { connectionGuideBridge } from './connection-guide-bridge.mjs'
+import { connectionGuideScenario } from './connection-guide-scenario.mjs'
+import { screensBridge } from './screens-bridge.mjs'
+import { screensScenario } from './screens-scenario.mjs'
+import { libraryViewBridge } from './library-view-bridge.mjs'
+import { libraryViewScenario } from './library-view-scenario.mjs'
+import { recallBridge } from './recall-bridge.mjs'
+import { recallScenario } from './recall-scenario.mjs'
+import { historyViewBridge } from './history-view-bridge.mjs'
+import { historyViewScenario } from './history-view-scenario.mjs'
 import { parallelteamScenario } from './parallelteam-scenario.mjs'
 import { managedMediaBridge } from './managed-media-bridge.mjs'
 import { managedMediaScenario } from './managed-media-scenario.mjs'
@@ -118,14 +128,16 @@ async function checkFit(page,expect,width,height,first) {
     const root=document.documentElement
     const box=active?.getBoundingClientRect()
     const top=document.querySelector('.topbar')?.getBoundingClientRect()
+    const nav=document.querySelector('.navstrip')
     return {extra:root.scrollWidth-root.clientWidth, gap:root.clientWidth-(shell?.width||0),left:shell?.x,
-      dialogLeft:box?.x,dialogRight:box?.right,top:top?.width,client:root.clientWidth}
+      dialogLeft:box?.x,dialogRight:box?.right,top:top?.width,client:root.clientWidth,
+      navExtra:nav ? nav.scrollWidth-nav.clientWidth : 0}
   })
   const why=width+' px '+JSON.stringify(info)
   assert.ok(info.extra<=1,why)
   if(first)assert.ok(info.dialogLeft>=-1 && info.dialogRight<=width+1,why)
   else {
-    assert.ok(Math.abs(info.gap)<=1 && Math.abs(info.left)<=1 && Math.abs(info.top-info.client)<=1,why)
+    assert.ok(Math.abs(info.gap)<=1 && Math.abs(info.left)<=1 && Math.abs(info.top-info.client)<=1 && info.navExtra<=1,why)
     await expect(page.locator('.goal')).toBeVisible()
   }
   console.log('PASS Fit',why)
@@ -147,17 +159,46 @@ async function welcome(page,expect,problems) {
   await expect(panel.locator('.startchoice')).toHaveCount(3)
   await capture(page,'welcome')
   await checkFit(page,expect,520,680,true)
+  // Hold a mode change. Finish must wait for the new profile before saving the name.
+  const modes=panel.locator('.intro-mode')
+  const advanced=modes.getByRole('button',{name:'Avanzata',exact:true})
+  const simple=modes.getByRole('button',{name:'Essenziale',exact:true})
+  await advanced.click()
+  await expect(advanced).toHaveAttribute('aria-pressed','true')
+  await expect(simple).toBeEnabled()
+  const writes=()=>page.evaluate(()=>window.__isolatedReport().calls
+    .map(c=>c.method).filter(method=>['profile','preferences'].includes(method)))
+  const before=await writes()
+  await page.evaluate(()=>window.__introSave.hold())
+  await simple.click()
+  await page.waitForFunction(()=>window.__isolatedReport().pendingProfile)
   await panel.getByRole('button',{name:'Descrivi il tuo obiettivo',exact:true}).click()
+  assert.deepEqual(await writes(),before)
+  await expect(panel).toBeVisible()
+  await page.evaluate(()=>window.__introSave.release())
   await expect(page.locator('.easy-home .goal textarea')).toBeFocused()
   await expect(page.locator('.intro-shell')).toHaveCount(0)
-  for(const [w,h] of [[520,680],[950,670],[1440,900],[3200,1720]]){
+  await expect(page.locator('.shell')).toHaveAttribute('data-mode','easy')
+  assert.deepEqual(await writes(),[...before,'profile','profile','preferences'])
+  for(const [w,h] of [[360,620],[520,680],[580,700],[750,680],[820,740],[950,670],[1440,900],[3200,1720]]){
     await checkFit(page,expect,w,h,false)
-    if(w!==3200)await capture(page,'ready-'+w)
+    if([520,950,1440].includes(w))await capture(page,'ready-'+w)
   }
   await page.setViewportSize({width:1440,height:900})
+  const primary=page.locator('nav.nav .navstrip button[data-view]')
+  await expect(primary).toHaveCount(6)
+  const more=page.getByRole('button',{name:'Altro',exact:true})
+  await more.click()
+  await expect(page.locator('#other-sections [data-view=studio]')).toBeVisible()
+  await expect(page.locator('#other-sections [data-view=spaces]')).toBeVisible()
+  await capture(page,'home-more')
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+  await expect(more).toHaveAttribute('aria-expanded','false')
   await page.locator('.topbar .mode-switch').getByRole('button',{name:'Avanzata',exact:true}).click()
   await expect(page.locator('.shell')).toHaveAttribute('data-mode','hard')
-  for(const [w,h] of [[3200,1720],[1440,900],[720,670]]){
+  await expect(primary).toHaveCount(8)
+  for(const [w,h] of [[3200,1720],[1440,900],[1200,820],[1080,670],[820,670],[720,670],[360,620]]){
     await checkFit(page,expect,w,h,false)
     if(w!==3200)await capture(page,'advanced-'+w)
   }
@@ -225,7 +266,9 @@ async function scenario(page,expect,problems) {
     await expect(button(pack,'Conferma download')).toBeDisabled()
     await button(pack,'Guida di avvio').click()
     await expect(button(pack,'Guida di avvio')).toHaveAttribute('aria-pressed','true')
+    await expect(pack.locator('.cpk-guide')).toContainText('Genera → Prima volta → Pesi per ComfyUI')
     await expect(pack.locator('.cpk-guide pre')).toContainText('--listen 127.0.0.1 --port '+port+' ')
+    await expect(button(pack,'Copia comando')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(pack).toHaveCount(0)
     await expect(page.locator('dialog[open]')).toHaveCount(nested ? 1 : 0)
@@ -277,7 +320,12 @@ async function scenario(page,expect,problems) {
 
   await nav('home',{discard:true})
   await expect(page.locator('.goal-compact')).toBeVisible()
-  await expect(combo(page.locator('.config.panel'),'Modello')).toHaveValue(ids.beta)
+  // Home identifies the actual chat destination. The routine model keeps
+  // its independent selection and should still be available in the picker.
+  const homeModel=combo(page.locator('.config.panel'),'Modello')
+  await expect(homeModel).toHaveValue('linked')
+  await expect(homeModel.locator('option:checked')).toContainText(words.api)
+  await expect(homeModel.locator('option[value="'+ids.beta+'"]')).toHaveText('Fixture Beta')
   await homeChoice('Chat','Continua in chat',words.chat)
   await expect(view('chat')).toBeVisible()
   await expect(page.locator('.api-choice')).toHaveText(words.api)
@@ -352,11 +400,62 @@ async function scenario(page,expect,problems) {
     await expect(button(page.locator('.studio-views'),'Genera')).toHaveAttribute('aria-pressed','true')
     await expect(button(page.locator('.gen-switch'),label)).toHaveAttribute('aria-pressed','true')
     await expect(page.locator('.gen-prompt textarea').first()).toHaveValue(text)
+    const resources = page.locator('.gen-resources')
+    const first = button(resources,'Prima volta')
+    const running = button(resources,'Servizio già avviato')
+    const setup = page.getByRole('dialog',{name:'Verifica ComfyUI',exact:true})
+    const trust = setup.locator('.gen-consent input')
+    await expect(first).toHaveAttribute('aria-expanded','false')
+    await expect(running).toBeVisible()
+    await expect(resources.locator('.gen-steps')).toHaveCount(0)
     if(label==='Video')await capture(page,'generate')
+    await first.click()
+    await expect(first).toHaveAttribute('aria-expanded','true')
+    await expect(resources.locator('.gen-steps > li')).toHaveCount(3)
+    await expect(button(resources,'Pesi per ComfyUI')).toBeVisible()
+    await expect(resources.locator('.gen-steps')).toContainText(await page.locator('.gen-editor .gen-bar h3').innerText())
+    await resources.locator('.gen-startup summary').click()
+    const command = resources.locator('.gen-command')
+    const port = resources.locator('.gen-port input')
+    await expect(command).toContainText('python_embeded\\python.exe -s .\\ComfyUI\\main.py')
+    await expect(command).toContainText('--listen 127.0.0.1 --port 8188 ')
+    await port.fill('80')
+    await expect(port).toHaveAttribute('aria-invalid','true')
+    await expect(command).toHaveCount(0)
+    await expect(resources.locator('[data-launch-copy]')).toHaveCount(0)
+    await port.fill('8192')
+    await expect(command).toContainText('--listen 127.0.0.1 --port 8192 ')
+    // Replace the browser clipboard for this isolated page. Never read or
+    // change the user's clipboard, even while testing the fallback.
+    await page.evaluate(() => {
+      window.__launchLines = []
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        async writeText(value) {
+          if (window.__launchLines.length)throw Error('Synthetic clipboard denial')
+          window.__launchLines.push(value)
+        },
+      }})
+    })
+    const copyLine=button(resources,'Copia comando')
+    await copyLine.click()
+    await expect(resources.locator('.gen-startup [role="status"]')).toHaveText('Copiato')
+    assert.deepEqual(await page.evaluate(()=>window.__launchLines),[await command.textContent()])
+    await copyLine.click()
+    await expect(resources.locator('.gen-startup [role="status"]')).toContainText('Ctrl+C')
+    await port.fill('8191')
+    await expect(resources.locator('.gen-startup [role="status"]')).toBeEmpty()
+    await port.fill('8192')
     if (label === 'Immagine') {
-      await button(page.locator('.gen-submit'),'Verifica ComfyUI').click()
-      const setup = page.getByRole('dialog',{name:'Verifica ComfyUI',exact:true})
-      const trust = setup.locator('.gen-consent input')
+      const previous = page.viewportSize()
+      await page.setViewportSize({width:520,height:780})
+      await resources.evaluate(el => el.scrollIntoView({block:'start'}))
+      await expect.poll(()=>resources.evaluate(el=>Math.max(...[el,...el.querySelectorAll('button,code,.gen-port')]
+        .map(row=>row.scrollWidth-row.clientWidth)))).toBeLessThanOrEqual(1)
+      await capture(page,'generate-setup-narrow')
+      if(previous)await page.setViewportSize(previous)
+      await button(resources,'Verifica ComfyUI').click()
+      await expect(setup.locator('.gen-port input')).toHaveValue('8192')
+      await expect(setup).not.toContainText('python main.py')
       await expect(trust).not.toBeChecked()
       await trust.check()
       await expect(button(setup,'Scegli models e verifica')).toBeEnabled()
@@ -370,18 +469,28 @@ async function scenario(page,expect,problems) {
       await expect(button(setup,'Scegli models e verifica')).toBeDisabled()
       await button(setup,'Annulla').click()
       await expect(page.locator('dialog[open]')).toHaveCount(0)
-      await button(page.locator('.gen-resources'),'Prepara ComfyUI').click()
+      await expect(command).toContainText('--listen 127.0.0.1 --port 8193 ')
+      await button(resources,'Prepara ComfyUI').click()
       await verifyComfy(false,'8193')
       await nav('components')
       await page.locator('.pkg-shortcuts .cpk-shortcut').click()
       await verifyComfy(false,'8193')
       await button(page.locator('[data-setup-return="image"]'),'Torna all’immagine').click()
       await expect(view('studio')).toBeVisible()
-      await button(page.locator('.gen-submit'),'Verifica ComfyUI').click()
+      await running.click()
       await expect(setup.locator('.gen-port input')).toHaveValue('8193')
       await expect(trust).not.toBeChecked()
       await button(setup,'Annulla').click()
       await expect(page.locator('dialog[open]')).toHaveCount(0)
+      await expect(page.locator('.gen-prompt textarea').first()).toHaveValue(text)
+    } else {
+      await first.click()
+      await expect(first).toHaveAttribute('aria-expanded','false')
+      await running.click()
+      await expect(setup.locator('.gen-port input')).toHaveValue('8192')
+      await expect(trust).not.toBeChecked()
+      await expect(button(setup,'Scegli models e verifica')).toBeDisabled()
+      await button(setup,'Annulla').click()
       await expect(page.locator('.gen-prompt textarea').first()).toHaveValue(text)
     }
     await check('Home to Genera / ' + label + (label==='Immagine' ? ' with nested Escape and cleared consent' : ''))
@@ -449,7 +558,8 @@ async function scenario(page,expect,problems) {
 }
 
 async function main() {
-  const cases={'--voice':voiceScenario,'--phone':phoneScenario,'--mcpguide':mcpguideScenario,'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
+  const generationScenario = async (...args) => (await import('./generation-scenario.mjs')).generationScenario(...args)
+  const cases={'--generation':generationScenario,'--connection-guide':connectionGuideScenario,'--screens':screensScenario,'--library-view':libraryViewScenario,'--recall':recallScenario,'--history-view':historyViewScenario,'--voice':voiceScenario,'--phone':phoneScenario,'--mcpguide':mcpguideScenario,'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
   const suites=Object.keys(cases)
   const switches=process.argv.slice(2).filter(arg=>suites.includes(arg))
   if(switches.length>1)throw Error('Use one explicit scenario per process.')
@@ -499,6 +609,11 @@ async function main() {
     else if(run===flowScenario)await page.addInitScript(flowBridge,{origin})
     else if(run===recoveryScenario)await page.addInitScript(recoveryBridge,{origin})
     else if(run===parallelteamScenario)await page.addInitScript(parallelteamBridge,{origin})
+    else if(run===connectionGuideScenario)await page.addInitScript(connectionGuideBridge,{origin})
+    else if(run===screensScenario)await page.addInitScript(screensBridge,{origin})
+    else if(run===libraryViewScenario)await page.addInitScript(libraryViewBridge,{origin})
+    else if(run===recallScenario)await page.addInitScript(recallBridge,{origin})
+    else if(run===historyViewScenario)await page.addInitScript(historyViewBridge,{origin})
     else if(run===managedMediaScenario)await page.addInitScript(managedMediaBridge,{origin})
     else if(run===nocachecksScenario)await page.addInitScript(nocachecksBridge,{origin})
     else if(run===managedScenario)await page.addInitScript(managedBridge,{origin})

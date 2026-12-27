@@ -52,6 +52,7 @@ try{
   await size(1600,1000)
   if(await btn('Salta per ora').isVisible())await click('Salta per ora')
   await tab('connections')
+  await click('Servizi locali',page.locator('.tabs'))
   const dialog=page.locator('dialog[open]').last()
   for(const name of ['Basalt','Strata','Ollama','LM Studio','vLLM','Compatibile']){
    await page.locator('.adaptergrid button').filter({hasText:name}).first().click()
@@ -118,12 +119,14 @@ try{
   await page.getByRole('checkbox',{name:'Solo locale'}).check()
   await click('Salva',dialog)
   await tab('connections')
+  await click('Servizi locali',page.locator('.tabs'))
   assert.equal(await btn('Prova collegamento').isDisabled(),true)
   await page.getByText(/Solo locale blocca/).first().waitFor()
   console.log('Six adapters selectable. Local HTTP fixture: JSON, SSE, preview, refusal of redirects, cancellation with partial reply, offline revocation OK.')
  })
- await exercise(async({tab,page})=>{
+ await exercise(async({tab,page,click})=>{
   await tab('connections')
+  await click('Servizi locali',page.locator('.tabs'))
   await page.getByText(/Solo locale blocca/).first().waitFor()
   assert.equal(await page.getByLabel('Chiave facoltativa').inputValue(),'')
   assert.equal(await page.getByLabel('Identificatore del modello').inputValue(),'')

@@ -1,8 +1,27 @@
-# EDEN Carbon 0.5.5 · Windows x64 development preview
+# EDEN Carbon 0.5.8 · Windows x64 development preview
 
 The repository provides source and documentation. Windows test installers are local and unsigned. Back up your work before trying a new build.
 
 ## New in this preview
+
+Start with the short walkthrough in [English](FIRST-STEPS.md) or [Italian](FIRST-STEPS.it.md).
+
+- Select **Downloads to review** to see failed downloads, the reason and the amount saved on the PC. The active bandwidth limit appears next to **Limits**. EDEN distinguishes a retry from a full restart when a source cannot resume the transfer.
+- When EDEN is launched in secondary-display-only mode, switching profiles keeps other work in the foreground. An existing window stays where it is. Ordinary shortcuts retain their usual startup behavior.
+
+- Home puts models, connections, agents and screens together. Advanced settings and hardware readings follow the project tools. Maximizing a Carbon window keeps it visible.
+- Press **Ctrl+K** and type the name of a downloaded model to open its details. Search runs in the current profile and does not start a service or send a request to the online catalog.
+- Check the [model library](MODELS.md) and switch registered profiles. The library separates GGUF chat models from Basalt and vision tools and lets you verify known downloads before recovering a missing entry.
+- Clear individual entries or your completed [download history](DOWNLOADS.md) while keeping installed files and ongoing transfers.
+- Recover a removed Qwen image projector or OmniParser detector in **Local vision** when the current profile has a matching download record. Review each file before downloading it again.
+- **Generate** offers a first-time guide for image and video models, plus a connection check for people who already run ComfyUI. The Windows guide can copy the launch command with your chosen port.
+- **Components** separates the Strata installer from the running server. EDEN verifies the installer before revealing it in File Explorer.
+- Select a model and a role in Agents. Basalt can use a parallel team without a second GGUF. A separate service connection stays in place.
+- Open [Screens](DESKTOP.md) to choose a monitor, move Carbon, switch to a visible application or preview a window. Switching to an app or sending one frame to the local crop and masking editor stops the preview. Agents do not get your live feed.
+- The [agent guide](AGENTS-GUIDE.md) explains when to use one role, a parallel team, a workflow or NVIDIA NOCA.
+- The [MCP guide](MCP.md) covers reviewed connections. Local note recall uses the optional E5 CPU model. Voice input still requires review before text can reach chat.
+
+## Local assistant
 
 - Start a [local assistant](local-assistant.md) with a verified Basalt installation. Choose automatic loading for the current project, stop the process, or reconnect a chat without loading the model again.
 - Ask about a local image or a short silent sample from an MP4. Review the file and question for each request. The source path stays on your PC.

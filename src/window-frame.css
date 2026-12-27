@@ -100,6 +100,26 @@ dialog:has(> .win-overlay) {
 dialog:has(> .win-overlay) > form {
   max-height: min(90dvh, calc(100dvh - var(--caption-modal) * 2 - 8px));
 }
+/* A notice in a modal has its own row. Never cover confirmation buttons. */
+dialog > form > .toast {
+  position: static;
+  transform: none;
+  flex: none;
+  align-self: stretch;
+  width: auto;
+  max-width: none;
+  max-height: clamp(2.6rem, 15dvh, 7rem);
+  overflow: auto;
+  margin: 0 1rem .7rem;
+  padding: .3rem .6rem;
+  border-radius: .55rem;
+  box-shadow: none;
+  font-size: .92rem;
+}
+dialog > form > .toast > span { flex: 1; min-width: 0; }
+dialog > form > .toast > .icon { flex: none; }
+body:has(dialog[data-front]) .shell > .toast,
+dialog:not([data-front]) > form > .toast { display: none; }
 .window-fullscreen .win-caption {
   display: none;
 }

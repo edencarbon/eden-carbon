@@ -48,8 +48,10 @@ export function Dialog({title,children,wide=false,footer,onClose=close,submit}:{
  async function send(e:FormEvent){e.preventDefault();if(!submit||busy)return;setBusy(true);setError('');try{await submit(e)}catch(e){setError(String(e instanceof Error?e.message:e))}finally{setBusy(false)}}
  return <dialog ref={ref} className={wide?'wide':''} aria-labelledby={id} onCancel={e=>{e.preventDefault();if(!busy)onClose()}} onClick={e=>{if(e.target===ref.current && !busy)onClose()}}>
  <form onSubmit={send}><header><h2 id={id}>{title}</h2><Button label={tr("Chiudi")} className="icon" disabled={busy} onClick={onClose}><X/></Button></header>
- <div className="dialogbody">{children}{error&&<div role="alert" className="callout">{tr(error)}</div>}</div>{footer&&<footer>{busy?<LoaderCircle className="spin"/>:null}<fieldset disabled={busy}>{footer}</fieldset></footer>}
- </form><WindowButtons floating/><Toast/></dialog>
+ <div className="dialogbody">{children}{error&&<div role="alert" className="callout">{tr(error)}</div>}</div>
+ <Toast/>
+ {footer&&<footer>{busy?<LoaderCircle className="spin"/>:null}<fieldset disabled={busy}>{footer}</fieldset></footer>}
+ </form><WindowButtons floating/></dialog>
 }
 export function Field({label,children,tip}:{label:string;children:ReactNode;tip?:string}){return <div className="field"><div className="fieldlabel">{label}<Help topic={label} text={tip}/></div>{children}</div>}
 export function Select({value,onChange,items,label,disabled}:{value:string;onChange:(s:string)=>unknown;items:Array<string|[string,string]>;label:string;disabled?:boolean}){

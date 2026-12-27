@@ -30,6 +30,20 @@ fn confirm(w: &Workspace, a: &Value) -> Result<Value> {
 }
 
 #[test]
+fn frozen_display_is_separate_from_a_window_or_a_video_stream() -> Result<()> {
+    let mut data = review();
+    data["source"] = "screen-still".into();
+    let still = Approval::parse(&data, false)?;
+    data["source"] = "window".into();
+    assert!(Approval::parse(&data, false)? != still);
+    for source in ["monitor", "desktop", "webcam", "live"] {
+        data["source"] = source.into();
+        assert!(Approval::parse(&data, false).is_err());
+    }
+    Ok(())
+}
+
+#[test]
 fn rejects_extra_paths_invalid_shape_or_consent_before_any_model_access() -> Result<()> {
     for (field, bad) in [
         ("width", json!(1)),

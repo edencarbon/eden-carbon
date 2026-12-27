@@ -1,8 +1,12 @@
 # Il tuo primo progetto in EDEN Carbon
 
-[English](START.md) · [Installazione su Windows](BUILD.md) · [Domande frequenti](FAQ.md)
+Puoi iniziare con [un agente](AGENTS-GUIDE.md#il-tuo-primo-agente-locale) o [l’anteprima di uno schermo](DESKTOP.md#schermi-in-italiano). Entrambi funzionano anche senza configurare NVIDIA NOCA.
 
-EDEN si apre in inglese. Scegli **Italiano** e il tema, premi **Continua** e prova la modalità **Essenziale**. Con **Ctrl+K** trovi le sezioni per nome. **Ctrl+,** apre le **Impostazioni**.
+[English](START.md) · [Installazione su Windows](BUILD.md) · [Modelli locali](MODELS.md#modelli-locali) · [Cronologia dei download](DOWNLOADS.md#download-in-italiano) · [Domande frequenti](FAQ.md)
+
+**Hai già scaricato un modello?** Apri **Home → I miei modelli**. Se manca, controlla il profilo. Con **Profilo → Cambia profilo** puoi aprire una seconda finestra senza caricare i modelli. Il collegamento standard di Windows e quello personale possono aprire librerie diverse. La finestra corrente e i lavori restano aperti.
+
+EDEN si apre in inglese. Scegli **Italiano** e il tema, premi **Continua** e prova la modalità **Essenziale**. Con **Ctrl+K** cerca per nome una sezione come **Visione locale** o un modello installato nel profilo attivo. **Ctrl+,** apre le **Impostazioni**.
 
 Puoi scegliere **Descrivi il tuo obiettivo** prima di installare un modello. Prova *Trasforma gli appunti in una lista di cose da fare* e controlla i passaggi proposti. Per eseguirli serve un modello locale. Dalla Chat digita `/immagine una serra all’alba` o `/video una barca di carta sul lago` e premi Invio per aprire il prompt modificabile. Gli allegati restano nella chat. [Configurazione della generazione](GENERATION.md)
 
@@ -79,9 +83,15 @@ Torna agli originali prima di rimuovere un modello copiato o di aprire il profil
 - In **Connessioni → Chiavi API** scegli Anthropic, OpenAI, Google Gemini, OpenRouter o Azure OpenAI. Inserisci una chiave autorizzata. **Carica modelli** invia la chiave al fornitore. Per Azure scrivi il nome della risorsa e del deployment, poi premi **Verifica accesso**. Premi **Usa nella chat** e rileggi il testo prima di **Conferma invio**. Il servizio può essere a pagamento.
 - **Salva la chiave in Windows** è facoltativo e vale solo per il profilo, progetto e servizio corrente. Al collegamento successivo scegli esplicitamente se riusarla. Con **Scollega servizio** chiudi la sessione. Con **Rimuovi la chiave da Windows** elimini la copia salvata. Se la chiave è stata esposta, revocala presso il fornitore.
 - Il budget è espresso in token. EDEN stima quanto spazio riservare al messaggio, ai riferimenti e alla risposta. Se la richiesta supera il budget o il contesto, puoi modificare la bozza. A risposta ricevuta, le metriche distinguono i token dichiarati dal servizio dalle stime. Controlla la spesa effettiva presso il fornitore.
-- In **Studio creativo → Genera** scegli **Immagine** o **Video**, poi **Verifica ComfyUI**. La generazione sperimentale richiede [un servizio locale separato e i relativi modelli](GENERATION.md).
+- In **Studio creativo → Genera** scegli **Immagine** o **Video**. Premi **Prima volta** per [preparare ComfyUI e i file dei modelli](GENERATION.md). Avvia ComfyUI manualmente, poi premi **Verifica ComfyUI**. Se è già in esecuzione, premi **Servizio già avviato** per passare direttamente alla verifica. La generazione è sperimentale.
 - In **Plugin e skill** installa e attiva [Righe uniche](EXTENSIONS.md) per eliminare i duplicati. Le **Skill** preparano bozze modificabili. In **MCP** collega un server fidato, abilita uno strumento e premi **Rivedi chiamata**. Gli strumenti possono modificare dati.
 
 **Problemi?** Controlla **Model Hub → Installati**. Se sei in pausa, premi **Riattiva coda**. Se manca una nota, verifica il progetto e salva le modifiche.
 
-**Impostazioni → Aggiornamenti → Controlla adesso** cerca le versioni pubblicate su GitHub. Riaprendo EDEN mantieni la versione installata.
+## Aggiorna EDEN e ritrova i tuoi progetti
+
+**Impostazioni → Aggiornamenti → Controlla adesso** cerca le versioni pubblicate su GitHub. EDEN non si aggiorna automaticamente alla riapertura.
+
+1. Salva le modifiche. Per una copia di sicurezza, cerca **Backup** con **Ctrl+K**, seleziona i progetti e premi **Calcola dimensioni → Salva backup ZIP**. Custodisci lo ZIP in un luogo sicuro perché non è cifrato.
+2. Chiudi tutte le finestre di EDEN. Con lo stesso account Windows, avvia il nuovo programma di installazione e mantieni la cartella esistente. EDEN conserva i profili separatamente.
+3. Il collegamento standard apre il **Profilo standard**. Se usavi un profilo personale, scegli **Profilo → Cambia profilo** e premi **Apri** accanto a **Profilo personale**. Se manca, tieni chiuso quel profilo e scegli **Cerca profili esistenti → Cerca e registra**.

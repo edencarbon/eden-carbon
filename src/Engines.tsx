@@ -5,6 +5,8 @@ import {api,change,chunks,confirmAction,date,exportText,formatBytes,getModel,go,
 import {Button,Empty,PageHead,Row,Tabs} from './ui'
 import {ConfigBar} from './controls'
 import type {Benchmark,DeviceList,Job} from './types'
+import {catalogTransfer} from './catalog-advice'
+import {packageProblem,type PackageIssues} from './package-state'
 import {MemoryDetails,ServiceTests,trialCSV} from './BenchExtras'
 import BenchHistory from './benchview'
 import {measuring,reviewedPanel,useBenchReview} from './benchview/review'
@@ -67,9 +69,13 @@ function Comparison({data,job}:{data:ReviewedList;job?:Job}){
  </div>
 }
 
-function Modules({data,reload}:{data:DeviceList;reload:()=>void}){
+function Modules({data,reload}:{data:DeviceList&{packageIssues?:PackageIssues};reload:()=>void}){
  const s=useStateData()
- const ready=data.packages.every(x=>s.transfers.some(t=>t.id===x.id&&t.state==='done'))
+ const archives=data.packages.map(x=>{
+   const t=catalogTransfer(x,s.transfers)
+   return {x,t,problem:packageProblem(x,t,data.packageIssues)}
+ })
+ const ready=archives.length===2&&archives.every(a=>a.t?.state==='done'&&!a.problem)
  const total=data.packages.reduce((n,x)=>n+x.bytes,0)
  const remove=()=>confirmAction(tr("Rimuovere CUDA?"),tr("Verranno rimosse solo le librerie verificate di EDEN. Gli archivi originali rimarranno intatti. Per i progetti che usano CUDA scegli un altro dispositivo."),tr("Rimuovi"),async()=>{await change('cuda.remove',{consent:true});if(s.settings.backend?.startsWith('CUDA'))await setSettings({backend:'auto'});reload()})
  function add(local:boolean){
@@ -79,10 +85,18 @@ function Modules({data,reload}:{data:DeviceList;reload:()=>void}){
  }
  return <div className="twocol enginesplit">
  <article className="panel column"><h2>CUDA 13.5 · NVIDIA</h2><p>{tr("Modulo facoltativo per llama.cpp. Puoi usare gli archivi già scaricati oppure aggiungerli al centro Download. Entrambi provengono da ggml-org/llama.cpp, versione b13665.")}</p>
- {data.packages.map(x=>{
- const t=s.transfers.find(t=>t.id===x.id)
- return <div className="packagebox" key={x.id}><strong>{x.name} · {formatBytes(x.bytes)}</strong><span>{x.file}</span><small>{x.license} · {x.url}</small><details><summary>SHA-256</summary><code>{x.id}</code></details>
- {!data.cuda&&(t&&t.state!=='cancelled'?<Button onClick={()=>go('downloads')}>{tr('Download')} · {statusLabel(t.state)}</Button>:<Button disabled={s.profile.offline} onClick={()=>confirmAction(tr("Scaricare il pacchetto?"),tr('{file} · {size} da GitHub. {license}. GitHub riceverà il tuo indirizzo IP.',{file:x.file,size:formatBytes(x.bytes),license:x.license}),tr("Scarica"),async()=>{await change('download.start',{id:x.id,consent:true});notify('Aggiunto a Download')})}><Download size={17}/>{tr("Scarica")} {formatBytes(x.bytes)}</Button>)}</div>})}
+ {archives.map(({x,t,problem})=>{
+ return <div className="packagebox" key={x.id}><strong>{x.name} · {formatBytes(x.bytes)}</strong><span>{x.file}</span><small>{x.license} · {x.url}</small>
+ <details><summary>SHA-256</summary><code>{x.id}</code></details>
+ {!data.cuda&&(problem==='blocked'?<details><summary>{tr('File da controllare')}</summary>
+    <p>{tr('Controlla la copia locale e premi Rileva. EDEN non la sovrascrive.')}</p>
+    <code>Componenti/Pacchetti/{x.id}.zip</code>
+   </details>
+   :!problem&&t?.state==='done'?<Button onClick={()=>api('download.folder',{id:x.id})}>{tr('Mostra file')}</Button>
+   :!problem&&t?<Button onClick={()=>go('downloads')}>{tr('Download')} · {statusLabel(t.state)}</Button>
+   :<>{problem==='missing'&&<small role="status">{tr('File mancante')}</small>}
+    <Button disabled={s.profile.offline||s.stopped} onClick={()=>confirmAction(tr("Scaricare il pacchetto?"),tr('{file} · {size} da GitHub. {license}. GitHub riceverà il tuo indirizzo IP.',{file:x.file,size:formatBytes(x.bytes),license:x.license}),tr("Scarica"),async()=>{await change('download.start',{id:x.id,consent:true});notify('Aggiunto a Download')})}><Download size={17}/>{tr(problem?'Scarica di nuovo':'Scarica')} {formatBytes(x.bytes)}</Button>
+   </>)}</div>})}
  {s.profile.offline&&!data.cuda&&<small>{tr("Modalità offline attiva. Puoi importare i due archivi dal PC.")}</small>}
  <div className="actions wrap">{data.cuda?<Button onClick={remove}><Trash2 size={17}/>{tr("Rimuovi CUDA")}</Button>:<><Button primary onClick={()=>add(true)}><Import size={18}/>{tr("Importa due ZIP")}</Button>{ready&&<Button onClick={()=>add(false)}>{tr("Installa dai download")}</Button>}</>}</div></article>
  <aside className="panel column"><h2>{tr("Componenti di calcolo")}</h2><div className="rows"><Row label="CPU">{tr("Inclusa")}</Row><Row label="Vulkan">{tr("Incluso")}</Row><Row label="CUDA">{data.cuda?tr("Installato"):tr("Opzionale")}</Row><Row label={tr("Due archivi CUDA")}>{formatBytes(total)}</Row></div>

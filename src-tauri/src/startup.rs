@@ -1,12 +1,16 @@
-//! Place isolated profiles before showing their first frame.
-//! Ordinary launches remain centered, including on single-display systems.
+//! Keep normal launches on the primary display. During a profile switch,
+//! prefer the monitor where the user opened the switcher.
+mod launch;
+mod passive;
+pub(crate) use launch::Launch;
+
 use anyhow::{Result, bail, ensure};
 use tauri::WebviewWindow;
 use windows_sys::Win32::{
     Foundation::RECT,
     UI::WindowsAndMessaging::{
         GetWindowRect, IsWindowVisible, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
-        SWP_SHOWWINDOW, SetWindowPos,
+        SetWindowPos,
     },
 };
 
@@ -62,7 +66,12 @@ impl Bounds {
     }
 }
 
-fn on_other_display(window: &WebviewWindow) -> Result<()> {
+fn requested_position(arg: &str) -> Option<(i32, i32)> {
+    let (x, y) = arg.strip_prefix("--profile-screen=")?.split_once(',')?;
+    Some((x.parse().ok()?, y.parse().ok()?))
+}
+
+fn place(window: &WebviewWindow, secondary: bool, preferred: Option<(i32, i32)>) -> Result<()> {
     let Some(primary) = window.primary_monitor()? else {
         bail!("No primary display")
     };
@@ -79,8 +88,9 @@ fn on_other_display(window: &WebviewWindow) -> Result<()> {
     };
     let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER;
     for monitor in window.available_monitors()? {
-        if monitor.position() == primary.position()
-            || (monitor.position().x == 0 && monitor.position().y == 0)
+        let pos = monitor.position();
+        if (pos == primary.position()) == secondary
+            || preferred.is_some_and(|origin| origin != (pos.x, pos.y))
         {
             continue;
         }
@@ -94,7 +104,7 @@ fn on_other_display(window: &WebviewWindow) -> Result<()> {
         let Some(p) = bounds.placement(monitor.scale_factor()) else {
             continue;
         };
-        if !bounds.separate(main) {
+        if secondary && !bounds.separate(main) {
             continue;
         }
         let mut actual = RECT::default();
@@ -107,38 +117,50 @@ fn on_other_display(window: &WebviewWindow) -> Result<()> {
         if !positioned || !bounds.contains(actual) {
             continue;
         }
-        // SAFETY: same handle as above. Specify the target rectangle again on
-        // first display and verify the resulting bounds after Windows applies DPI.
-        let shown = unsafe {
-            SetWindowPos(
-                hwnd,
-                std::ptr::null_mut(),
-                p.x,
-                p.y,
-                p.w,
-                p.h,
-                flags | SWP_SHOWWINDOW,
-            ) != 0
-                && IsWindowVisible(hwnd) != 0
-                && GetWindowRect(hwnd, &mut actual) != 0
-        };
+        // Showing only with SetWindowPos leaves Tao's VISIBLE flag unset.
+        // The next maximize or minimize then applies the hidden window style.
+        // Tao consumes focus=false when it creates the hidden window, before
+        // this call. Keep its visibility state in sync for both kinds of show.
+        if secondary && preferred.is_none() {
+            passive::show(window, hwnd)?;
+        } else {
+            window.show()?;
+        }
+        // SAFETY: same handle as above. Check the first visible frame after
+        // the framework has synchronised its own state with the native HWND.
+        let shown = unsafe { IsWindowVisible(hwnd) != 0 && GetWindowRect(hwnd, &mut actual) != 0 };
         if !shown || !bounds.contains(actual) {
             let _ = window.hide();
             bail!("Window did not remain on the selected display");
         }
         return Ok(());
     }
-    bail!("No suitable secondary display")
+    bail!("No suitable display")
 }
 
-pub(super) fn show(window: &WebviewWindow, isolated: bool, strict: bool) -> Result<()> {
-    if strict {
-        ensure!(isolated, "An isolated profile is required")
+pub(super) fn show(window: &WebviewWindow, isolated: bool, launch: Launch) -> Result<()> {
+    ensure!(
+        launch.accepts(isolated),
+        "Invalid secondary profile request"
+    );
+    if launch.secondary {
+        return place(window, true, None);
+    }
+    // A profile switch may request an existing secondary monitor by its
+    // physical origin. Never accept arbitrary coordinates for the window.
+    // Strict mode retains its independent fail-closed positioning.
+    if launch.manual
+        && let Some(origin) = std::env::args_os().find_map(|s| requested_position(s.to_str()?))
+        && place(window, true, Some(origin)).is_ok()
+    {
+        return Ok(());
     }
     if isolated {
-        match on_other_display(window) {
-            Ok(()) => return Ok(()),
-            Err(error) if strict => return Err(error),
+        match place(window, false, None) {
+            Ok(()) => {
+                let _ = window.set_focus();
+                return Ok(());
+            }
             Err(_) => window.center()?,
         }
     }
@@ -150,6 +172,21 @@ pub(super) fn show(window: &WebviewWindow, isolated: bool, strict: bool) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn profile_screen_only_accepts_a_pair_of_signed_physical_coordinates() {
+        assert_eq!(
+            requested_position("--profile-screen=-1080,-473"),
+            Some((-1080, -473))
+        );
+        for arg in [
+            "--profile-screen=1,2,3",
+            "--profile-screen=99999999999,0",
+            "--profile-screen=,1",
+            "--require-secondary",
+        ] {
+            assert_eq!(requested_position(arg), None);
+        }
+    }
     #[test]
     fn portrait_negative_origin_and_mixed_dpi() {
         let main = Bounds {

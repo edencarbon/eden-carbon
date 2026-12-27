@@ -1,8 +1,12 @@
 # Your first project in EDEN Carbon
 
-[Italiano](START.it.md) · [Windows setup](BUILD.md) · [FAQ](FAQ.md)
+Start with [one agent](AGENTS-GUIDE.md) or [a screen preview](DESKTOP.md#screens). You can do both without setting up NVIDIA NOCA.
 
-English is the default. Choose a language and theme, select **Continue**, then try **Essential** mode. **Ctrl+K** finds sections by name. **Ctrl+,** opens **Settings**.
+[Italiano](START.it.md) · [Windows setup](BUILD.md) · [Local model library](MODELS.md) · [Download history](DOWNLOADS.md) · [FAQ](FAQ.md)
+
+**Already downloaded a model?** Open **Home → My models**. Check your profile if an installation is missing. **Profile → Switch profile** opens a registered profile in its own window, without loading its models. The regular Windows shortcut and a personal shortcut can point to separate libraries. Switching keeps the current window and its work open.
+
+English is the default. Choose a language and theme, select **Continue**, then try **Essential** mode. Press **Ctrl+K** to search by name for a section such as **Local vision** or a model installed in your current profile. **Ctrl+,** opens **Settings**.
 
 You can choose **Describe your goal** before installing a model. Try *Turn my notes into a checklist* and inspect an automation plan. A local model is required to run it. From Chat, type `/image a greenhouse at sunrise` or `/video a paper boat on a lake` and press Enter to open an editable generation prompt. Attachments stay in the chat. [Generation setup](GENERATION.md)
 
@@ -78,9 +82,15 @@ Use **Switch back to originals** before removing a copied model or opening that 
 
 - In **Connections → API keys**, choose Anthropic, OpenAI, Google Gemini, OpenRouter or Azure OpenAI. Enter an authorized key. **Load models** sends the key to your provider. For Azure, enter the resource and deployment, then select **Check access**. Choose **Use in chat** and review each message before **Confirm send**. Charges may apply. [Connection guide](CONNECTIONS.md)
 - The chat budget is measured in tokens. EDEN estimates how much room to reserve for the message, references and reply. If it exceeds your budget or context window, you can still edit the draft. Response details distinguish estimates from the counts reported by the provider. Check your provider account for actual charges.
-- In **Creative studio → Generate**, choose **Image** or **Video**, then **Check ComfyUI**. Experimental generation requires a [separate local service and models](GENERATION.md).
+- In **Creative studio → Generate**, choose **Image** or **Video**. Select **First time** to [prepare ComfyUI and the model files](GENERATION.md). Start ComfyUI yourself, then choose **Check ComfyUI**. If it’s already running, select **Service already running** to go straight to the check. Generation is experimental.
 - In **Plugins & skills**, install and enable [Unique lines](EXTENSIONS.md) to remove duplicates. **Skills** prepare editable drafts. For **MCP**, connect a trusted server, enable a tool and select **Review call**. Tools can change data.
 
 **Stuck?** Check **Model Hub → Installed**. If paused, select **Resume queue**. Missing note? Check the project and save any edits.
 
-**Settings → Updates → Check now** checks published GitHub releases. Reopening EDEN keeps the installed version.
+## Update EDEN and find your projects
+
+**Settings → Updates → Check now** checks published GitHub releases. Reopening EDEN won’t install an update automatically.
+
+1. Save your changes. For a backup, press **Ctrl+K**, search for **Backup**, select your projects and choose **Estimate size → Save ZIP backup**. Store the ZIP securely because it is unencrypted.
+2. Close all EDEN windows. Using the same Windows account, run the new installer and keep the existing installation folder. EDEN stores your profiles separately.
+3. The regular shortcut opens the **Standard profile**. If you used a personal profile, choose **Profile → Switch profile** and select **Open** next to **Personal profile**. If it’s missing, keep that profile closed and choose **Find existing profiles → Find and register**.

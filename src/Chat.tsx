@@ -4,6 +4,8 @@ import {PanelRightOpen,PanelRightClose,ArrowUp,Plus,AtSign,Slash,Square,Pencil,C
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {MainActions,ConfigBar,ProjectRows} from './controls'
+import {ModelSetup} from './ModelSetup'
+import {useChatViewport} from './useChatViewport'
 import {api,change,go,open,notify,getChat,getModel,useStateData,chunks,activeChat,action,attempt,current,route,fail,kilo,date,formatBytes,statusLabel,selectChat,writeDraft} from './client'
 import {Button,Mark,PageHead,Empty,Dialog,SearchBox,Help} from './ui'
 import {searchCommands,runCommand,exportChat,serviceAction} from './registry'
@@ -20,6 +22,8 @@ import {openDraft} from './launch/open'
 import {draftIssue} from './routines/handoff'
 import SendDraft from './routines/SendDraft'
 import {useManagedMedia} from './managed/media'
+import {RecallButton} from './recall'
+import {appendQuote} from './recall/model'
 export function RichText({text}:{text:string}){
  return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} components={{
   img:({alt})=><span className="muted">{alt||tr("Immagine esterna non caricata")}</span>,
@@ -110,6 +114,7 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  const reviewing=useRef(recovery),attaching=useRef(0)
  useLayoutEffect(()=>{reviewing.current=recovery;return ()=>{reviewing.current=undefined}},[recovery])
  const latest=useRef({text,refs}),dirty=useRef(false),tail=useRef(Promise.resolve())
+ const caret=useRef<{node:HTMLTextAreaElement;value:string;offset:number}|null>(null)
  const theRoute=route.use()
  const linked=s.connection?.active?s.connection:null
  const managed=!!linked?.managed&&!linked.cloud
@@ -171,13 +176,26 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
   input.current?.focus({preventScroll:true})
  },[theRoute])
  useLayoutEffect(()=>{const el=input.current;if(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,160)+'px'}},[text])
+ // Set the caret only as React commits this completion. A frame callback
+ // can instead collapse the user's next selection just before they paste.
+ useLayoutEffect(()=>{
+   const next=caret.current
+   if(!next)return
+   caret.current=null
+   const el=input.current
+   if(!el||el!==next.node||el.value!==next.value||latest.current.text!==next.value)return
+   if(document.activeElement!==el&&document.activeElement!==document.body)return
+   el.focus({preventScroll:true})
+   el.setSelectionRange(next.offset,next.offset)
+ },[text,refs,trigger])
  useEffect(()=>{menu.current?.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})},[index,trigger])
  function insert(mode:string){
   const el=input.current!;el.focus();const start=el.selectionStart,end=el.selectionEnd
   const t=triggerAt(text,start),pos=t?.start??start
   const prefix=text.slice(0,pos)+(pos&&!/\s/.test(text[pos-1])?' ':'')+mode
-  update(prefix+text.slice(end),refs,prefix.length)
-  requestAnimationFrame(()=>el.setSelectionRange(prefix.length,prefix.length))
+  const value=prefix+text.slice(end)
+  caret.current={node:el,value,offset:prefix.length}
+  update(value,refs,prefix.length)
  }
  async function transferDraft(offer:{kind:Opening,text:string}){
   if(sending.current)return
@@ -215,6 +233,7 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
    return transferDraft({kind,text:value})
   }
   const v=before+after
+  if(input.current)caret.current={node:input.current,value:v,offset:trigger.start}
   update(v,refs,trigger.start,false)
   if(x.ref)addRef(x.ref)
   else if(x.command||x.run){
@@ -225,7 +244,6 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
    else if(x.command)await runCommand(x.command)
    else await x.run?.()
   }
-  requestAnimationFrame(()=>{input.current?.focus();input.current?.setSelectionRange(trigger.start,trigger.start)})
  }
  async function send(approved=false){
   if(sending.current||active)return
@@ -241,7 +259,11 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
   if(!approved&&shortcut)return transferDraft(shortcut)
   if(suspended)return notify('Riprendi la coda prima di inviare la richiesta a Basalt.',true)
   if(stalePin)return notify('Il servizio è cambiato. Rimuovi il riferimento per sceglierne un altro.',true)
-  if(!model){await persist();go('hub');return}
+  if(!model){
+   await persist()
+   if(!dirty.current&&route.get()===theRoute&&current().chat===key.current.chat&&current().project===key.current.project)go('hub')
+   return
+  }
   if(!text.trim()){input.current?.focus();return}
   const epoch=reviewEpoch.current
   sending.current=true;B(true)
@@ -313,6 +335,19 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
   }finally{sending.current=false;B(false)}
  }
  const media=useManagedMedia(s,busy||!!active||!!preview||!!transfer||tools||!!recovery||!!service,()=>setTrigger(null))
+ const recall=(!linked||managed)&&!stalePin&&(!!s.notes.length||managed)&&<RecallButton
+   disabled={busy||!!active||!!preview||!!transfer||tools||!!recovery||!!service||!!shortcut||!!providerToken||!!trigger}
+   initialQuery={text} identity={JSON.stringify([linked?.id,linked?.model,s.settings.model])}
+   insert={entry=>{
+     const now=current(),connection=now.connection?.active?now.connection:null
+     if(now.paused||now.stopped||now.project!==s.project||now.chat!==s.chat||route.get()!==theRoute||
+       sending.current||latest.current.text!==text||connection?.id!==linked?.id||connection?.model!==linked?.model||
+       connection&&(!connection.managed||connection.cloud)||now.settings.model!==s.settings.model)
+       throw Error('La nota o il progetto è cambiato. Ripeti la ricerca.')
+     const next=appendQuote(text,entry)
+     update(next,latest.current.refs,next.length,false)
+     requestAnimationFrame(()=>input.current?.focus())
+   }}/>
  const connectionTag=linked&&<Button className="plain small connection-tag" onClick={()=>go('connections',managed?'managed':undefined)}><span>{tr(linked.engine)} · {linked.model} · {linked.cloud?tr('Servizio online'):managed?tr('Gestito da EDEN'):tr('Solo questo messaggio e gli allegati')}</span><ArrowRight size={15}/></Button>
  return <>
  {media.dialog}
@@ -332,7 +367,7 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  {stalePin&&<small role="alert">{tr('Il servizio è cambiato. Rimuovi il riferimento per sceglierne un altro.')}</small>}
  {service?.extra&&<small role="alert">{tr('Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.')}</small>}
  {shortcut&&<small role="status">{tr('Si apre una bozza. Gli allegati restano nella chat.')}</small>}
- {media.button?<div className="managed-chat-row">{connectionTag}{media.button}</div>:connectionTag}
+ {media.button||recall?<div className="managed-chat-row">{connectionTag}{recall}{media.button}</div>:connectionTag}
  {(linked?.cloud||managed)&&!!s.messages.length&&<label className="check"><input type="checkbox" checked={withHistory} onChange={e=>H(e.target.checked)}/>{tr('Includi gli ultimi 8 messaggi completati')}</label>}
  {preview&&linked&&preview.connection===linked.id&&<Dialog title={tr('Invia a {service}?',{service:tr(linked.engine)})} wide onClose={()=>setPreview(null)} submit={()=>send(true)} footer={<><Button onClick={()=>setPreview(null)}>{tr("Annulla")}</Button><Button primary type="submit">{tr("Conferma invio")}</Button></>}>
  <p>{linked.cloud?linked.host:'127.0.0.1 · '+tr('Porta')+' '+linked.port} · {linked.model}</p>
@@ -353,19 +388,47 @@ export function Composer({recovery,closeRecovery}:{recovery?:Recovery;closeRecov
  </div></div></>
 }
 function Thread(){
- const s=useStateData(),history=useRef<HTMLDivElement>(null),atEnd=useRef(true),outputs=chunks.use()
+ const s=useStateData(),history=useRef<HTMLDivElement>(null),bottomGap=useRef(0),outputs=chunks.use()
  const recovery=useRecovery(s)
- useLayoutEffect(()=>{const box=history.current;if(box&&atEnd.current)box.scrollTop=box.scrollHeight},[s.messages,outputs])
+ const populated=s.messages.length>0
+ const needsModel=!s.connection?.active&&!getModel(s)
+ useLayoutEffect(()=>{const box=history.current;if(box&&bottomGap.current<70)box.scrollTop=s.messages.length?box.scrollHeight:0},[s.messages,outputs])
+ useLayoutEffect(()=>{
+   const box=history.current
+   if(!populated||!box)return
+   let width=box.clientWidth,height=box.clientHeight
+   const remember=()=>{
+     // Chromium can clamp scrollTop and dispatch scroll before ResizeObserver
+     // at a breakpoint. Only a scroll in the last measured layout is a read.
+     if(box.clientWidth!==width||box.clientHeight!==height)return
+     bottomGap.current=box.scrollHeight-box.scrollTop-height
+   }
+   const size=new ResizeObserver(()=>{
+     width=box.clientWidth
+     height=box.clientHeight
+     if(bottomGap.current<=2)box.scrollTop=box.scrollHeight
+     remember()
+   })
+   box.addEventListener('scroll',remember,{passive:true})
+   size.observe(box)
+   return()=>{size.disconnect();box.removeEventListener('scroll',remember)}
+ },[populated])
  return <div className="thread">
- <div className="messages" ref={history} onScroll={e=>{const el=e.currentTarget;atEnd.current=el.scrollHeight-el.scrollTop-el.clientHeight<70}}>
+ <div className="messages" ref={history}>
  {s.messages.map((m,i)=><Bubble key={m.id} m={m} last={i===s.messages.length-1} recover={m.id===recovery.user?recovery.open:undefined}/>)}
- {!s.messages.length&&<Empty icon={Mark} title={(s.connection?.active||getModel(s))?tr("Come posso aiutarti?"):tr("Scegli il modello per la chat")} action={!s.connection?.active&&!getModel(s)?<div className="actions wrap"><Button primary onClick={()=>go('hub')}>{tr("Apri Model Hub")} <ArrowRight/></Button><Button onClick={()=>go('connections','api')}>{tr('Collega API')}</Button><Button onClick={()=>go('connections')}>{tr("Collega servizio")}</Button></div>:undefined}>{s.connection?.active?tr("Controlla il testo prima di confermare l’invio al servizio collegato."):getModel(s)?tr("Scrivi un messaggio, allega un file o digita @ per usare una nota del progetto."):tr("Importa un GGUF o scarica un modello leggero. Le risposte verranno generate sul tuo PC.")}</Empty>}
+ {!s.messages.length?<Empty icon={Mark} title={tr(needsModel?'Scegli il modello per la chat':'Come posso aiutarti?')}
+   action={needsModel?<ModelSetup place="chat"/>:undefined}>
+   {s.connection?.active?tr('Controlla il testo prima di confermare l’invio al servizio collegato.'):needsModel?
+     tr(s.restored?'Questa copia ripristinata usa soltanto il suo profilo.':'Cerca tra i modelli installati o verifica il profilo usato per il download.'):
+     tr('Scrivi un messaggio, allega un file o digita @ per usare una nota del progetto.')}
+ </Empty>:needsModel&&!activeChat(s)&&<ModelSetup place="thread"/>}
  </div><ContextSummary/><Composer recovery={recovery.request} closeRecovery={recovery.close}/></div>
 }
 export default function ChatView(){
  const s=useStateData(),chat=getChat(s)
  const root=useRef<HTMLDivElement>(null)
  const [panel,setPanel]=useState(s.profile.chatPanel??30),[narrow,resize]=useState(innerWidth<=900)
+ useChatViewport(root,narrow)
  const hard=s.profile.mode==='advanced'
  const details=hard?s.profile.chatDetails!==false:s.profile.simpleChatDetails===true
  const width=useRef(panel)

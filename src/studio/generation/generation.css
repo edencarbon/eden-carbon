@@ -37,13 +37,48 @@
   color: var(--dim);
   line-height: 1.45;
 }
-.gen-resources .gen-inputs {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+.gen-paths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0.6rem;
 }
-.gen-resources .button {
+.gen-paths[data-guided='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.gen-paths > [hidden] {
+  display: none;
+}
+.gen-paths > .button, .gen-steps > li > .button {
   white-space: normal;
   min-height: 2.8rem;
+}
+.gen-steps {
+  margin: 0;
+  padding-inline-start: 1.5rem;
+  list-style: decimal;
+  line-height: 1.45;
+  font-size: 0.95rem;
+}
+.gen-steps > li {
+  padding: 0.4rem 0 0.55rem 0.2rem;
+}
+.gen-steps > li::marker {
+  font-weight: 650;
+}
+.gen-steps > li > .button, .gen-startup {
+  margin-top: 0.5rem;
+  width: 100%;
+}
+.gen-startup summary {
+  cursor: pointer;
+  font-weight: 550;
+  color: var(--slate);
+}
+.gen-startup > :not(summary) {
+  margin-top: 0.65rem;
+}
+.gen-startup small {
+  display: block;
 }
 .gen-switch {
   background: var(--darker);
@@ -307,10 +342,15 @@
   user-select: text;
 }
 .gen-command {
+  display: block;
+  font: 0.9rem/1.5 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
   user-select: all;
 }
 .gen-port {
   display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;

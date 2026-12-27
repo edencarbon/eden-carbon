@@ -87,7 +87,46 @@ export async function contextScenario(page,expect,problems) {
   await expect(toggle).toContainText(fixture.last)
   await simulate('refresh')
   assert.deepEqual(await calls('context.read'),[0])
+
+  // Use the full 200-message history. A height change alone sends no new
+  // message and must not pull a reader back to the latest reply.
+  const historyPane=page.locator('.messages')
+  const position=()=>historyPane.evaluate(el=>({
+    top:el.scrollTop, width:el.clientWidth, height:el.clientHeight, total:el.scrollHeight,
+    gap:el.scrollHeight-el.clientHeight-el.scrollTop, narrow:!!el.closest('.chat-narrow'),
+  }))
+  await fit(520,940,false)
+  await historyPane.evaluate(el=>{el.scrollTop=el.scrollHeight})
+  await frames()
+  const tall=await position()
+  assert.ok(tall.top>1000 && Math.abs(tall.gap)<=2,JSON.stringify({tall}))
+  await fit(520,740,false)
+  const short=await position()
+  assert.ok(short.height<tall.height-100 && Math.abs(short.gap)<=2,
+    'Keep the latest reply in view after shrinking '+JSON.stringify({tall,short}))
+  await historyPane.evaluate(el=>{el.scrollTop-=44})
+  await frames()
+  const reading=await position()
+  assert.ok(reading.gap>40 && reading.gap<50,JSON.stringify({short,reading}))
+  await fit(520,680,false)
+  const reduced=await position()
+  assert.ok(reduced.height<short.height && Math.abs(reduced.top-reading.top)<=2,
+    'Respect a small intentional scroll up '+JSON.stringify({reading,reduced}))
+  await historyPane.evaluate(el=>{el.scrollTop=Math.floor(el.scrollHeight/2)})
+  await frames()
+  const middle=await position()
+  await fit(520,940,false)
+  const grown=await position()
+  assert.ok(Math.abs(grown.top-middle.top)<=2,
+    'Keep the reading position when growing the window '+JSON.stringify({middle,grown}))
+  await historyPane.evaluate(el=>{el.scrollTop=el.scrollHeight})
+  await frames()
+  const pinned=await position()
+  assert.ok(pinned.narrow && Math.abs(pinned.gap)<=2,JSON.stringify({grown,pinned}))
   await fit(1440,900,false)
+  const wide=await position()
+  assert.ok(!wide.narrow && Math.abs(wide.gap)<=2,
+    'Resume following the latest reply across the narrow breakpoint '+JSON.stringify({pinned,wide}))
   await openPanel()
   await fit(1440,900,true)
   const first=panel.locator('.ctx-list > li').first()

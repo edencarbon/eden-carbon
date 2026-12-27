@@ -1,5 +1,7 @@
 import CloudSetup from './Cloud'
 import {ManagedPanel} from './managed'
+import {managedTarget} from './model-library/logic'
+import ConnectionGuide from './connection-guide'
 import {useManaged} from './managed/useManaged'
 import Activity from './cloud/Activity'
 import {tr} from './i18n'
@@ -102,11 +104,20 @@ export default function Connections(){
  const s=useStateData(),{target}=route.use()
  const activity=target==='activity',cloud=target==='api'||!target&&!!s.connection?.cloud
  const manager=useManaged()
- const managed=target==='managed'||!target&&!!s.connection?.managed&&!cloud
+ const requested=managedTarget(target)
+ const managed=target==='managed'||!!requested||!target&&!!s.connection?.managed&&!cloud
+ if(target==='choose'||!target&&!s.connection)return <>
+   <PageHead title={tr("Connessioni")}>
+     <Button data-cloud-tab="activity" onClick={()=>go('connections','activity')}>{tr('Utilizzo API')}</Button>
+     <Button onClick={()=>go('bench')}>{tr('Motori e GPU')} <ArrowRight size={16}/></Button>
+   </PageHead>
+   <ConnectionGuide manager={manager}/>
+ </>
  return <><PageHead title={tr("Connessioni")}><Button onClick={()=>go('extensions','mcp')}>MCP <ArrowRight size={16}/></Button><Button onClick={()=>go('bench')}>{tr("Motori e GPU")} <ArrowRight size={16}/></Button></PageHead><div className="tabs">
+ <Button className="plain" data-connection-back="" onClick={()=>go('connections','choose')}>{tr('Scegli un servizio')}</Button>
  <Button aria-pressed={!cloud&&!activity&&!managed} className={!cloud&&!activity&&!managed?'selected':''} onClick={()=>{if(cloud||activity||managed)go('connections','local')}}>{tr('Servizi locali')}</Button>
  {manager.status&&<Button data-managed="tab" aria-pressed={managed} className={managed?'selected':''} onClick={()=>go('connections','managed')}>Basalt</Button>}
  <Button aria-pressed={cloud} className={cloud?'selected':''} onClick={()=>go('connections','api')}>{tr('Chiavi API')}</Button>
  <Button data-cloud-tab="activity" aria-pressed={activity} className={activity?'selected':''} onClick={()=>go('connections','activity')}>{tr('Utilizzo API')}</Button>
- </div>{managed?<ManagedPanel owner={manager}/>:activity?<Activity key={s.project}/>:cloud?<CloudSetup key={s.project}/>:<Adapters key={s.project}/>}</>
+ </div>{managed?<ManagedPanel owner={manager} initialId={requested}/>:activity?<Activity key={s.project}/>:cloud?<CloudSetup key={s.project}/>:<Adapters key={s.project}/>}</>
 }

@@ -19,6 +19,7 @@ mod hardware;
 mod hub;
 mod jobs;
 mod library;
+mod local_cpu;
 mod loopback;
 mod managed;
 mod mcp;
@@ -27,8 +28,10 @@ mod models;
 mod noca;
 mod notices;
 mod parallel;
+mod profiles;
 mod projects;
 mod qwenvision;
+mod recall;
 mod remote;
 mod research;
 mod routines;
@@ -70,6 +73,7 @@ struct Service {
     runtime: runtime::Runtime,
     managed: managed::Workspace,
     parallel: parallel::Workspace,
+    recall: recall::Workspace,
     emergency: AtomicBool,
     paused: AtomicBool,
     offline: AtomicBool,
@@ -125,6 +129,7 @@ impl Service {
             .context("Archivio già aperto in un’altra finestra di EDEN Carbon")?;
         let db = store::init(&root)?;
         parallel::init(&db)?;
+        recall::init(&db)?;
         let profile = setting(&db, "profile");
         let offline = profile["offline"] == true;
         let (wakeup, rx) = sync_channel(1);
@@ -138,6 +143,7 @@ impl Service {
             runtime: Default::default(),
             managed: Default::default(),
             parallel: Default::default(),
+            recall: Default::default(),
             emergency: false.into(),
             paused: false.into(),
             offline: offline.into(),
@@ -172,9 +178,7 @@ impl Service {
             parent_window: Mutex::new(None),
             system: Mutex::new(sysinfo::System::new()?),
             gpu_monitor: (profile["gpuMonitor"] != false).into(),
-            suspend_gpu_monitor: std::env::args_os()
-                .skip(1)
-                .any(|arg| arg == "--no-gpu-monitor"),
+            suspend_gpu_monitor: startup::Launch::current()?.suspend_gpu,
             hardware: Default::default(),
         });
         s.downloads
@@ -216,6 +220,7 @@ impl Service {
         self.desktop.revoke_all();
         self.vision.revoke_all();
         self.parallel.revoke_all();
+        self.recall.stop();
         self.managed_media.revoke_all();
         self.cancel_managed_start();
     }
@@ -284,6 +289,9 @@ impl Service {
         ensure!(!self.closing.load(SeqCst), "Chiusura in corso");
         match method {
             "snapshot" => self.snapshot(),
+            "profiles.list" | "profiles.open" | "profiles.discover" => {
+                self.profiles_action(method, a)
+            }
             "daily.read" | "daily.configure" | "daily.run" => self.daily_action(method, a),
             "context.read" | "context.source" | "context.revoke" | "context.enable" => {
                 self.context_action(method, a)
@@ -296,6 +304,7 @@ impl Service {
             m if m.starts_with("desktop.") => self.desktop_action(m, a),
             m if m.starts_with("vision.") => self.vision_action(m, a),
             m if m.starts_with("parallel.") => self.parallel_action(m, a),
+            m if m.starts_with("recall.") => self.recall_action(m, a),
             m if m.starts_with("managed.media.") => self.managed_media_action(m, a),
             m if m.starts_with("extension.") => self.extension_action(m, a),
             m if m.starts_with("generation.") => self.generation_action(m, a),
@@ -421,15 +430,29 @@ impl Service {
                 self.flow(method, a)
             }
             "global" | "job.action" | "job.events" => self.job_action(method, a),
+            "download.clearHistory" => self.clear_download_history(a),
             "download.move" => self
                 .downloads
                 .reorder(models::digest_id(string(a, "id"))?, a["up"] == true),
-            "download.remove" | "download.verify" | "download.folder" | "download.location"
-            | "download.recheck" | "hub.files" | "hub.search" | "model.pick" | "model.import"
-            | "model.verify" | "model.use" | "model.remove" | "download.start"
-            | "download.resume" | "download.pause" | "download.cancel" => {
-                self.model_action(method, a)
-            }
+            "download.remove"
+            | "download.verify"
+            | "download.folder"
+            | "download.location"
+            | "download.recheck"
+            | "hub.files"
+            | "hub.search"
+            | "model.pick"
+            | "model.import"
+            | "model.verify"
+            | "model.inventory"
+            | "model.recover"
+            | "model.restorePackage"
+            | "model.use"
+            | "model.remove"
+            | "download.start"
+            | "download.resume"
+            | "download.pause"
+            | "download.cancel" => self.model_action(method, a),
             "note.read"
             | "note.properties"
             | "note.matches"
@@ -533,17 +556,23 @@ async fn call(
     .map_err(|_| "Operazione interrotta. Riapri EDEN Carbon".to_owned())?
 }
 fn main() {
-    let strict = std::env::args_os()
-        .skip(1)
-        .any(|arg| arg == "--require-secondary");
+    // Invalid secondary requests must never fall back to a normal launch.
+    let Ok(launch) = startup::Launch::current() else {
+        std::process::exit(1);
+    };
+    let strict = launch.secondary;
     let result = tauri::Builder::default()
         .setup(move |app| {
             let portable = false;
-            let mut base = app.path().app_local_data_dir()?;
+            let original = app.path().app_local_data_dir()?;
+            let mut base = original.clone();
             let mut args = std::env::args_os().skip(1).peekable();
             let isolated = args.peek().is_some_and(|a| a == "--profile-id");
-            if strict && !isolated {
+            if !launch.accepts(isolated) {
                 return Err("Missing isolated profile".into());
+            }
+            if launch.standard {
+                profiles::verify_standard(&original)?;
             }
             if isolated {
                 args.next();
@@ -564,6 +593,9 @@ fn main() {
                 base = backup::verified_copy(&base, &id)?;
             }
             let root = base.join("Dati");
+            if !strict && profiles::activate(&root) {
+                std::process::exit(0);
+            }
             let engine = app.path().resource_dir()?.join("engine");
             let h = app.handle().clone();
             let s = Service::open(
@@ -579,17 +611,20 @@ fn main() {
                 .context("Missing main window")?;
             if restored {
                 window.set_title("EDEN Carbon · Restored copy")?;
+            } else if isolated {
+                let _ = profiles::enroll(&original, &s.root, &*s.conn()?);
             }
+            profiles::tag(&window, &s.root);
             *s.parent_window.lock().unwrap() = Some(window.clone());
             app.manage(s);
-            if let Err(error) = startup::show(&window, isolated, strict) {
+            if let Err(error) = startup::show(&window, isolated, launch) {
                 if strict {
                     app.state::<Arc<Service>>().close();
                     std::process::exit(1);
                 }
                 return Err(error.into());
             }
-            if !restored {
+            if !restored && !launch.manual {
                 app.state::<Arc<Service>>().inner().managed_at_open();
             }
             Ok(())

@@ -6,7 +6,7 @@ export async function visionBridge() {
     throw Error('A new isolated desktop fixture is required')
   const core = window.__TAURI_INTERNALS__
   const invoke = core.invoke.bind(core)
-  const { project, chat } = await invoke('call', { method: 'snapshot', args: {} })
+  const { project, chat, profile } = await invoke('call', { method: 'snapshot', args: {} })
   const failures = []
   function check(condition, message) {
     if (condition) return
@@ -19,6 +19,26 @@ export async function visionBridge() {
     a.project === project && a.chat === chat, 'scope or fields',
   )
   const approved = ['width', 'height', 'source', 'engine', 'language', 'prompt', 'sha256', 'consent']
+  // Only metadata is simulated. The mock never reads a file or issues a request.
+  const base = {id: '66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a',
+    repo: 'Qwen/Qwen3-VL-4B-Instruct-GGUF', revision: '4'.repeat(40), license: 'apache-2.0',
+    file: 'Qwen3VL-4B-Instruct-Q4_K_M.gguf', bytes: 2497281664, updated: 1700000000}
+  const offers = [
+    {...base, kind: 'qwen', file: 'mmproj-Qwen3VL-4B-Instruct-F16.gguf', bytes: 836180256,
+      id: '256f3a43bd4205ffef48d6b92715e1e70b5b0e9aef06522584967513a9985331'},
+    {kind: 'omni', repo: 'hjc4869/OmniParser-v2.0-ONNX', revision: 'a'.repeat(40), license: 'other',
+      file: 'icon_detect/model.onnx', bytes: 116430055, updated: 1700000001,
+      id: 'cd605c0633d50be46dba060a763840a065b00bcf9d7ab47e8753e91428109357'},
+  ]
+  const restored = []
+  let recovery = '', permit = '', inventories = 0, connected = false
+  function receipt({kind, updated, ...file}) {
+    const state = !kind || recovery === 'finished' ? 'done' : recovery === 'hidden-error' ? 'error'
+      : restored.includes(kind) ? 'queued' : 'removed'
+    return {id: file.id, updated, size: file.bytes, state, done: state === 'done' ? file.bytes : 0,
+      historyEntry: null, reason: '', meta: {...file, name: file.file, origin: 'hf', external: !!kind,
+        blocked: '', container: kind === 'omni' ? 'ONNX' : 'GGUF'}}
+  }
   function deliver(kind, value) {
     if (hold !== kind) return value
     hold = ''
@@ -28,7 +48,38 @@ export async function visionBridge() {
   }
   core.invoke = async (op, payload = {}) => {
     const { method, args: a } = payload
-    if (op !== 'call' || !method.startsWith('vision.')) return invoke(op, payload)
+    if (op !== 'call') return invoke(op, payload)
+    if (method === 'snapshot' && recovery) {
+      const state = await invoke(op, payload)
+      connected = state.connection?.active === true && state.connection?.cloud === true
+      state.models = recovery === 'missing-base' ? [] : [{id:base.id,bytes:base.bytes,name:'Sample base',context:8192}]
+      state.transfers = [base, ...offers].map(receipt)
+      return state
+    }
+    if (method === 'model.inventory') {
+      fields(a, [])
+      check(recovery === 'removed-online' && ['inventory', 'stale'].includes(permit), 'unrequested inventory')
+      const stale = permit === 'stale'
+      permit = ''
+      inventories++
+      return {missing: [], recoverable: [], restoreVision: offers.filter(item => !restored.includes(item.kind))
+        .map(item => ({...item, updated: item.updated + (stale ? 1 : 0)}))}
+    }
+    if (method === 'model.restorePackage') {
+      fields(a, ['profile', 'id', 'updated', 'source', 'consent', 'review'])
+      const file = offers.find(item => item.id === a.id)
+      check(recovery === 'removed-online' && file && permit === 'allow-' + file.kind &&
+        !restored.includes(file.kind) && a.profile === profile.id && a.source === 'download' &&
+        a.updated === file.updated && a.consent === true, 'unexpected restoration scope or permission')
+      const expected = {repo: file.repo, file: file.file, revision: file.revision, bytes: file.bytes,
+        license: file.license, container: file.kind === 'qwen' ? 'GGUF' : 'ONNX'}
+      check(a.review && Object.keys(a.review).length === Object.keys(expected).length &&
+        Object.entries(expected).every(([key, value]) => a.review[key] === value), 'changed receipt or extra data')
+      permit = ''
+      restored.push(file.kind)
+      return {id:file.id}
+    }
+    if (!method.startsWith('vision.')) return invoke(op, payload)
     switch (method) {
       case 'vision.inventory':
         fields(a, [])
@@ -76,13 +127,22 @@ export async function visionBridge() {
   }
   window.__visionFixture = (value) => {
     switch (value) {
-      case 'install': installed = true; break
+      case 'removed-offline': case 'removed-online': case 'missing-base': case 'hidden-error': case 'finished':
+        check(!permit, 'unconsumed restoration permission')
+        recovery = value
+        window.__desktopCommand(recovery === 'removed-offline' ? 'local' : 'external')
+        break
+      case 'inventory': case 'stale': case 'allow-qwen': case 'allow-omni':
+        check(!permit, 'duplicate permission')
+        permit = value
+        break
+      case 'install': installed = true; recovery = ''; window.__desktopCommand('local'); break
       case 'begin': case 'reply': check(!pending && !hold, 'overlapping hold'); hold = value; break
       case 'expires': case 'digest': fault = value; break
       case 'release': check(pending, 'unexpected release'); pending.finish(); pending = undefined; break
       case undefined: break
       default: check(false, 'unknown fixture command')
     }
-    return { starts, analyses, revocations, pending: pending?.kind || '', active: !!ticket, failures }
+    return { starts, analyses, revocations, pending: pending?.kind || '', active: !!ticket, failures, restored, inventories, permit, connected }
   }
 }

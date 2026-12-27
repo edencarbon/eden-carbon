@@ -1,0 +1,8 @@
+Ultima richiesta|Last request|Última solicitud|Dernière requête|Letzte Anfrage
+GGUF selezionato|Selected GGUF|GGUF seleccionado|GGUF sélectionné|Ausgewähltes GGUF
+GGUF caricato|Loaded GGUF|GGUF cargado|GGUF chargé|Geladenes GGUF
+Motore GGUF|GGUF engine|Motor GGUF|Moteur GGUF|GGUF-Engine
+Contesto GGUF|GGUF context|Contexto GGUF|Contexte GGUF|GGUF-Kontext
+Libera GGUF|Unload GGUF|Descargar GGUF de la memoria|Décharger le GGUF|GGUF entladen
+Carica GGUF|Load GGUF|Cargar GGUF|Charger le GGUF|GGUF laden
+Scegli GGUF|Choose GGUF|Elegir GGUF|Choisir un GGUF|GGUF auswählen

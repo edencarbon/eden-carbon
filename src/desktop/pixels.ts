@@ -3,7 +3,7 @@
 export type Size = { width: number; height: number }
 export type Area = Size & { x: number; y: number }
 export type Limits = { edge: number; pixels: number; languages: string[] }
-export type ImageSource = 'file' | 'window'
+export type ImageSource = 'file' | 'window' | 'screen-still'
 export type ImageFrame = { source: ImageSource; canvas: HTMLCanvasElement; covers: number }
 export const maxBytes = 32 * 1024 * 1024
 const invalid = 'Scegli un’immagine PNG, JPEG o WebP valida'

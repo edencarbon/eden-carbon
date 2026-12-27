@@ -1,14 +1,15 @@
 import {useEffect, useId, useMemo, useRef, useState, type KeyboardEvent} from 'react'
-import {ArrowDown, ArrowUp, Folder, MessageSquare, Search, Star, X} from 'lucide-react'
-import {change, chooseProject, current, dismiss, favorite, open, selectChat, useStateData} from './client'
-import {localTitle, tr} from './i18n'
+import {ArrowDown, ArrowUp, Box, Folder, MessageSquare, Search, Star, X} from 'lucide-react'
+import {change, chooseProject, current, dismiss, favorite, go, open, selectChat, useStateData} from './client'
+import {localTitle, regional, tr} from './i18n'
+import {library, matchesModel} from './model-library/logic'
 import {runCommand, searchCommands, serviceAction, type CommandItem} from './registry'
 import {Button, Dialog, Help} from './ui'
 import type {State} from './types'
 
 type Match = {key: string; title: string; hint: string} & (
   | {kind: 'command'; command: CommandItem}
-  | {kind: 'chat' | 'project'; id: string}
+  | {kind: 'chat' | 'project' | 'model'; id: string}
 )
 
 // Navigation, click targets and the visible order share the same results.
@@ -34,7 +35,21 @@ function matches(s: State, query: string, guide: boolean): Match[] {
       hits.push({kind: 'project', key: 'project/' + project.id, id: project.id, title, hint: tr('Progetto')})
     }
   }
-  return term.startsWith('/') ? commands.concat(hits) : hits.concat(commands)
+  if (term.startsWith('/')) return commands.concat(hits)
+  // Only current-profile receipts and registrations. No filesystem checks,
+  // service lookups, online searches or recommendations while typing.
+  if (/[\p{L}\p{N}]/u.test(term)) {
+    const models = library(s).filter(entry => matchesModel(entry, term))
+    const byName = new Intl.Collator(regional(), {numeric: true, sensitivity: 'base'})
+    const score = (name: string) => name === term ? 0 : name.startsWith(term) ? 1 : 2
+    models.sort((a, b) => score(a.name.toLowerCase()) - score(b.name.toLowerCase()) ||
+      byName.compare(a.name, b.name) || a.id.localeCompare(b.id))
+    for (const entry of models) {
+      hits.push({kind: 'model', key: 'model/' + entry.id, id: entry.id, title: entry.name,
+        hint: tr('Modello') + ' · ' + entry.format})
+    }
+  }
+  return hits.concat(commands)
 }
 
 export default function Palette({guide = false}: {guide?: boolean}) {
@@ -44,7 +59,7 @@ export default function Palette({guide = false}: {guide?: boolean}) {
   const input = useRef<HTMLInputElement>(null)
   const busy = useRef(false)
   const grid = useId()
-  const title = guide ? tr('Guida offline') : tr('Cerca comandi, chat e progetti')
+  const title = guide ? tr('Guida offline') : tr('Cerca modelli, comandi, chat e progetti')
   const favorites = s.favorites ?? []
   const invalid = !!serviceAction(query)?.extra
   const rows = useMemo(() => invalid ? [] : matches(s, query, guide), [s, query, guide, invalid])
@@ -72,6 +87,11 @@ export default function Palette({guide = false}: {guide?: boolean}) {
           dismiss()
           await runCommand(row.command)
         }
+      } else if (row.kind === 'model') {
+        const now = current()
+        if (now.profile.id !== s.profile.id || now.chat !== s.chat ||
+          !library(now).some(entry => entry.id === row.id)) return
+        go('hub', 'installed:' + row.id)
       } else if (row.kind === 'chat') await selectChat(row.id)
       else await chooseProject(row.id)
     } finally { busy.current = false }
@@ -132,9 +152,9 @@ export default function Palette({guide = false}: {guide?: boolean}) {
       {rows.length ? <div id={grid} className="list" role="grid" aria-label={tr('Risultati')}>
         {rows.map((row, i) => {
           const command = row.kind === 'command' ? row.command : undefined
-          const Icon = command ? command.icon : row.kind === 'chat' ? MessageSquare : Folder
+          const Icon = command ? command.icon : row.kind === 'chat' ? MessageSquare : row.kind === 'model' ? Box : Folder
           const saved = command && favorites.includes(command.id)
-          return <div key={row.key} id={rowId(i)} role="row" aria-selected={i === index}
+          return <div key={row.key} id={rowId(i)} role="row" data-palette-kind={row.kind} aria-selected={i === index}
             aria-label={row.title + ' · ' + row.hint} onFocusCapture={() => choose(row.key)}>
             <div role="gridcell" className={command ? 'suggestion' : 'palette-match'}>
               <Button className={command ? 'plain grow' : 'listrow'} data-palette-pick="" onClick={() => pick(row)}>

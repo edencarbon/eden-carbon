@@ -81,7 +81,23 @@ export function parallelteamBridge({origin}) {
       return
     }
     switch(msg){
+      case 'paper':
+        state.assets=[{id:id(3010),name:'Briefing.txt',kind:'text',bytes:120,created:now}]
+        break
+      case 'next-chat':case 'first-chat':
+        check(!active&&!grant&&!allow,'chat changed during a job')
+        state.chat=msg==='next-chat'?id(1004):chat
+        state.chats=[{...thread,id:state.chat}]
+        state.assets=[]
+        break
       case 'installed':state.managedInstalled=true;break
+      case 'detach':state.connection=null;break
+      case 'manual':state.connection={active:true,managed:false,cloud:false,pending:false,
+        model:'Other service',engine:'Ollama',port:11434,id:id(++serial),authenticated:false,latency:1,tested:now};break
+      case 'gguf':
+        state.models=[{id:'local-gguf',name:'Local fixture',bytes:1000,context:8192,architecture:'fixture',
+          source:'fixture',installed:now,tested:now}]
+        break
       case 'attach':bind();break
       case 'pause':revoke();state.paused=true;break
       case 'resume':state.paused=false;break
@@ -93,7 +109,7 @@ export function parallelteamBridge({origin}) {
         bind()
         break
       case 'part':progress(2);return
-      case 'finish':progress(6,'done');return
+      case 'finish':progress(active.count,'done');return
       case 'interruption':progress(2,'interrupted');return
       case 'delay-read':holdRead=true;return
       case 'release':check(!!late,'missing delayed operation');late.done();late=null;return
@@ -125,6 +141,41 @@ export function parallelteamBridge({origin}) {
     }
     check(current,'wrong project or chat')
     const ready=!!state.connection?.managed
+    if(method==='managed.status'){
+      check(exact(a,scope),'unexpected managed status fields')
+      return {installed:true,ready,state:ready?'ready':'idle',attached:ready,model,selected:'managed',
+        context:16384,parallel:sessions,reasoning:'medium',choices:[{id:'managed',name:model,bytes:1024}]}
+    }
+    if(method==='managed.start'){
+      claim('connect')
+      check(state.managedInstalled&&!state.connection&&!state.models.length&&!state.paused&&!state.stopped&&
+        exact(a,scope+' id context parallel reasoning consent')&&a.id==='managed'&&a.context===16384&&
+        a.parallel===sessions&&a.reasoning==='medium'&&a.consent===true,
+        'connecting Basalt must not submit a task, use credentials or override an existing connection')
+      bind()
+      return call('managed.status',{project:a.project,chat:a.chat})
+    }
+    if(method==='model.use'){
+      claim('pick-gguf')
+      check(ready&&exact(a,scope+' id scope')&&a.scope==='routine'&&a.id===state.models[0]?.id,
+        'changing an agent model must preserve the attached chat service')
+      state.settings.model=a.id
+      return state.settings
+    }
+    if(method==='job.create'){
+      const {expected}=claim('draft-gguf')
+      check(exact(a,scope+' agent name prompt refs priority start')&&a.agent==='A01'&&a.name==='Coordinatore'&&
+        a.prompt===expected&&a.refs.length===0&&a.priority===5&&a.start===false&&
+        state.settings.model==='local-gguf'&&ready,'unexpected local draft contents')
+      const job={id:id(++serial),kind:'agent',title:a.prompt,status:'draft',priority:5,created:now,modified:now,
+        attempt:0,spec:{settings:{...state.settings},agent:a.agent,name:a.name,prompt:a.prompt},result:{}}
+      state.jobs=[job]
+      return {id:job.id}
+    }
+    if(method==='job.events'){
+      check(exact(a,scope+' id')&&a.id===state.jobs[0]?.id,'unknown job events')
+      return []
+    }
     if(method==='parallel.state'){
       check(exact(a,scope),'unexpected status fields')
       return {ready,model:ready?model:null,context:ready?16384:0,parallel:ready?sessions:0,
@@ -140,8 +191,10 @@ export function parallelteamBridge({origin}) {
     if(method==='parallel.review'){
       const {expected,mode}=claim('review')
       check(!active && !grant && exact(a,keys) && same(a,expected),'unreviewed role, goal or limit')
-      check(a.agents.length===6 && a.concurrency===sessions && a.limit===128 &&
-        a.budget<=ceiling && a.budget>=a.limit*a.agents.length,'invalid limit or concurrency')
+      const valid=mode==='guided'
+        ? a.agents.length===1 && a.concurrency===1 && a.limit===512 && a.budget===ceiling
+        : a.agents.length===6 && a.concurrency===sessions && a.limit===128
+      check(valid && a.budget<=ceiling && a.budget>=a.limit*a.agents.length,'invalid limit or concurrency')
       const agents=a.agents.map(({role,context})=>{
         const prompt='Role\n'+role+'\n\nGoal\n'+a.goal+'\n\nContext\n'+context
         return {role,context,prompt,reserved:new TextEncoder().encode(prompt).length+64+a.limit}
@@ -165,12 +218,13 @@ export function parallelteamBridge({origin}) {
       consumed.push(a.ticket)
       if(mode==='expired')throw Error('PT-REVIEW')
       const created=now+10000*runs.length
-      active={id:id(++serial),status:'running',created,updated:created,model,goal:a.goal,count:6,done:0,failed:0,
+      active={id:id(++serial),status:'running',created,updated:created,model,goal:a.goal,count:a.agents.length,done:0,failed:0,
         plan,used:0,withheld:plan.reserved,results:plan.agents.map(()=>({
           status:'running',text:'',input:null,output:null,partial:false,
         }))}
       runs.unshift(active)
       const value={id:active.id}
+      if(mode==='instant')progress(active.count,'done')
       return mode==='delayed'?delay('start',value):value
     }
     if(method==='parallel.cancel'){

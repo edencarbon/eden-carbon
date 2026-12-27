@@ -23,7 +23,17 @@ export function rowfitBridge({origin}) {
     modified:now-i*60000,archived:0,excluded:0,favorite:0}))
   const links=rows(10,i=>({from:notes[i].id,target:'Reference '+title(i),snippet:'',to:null}))
   const project=projects[0].id,chat=chats[0].id
-  const model={id:'a'.repeat(64),name:'Fixture',context:8192,format:'Q4',tags:[],bytes:1e9}
+  const model={id:'a'.repeat(64),name:'Fixture',context:8192,format:'Q4',tags:[],bytes:1e9,
+    source:'Fixture',architecture:'synthetic',installed:now,tested:0}
+  const local={...model,id:'b'.repeat(64),name:'Glimmer'}
+  const recommended={...model,id:'c'.repeat(64),name:'Glimmer catalog only',repo:'sample/recommendation',
+    file:'recommended.gguf',revision:'a'.repeat(40),license:'fixture'}
+  function weight(digit,name,state) {
+    const meta={id:digit.repeat(64),name,origin:'hf',external:true,blocked:'',container:'Basalt',
+      file:'weights/long-quantized-example.basalt',repo:'sample/Glimmer',revision:'b'.repeat(40),bytes:12345,
+      license:'fixture',format:'Basalt'}
+    return {id:meta.id,state,meta,historyEntry:null,updated:now,size:meta.bytes,done:state==='done'?meta.bytes:0}
+  }
   const state={
     project,chat,projects,chats,notes,profile:{id:id(1010),name:'Fixture',greeting:'Bentornato',mode:'simple',locale:'en',
       timezone:'UTC',zoom:150,density:'normal',start:'chat',offline:false,energy:'balanced',theme:'dark',motion:false},
@@ -31,9 +41,11 @@ export function rowfitBridge({origin}) {
       preset:'Bilanciato',temperature:.55,instructions:''},
     stopped:false,paused:false,intro:true,update:{auto:false,available:false,dismissed:false,version:'0.0.0'},
     spaces:[{id:'s',name:'Collection',icon:'folder',private:0},{id:'private',name:'Other',icon:'folder',private:1}],
-    usage:0,models:[model],catalog:[model],connection:null,objects:[],assets:[],
+    usage:0,models:[model,local],catalog:[recommended],connection:null,objects:[],assets:[],
     favorites:['genera-immagine','automations','connessioni'],recent:null,jobs:[],downloads:{active:[],waiting:[]},
-    tags:[],transfers:[],portable:false,messages:[],
+    tags:[],transfers:[weight('d','Muse-Glimmer-LongModelVariantWithTheSamePrefix-30B','done'),
+      weight('e','Glimmer deleted copy','removed'),weight('f','Glimmer incomplete copy','error')],
+    portable:false,messages:[],managedInstalled:false,
   }
   const system={gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:200e9,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,fast:2,available:2},at:now,engine:null,engineAvailable:true,adapters:[]}
@@ -119,5 +131,6 @@ export function rowfitBridge({origin}) {
       }
     },
   }
-  Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,calls,navigation,selected,favorites:state.favorites})})
+  Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,calls,navigation,selected,
+    favorites:state.favorites,activeModel:state.settings.model})})
 }

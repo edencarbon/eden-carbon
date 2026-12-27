@@ -9,6 +9,36 @@ use std::thread;
 const MAX_HEADERS: usize = 16 * 1024;
 const MAX_BODY: usize = 128 * 1024;
 const POLL: Duration = Duration::from_millis(20);
+const READY_SLICE: Duration = Duration::from_millis(100);
+
+// Slow down repeated E5 probes without delaying cancellation or extending
+// the startup budget. A change of phase starts at the shortest delay.
+fn wait_for_probe(
+    previous: Duration,
+    repeat: bool,
+    until: Instant,
+    mut check: impl FnMut() -> Result<()>,
+    mut sleep: impl FnMut(Duration),
+) -> Result<Duration> {
+    let delay = if repeat {
+        (previous * 2).min(Duration::from_millis(800))
+    } else {
+        READY_SLICE
+    };
+    let mut left = delay;
+    while !left.is_zero() {
+        let remaining = until.saturating_duration_since(Instant::now());
+        let slice = left.min(READY_SLICE).min(remaining);
+        ensure!(!slice.is_zero(), FAILED);
+        sleep(slice);
+        left -= slice;
+        // The probe loop checks once more before the next request.
+        if !left.is_zero() {
+            check()?;
+        }
+    }
+    Ok(delay)
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Route {
@@ -17,6 +47,7 @@ enum Route {
     Models,
     Props,
     Complete,
+    Embed,
 }
 impl Route {
     fn path(self) -> &'static str {
@@ -25,23 +56,27 @@ impl Route {
             Self::Unauthorized | Self::Models => "/v1/models",
             Self::Props => "/props",
             Self::Complete => "/v1/chat/completions",
+            Self::Embed => "/v1/embeddings",
         }
     }
 
     fn header(self, port: u16, key: &str, len: usize) -> Result<Zeroizing<String>> {
         ensure!(
-            port != 0 && len <= MAX_REQUEST && (self == Self::Complete) == (len != 0),
+            port != 0
+                && len
+                    <= if self == Self::Embed {
+                        32768
+                    } else {
+                        MAX_REQUEST
+                    }
+                && matches!(self, Self::Complete | Self::Embed) == (len != 0),
             INVALID
         );
         ensure!(
             key.len() == 64 && key.bytes().all(|c| c.is_ascii_hexdigit()),
             INVALID
         );
-        let verb = if self == Self::Complete {
-            "POST"
-        } else {
-            "GET"
-        };
+        let verb = if len != 0 { "POST" } else { "GET" };
         let mut header = Zeroizing::new(String::with_capacity(512));
         header.push_str(&format!(
             "{verb} {} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n",
@@ -55,7 +90,7 @@ impl Route {
             header.push_str(key);
             header.push_str("\r\n");
         }
-        if self == Self::Complete {
+        if len != 0 {
             header.push_str(&format!(
                 "Content-Type: application/json\r\nContent-Length: {len}\r\n"
             ));
@@ -123,7 +158,7 @@ struct Reply {
 }
 impl Reply {
     fn success(&self) -> Result<Value> {
-        ensure!(self.code == 200, FAILED);
+        ensure!(self.code == 200, "{FAILED} (HTTP {})", self.code);
         serde_json::from_slice(self.body.as_slice()).context(INVALID)
     }
 }
@@ -246,7 +281,7 @@ impl<'a, 'frame> Local<'a, 'frame> {
         write(&mut stream, header.as_bytes(), tick)?;
         drop(header);
         write(&mut stream, body, tick)?;
-        let reply = receive(stream, tick)?;
+        let reply = receive(stream, tick).context(route.path())?;
         tick()?;
         Ok(reply)
     }
@@ -257,28 +292,85 @@ impl<'a, 'frame> Local<'a, 'frame> {
             .input
             .deadline
             .min(Instant::now() + Duration::from_secs(60));
-        loop {
-            self.check(until)?;
-            if crate::loopback::listener(self.port, self.child.pid).is_ok() {
-                let info = self.exchange(Route::Health, &[], until)?;
-                if info.code != 503 {
-                    ensure!(info.success()?["status"] == "ok", FAILED);
-                    break;
+        #[cfg(test)]
+        let (start, mut pending, mut loading) = (Instant::now(), 0, 0);
+        let embed = matches!(self.input.task, Task::Embed);
+        let health = (|| -> Result<()> {
+            let mut last = None;
+            let mut delay = READY_SLICE;
+            loop {
+                self.check(until)?;
+                let listening = crate::loopback::listener(self.port, self.child.pid).is_ok();
+                if listening {
+                    let info = self.exchange(Route::Health, &[], until).context("health")?;
+                    if info.code != 503 {
+                        ensure!(info.success()?["status"] == "ok", FAILED);
+                        return Ok(());
+                    }
                 }
+                if !embed {
+                    thread::sleep(READY_SLICE);
+                    continue;
+                }
+                #[cfg(test)]
+                if listening {
+                    loading += 1;
+                } else {
+                    pending += 1;
+                }
+                let repeat = last == Some(listening);
+                last = Some(listening);
+                delay = wait_for_probe(delay, repeat, until, || self.check(until), thread::sleep)?;
             }
-            thread::sleep(Duration::from_millis(100));
+        })();
+        #[cfg(test)]
+        if embed {
+            eprintln!(
+                "E5 startup · {} ms · listener pending {pending} · HTTP 503 {loading} · ready {} · deadline {}",
+                start.elapsed().as_millis(),
+                health.is_ok(),
+                Instant::now() >= until
+            );
         }
-        let denied = self.exchange(Route::Unauthorized, &[], until)?;
+        health?;
+        let denied = self
+            .exchange(Route::Unauthorized, &[], until)
+            .context("auth")?;
         ensure!(matches!(denied.code, 401 | 403), FAILED);
-        let models = self.exchange(Route::Models, &[], until)?.success()?;
-        let props = self.exchange(Route::Props, &[], until)?.success()?;
-        capability(&models, &props)?;
+        let models = self
+            .exchange(Route::Models, &[], until)
+            .context("models")?
+            .success()?;
+        let props = self
+            .exchange(Route::Props, &[], until)
+            .context("props")?
+            .success()?;
+        match self.input.task {
+            Task::Vision(_) => capability(&models, &props)?,
+            Task::Embed => ensure!(
+                models["data"]
+                    .as_array()
+                    .is_some_and(|v| v.len() == 1 && v[0]["id"] == EMBED_ALIAS)
+                    && props["total_slots"] == 1
+                    && props["default_generation_settings"]["n_ctx"] == 512,
+                MISSING
+            ),
+        }
         self.ready = true;
         Ok(())
     }
 
+    pub(super) fn embed(&mut self, body: &[u8]) -> Result<Value> {
+        ensure!(self.ready && matches!(self.input.task, Task::Embed), FAILED);
+        self.exchange(Route::Embed, body, self.input.deadline)?
+            .success()
+    }
+
     pub(super) fn complete(&mut self, body: &[u8]) -> Result<Value> {
-        ensure!(self.ready && !self.sent, FAILED);
+        ensure!(
+            self.ready && !self.sent && matches!(self.input.task, Task::Vision(_)),
+            FAILED
+        );
         self.sent = true;
         self.exchange(Route::Complete, body, self.input.deadline)?
             .success()
@@ -292,7 +384,58 @@ mod tests {
     use std::io::Cursor;
 
     #[test]
-    fn only_a_single_authorized_non_streaming_route_accepts_content() -> Result<()> {
+    fn startup_probe_spacing_is_capped_and_resets_on_phase_change() -> Result<()> {
+        let until = Instant::now() + Duration::from_secs(60);
+        let mut delay = READY_SLICE;
+        for expected in [100, 200, 400, 800, 800, 100] {
+            let mut slept = Duration::ZERO;
+            delay = wait_for_probe(
+                delay,
+                expected != 100,
+                until,
+                || Ok(()),
+                |slice| {
+                    assert_eq!(slice, READY_SLICE);
+                    slept += slice;
+                },
+            )?;
+            assert_eq!(slept, Duration::from_millis(expected));
+            assert_eq!(delay, slept);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn startup_probe_stops_on_cancellation_or_expiry() {
+        let slept = std::cell::Cell::new(Duration::ZERO);
+        let until = Instant::now() + Duration::from_secs(60);
+        let cancelled = || slept.get() >= READY_SLICE * 2;
+        let input = Input {
+            task: Task::Embed,
+            deadline: until,
+            cancelled: &cancelled,
+        };
+        let outcome = wait_for_probe(
+            Duration::from_millis(800),
+            true,
+            until,
+            || alive(&input),
+            |slice| slept.set(slept.get() + slice),
+        );
+        assert!(outcome.is_err());
+        assert_eq!(slept.get(), READY_SLICE * 2);
+        let expired = wait_for_probe(
+            READY_SLICE,
+            true,
+            Instant::now(),
+            || Ok(()),
+            |_| panic!("sleep after deadline"),
+        );
+        assert!(expired.is_err());
+    }
+
+    #[test]
+    fn only_authorized_fixed_post_routes_accept_content() -> Result<()> {
         let key = "a".repeat(64);
         for route in [
             Route::Health,
@@ -308,6 +451,14 @@ mod tests {
             );
             assert!(route.header(50000, &key, 23).is_err());
         }
+        assert!(Route::Embed.header(50000, &key, 0).is_err());
+        assert!(Route::Embed.header(50000, &key, 32769).is_err());
+        let e = Route::Embed.header(50000, &key, 64)?;
+        assert!(
+            e.starts_with("POST /v1/embeddings HTTP/1.1")
+                && e.contains("Authorization: Bearer ")
+                && e.contains("Content-Length: 64")
+        );
         assert!(Route::Complete.header(50000, &key, 0).is_err());
         assert!(
             Route::Complete

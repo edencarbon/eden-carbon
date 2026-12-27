@@ -1,0 +1,154 @@
+.download-page {
+  min-width: 0;
+  container: downloads / inline-size;
+}
+.download-grid, .download-list, .download-network {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  min-width: 0;
+  gap: var(--gap);
+}
+.download-grid.with-graph {
+  grid-template-columns: minmax(0, 1.8fr) minmax(23rem, 1fr);
+}
+@container downloads (width > 77rem) {
+  .download-grid.with-graph .download-network {grid-column:2;grid-row:1}
+  .download-grid.with-graph #download-history {grid-column:1/-1}
+}
+.download-list.panel, .download-network.panel {
+  padding: clamp(1rem, 1.55cqi, 1.8rem);
+  gap: 1rem;
+}
+.download-list {
+  container: download-list / inline-size;
+}
+.download-heading, .download-main, .download-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  min-width: 0;
+}
+.download-heading {justify-content: space-between}
+#download-history {scroll-margin-block-start:1rem}
+#download-history:focus-visible {outline:1px solid var(--dim);outline-offset:3px}
+.download-heading h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  font-size: 1.22rem;
+  margin: 0;
+}
+.download-heading h2 span {
+  color: var(--dim);
+  font-weight: 450;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.download-heading .button:not(.question),
+.download-actions .button:not(.icon):not(.plain) {
+  font-size: .96rem;
+  min-height: 2.4rem;
+  padding: .5rem .85rem;
+}
+.download-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+.download-filters .select {flex: 1 1 9rem}
+.download-filters .searchbox {flex: 2 1 14rem}
+.download-filters :is(.select,.searchbox,input) {min-width: 0}
+.download-filters :is(.button,select,input) {font-size: .96rem}
+.download-row.transfer {
+  min-width: 0;
+  gap: .7rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.download-main > svg {color: var(--slate)}
+.download-name {
+  display: grid;
+  gap: .25rem;
+  min-width: 0;
+  flex: 1 1 13rem;
+  overflow-wrap: anywhere;
+}
+.download-name h3 {margin: 0; font-size: 1.05rem; line-height: 1.35}
+.download-name small {line-height: 1.4}
+.download-name .transfer-reason {color:var(--ink)}
+.transfer-warning,.transfer-warning span {
+  display:flex;
+  align-items:center;
+  gap:.55rem;
+  flex-wrap:wrap;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.transfer-warning {
+  background:var(--bg);
+  justify-content:space-between;
+  font-size:.96rem;
+  border:1px solid var(--line);
+  border-radius:.85rem;
+  padding:.55rem .65rem .55rem .9rem;
+}
+.transfer-warning span {flex:1 1 11rem}
+.transfer-warning svg {flex:none}
+[data-total-limit] {white-space:nowrap;font-variant-numeric:tabular-nums}
+.download-main .download-actions,
+.download-actions .package-actions {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+}
+.download-actions .download-forget.button {
+  gap: .35rem;
+  font-size: .92rem;
+  padding-inline: .55rem;
+  color: var(--dim);
+}
+.download-row progress {width: 100%;height: .38rem}
+.download-values {font-size: .9rem; font-variant-numeric: tabular-nums}
+.download-partials summary {
+  cursor: pointer;
+  padding-block: .4rem;
+  color: var(--slate);
+}
+.download-partials[open] .download-row {margin-top: 1rem}
+.download-network .tabs {gap: .15rem}
+.download-network .tabs .button {padding-inline: .65rem;font-size: .93rem}
+.download-page .empty {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 10rem;
+  padding: 1.5rem .35rem;
+  overflow-wrap: anywhere;
+}
+.download-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .55rem;
+}
+.download-page .download-empty-actions .button {margin-top: 0}
+@container downloads (max-width: 77rem) {
+  .download-grid.with-graph {grid-template-columns: minmax(0, 1fr)}
+}
+@container download-list (max-width: 41rem) {
+  .download-filters .searchbox {flex-basis: 100%}
+  .download-main {gap: .55rem}
+  .download-main .download-actions {flex-basis: 100%}
+  .download-name {flex-basis: calc(100% - 2rem)}
+}
+@container download-list (max-width: 24rem) {
+  .download-main > svg {display: none}
+  .download-heading > .button {width: 100%}
+  .download-filters .select {flex-basis: 100%}
+}

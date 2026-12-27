@@ -24,8 +24,15 @@ export function managedBridge({origin}) {
   }
   const system={gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:0,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,performance:2},at:now,engine:null,engineAvailable:true,adapters:[]}
-  const first={id:'a',name:'Sample A',bytes:8e9,requiredMiB:12288,reserveMiB:2048}
-  const second={id:'b',name:'Sample B',bytes:11e9,requiredMiB:18432,reserveMiB:2048}
+  const first={id:'a'.repeat(64),name:'Sample A',bytes:8e9,requiredMiB:12288,reserveMiB:2048}
+  const second={id:'b'.repeat(64),name:'Sample B',bytes:11e9,requiredMiB:18432,reserveMiB:2048}
+  const local={id:'7'.repeat(64),name:'Available local sample',bytes:16777216,context:8192,
+    source:'fixture',installed:now,tested:0,architecture:'sample'}
+  const weight=({id,name,bytes})=>({
+    id,state:'done',done:bytes,size:bytes,updated:now,reason:'',
+    meta:{id,name,bytes,container:'Basalt',file:name.replace(' ','-')+'.basalt',origin:'hf',
+      external:true,repo:'sample/basalt',revision:'a'.repeat(40),license:'Fixture',format:'Basalt',blocked:''}
+  })
   const status={installed:true,ready:false,state:'idle',context:8192,parallel:1,reasoning:'none',
     kv:'INT8',spec:2,freeMiB:16384,attached:false,selected:first.id,choices:[first,second]}
   let counter=0,revision=1000,reads=0,approval='',hold='',pending=null
@@ -49,7 +56,56 @@ export function managedBridge({origin}) {
       return
     }
     switch(name){
-      case 'enable':state.managedInstalled=true;break
+      case 'restored':state.restored=true;break
+      case 'standard':state.restored=false;break
+      case 'available-local':
+        check(!state.managedInstalled&&!state.settings.model&&!state.connection,'unexpected local model setup')
+        state.models=[local]
+        break
+      case 'previous-gguf':
+        check(state.connection?.managed&&state.connection.active&&status.context===32768,'expected managed chat')
+        state.models=[local]
+        state.settings.model=local.id
+        break
+      case 'clear-local':state.models=[];state.settings.model='';break
+      case 'long-label':case 'short-label':{
+        check(state.connection?.managed && status.selected===second.id, 'expected attached Sample B')
+        const label=name==='long-label'?'Sample-B-'+ 'LongAlias-'.repeat(9)+'fp4':'Sample B'
+        status.model=second.name=label
+        state.connection={...state.connection,id:id(++revision),model:label}
+        break
+      }
+      case 'search-glimmer':{
+        check(!state.managedInstalled&&!state.models.length&&!state.connection,'unexpected search setup')
+        const glimmer={...first,name:'Muse-Glimmer-1.5-NVFP4'}
+        state.managedInstalled=true
+        state.models=Array.from({length:6},(_,n)=>({...local,id:String(n+1).repeat(64),name:'Local sample '+(n+1)}))
+        state.transfers=[weight(glimmer)]
+        Object.assign(status,{choices:[glimmer],selected:glimmer.id})
+        break
+      }
+      case 'empty-basalt':
+        state.managedInstalled=true
+        state.models=[]
+        state.transfers=[]
+        Object.assign(status,{choices:[],selected:undefined})
+        break
+      case 'in-progress':
+        state.profile.locale='it'
+        state.transfers=[{...weight(first),state:'running',done:1024}]
+        break
+      case 'remove-second':
+        check(pending?.kind==='start','expected a pending start')
+        state.profile.locale='it'
+        state.transfers=[weight(first)]
+        status.choices=[first]
+        break
+      case 'enable':
+        state.managedInstalled=true
+        state.profile.locale='en'
+        state.transfers=[weight(first),weight(second)]
+        Object.assign(status,{choices:[first,second],selected:first.id})
+        break
       case 'absent':status.installed=false;return
       case 'present':status.installed=true;return
       case 'hold-start':case 'hold-status':hold=name.slice(5);return
@@ -67,6 +123,7 @@ export function managedBridge({origin}) {
       case 'global':state.paused=true;state.stopped=true;break
       case 'resume':state.paused=false;state.stopped=false;break
       case 'advanced':state.profile.mode='advanced';break
+      case 'simple':state.profile.mode='simple';break
       case 'other-project':
         check(!state.connection,'unexpected project change')
         state.project=id(201);state.chat=id(202)
@@ -85,7 +142,7 @@ export function managedBridge({origin}) {
     status.attached=true;status.ready=true;status.state='ready';status.port=3456
     status.model=status.choices.find(item=>item.id===status.selected).name
     state.connection={id:id(++revision),managed:true,cloud:false,engine:'Basalt',model:status.model,
-      active:true,authenticated:false,tested:now,port:status.port,latency:1,pending:false}
+      residentContext:status.context,active:true,authenticated:false,tested:now,port:status.port,latency:1,pending:false}
   }
   function call(method,a){
     if(method==='snapshot')return state
@@ -106,6 +163,10 @@ export function managedBridge({origin}) {
     check(approval===method,'unexpected IPC '+method)
     approval=''
     changes.push(method)
+    if(method==='profiles.list'){
+      check(exact(a,base)&&!state.restored&&!state.managedInstalled,'unexpected profile lookup')
+      return [{key:'fixture',current:true,personal:false}]
+    }
     if(method==='managed.autostart'){
       check(exact(a,base+' enabled consent')&&a.consent===true&&typeof a.enabled==='boolean'&&
         (!a.enabled||state.connection?.managed&&status.ready&&status.attached&&!state.paused&&!state.stopped),
@@ -124,8 +185,8 @@ export function managedBridge({origin}) {
     if(method==='managed.start'){
       check(exact(a,base+' consent id context parallel reasoning')&&a.consent===true &&
         !state.connection&&status.state==='idle','invalid start')
-      check(a.id==='a' && a.context===8192 && a.parallel===1 && a.reasoning==='none' ||
-        a.id==='b' && a.context===32768 && a.parallel===3 && a.reasoning==='high','unreviewed model settings')
+      check(a.id===first.id && a.context===8192 && a.parallel===1 && a.reasoning==='none' ||
+        a.id===second.id && a.context===32768 && a.parallel===3 && a.reasoning==='high','unreviewed model settings')
       Object.assign(status,{selected:a.id,context:a.context,parallel:a.parallel,reasoning:a.reasoning})
       if(hold==='start'){
         status.state='starting'

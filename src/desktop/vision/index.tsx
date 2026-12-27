@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { ArrowRight, Check, Eye, RefreshCw, Scan, ShieldCheck, Square, Trash2 } from 'lucide-react'
+import { confirmAction, go } from '../../client'
 import { regional, tr } from '../../i18n'
 import { Button } from '../../ui'
 import { expired, type Engine } from './logic'
 import { useVision, type VisionProps } from './useVision'
+import { RestoreVision } from './RestoreVision'
 import './style.css'
 
 export type { VisionFrame } from './useVision'
@@ -34,6 +36,11 @@ export default function Vision(props: VisionProps) {
   }, [phase, error])
   const awaiting = phase === 'preparing' || phase === 'running'
   const review = phase === 'review'
+  function openLibrary() {
+    const browse = () => go('hub', 'installed')
+    if (!image) return browse()
+    confirmAction(tr('I miei modelli'), tr('L’immagine si cancella quando esci o dopo 10 minuti.'), tr('Apri Model Hub'), browse)
+  }
   return (
     <section className="vision-panel" data-vision-state={phase || 'setup'} aria-labelledby="vision-title">
       <div className="desk-row">
@@ -61,9 +68,12 @@ export default function Vision(props: VisionProps) {
                 </Button>
               ))}
             </div>
-            {capabilities.some((item) => !item.ready) && (
-              <small>{tr('Per attivare un’opzione, verifica che i suoi componenti siano installati sul PC e aggiorna l’elenco.')}</small>
-            )}
+            {capabilities.some(item => !item.ready) && <div className="vision-tools" data-vision-requirements="">
+              <RestoreVision capabilities={capabilities} disabled={busy || selecting}/>
+              <Button data-vision-library="" disabled={busy || selecting} onClick={openLibrary}>
+                {tr('I miei modelli')} <ArrowRight size={17} aria-hidden/>
+              </Button>
+            </div>}
           </>
         ) : <Button onClick={reload} disabled={busy}>{tr('Riprova')}</Button>
       ) : engine && (

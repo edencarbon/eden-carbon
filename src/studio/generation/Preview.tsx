@@ -71,6 +71,9 @@ export function Output({ session, project, result, ffmpeg, busy, remove }: {
   const video = last > 0
   const problem = error || (badFrame && badFrame === frame ? 'Anteprima non disponibile.' : '')
   const ready = frame && frame.index === index
+  // During playback keep the previous image and its number together. A
+  // manual seek moves the slider immediately and hides the old image.
+  const displayed = playing && frame ? frame.index : index
   useEffect(() => {
     const node = container.current
     if (node && node.getBoundingClientRect().top > window.innerHeight * 0.7)
@@ -78,8 +81,9 @@ export function Output({ session, project, result, ffmpeg, busy, remove }: {
   }, [])
   useEffect(() => {
     if (!playing) return
-    if (busy || problem || index >= last) { play(false); return }
+    if (busy || problem) { play(false); return }
     if (!ready) return
+    if (index >= last) { play(false); return }
     const id = setTimeout(() => seek(index + 1), 1000 / result.fps)
     return () => clearTimeout(id)
   }, [busy, index, last, playing, problem, ready, result.fps, seek])
@@ -98,21 +102,22 @@ export function Output({ session, project, result, ffmpeg, busy, remove }: {
       {problem ? <div className="gen-failure" role="alert">
         <p>{tr(problem)}</p>
         {error && <Button className="small" onClick={retry} disabled={busy}>{tr('Riprova')}</Button>}
-      </div> : frame ?
+      </div> : frame && frame.index === displayed ?
         <img src={'data:image/png;base64,' + frame.png} alt={tr(video ? 'Fotogramma generato' : 'Immagine generata')}
           onError={() => broken(frame)} draggable={false}/> :
         <span role="status">{tr('Preparazione anteprima')}</span>}
     </div>
     {video && <div className="gen-play">
       <Button className="icon" label={tr(playing ? 'Pausa' : 'Riproduci')}
-        disabled={busy || !!problem || !frame} onClick={() => {
-          if (!playing && index === last) seek(0)
+        disabled={busy || !!problem || (!playing && !ready)} onClick={() => {
+          if (playing) seek(displayed)
+          else if (index === last) seek(0)
           play(!playing)
         }}>{playing ? <Pause/> : <Play/>}</Button>
-      <input type="range" min={0} max={last} step={1} value={index} aria-label={tr('Fotogramma')}
-        aria-valuetext={(index + 1) + ' / ' + result.frames} disabled={busy}
+      <input type="range" min={0} max={last} step={1} value={displayed} aria-label={tr('Fotogramma')}
+        aria-valuetext={(displayed + 1) + ' / ' + result.frames} disabled={busy}
         onChange={event => { play(false); seek(event.currentTarget.valueAsNumber) }}/>
-      <span>{index + 1} / {result.frames}</span>
+      <span>{displayed + 1} / {result.frames}</span>
     </div>}
     <div className="gen-saves">
       {video ? <>

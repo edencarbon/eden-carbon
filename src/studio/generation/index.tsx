@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowRight, Clapperboard, Dices, Image, Server, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowRight, Clapperboard, Dices, Image, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
 import { initialText } from '../../launch/open'
 import { useSetupSource } from '../../continuity'
 import { continuity, mediaCard, recoverMedia } from '../../continuity/session'
@@ -10,8 +10,7 @@ import { generating } from './handoff'
 import { errorText, Session } from './session'
 import { dimension, draft, forbidden, length, modelBytes, randomSeed, validate } from './recipe'
 import type { Catalog, Draft, Recipe, Stage } from './recipe'
-import ComfyPack from '../comfypack'
-import WeightKit from '../weightkit'
+import { Starter } from './Starter'
 import { Review, Setup, duration } from './Review'
 import { Output, Placeholder } from './Preview'
 import './generation.css'
@@ -209,18 +208,7 @@ function Workspace({ catalog, project, components, advanced, blocked }: {
             {!valid.ok ? <small role="status">{tr(valid.reason)}</small> :
               <small>{tr('La verifica vale per un solo invio entro 10 minuti.')}</small>}
           </> : <>
-            <div className="gen-resources">
-              <strong>ComfyUI {catalog.version} · Windows</strong>
-              <small>{tr('Se ti manca ComfyUI, scarica il pacchetto ed estrailo. Prepara i pesi e avvia il servizio seguendo la guida.')}</small>
-              <div className="gen-inputs">
-                <ComfyPack port={port} primary={false}/>
-                <WeightKit key={recipe.recipe} recipe={recipe}/>
-              </div>
-            </div>
-            <Button primary={!blocked} onClick={() => show('setup')}>
-              <Server size={18}/>{tr(blocked ? 'Configurazione' : 'Verifica ComfyUI')}
-            </Button>
-            <small>{tr('Usa un’istanza locale di ComfyUI. Potrai controllare il prompt prima di inviarlo.')}</small>
+            <Starter recipe={recipe} version={catalog.version} port={port} setPort={setPort} setup={() => show('setup')}/>
             {!valid.ok && !!value.prompt && <small role="status">{tr(valid.reason)}</small>}
             {video && !ffmpeg && <div className="gen-ffmpeg">
               <small>{tr('Puoi salvare i fotogrammi in ZIP. Per WebM installa FFmpeg prima di iniziare.')}

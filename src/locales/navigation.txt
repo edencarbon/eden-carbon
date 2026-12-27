@@ -16,7 +16,7 @@ Connessioni|Connections|Conexiones|Connexions|Verbindungen
 Report|Reports|Informes|Rapports|Berichte
 Impostazioni|Settings|Ajustes|Paramètres|Einstellungen
 Guida offline|Offline guide|Guía sin conexión|Guide hors ligne|Offline-Hilfe
-Cerca comandi, chat e progetti|Search commands, chats and projects|Buscar comandos, chats y proyectos|Rechercher commandes, discussions et projets|Befehle, Chats und Projekte suchen
+Cerca modelli, comandi, chat e progetti|Search models, commands, chats and projects|Buscar modelos, comandos, chats y proyectos|Rechercher modèles, commandes, discussions et projets|Modelle, Befehle, Chats und Projekte suchen
 Profilo|Profile|Perfil|Profil|Profil
 Profilo locale|Local profile|Perfil local|Profil local|Lokales Profil
 Locale|Local|Local|Local|Lokal

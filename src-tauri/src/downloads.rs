@@ -10,6 +10,9 @@ use std::sync::{
 };
 use std::time::Duration;
 
+mod history;
+pub(crate) use history::init_history;
+
 #[derive(Default)]
 struct Schedule {
     waiting: VecDeque<String>,

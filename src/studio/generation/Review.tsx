@@ -5,6 +5,7 @@ import { Button, Dialog } from '../../ui'
 import { formatBytes } from '../../client'
 import { regional, tr } from '../../i18n'
 import { dimension, modelBytes, portNumber, type Catalog, type Inspection, type Options, type Recipe } from './recipe'
+import { Port } from './Starter'
 
 const endpoint = (port: number) => '127.0.0.1:' + port
 const memory = (bytes: number | null) => bytes === null ? '—' : formatBytes(bytes)
@@ -31,17 +32,13 @@ export function Setup({ catalog, recipe, port, setPort, blocked, close, inspect 
     <div className="gen-dialog">
       <section>
         <h3>1 · ComfyUI {catalog.version}</h3>
-        <p>{tr('Avvia una copia dedicata con queste opzioni. Puoi preparare i file in Pesi per ComfyUI.')}</p>
-        <ComfyPack port={port} onOpen={() => trust(false)}/>
-        <label className="gen-port">
-          <span>{tr('Porta')}</span>
-          <code>127.0.0.1:</code>
-          <input type="text" inputMode="numeric" autoComplete="off" maxLength={5} value={port} aria-invalid={!valid}
-            onChange={event => { trust(false); setPort(event.currentTarget.value) }}/>
-        </label>
-        {valid
-          ? <code className="gen-command" dir="ltr">python main.py --listen 127.0.0.1 --port {valid} {catalog.flags.join(' ')}</code>
-          : <p role="alert">{tr('Inserisci una porta da 1024 a 65535.')}</p>}
+        <p>{tr('Usa una copia dedicata di ComfyUI già avviata su questo PC. Inserisci la stessa porta usata per l’avvio.')}</p>
+        <Port port={port} setPort={value => { trust(false); setPort(value) }}/>
+        <details>
+          <summary>{tr('Opzioni di avvio richieste')}</summary>
+          <code dir="ltr">{catalog.flags.join(' ')}</code>
+        </details>
+        <ComfyPack port={port} primary={false} onOpen={() => trust(false)}/>
       </section>
       <section>
         <h3>2 · {recipe.name} · {formatBytes(modelBytes(recipe))}</h3>

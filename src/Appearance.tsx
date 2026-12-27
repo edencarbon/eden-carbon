@@ -71,7 +71,7 @@ export function Energy({profile,set}:{profile:Profile;set:(v:Partial<Profile>)=>
 export function Intro(){
  const s=useStateData(),[next,show]=useState(false),[name,N]=useState(s.profile.name==='Utente'?'':s.profile.name)
  const pending=useRef(Promise.resolve())
- // Merge successive language and theme changes with the latest saved profile.
+ // Save language, theme and mode in order before submitting the display name.
  const update=(patch:Partial<Profile>)=>{
   const write=pending.current.then(async()=>{await change('profile',{value:{...current().profile,...patch}})})
   pending.current=write.catch(()=>{})
@@ -89,7 +89,7 @@ export function Intro(){
  <LanguageList select={locale=>update({locale})}/>
  <div className="list"><h3>{tr('Tema')}</h3><ThemeList value={s.profile.theme} onChange={theme=>update({theme})}/></div></>:<>
  <h1>{tr('Come vuoi iniziare?')}</h1>
- <div className="intro-mode"><h3>{tr('Modalità interfaccia')}</h3><ModeSwitch explain/></div>
+ <div className="intro-mode"><h3>{tr('Modalità interfaccia')}</h3><ModeSwitch explain onSelect={mode=>update({mode})}/></div>
  <label>{tr('Nome visualizzato (facoltativo)')}<input maxLength={45} value={name} onChange={e=>N(e.target.value)} placeholder={tr('Utente')}/></label>
  <div className="startchoice"><ArrowRight size={25}/><div className="list"><h3>{tr('Inizia da un obiettivo')}</h3>
  <p className="muted">{tr('Scrivi cosa vuoi ottenere. Scegli se preparare un piano, aprire una chat o generare immagini e video.')}</p>

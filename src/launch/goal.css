@@ -51,8 +51,12 @@
   padding: 0.7rem;
 }
 .goal-field:focus-within {
+  border-color: var(--dim);
+}
+.goal-modes .button:focus-visible {
+  box-shadow: none;
   outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline-offset: -2px;
 }
 .goal-field textarea, .goal-field textarea:focus {
   min-width: 0;

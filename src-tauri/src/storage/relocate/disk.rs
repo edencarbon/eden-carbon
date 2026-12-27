@@ -140,7 +140,7 @@ fn identity(handle: &File, dir: bool) -> Result<Stamp> {
     })
 }
 
-fn directory_handle(path: &Path) -> Result<File> {
+pub(crate) fn directory_handle(path: &Path) -> Result<File> {
     let handle = File::options()
         .read(true)
         .access_mode(FILE_READ_ATTRIBUTES)
@@ -152,7 +152,7 @@ fn directory_handle(path: &Path) -> Result<File> {
     Ok(handle)
 }
 
-fn chain(path: &Path) -> Result<Vec<File>> {
+pub(crate) fn chain(path: &Path) -> Result<Vec<File>> {
     local(path)?;
     let names = path.ancestors().collect::<Vec<_>>();
     names.into_iter().rev().map(directory_handle).collect()

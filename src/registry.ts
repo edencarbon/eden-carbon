@@ -2,6 +2,7 @@ import {House,MessagesSquare,PanelsTopLeft,Box,Download,Puzzle,Monitor,Workflow,
 import type {LucideIcon} from 'lucide-react'
 import {commandRoute,draftShortcut} from './launch/intent'
 import {serviceShortcut} from './triggers'
+import {phraseMatches} from './command-phrases'
 import type {View,State,DialogName} from './types'
 import {tr} from './i18n'
 import {go,open,action,newChat,current,setSettings,getChat,api,exportText,change,notify,confirmAction} from './client'
@@ -10,11 +11,11 @@ export const pages:Record<View,[string,LucideIcon,string]>={
  chat:['Chat',MessagesSquare,'Apri la chat corrente. Invio invia, Maiusc + Invio va a capo ed Esc ferma la risposta.'],
  spaces:['Spazi',PanelsTopLeft,'Seleziona un progetto. Le sue chat e le sue note restano separate dagli altri progetti.'],
  hub:['Model Hub',Box,'Importa un GGUF o scegli un file con hash noto. Il modello si carica in memoria alla prima richiesta.'],
- downloads:['Download',Download,'Controlla i trasferimenti confermati e la verifica SHA-256. Puoi interrompere e riprendere i file parziali.'],
- noca:['NVIDIA NOCA',SquareTerminal,'Configura Ubuntu, Docker e OpenShell in un ambiente WSL2 dedicato.'],
+ downloads:['Download',Download,'In Cronologia premi Rimuovi per una voce. Se il download è incompleto, usa Nascondi per ritrovarlo in File parziali da recuperare. Elimina file parziale scarta i dati dopo la conferma. Svuota cronologia e Rimuovi risultati conservano i file sul PC.'],
+ noca:['NVIDIA NOCA',SquareTerminal,'Segui Prossima azione per configurare il sistema Linux dedicato. Con Basalt pronto, scegli Esamina collegamento e poi Collega e avvia NOCA. Conferma a parte il piano scritto. Ferma NOCA chiude il collegamento. Per vedere una finestra apri Schermi.'],
  components:['Componenti',Puzzle,'Controlla i prerequisiti della build e la disponibilità effettiva del motore.'],
  system:['Sistema',Monitor,'Leggi le misure locali e gestisci il motore locale. Dopo 15 minuti di inattività si libera la memoria.'],
- agents:['Agenti',Boxes,'Configura ruoli e lavori locali. Ogni avvio richiede un obiettivo esplicito.'],
+ agents:['Agenti',Boxes,'In Profili scegli un ruolo e premi Assegna. Prova Inserisci esempio. Per i risultati GGUF apri Lavori. Per Basalt gestito da EDEN scegli Profili → Risposte Basalt. Se torni dalla configurazione nella stessa chat, cerca Riprendi incarico.'],
  library:['Biblioteca',Library,'Scrivi e cerca note Markdown. Le versioni precedenti rimangono recuperabili.'],
  search:['Ricerca',Search,'Trova note, documenti e conversazioni nel progetto attivo.'],
  graph:['Grafo note',Network,'Esplora i collegamenti espliciti tra le note del progetto, per esempio [[Appunti]].'],
@@ -26,7 +27,7 @@ export const pages:Record<View,[string,LucideIcon,string]>={
  canvas:['Canvas',FileBox,'Disponi schede e collegamenti manuali su una tela indipendente dalle note.'],
  studio:['Studio creativo',Sparkles,'Genera immagini e video da testo, modifica file e crea scene 3D.'],
  backup:['Backup',HardDrive,'Salva progetti e ripristina una copia separata.'],
- connections:['Connessioni',Plug,'Controlla le destinazioni dei dati e l’accesso alla rete.'],
+ connections:['Connessioni',Plug,'Per cambiare servizio, apri la connessione attiva e premi Scollega servizio. Con Basalt gestito da EDEN, Scollega chat lascia il modello in memoria. Ferma Basalt libera la memoria. Premi Scegli un servizio per collegare Basalt sul PC, un server già avviato o una chiave API.'],
  remote:['EDEN Remote',Smartphone,'Collega un dispositivo con HTTPS e autorizza ogni richiesta dal PC.'],
  live:['Live View',Eye,'Monitora l’output dei lavori autorizzati senza catturare il desktop.'],
  automations:['Automazioni',ListChecks,'Scegli i passaggi e approva il piano. Gli agenti lavorano in sequenza sul PC.'],
@@ -47,20 +48,24 @@ const optional=(id:string,name:string,icon:LucideIcon,reason:string):CommandItem
 const networkRequired='La ricerca online con questo provider non è attiva. Puoi importare il testo dalla Biblioteca o cercare tra i documenti locali.'
 export const registry:CommandItem[]=[
  {id:'nuova',name:'Nuova chat',icon:CirclePlus,category:'Chat',help:'Apre una conversazione vuota nel progetto attivo e conserva la precedente nella cronologia.',run:()=>newChat(),aliases:'new'},
+ {id:'schermi',name:'Schermi',icon:Monitor,category:'Sezioni',aliases:'screens desktop display monitor lock schermo',help:'Seleziona un monitor e premi Mostra finestre per passare a un’app in Windows. Per l’anteprima premi Scegli cosa mostrare. Il mouse regola la vista. Esc interrompe il video. Gli agenti non ricevono accesso allo schermo.',run:()=>go('desktop','screens')},
  {id:'space-bin',name:'Cestino spazi',aliases:'folder workspace deleted spaces recover restore',icon:PanelsTopLeft,category:'Progetti',help:'Ripristina o elimina interi spazi e i relativi progetti.',run:()=>go('spaces','space-bin')},
  {id:'cestino',name:'Cestino progetti',aliases:'trash bin restore delete remove project',icon:PanelsTopLeft,category:'Progetti',help:'Ripristina o elimina i progetti rimossi dallo spazio corrente.',run:()=>go('spaces','trash')},
  pageCmd('home'),pageCmd('chat'),pageCmd('spaces','spazi'),pageCmd('library','biblioteca'),pageCmd('search','cerca'),pageCmd('graph','grafo'),pageCmd('canvas'),
- pageCmd('hub','modello'),pageCmd('downloads','download'),pageCmd('components','componenti'),pageCmd('system','sistema'),pageCmd('map','mappa'),pageCmd('bench','benchmark'),
+ pageCmd('hub','modello'),
+ {id:'installati',name:'I miei modelli',icon:FolderOpen,category:'Sezioni',help:'Cerca per nome in Model Hub → Installati. Se manca un file, controlla il profilo con Cambia profilo, ricollega il disco e premi Controlla i file locali. Se disponibile, usa Verifica e recupera. Per un file esterno scegli Importa GGUF.',run:()=>go('hub','installed')},
+ pageCmd('downloads','download'),pageCmd('components','componenti'),pageCmd('system','sistema'),pageCmd('map','mappa'),pageCmd('bench','benchmark'),
  {id:'aggiornamenti',name:'Aggiornamenti',icon:Download,category:'Sistema',aliases:'updates version github',help:'Controlla le versioni pubblicate su GitHub.',run:()=>go('settings','updates')},
  {...pageCmd('automations'),aliases:'automatizza automate routine plan goal task agents pipeline sequence automatizar automatiser automatisieren'},
  pageCmd('nodes','nodi'),pageCmd('noca'),pageCmd('agents','agente'),pageCmd('reports','report'),pageCmd('settings','impostazioni'),pageCmd('backup'),pageCmd('storage'),
  dialogCmd('profilo','Profilo',SquareUser,'profile','Modifica solo il profilo locale. Il nome non rinomina i progetti.'),
+ dialogCmd('cambia-profilo','Cambia profilo',SquareUser,'profiles','Ogni profilo ha i suoi modelli, le sue chat e i suoi progetti.'),
  dialogCmd('storia','Cronologia',MessagesSquare,'history','Cerca nelle chat del progetto corrente.'),
  dialogCmd('preset','Preset',Settings2,'presets','Applica o salva un insieme di parametri per le richieste successive.'),
  dialogCmd('contesto','Contesto',Settings2,'settings','Limita i token per richiesta. Aumentandoli cresce la memoria necessaria.'),
  dialogCmd('token','Limiti e budget',Activity,'settings','Configura il massimo per risposta e il budget cumulativo di questa chat.'),
  dialogCmd('aiuto','Guida ai comandi',LifeBuoy,'guide','Cerca le guide offline o premi F1 su un controllo.'),
- dialogCmd('lavoro','Nuovo lavoro',CopyPlus,'delegate','Prepara un incarico locale e controlla gli allegati prima dell’avvio.'),
+ dialogCmd('lavoro','Nuovo lavoro',CopyPlus,'delegate','Scegli un agente e scrivi l’obiettivo. Con un GGUF scegli Avvia. Per Basalt gestito da EDEN collega il modello, premi Controlla la richiesta e poi Conferma e avvia. Una chiave API della chat non alimenta gli agenti locali.'),
  {id:'vault',name:'Scambio cartelle',icon:FolderOpen,category:'Biblioteca',aliases:'obsidian markdown import export cartella vault',help:'Controlla nomi, allegati e file esclusi prima di copiare.',run:()=>go('library','vault')},
  {id:'nota',name:'Nuova nota',icon:FileText,category:'Biblioteca',help:'Crea una bozza Markdown nel progetto.',run:()=>go('library','new')},
  {id:'file',name:'Allega file',icon:FileBox,category:'Chat',help:'Scegli un file di testo UTF-8 fino a 1 MB. L’app ne salva una copia nel progetto.',run:()=>go('chat','attach')},
@@ -87,7 +92,7 @@ export const registry:CommandItem[]=[
  {id:'deepresearch',name:'Ricerca approfondita',icon:BookOpen,category:'Biblioteca',aliases:'deep research sources evidence citations fonti citazioni verifica confronto report',help:'Confronta fonti e note del progetto e scrivi un report con riferimenti.',run:()=>go('research','deep')},
  ...['google','scrape','monitora'].map((id,i)=>optional(id,['Ricerca Google','Estrai dati web','Monitora fonti'][i],Globe,networkRequired)),
  {...pageCmd('connections','connessioni'),aliases:'api connetti connections conexiones connexions verbindungen servizio locale basalt strata ollama vllm lm studio'},
- {id:'api-keys',name:'Chiavi API',icon:Plug,category:'Azioni',help:'Collega un servizio e scegli un modello di chat.',aliases:'api keys anthropic claude chatgpt openai gemini google azure openrouter',run:()=>go('connections','api')},
+ {id:'api-keys',name:'Chiavi API',icon:Plug,category:'Azioni',help:'Scegli il fornitore e inserisci la chiave solo nel campo dedicato. Leggi le condizioni. Se accetti, premi Carica modelli o Verifica accesso per Azure. Scegli il modello e premi Usa nella chat. Il fornitore può applicare costi.',aliases:'api keys anthropic claude chatgpt openai gemini google azure openrouter',run:()=>go('connections','api')},
  {id:'api-usage',name:'Utilizzo API',icon:ChartSpline,category:'Azioni',help:'Controlla i token di Chat e Arena per servizio e modello.',aliases:'api usage costi costs token budget consumo riepilogo costes costos coûts kosten',run:()=>go('connections','activity')},
  {id:'gpu-monitor',name:'Monitoraggio GPU',icon:Monitor,category:'Azioni',help:'Gestisci le letture periodiche della GPU.',aliases:'gpu monitoring hardware nvml monitoraggio',run:()=>go('settings','hardware')},
  {...pageCmd('remote'),aliases:'remote phone telefono mobile pairing abbinamento https lan'},
@@ -100,6 +105,7 @@ export const registry:CommandItem[]=[
  {id:'audio',name:'Audio',icon:AudioLines,category:'Studio',help:'Modifica una clip locale ed esporta una copia.',run:()=>go('studio','media')},
  {id:'3d',name:'3D',icon:Box,category:'Studio',help:'Componi una scena 3D ed esporta il risultato.',aliases:'mesh render glb obj stl',run:()=>go('studio','three')},
  {...pageCmd('desktop'),aliases:'desktop assistant text recognition screenshot OCR finestra riconoscimento ritaglia immagine'},
+ {id:'visione',name:'Visione locale',icon:Eye,category:'Sezioni',help:'In Assistente desktop apri Visione locale. Scegli Descrivi l’immagine per Qwen3-VL o Rileva icone e indicatori per OmniParser. Copri i dati riservati e conferma l’analisi di una sola immagine sul PC.',run:()=>go('desktop','vision')},
  {...pageCmd('voice','voce'),aliases:'voice microphone microfono dictation dettatura whisper sapi speech ascolta'},
  {id:'plugin',name:'Plugin',icon:Puzzle,category:'Plugin e skill',help:pages.extensions[2],aliases:'estensioni extensions install plugins',run:()=>go('extensions','plugins')},
  {id:'skill',name:'Skill',icon:BookOpen,category:'Plugin e skill',help:'Aggiungi istruzioni riutilizzabili alle bozze.',aliases:'skills instructions markdown prompt',run:()=>go('extensions','skills')},
@@ -118,10 +124,20 @@ export function searchCommands(s:State,q:string,enabledOnly=false){
  const ids=[...(s.favorites||[]),...(s.recent||[])]
  const query=q.toLowerCase().trim().replace(/^\//,'')
  const shortcut=draftShortcut('/'+query)?.kind
- const service=serviceShortcut('/'+query)?.id
- const matches=(c:CommandItem)=>service===c.id || !!shortcut && commandRoute(c.id)===shortcut
- const rank=(c:CommandItem)=>{if(matches(c))return -2;if(c.id===query)return -1;const i=ids.indexOf(c.id);return i<0?100:i}
- return registry.filter(c=>(!enabledOnly||!c.disabled)&&(matches(c)||[c.id,c.name,tr(c.name),c.aliases,c.help,tr(c.help)].join(' ').toLowerCase().includes(query))).sort((a,b)=>rank(a)-rank(b))
+ const service=serviceShortcut('/'+query)
+ const terms=phraseMatches(query)
+ const matches=(c:CommandItem)=>service?.id===c.id&&!service.extra || !!shortcut && commandRoute(c.id)===shortcut
+ const rank=(c:CommandItem)=>{
+  if(matches(c))return -4
+  if(c.id===query)return -3
+  if(c.id===terms.exact)return -2
+  if(query&&[c.name,tr(c.name)].some(title=>title.toLowerCase()===query))return -1
+  const i=ids.indexOf(c.id)
+  return i<0?100:i
+ }
+ return registry.filter(c=>(!enabledOnly||!c.disabled)&&(matches(c)||terms.partial.has(c.id)||
+   [c.id,c.name,tr(c.name),c.aliases,c.help,tr(c.help)].join(' ').toLowerCase().includes(query)))
+   .sort((a,b)=>rank(a)-rank(b))
 }
 export function runCommand(c:CommandItem){
  if(c.disabled)return open('help',{title:tr(c.name),text:tr(c.disabled)})

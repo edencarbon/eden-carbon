@@ -21,7 +21,7 @@ export function pressureBridge({origin}){
     messages:[],models:[model],catalog:[model],connection:null,objects:[],notes:[],assets:[],
     favorites:null,recent:null,jobs:[],downloads:{active:[],waiting:[]},tags:[],transfers:[],portable:false,
   }
-  let counter=0,sample='ok',last='',measurements=0,withoutModel=0,leaving=false,suspended=false
+  let counter=0,sample='ok',last='',measurements=0,withoutModel=0,leaving=false,suspended=false,review=false
   function refresh() {
     check(events.size>0,'missing refresh listener')
     for (const [handler,event] of events) if(event==='carbon'){
@@ -33,10 +33,15 @@ export function pressureBridge({origin}){
       case 'en':case 'it':case 'fr':case 'de':case 'es':state.profile.locale=value;break
       case 'advanced':state.profile.mode='advanced';state.profile.theme='light';break
       case 'choose':settings.model='';break
-      case 'service':
+      case 'service':case 'tested':
         state.profile.offline=false
-        state.connection={active:true,cloud:true,id:'example',engine:'API di prova',model:'Esempio',authenticated:true}
+        state.connection={active:value==='service',cloud:true,id:id(201),engine:'Anthropic',model:'Esempio',
+          models:['Esempio'],authenticated:true,pending:false,tested:now,latency:1,port:0,residentContext:null}
         break
+      case 'review':
+        check(!review&&state.connection?.active,'unexpected account review')
+        review=true
+        return
       case 'local':state.profile.offline=true;state.connection=null;settings.model=model.id;break
       case 'ok':case 'ram':case 'commit':case 'both':case 'resident':case 'stale':case 'invalid':case 'old-context':
         sample=value
@@ -50,6 +55,14 @@ export function pressureBridge({origin}){
   function call(method,a){
     calls.push(method)
     if(method==='snapshot')return state
+    // The API settings view checks for a saved credential. No actual
+    // credential, provider, network operation or model catalog is involved.
+    if(method==='connection.saved'){
+      check(review&&state.connection?.active&&exact(a,'project chat engine')&&
+        a.project===project&&a.chat===chat&&a.engine==='Anthropic','unrequested credential status')
+      review=false
+      return {saved:false}
+    }
     if(method==='profile'){
       check(!suspended && typeof a.value.gpuMonitor==='boolean','unexpected monitoring state')
       check(a.value.offline===state.profile.offline && a.value.id===state.profile.id,'profile changed')

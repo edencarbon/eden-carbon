@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {ArrowRight,Check,Link2,RefreshCw} from 'lucide-react'
 import {go} from '../client'
 import {tr} from '../i18n'
@@ -6,7 +6,7 @@ import type {Managed} from '../managed/useManaged'
 import {basaltTarget,matchesBasalt,type BasaltLink,type BasaltOffer} from '../noca-state'
 import {Button,Dialog} from '../ui'
 import {Expiry} from './ModelChecks'
-import {useReview} from './useReview'
+import {missingEnvironment,useReview} from './useReview'
 
 type Props={
   service:Managed
@@ -15,6 +15,8 @@ type Props={
   connected:boolean
   connecting:boolean
   blocked:boolean
+  mayBorrow:boolean
+  onMissing:(message:string)=>void
   onConnect:(offer:BasaltOffer)=>Promise<void>
 }
 
@@ -52,10 +54,16 @@ function ConfirmBridge({offer,discard,accept}:{
   </Dialog>
 }
 
-export function BasaltBridge({service,bridge,owned,connected,connecting,blocked,onConnect}:Props){
+export function BasaltBridge({service,bridge,owned,connected,connecting,blocked,onConnect,mayBorrow,onMissing}:Props){
   const target=basaltTarget(service.status)
   const enabled=!!target&&!blocked&&!connecting&&!owned&&!bridge&&!service.stale
-  const review=useReview<BasaltOffer>('noca.basalt',enabled,offer=>matchesBasalt(offer,target,Date.now()))
+  const review=useReview<BasaltOffer>('noca.basalt',enabled,
+    offer=>matchesBasalt(offer,target,Date.now())&&offer.borrow===mayBorrow)
+  // An incomplete local instance can be present without registration. If
+  // preview found one, fall back to setup instead of suggesting another review.
+  useEffect(()=>{
+    if(mayBorrow&&review.error===missingEnvironment)onMissing(review.error)
+  },[mayBorrow,review.error,onMissing])
   const accept=async()=>{
     const offer=review.take()
     if(offer)await onConnect(offer)

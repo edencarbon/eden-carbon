@@ -1,7 +1,7 @@
 // Pure decision tests with synthetic metadata. No app, IPC, storage or network.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {candidate,hostEstimate,samePackage} from '../src/catalog-advice.ts'
+import {candidate,catalogTransfer,hostEstimate,samePackage} from '../src/catalog-advice.ts'
 
 const model={
   id:'a'.repeat(64),repo:'example/model',revision:'b'.repeat(40),
@@ -23,6 +23,21 @@ test('suggest a native file before a projector, split package or external Q4, bu
   assert.equal(candidate(mixed,aux.file),aux)
   assert.equal(candidate(mixed,weight.file),weight)
   assert.equal(candidate([],model.file),undefined)
+})
+
+test('only cleared failures without a partial return to the download review',()=>{
+  for(const file of [model,weight]){
+    const failed={id:file.id,state:'error',meta:file,done:0,historyEntry:null}
+    assert.equal(catalogTransfer(file,[failed]),undefined)
+    for(const state of ['removed','cancelled']){
+      assert.equal(catalogTransfer(file,[{...failed,state,historyEntry:3}]),undefined)
+    }
+    for(const edits of [{done:1},{historyEntry:4},{historyEntry:undefined},
+      ...['checking','queued','running','paused','done'].map(state=>({state}))]){
+      const keep={...failed,...edits}
+      assert.equal(catalogTransfer(file,[{...keep,id:'other'},keep]),keep)
+    }
+  }
 })
 
 test('the 4K overhead comes from the native host, with strictly positive headroom on both counters',()=>{

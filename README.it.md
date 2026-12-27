@@ -1,6 +1,6 @@
 # EDEN Carbon
 
-[Primi passi](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
+[Primi passi](docs/FIRST-STEPS.it.md) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
 
 EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi [trasformare una nota in un piano di lavoro](docs/AUTOMATIONS.md#dalla-riunione-al-piano-di-lavoro), chattare in locale, collegare un’API o generare immagini e brevi video con ComfyUI. [Read in English](README.md).
 
@@ -13,7 +13,7 @@ EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi
 3. Seleziona un modello locale e invia un messaggio. Per interrompere la risposta usa il pulsante nella chat. **Ctrl+Maiusc+X** arresta i lavori attivi. Per riprendere usa il comando dedicato.
 4. Salva una risposta come nota e aprila in **Biblioteca**. Puoi correggere il testo, cercarlo e collegarlo con `[[Titolo nota]]`. Ogni progetto mantiene le proprie conversazioni, note e impostazioni.
 
-**Ctrl+K** cerca i comandi e **Ctrl+,** apre le impostazioni. Usa **Ctrl e rotellina**, **Ctrl++** e **Ctrl+−** per cambiare lo zoom, **Ctrl+0** per ripristinarlo. Puoi trascinare i bordi o usare i controlli in alto. **F11** attiva o disattiva lo schermo intero ed **Esc** permette di uscirne dopo aver chiuso eventuali finestre di dialogo. Scegli il tema chiaro, scuro o quello di Windows.
+**Ctrl+K** cerca comandi, chat, progetti e modelli nel profilo in uso. Seleziona un modello per aprire i dettagli senza avviarlo. **Ctrl+,** apre le impostazioni. Usa **Ctrl e rotellina**, **Ctrl++** e **Ctrl+−** per cambiare lo zoom, **Ctrl+0** per ripristinarlo. Puoi trascinare i bordi o usare i controlli in alto. **F11** attiva o disattiva lo schermo intero ed **Esc** permette di uscirne dopo aver chiuso eventuali finestre di dialogo. Scegli il tema chiaro, scuro o quello di Windows.
 
 ## Motori e componenti
 

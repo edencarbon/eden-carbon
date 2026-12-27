@@ -23,6 +23,48 @@
 .managed-main {
   container: managed / inline-size;
 }
+/* The model name and preset can be long. Keep both windows on a separate
+   line and wrap them independently when the available width shrinks. */
+.summarybar .button.managed-toggle {
+  flex: 0 1 32rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.summarybar .managed-toggle > svg { flex: none; }
+.summarybar .managed-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .16rem;
+  min-width: 0;
+  flex: 1;
+  text-align: start;
+  line-height: 1.32;
+}
+.summarybar .managed-bar-title,
+.summarybar .managed-bar-limits {
+  display: flex;
+  gap: .12rem .95rem;
+  align-items: baseline;
+  min-width: 0;
+}
+.summarybar .managed-bar-title > span { min-width: 0; }
+.summarybar .managed-bar-model {
+  color: var(--ink);
+  font-weight: 600;
+}
+.summarybar .managed-bar .managed-bar-title > span:last-child {
+  flex: 0 0 auto;
+  max-width: 48%;
+}
+.summarybar .managed-bar-limits {
+  flex-wrap: wrap;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.summarybar .managed-bar-limits > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .managed-boot {
   display: grid;
   min-width: 0;
@@ -64,6 +106,17 @@
   flex: 1 1 18rem;
   min-width: 0;
 }
+.managed-home .managed-summary-details {
+  margin-top: .35rem;
+  color: var(--dim);
+  font-size: .94rem;
+}
+.managed-home .managed-summary-details summary {
+  width: fit-content;
+  cursor: pointer;
+  padding-block: .22rem;
+}
+.managed-home .managed-summary-details summary:hover { color: var(--ink); }
 .managed-main header > div {
   flex: 1;
   min-width: 0;

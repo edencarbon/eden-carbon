@@ -21,7 +21,7 @@ export function nocachecksBridge({origin}) {
     chats:[thread],usage:0,models:[],catalog:[],connection:null,objects:[],notes:[],assets:[],messages:[],
     favorites:null,recent:null,jobs:[],downloads:{active:[],waiting:[]},tags:[],portable:false,transfers:[],
   }
-  const system={gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:0,diskTotal:500e9,
+  const system={gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:64e9,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,performance:2},at:now,engine:null,engineAvailable:true,adapters:[]}
   const host={file:true,wsl:true,pending:false,compute:true,hypervisor:true,ready:true}
   const pin={id:'a'.repeat(64),code:'noca',bytes:100,name:'NOCA',file:'fixture',source:'Fixture'}
@@ -33,8 +33,8 @@ export function nocachecksBridge({origin}) {
   const receipt={gateway:now,agent:now,models:now,probe:now,routes:now}
   const status={host,image:'a'.repeat(12),version:'fixture',registered:true,session:true,owned:true,
     record:{...receipt,...manual},live:{phase:'open',models:true,routes:true,agent:false,probe:false}}
-  let counter=0,serial=300,permit='',review,pending
-  const allowed=['preview','stale','run','hold','link','connect','stop',
+  let counter=0,serial=300,permit='',review,pending,failedTicket
+  const allowed=['preview','stale','run','hold','link','own','wrong-borrow','incomplete','missing','connect','stop',
     'plan-review','plan-invalid','plan-hold','plan-cut','plan-ok']
   function refresh(){
     check(events.size>0,'missing refresh listener')
@@ -49,14 +49,25 @@ export function nocachecksBridge({origin}) {
       return
     }
     switch(name){
-      case 'isolated':
-        check(!status.owned&&!review&&!pending,'lost prior session')
-        state.profile.id=id(104)
-        state.managedInstalled=true
+      case 'fresh':
+        check(!status.owned&&!review&&!pending&&!permit,'cannot replace a live session')
+        state.profile.id=id(105)
+        state.managedInstalled=false
         status.registered=false
         status.record={}
         break
+      case 'no-wsl':case 'standard':case 'restored':case 'dedicated':case 'isolated':
+        check(!status.owned&&!review&&!pending&&!permit&&!failedTicket,'lost prior session')
+        state.profile.id=id({isolated:104,standard:106,restored:107,'no-wsl':108,dedicated:109}[name])
+        state.personalProfile=name==='isolated'||name==='restored'||name==='no-wsl'
+        state.restored=name==='restored'
+        state.managedInstalled=true
+        host.ready=host.wsl=host.file=name!=='no-wsl'
+        status.registered=name==='dedicated'
+        status.record=status.registered?{...receipt,...manual}:{}
+        break
       case 'pause':state.paused=true;break
+      case 'offline':state.profile.offline=true;break
       case 'resume':state.paused=false;break
       case 'en':case 'it':case 'es':case 'fr':case 'de':state.profile.locale=name;break
       default:reject('unknown simulation')
@@ -93,6 +104,10 @@ export function nocachecksBridge({origin}) {
     const [,kind,action]=match
     if(action==='cancel'){
       check(exact(a,'project chat ticket'),'extra cancellation fields')
+      if(kind==='basalt'&&failedTicket&&failedTicket===a.ticket){
+        failedTicket=null
+        return {cancelled:false}
+      }
       if(pending?.kind==='plan'){
         check(kind==='plan'&&pending.ticket===a.ticket,'wrong planning ticket')
         const {finish,answer}=pending
@@ -139,13 +154,17 @@ export function nocachecksBridge({origin}) {
     const basalt=kind==='basalt'
     if(action==='preview'){
       check(!review&&exact(a,'project chat'),'extra preview fields or double request')
-      const mode=basalt?consume('link'):consume('preview','stale')
+      const mode=basalt?consume('link','own','wrong-borrow','incomplete'):consume('preview','stale')
       const ticket=id(++serial),expires=Date.now()+120000
-      review={kind,ticket}
       if(basalt){
-        check(!status.owned&&!status.registered&&state.managedInstalled,'unexpected profile borrowing')
-        return {ticket,expires,...link}
+        check(!status.owned&&host.ready&&state.managedInstalled,'unexpected setup')
+        if(mode==='own'||mode==='wrong-borrow')check(status.registered&&!state.personalProfile,'no own instance')
+        else check(!status.registered&&state.personalProfile&&!state.restored,'unexpected profile borrowing')
+        if(mode==='incomplete')throw Error('Installa prima l’ambiente NOCA dedicato.')
+        review={kind,ticket}
+        return {ticket,expires,...link,borrow:mode!=='own'}
       }
+      review={kind,ticket}
       check(status.owned&&status.live.models&&status.live.routes,'unverified model request')
       const route=status.live.basalt?managed:manual
       const maxTokens=status.live.basalt?576:136
@@ -154,8 +173,12 @@ export function nocachecksBridge({origin}) {
     check(review?.ticket===a.ticket&&review.kind===kind&&a.consent===true,'unreviewed or stale ticket')
     review=null
     if(basalt){
-      consume('connect')
+      const mode=consume('connect','missing')
       check(action==='connect'&&a.borrow===true&&exact(a,'project chat ticket borrow consent'),'unapproved borrowing')
+      if(mode==='missing'){
+        failedTicket=a.ticket
+        throw Error('Installa prima l’ambiente NOCA dedicato.')
+      }
       status.registered=status.session=status.owned=true
       status.record={...receipt,...managed}
       status.live={phase:'open',models:true,routes:true,agent:true,probe:false,basalt:{...link,connected:true}}
@@ -201,6 +224,6 @@ export function nocachecksBridge({origin}) {
   }
   Object.defineProperty(window,'__nocachecksCommand',{value:command})
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
-    faults,changes,permit,review:review?.kind??null,running:!!pending,connected:!!status.live.basalt,
+    faults,changes,permit,review:review?.kind??null,running:!!pending||!!failedTicket,connected:!!status.live.basalt,
   })})
 }

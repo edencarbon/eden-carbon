@@ -1,4 +1,5 @@
-//! Only locally managed, completed, pinned setup packages are eligible.
+//! Cleanup covers completed, pinned setup packages. Single-file removal
+//! also accepts a model package validated by saved_download.
 //! Recheck after moving to a private staging directory. Never recurse to erase
 //! files added by another process, even on failure.
 use super::*;
@@ -13,16 +14,46 @@ pub(crate) struct Review {
     pub(super) lane: Mutex<()>,
     active: Mutex<Option<Preview>>,
 }
-fn ready(s: &Service, id: &str) -> Result<()> {
+fn ready(s: &Service, id: &str) -> Result<i64> {
     ensure!(
         !s.transfers.lock().unwrap().contains_key(id),
         "Attendi il completamento del trasferimento"
     );
+    s.conn()?
+        .query_row(
+            "SELECT updated FROM transfers WHERE state='done' AND id=?",
+            [id],
+            |r| r.get(0),
+        )
+        .context("Pacchetto cambiato. Aggiorna il riepilogo")
+}
+fn mark_removed(db: &rusqlite::Connection, mid: &str, reviewed: Option<i64>) -> Result<()> {
+    // Removing a file is not a new download. Keep its existing history
+    // identity if visible and never resurrect an entry the user cleared.
     ensure!(
-        s.conn()?
-            .has_row("SELECT 1 FROM transfers WHERE state='done' AND id=?", [id])?,
+        db.execute(
+            "UPDATE transfers SET state='removed',done=0,reason='Copia rimossa',updated=?1
+             WHERE state='done' AND id=?2 AND (?3 IS NULL OR updated=?3)",
+            rusqlite::params![now(), mid, reviewed],
+        )? == 1,
         "Pacchetto cambiato. Aggiorna il riepilogo"
     );
+    Ok(())
+}
+#[test]
+fn removal_review_does_not_apply_to_a_later_attempt() -> Result<()> {
+    let db = rusqlite::Connection::open_in_memory()?;
+    db.execute_batch(
+        "CREATE TABLE transfers(id TEXT, state TEXT, done INTEGER, updated INTEGER, reason TEXT);
+         INSERT INTO transfers VALUES('sample', 'done', 8, 201, '');",
+    )?;
+    assert!(mark_removed(&db, "sample", Some(200)).is_err());
+    assert!(db.has_row("SELECT 1 FROM transfers WHERE state='done' AND done=8", [])?);
+    mark_removed(&db, "sample", Some(201))?;
+    assert!(db.has_row(
+        "SELECT 1 FROM transfers WHERE state='removed' AND done=0",
+        []
+    )?);
     Ok(())
 }
 fn verify(path: &Path, id: &str) -> Result<()> {
@@ -80,6 +111,30 @@ impl Drop for Staged {
     }
 }
 impl Service {
+    pub(crate) fn remove_download_copy(&self, item: &Value, path: &Path) -> Result<()> {
+        let mid = string(item, "id");
+        let _backup = self
+            .backup
+            .busy
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!("Operazione di backup già attiva"))?;
+        let reviewed = ready(self, mid)?;
+        let mut retired = Staged::new(path.parent().context("Destinazione non raggiungibile")?)?;
+        retired.stage(path, mid)?;
+        // A retry can start while hashing a large file. Roll back the move
+        // if the transfer, its destination or the database update changed.
+        ensure!(
+            ready(self, mid)? == reviewed
+                && !path.try_exists()?
+                && &self.saved_download(mid)? == item,
+            "Pacchetto cambiato. Aggiorna il riepilogo"
+        );
+        mark_removed(&*self.conn()?, mid, Some(reviewed))?;
+        retired
+            .finish()
+            .context("Alcuni file sono rimasti nella cartella di recupero")
+    }
+
     pub(super) fn cache_entry(&self, mid: &str) -> Result<Option<Value>> {
         let item = if let Some(item) = components::pinned(mid) {
             item
@@ -193,7 +248,7 @@ impl Service {
             let mut db = self.conn()?;
             let tx = db.transaction()?;
             for mid in &preview.ids {
-                ensure!(tx.execute("UPDATE transfers SET state='removed',done=0,reason='Copia rimossa',updated=? WHERE state='done' AND id=?",rusqlite::params![now(),mid])?==1,"Pacchetto cambiato. Aggiorna il riepilogo");
+                mark_removed(&tx, mid, None)?;
             }
             tx.commit()?;
         }

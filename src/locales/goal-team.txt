@@ -1,0 +1,8 @@
+Riduci l’obiettivo della squadra a 4.000 byte.|Shorten the team goal to 4,000 bytes.|Reduce el objetivo del equipo a 4000 bytes.|Réduisez l’objectif de l’équipe à 4 000 octets.|Kürze das Teamziel auf 4.000 Byte.
+Basalt è collegato. Scegli i ruoli e controlla le richieste prima di avviare la squadra.|Basalt is connected. Choose the roles and review the requests before starting the team.|Basalt está conectado. Elige los roles y revisa las solicitudes antes de iniciar el equipo.|Basalt est connecté. Choisissez les rôles et vérifiez les demandes avant de lancer l’équipe.|Basalt ist verbunden. Wähle die Rollen und prüfe die Anfragen, bevor du das Team startest.
+Puoi preparare il piano ora. Per eseguirlo in sequenza scegli un modello GGUF.|You can draft a plan now. Choose a GGUF model to run the steps in order.|Ya puedes preparar el plan. Elige un modelo GGUF para ejecutar los pasos en orden.|Préparez le plan maintenant. Choisissez un modèle GGUF pour exécuter les étapes dans l’ordre.|Du kannst den Plan jetzt entwerfen. Wähle ein GGUF-Modell, um die Schritte der Reihe nach auszuführen.
+Prepara la squadra|Set up team|Preparar equipo|Préparer l’équipe|Team zusammenstellen
+Piano in sequenza con GGUF|Sequential plan with GGUF|Plan secuencial con GGUF|Plan séquentiel avec GGUF|Schrittweiser Plan mit GGUF
+Cerca modelli Basalt|Find Basalt models|Buscar modelos Basalt|Chercher des modèles Basalt|Basalt-Modelle suchen
+Scegli modello Basalt|Choose a Basalt model|Elegir modelo Basalt|Choisir un modèle Basalt|Basalt-Modell auswählen
+Dettagli del modello|Model details|Detalles del modelo|Détails du modèle|Modelldetails

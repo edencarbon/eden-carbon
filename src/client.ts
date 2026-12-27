@@ -14,9 +14,12 @@ function observable<T>(initial:T){
  const listeners=new Set<()=>void>()
  const subscribe=(listener:()=>void)=>{listeners.add(listener);return ()=>{listeners.delete(listener)}}
  const get=()=>value
- return {get,set(next:T){value=next;listeners.forEach(f=>f())},use(){return useSyncExternalStore(subscribe,get)}}
+ return {get,subscribe,set(next:T){value=next;listeners.forEach(f=>f())},use(){return useSyncExternalStore(subscribe,get)}}
 }
 export const snapshot=observable<State|null>(null)
+// Stop local capture synchronously, before waiting for a model or NOCA to unload.
+// Count overlapping requests so a late reply cannot release a newer stop.
+export const stopping=observable(0)
 export const useStateData=()=>snapshot.use()!
 export const current=()=>snapshot.get()!
 export const route=observable<{view:View;target?:string}>({view:'home'})
@@ -93,9 +96,16 @@ export async function refresh(){
  applyLanguage(next.profile.locale);snapshot.set(next)
 }
 export async function change<T=unknown>(method:string,args:Record<string,unknown>={},message?:string){
- const result=await api<T>(method,args)
- await refresh(); if(message)notify(message)
- return result
+ const halt=method==='global'&&(args.action==='stop'||args.action==='pause')
+ if(halt)stopping.set(stopping.get()+1)
+ try{
+   const result=await api<T>(method,args)
+   await refresh(); if(message)notify(message)
+   return result
+ }catch(error){
+   if(halt)await refresh().catch(()=>{})
+   throw error
+ }finally{if(halt)stopping.set(stopping.get()-1)}
 }
 export async function attempt<T>(fn:()=>Promise<T>){try{return await fn()}catch(err){fail(err)}}
 export function action(method:string,args:Record<string,unknown>={},message?:string){return attempt(()=>change(method,args,message))}
@@ -169,7 +179,8 @@ function received(e:EventData){
   if(!snapshot.get())break
   const s=current()
   const t=s.transfers.find(t=>t.id===e.id)
-  if(t)snapshot.set({...s,transfers:s.transfers.map(x=>x.id===e.id?{...x,state:e.state,done:e.done,speed:e.speed,reason:e.reason,updated:e.time}:x)})
+  if(e.state==='error' && t?.state!=='error')notify('Download interrotto. Apri Download per controllare e riprovare.',true)
+  if(t)snapshot.set({...s,transfers:s.transfers.map(x=>x.id===e.id?{...x,state:e.state,done:e.done,speed:e.speed,reason:e.reason,updated:e.time,historyEntry:x.state===e.state?x.historyEntry:undefined}:x)})
   else refresh().catch(fail)
   break
  }

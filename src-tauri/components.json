@@ -298,5 +298,20 @@
     "url": "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin",
     "format": "GGML",
     "origin": "vendor"
+  },
+  {
+    "code": "recall-e5",
+    "component": "package",
+    "name": "Multilingual E5 Small · Q8_0",
+    "repo": "cstr/multilingual-e5-small-GGUF",
+    "revision": "178420da727e544c2689e89b6648b205ad176eda",
+    "file": "multilingual-e5-small-q8_0.gguf",
+    "source": "https://huggingface.co/cstr/multilingual-e5-small-GGUF/resolve/178420da727e544c2689e89b6648b205ad176eda/multilingual-e5-small-q8_0.gguf",
+    "bytes": 131624960,
+    "id": "0a34067a40f25d3149b36885faa62bee0e5284d0f9edc102acfc00e115d953e8",
+    "license": "MIT",
+    "url": "https://huggingface.co/cstr/multilingual-e5-small-GGUF/blob/178420da727e544c2689e89b6648b205ad176eda/multilingual-e5-small-q8_0.gguf",
+    "format": "GGUF",
+    "origin": "vendor"
   }
 ]

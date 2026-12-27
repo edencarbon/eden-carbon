@@ -73,6 +73,39 @@ pub fn group(code: &str) -> Result<Vec<&str>> {
     pin(code)?;
     Ok(vec![code])
 }
+// Status polls only inspect metadata at the exact pinned destination. Avoid
+// download_path here because it would recreate folders removed by the user.
+// The full digest is still required before installation or actual use.
+fn package_issue(root: &Path, item: &Value) -> Option<&'static str> {
+    const SPECIAL: u32 = 0x400 | 0x1000 | 0x40000 | 0x400000;
+    let base = root.join("Componenti");
+    let packages = base.join("Pacchetti");
+    let folder = (item["component"] != "cuda").then(|| packages.join(string(item, "code")));
+    let file = match &folder {
+        Some(dir) => dir.join(string(item, "file")),
+        None => packages.join(format!("{}.zip", string(item, "id"))),
+    };
+    for path in [root, base.as_path(), packages.as_path()]
+        .into_iter()
+        .chain(folder.as_deref())
+        .chain([file.as_path()])
+    {
+        let info = match path.symlink_metadata() {
+            Ok(m) if m.file_attributes() & SPECIAL == 0 => m,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some("missing"),
+            _ => return Some("blocked"),
+        };
+        if path == file.as_path() {
+            if !info.is_file() || item["bytes"] != info.len() {
+                return Some("blocked");
+            }
+        } else if !info.is_dir() {
+            return Some("blocked");
+        }
+    }
+    None
+}
+
 fn valid_part(s: &str) -> bool {
     let stem = s
         .split('.')
@@ -189,6 +222,28 @@ impl Service {
         ensure!(!network || !self.offline.load(SeqCst), "Solo locale attivo");
         Ok(())
     }
+    // Both callers supply the bundled catalog, never webview data or paths.
+    fn package_issues(&self, pins: &[Value]) -> Result<Value> {
+        let ids: Vec<_> = pins.iter().map(|p| string(p, "id")).collect();
+        let completed = rows(
+            &*self.conn()?,
+            "SELECT id,updated FROM transfers WHERE state='done' AND id IN (SELECT value FROM json_each(?))",
+            [serde_json::to_string(&ids)?],
+        )?;
+        let mut issues = json!({});
+        for row in completed {
+            let id = string(&row, "id");
+            if let Some(item) = pins.iter().find(|p| p["id"] == id)
+                && let Some(kind) = package_issue(&self.root, item)
+            {
+                issues[id] = json!({"kind":kind,"updated":row["updated"]});
+            }
+        }
+        Ok(issues)
+    }
+    pub(crate) fn cuda_issues(&self) -> Result<Value> {
+        self.package_issues(crate::devices::cuda_catalog().as_array().unwrap())
+    }
     fn component_state(&self) -> Result<Value> {
         let mut installed = json!({});
         for code in RUNTIMES {
@@ -202,9 +257,11 @@ impl Service {
             let name = string(code, "code");
             groups[name] = json!(group(name)?)
         }
-        Ok(
-            json!({"items":catalog(),"groups":groups,"installed":installed,"stage":self.installation.stage.lock().unwrap().clone()}),
-        )
+        Ok(json!({
+            "items":catalog(), "groups":groups, "installed":installed,
+            "packageIssues":self.package_issues(catalog())?,
+            "stage":self.installation.stage.lock().unwrap().clone()
+        }))
     }
     pub fn verified_package(&self, code: &str) -> Result<File> {
         use std::os::windows::fs::OpenOptionsExt;
@@ -223,7 +280,9 @@ impl Service {
     }
     pub(crate) fn import_packages(&self, code: &str, src: &Path) -> Result<Value> {
         let codes = group(code)?;
+        let expected = codes.len();
         let mut loaded = Vec::new();
+        let mut changed = false;
         for part in codes {
             self.check_installer(false)?;
             let item = pin(part)?;
@@ -258,6 +317,15 @@ impl Service {
                     .context("Importazione non riuscita")?;
             } else {
                 self.verified_package(part)?;
+                // Checking a dependency already on disk is not a new
+                // transfer. Keep its original (possibly cleared) history.
+                if self.conn()?.has_row(
+                    "SELECT 1 FROM transfers WHERE id=? AND state='done' AND size=done",
+                    [mid],
+                )? {
+                    loaded.push(part);
+                    continue;
+                }
             }
             self.transfer_update(
                 item,
@@ -266,9 +334,13 @@ impl Service {
                 "Copia verificata",
                 0.,
             )?;
+            changed = true;
             loaded.push(part);
         }
-        ensure!(!loaded.is_empty(), "Nessun file con il nome previsto");
+        ensure!(
+            changed || loaded.len() == expected,
+            "Nessun file con il nome previsto"
+        );
         Ok(json!(loaded))
     }
     fn runtime_path(&self, code: &str) -> Result<PathBuf> {
@@ -467,11 +539,91 @@ impl Service {
 mod tests {
     use super::*;
     #[test]
+    fn component_status_checks_only_completed_pins_without_changing_history() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let app = Service::open(
+            tmp.path().join("Data"),
+            tmp.path().join("unused"),
+            true,
+            Box::new(|_| {}),
+        )?;
+        app.offline.store(true, SeqCst);
+        let item = pin("recall-e5")?;
+        let id = string(item, "id");
+        let target = app.root.join("Componenti/Pacchetti/recall-e5");
+        let status = || app.component_state().map(|s| s["packageIssues"].clone());
+        assert_eq!(status()?, json!({}));
+        app.transfer_update(item, item["bytes"].as_u64().unwrap(), "done", "", 0.)?;
+        let db = app.conn()?;
+        db.execute("DELETE FROM download_history WHERE id=?", [id])?;
+        let before = rows(&db, "SELECT * FROM transfers", [])?;
+        drop(db);
+        let issues = status()?;
+        assert_eq!(issues[id]["kind"], "missing");
+        assert_eq!(issues[id]["updated"], before[0]["updated"]);
+        assert!(!target.exists());
+
+        fs::create_dir_all(&target)?;
+        let file = target.join(string(item, "file"));
+        fs::write(&file, b"fixture")?;
+        assert_eq!(status()?[id]["kind"], "blocked");
+        let mut tiny = item.clone();
+        tiny["bytes"] = json!(7);
+        assert_eq!(package_issue(&app.root, &tiny), None);
+        assert_eq!(fs::read(&file)?, b"fixture");
+        assert_eq!(before, rows(&*app.conn()?, "SELECT * FROM transfers", [])?);
+        assert!(!app.conn()?.has_row("SELECT 1 FROM download_history", [])?);
+
+        app.transfer_update(item, 0, "queued", "", 0.)?;
+        assert_eq!(status()?, json!({}));
+        app.close();
+        ensure!(app.wait_for_worker_exit(Duration::from_secs(5)));
+        Ok(())
+    }
+
+    #[test]
+    fn cuda_archive_checks_use_local_digest_names_and_skip_removed_transfers() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let app = Service::open(
+            tmp.path().join("Data"),
+            tmp.path().join("unused"),
+            true,
+            Box::new(|_| {}),
+        )?;
+        app.offline.store(true, SeqCst);
+        let pins = crate::devices::cuda_catalog();
+        let item = &pins[0];
+        let id = string(item, "id");
+        let archive = app
+            .root
+            .join("Componenti/Pacchetti")
+            .join(format!("{id}.zip"));
+        let bytes = item["bytes"].as_u64().unwrap();
+        app.transfer_update(item, bytes, "done", "", 0.)?;
+        app.conn()?
+            .execute("DELETE FROM download_history WHERE id=?", [id])?;
+        assert_eq!(app.cuda_issues()?[id]["kind"], "missing");
+        assert_eq!(app.component_state()?["packageIssues"], json!({}));
+        assert!(!archive.exists());
+        fs::create_dir_all(archive.parent().unwrap())?;
+        fs::write(&archive, b"fixture")?;
+        assert_eq!(app.cuda_issues()?[id]["kind"], "blocked");
+        assert_eq!(fs::read(&archive)?, b"fixture");
+        assert!(!app.conn()?.has_row("SELECT 1 FROM download_history", [])?);
+        app.transfer_update(item, 0, "removed", "", 0.)?;
+        assert_eq!(app.cuda_issues()?, json!({}));
+        app.close();
+        ensure!(app.wait_for_worker_exit(Duration::from_secs(5)));
+        Ok(())
+    }
+
+    #[test]
     fn component_catalog_is_pinned_and_closed() -> Result<()> {
         let mut seen = std::collections::HashSet::new();
         for item in catalog() {
             let id = super::super::models::digest_id(string(item, "id"))?;
             assert!(seen.insert(id));
+            assert!(valid_part(string(item, "code")) && !string(item, "code").contains('/'));
             assert!(valid_part(string(item, "file")) && !string(item, "file").contains('/'));
             assert!(string(item, "source").starts_with("https://"));
             assert!(item["bytes"].as_u64().unwrap() > 0);
@@ -603,6 +755,18 @@ mod tests {
             );
             assert!(svc.component_action("component.install", &args).is_err());
             if code == "python" {
+                // A previously verified shared dependency is not a successful
+                // import of PyTorch from an unrelated empty folder.
+                let empty = tempfile::tempdir_in(d.path())?;
+                let id = string(pin("python")?, "id");
+                svc.conn()?
+                    .execute("DELETE FROM download_history WHERE id=?", [id])?;
+                let error = svc.import_packages("torch-cpu", empty.path()).unwrap_err();
+                assert_eq!(error.to_string(), "Nessun file con il nome previsto");
+                assert!(
+                    !svc.conn()?
+                        .has_row("SELECT 1 FROM download_history WHERE id=?", [id])?
+                );
                 let extra = svc.runtime_path(code)?.join("changed.txt");
                 fs::write(&extra, b"x")?;
                 assert!(svc.component_action("component.verify", &args).is_err());

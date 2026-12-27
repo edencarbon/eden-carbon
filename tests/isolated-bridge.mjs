@@ -55,7 +55,7 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
     spaces:[{id:'s',name:'Studio e compiti',icon:'folder',private:0}],
     notes:[],assets:[],messages:[],jobs,downloads:{waiting:[],active:[]},
   }
-  const items = ['python','torch-cpu','torch-cu130','ffmpeg','whisper','basalt','strata','noca']
+  const items = ['python','torch-cpu','torch-cu130','ffmpeg','whisper','recall-e5','basalt','strata','noca']
     .map(code => ({...models[0],code,id:'test-' + code,file:code + '.zip',name:'Fixture ' + code,origin:'vendor'}))
   const components = {items,groups:Object.fromEntries(items.map(({code})=>[code,[code]])),stage:'',installed:{}}
   const recipes = ['sd15.1','wan21.1'].map((recipe,i) => {
@@ -72,7 +72,16 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
       inputSchema:{type:'object',properties:{message:{type:'string'},count:{type:'integer'}},
         required:['message'],additionalProperties:false}}],
   }]}
+  let holdNextProfile=false,releaseProfile
   if(firstRun){
+    Object.defineProperty(window,'__introSave',{value:{
+      hold(){holdNextProfile=true},
+      release(){
+        if(!releaseProfile)reject('profile.pending')
+        releaseProfile()
+        releaseProfile=undefined
+      },
+    }})
     state.profile.locale='en'
     state.profile.name='Utente'
     state.intro=false
@@ -364,13 +373,19 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
         case 'plugin:window|is_fullscreen': return false
         case 'plugin:window|inner_size': return {width:innerWidth,height:innerHeight}
         case 'plugin:window|scale_factor': return 1
-        case 'call': return structuredClone(await call(payload.method,payload.args || {}))
+        case 'call':
+          if(holdNextProfile && payload.method==='profile'){
+            holdNextProfile=false
+            await new Promise(resolve=>{releaseProfile=resolve})
+          }
+          return structuredClone(await call(payload.method,payload.args || {}))
         default: reject(command)
       }
     },
   }
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
     faults,calls,model:state.settings.model,api:!!state.connection?.active,mode:state.profile.mode,theme:state.profile.theme,
+    pendingProfile:!!releaseProfile,
     notesTest:notesTest?{pending:!!release,commits}:undefined,
     secondaryTest:secondary?.report(),
   })})

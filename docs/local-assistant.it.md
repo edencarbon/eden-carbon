@@ -2,7 +2,7 @@
 
 [English](local-assistant.md) · [Primi passi](START.it.md) · [Connessioni](CONNECTIONS.md)
 
-Apri il progetto in cui vuoi lavorare. Questa guida riguarda i profili con il motore Basalt verificato e un modello compatibile già presenti. Entrambi sono separati dall’installer. Se **Gestisci Basalt** non compare, puoi usare la [chat GGUF locale](START.it.md) o collegare un [servizio manuale](CONNECTIONS.md). Il solo collegamento manuale non abilita questi comandi.
+Apri il progetto in cui vuoi lavorare. Per gestire Basalt da EDEN servono il motore verificato e un modello compatibile nel profilo corrente. Entrambi sono separati dall’installer. Se **Gestisci Basalt** non compare, puoi usare la [chat GGUF locale](START.it.md), anche con la memoria del progetto, o collegare un [servizio manuale](CONNECTIONS.md). Il solo collegamento manuale non abilita i comandi di Basalt.
 
 ## Collega il modello
 
@@ -12,6 +12,22 @@ Apri il progetto in cui vuoi lavorare. Questa guida riguarda i profili con il mo
 4. Per ritrovare il modello pronto, in **Gestisci Basalt** attiva **Carica il modello quando apri EDEN con questo progetto**. L’opzione usa la GPU all’apertura. Parte disattivata, vale per il progetto selezionato e si azzera dopo una modifica dei parametri di avvio o un caricamento automatico fallito. Le copie ripristinate non avviano il modello da sole.
 
 **Scollega chat** lascia il modello in memoria. **Ferma Basalt** lo scarica dalla memoria e interrompe le richieste attive. Se vuoi che resti fermo anche alla prossima apertura, disattiva il caricamento automatico.
+
+## Cerca nelle note del progetto
+
+Salva una nota con del testo in **Biblioteca**. Apri **Chat → Memoria** con un GGUF locale o con Basalt gestito da EDEN. Con Basalt collegato trovi **Memoria** anche in **Agenti → Squadra parallela**, accanto all’obiettivo comune. Scrivi una domanda e scegli **Cerca nelle note**. La ricerca per parole funziona senza scaricare nulla.
+
+La ricerca riguarda le note e i report attivi del progetto corrente. Ignora gli elementi archiviati o esclusi. Apri una nota e scegli **Escludi dalla memoria** per tenerla fuori dalle ricerche o **Riammetti in memoria** per includerla di nuovo.
+
+Per trovare concetti simili anche in un’altra lingua, puoi usare **Multilingual E5 Small · Q8_0**. E5 lavora sulla CPU e salva sul PC un indice numerico dei passaggi delle note.
+
+1. In **Memoria → Indice semantico** scegli **Scarica**. Trovi E5 anche in **Componenti → Ambienti**. Con **Solo locale** attivo, scegli **Importa cartella** e indica la cartella che contiene `multilingual-e5-small-q8_0.gguf`. EDEN copia e verifica il file.
+2. Torna a **Indice semantico**. Imposta **Durata dei nuovi dati** su 7, 30 o 90 giorni oppure **Fino alla cancellazione**. Scegli **Crea indice locale**. Puoi usare **Interrompi** e poi **Completa indice**. Dopo una modifica, indicizza di nuovo la nota per ritrovarla per significato.
+3. Lascia attivo **Cerca anche per significato** e ripeti la ricerca. Se il motore è occupato, disattiva questa opzione per cercare solo per parole.
+
+Con entrambi i tipi di ricerca, leggi gli estratti e scegli **Aggiungi alla bozza**. In squadra seleziona un ruolo o **Tutta la squadra**, poi **Aggiungi al contesto**. Controlla il testo prima di inviarlo.
+
+Per cancellare i dati dell’indice di questo progetto, scegli **Indice semantico → Elimina indice** e conferma. Le note, i report e le citazioni già copiate rimangono al loro posto.
 
 ## Detta una domanda
 

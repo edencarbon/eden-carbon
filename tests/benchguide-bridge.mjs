@@ -13,6 +13,10 @@ export function benchguideBridge({origin,fixture:f}){
   const session={id:id(301),cloud:false,engine:'Strata',model:'test-alias',port:43210,
     tested:now,authenticated:false,active:true,pending:false,latency:12}
   const cards=[{index:0,vendor:'Synthetic',name:'Fixture adapter',driver:'0',dedicated:2e9,shared:4e9}]
+  const archives=['b','c'].map(key=>({id:key.repeat(64),component:'cuda',file:key+'.zip',name:'Archive '+key,
+    license:'Fixture',url:'https://fixture.invalid/license',bytes:1000}))
+  const archiveRow=(meta,state='done',updated=now)=>({id:meta.id,state,updated,meta,historyEntry:null,
+    done:state==='done'?meta.bytes:0,size:meta.bytes,reason:''})
   const hardware={cpu:'Fixture',logicalCores:2,ram:8e9,adapters:cards,os:'Fixture OS',app:'test'}
   function makeJob([name,engine,time,elapsed,variant='A',fault='']){
     const context=variant==='B'?8192:4096, alias=engine+'-alias', version='test-'+name, at=now+time
@@ -58,7 +62,8 @@ export function benchguideBridge({origin,fixture:f}){
     if(mode!=='missing')items.push({id:'CUDA0',kind:'CUDA',name:'Fixture CUDA'})
     const automatic=mode==='rejected'||mode==='missing'?null:mode==='empty'?'CPU':'CUDA0'
     const selection={ticket,model:state.settings.model,context:state.settings.context,previous:state.settings.backend,automatic}
-    return {items,adapters:cards,prompt:f.prompt,cuda:true,issues:[],packages:[],selection,
+    return {items,adapters:cards,prompt:f.prompt,cuda:mode!=='archives',issues:[],packages:archives,selection,
+      packageIssues:mode==='archives'?{[archives[1].id]:{kind:'missing',updated:now}}:{},
       advice:mode==='empty'?null:advice,effective:state.settings.backend==='auto'?automatic:state.settings.backend}
   }
   function refresh(){
@@ -70,7 +75,19 @@ export function benchguideBridge({origin,fixture:f}){
   function command(name){
     switch(name){
       case 'proved': case 'threads': case 'missing': case 'empty': case 'rejected': mode=name; return
-      case 'will-fail': case 'allow-disconnect': case 'allow-manual':
+      case 'archives':
+        mode=name
+        state.transfers=archives.map(x=>archiveRow(x))
+        system.diskFree=1e9
+        break
+      case 'removed-zip':case 'failed-zip':case 'restored-zip':
+        state.transfers[1]=archiveRow(archives[1],name==='removed-zip'?'removed':name==='failed-zip'?'error':'done',now+1)
+        break
+      case 'blocked-zip':
+        state.transfers[1]=archiveRow({...archives[1],component:'package'})
+        break
+      case 'offline-zip': case 'online-zip': state.profile.offline=name==='offline-zip';break
+      case 'will-fail': case 'allow-disconnect': case 'allow-manual':case 'allow-zip':
         check(!permit,'unused approval')
         permit=name
         return
@@ -112,6 +129,14 @@ export function benchguideBridge({origin,fixture:f}){
     if(method==='engine.devices'){
       check(exact(a,'project chat forSelection')&&a.forSelection===true,'unreviewed inventory')
       return inventory()
+    }
+    if(method==='download.start'){
+      check(permit==='allow-zip'&&exact(a,'project chat id consent')&&a.id===archives[1].id&&
+        !state.profile.offline&&a.consent===true&&state.transfers[1].state==='error','unexpected CUDA retry')
+      permit=''
+      changes.push('retry zip')
+      state.transfers[1]=archiveRow(archives[1],'queued',now+2)
+      return {id:a.id}
     }
     // A real service request, an extra disconnect or a second write fails this test.
     check(method==='engine.select'&&permit,'unexpected IPC '+method)

@@ -1,5 +1,5 @@
 import {useEffect, useId, useRef, useState} from 'react'
-import {Activity, ArrowRight, CircleAlert, Clock3, History, ListFilter, Pause, Play, RefreshCw, Square} from 'lucide-react'
+import {Activity, ArrowRight, CircleAlert, Clock3, History, Layers, ListFilter, Monitor, Pause, Play, RefreshCw, Square} from 'lucide-react'
 import {change, chunks, getProject, go, open, refresh, snapshot, statusLabel, useStateData} from '../client'
 import {localTitle, regional, tr} from '../i18n'
 import type {Job, State} from '../types'
@@ -155,6 +155,10 @@ function ProjectJobs({s,agentName}:{s:State} & Props) {
         <small>{tr('Monitora l’output dei lavori autorizzati senza catturare il desktop.')}</small>
       </div>
       <div className="lv-actions">
+        <Button className="small" onClick={()=>go('desktop','screens')}><Monitor size={16}/>{tr('Schermi')}</Button>
+        {s.managedInstalled&&<Button className="small" onClick={()=>go('agents','parallel:history')}>
+          <Layers size={16}/>{tr('Risposte Basalt')}
+        </Button>}
         {current && current.id !== id && <Button className="small" onClick={()=>reveal(current.id)}>
           <Activity size={16}/>{tr('Mostra lavoro attivo')}
         </Button>}

@@ -1,0 +1,19 @@
+Coda download|Download queue|Cola de descargas|File de téléchargement|Download-Warteschlange
+Download in corso · {n}|Active downloads · {n}|Descargas activas · {n}|Téléchargements en cours · {n}|Aktive Downloads · {n}
+Cerca nei download|Search downloads|Buscar en descargas|Rechercher dans les téléchargements|Downloads durchsuchen
+Stato download|Download status|Estado de la descarga|État du téléchargement|Downloadstatus
+File parziali da recuperare|Unfinished files|Archivos incompletos|Fichiers incomplets|Unvollständige Dateien
+Rimuovi dalla cronologia|Remove from history|Quitar del historial|Retirer de l’historique|Aus Verlauf entfernen
+Nascondi dalla cronologia|Hide from history|Ocultar del historial|Masquer de l’historique|Im Verlauf ausblenden
+Elimina file parziale|Delete partial file|Eliminar archivo parcial|Supprimer le fichier partiel|Teildatei löschen
+Svuota cronologia|Clear history|Borrar historial|Effacer l’historique|Verlauf leeren
+Rimuovi risultati|Clear matching entries|Quitar resultados|Effacer les résultats|Treffer entfernen
+Rimuovere le voci dalla cronologia lascia i file sul PC.|Removing history entries keeps your files on this PC.|Al quitar entradas del historial, los archivos permanecen en el PC.|Les fichiers restent sur le PC après le retrait des entrées de l’historique.|Wenn du Einträge entfernst, bleiben die Dateien auf diesem PC.
+Rimuovere «{file}» dalla cronologia?|Remove “{file}” from history?|¿Quitar «{file}» del historial?|Retirer « {file} » de l’historique ?|„{file}“ aus dem Verlauf entfernen?
+Rimuovere {count} voci dalla cronologia?|Remove {count} entries from history?|¿Quitar {count} entradas del historial?|Retirer {count} entrées de l’historique ?|{count} Einträge aus dem Verlauf entfernen?
+I file restano sul PC. I download in corso e in pausa non cambiano.|Files stay on this PC. Active and paused downloads stay in the queue.|Los archivos seguirán en el PC. Las descargas activas y en pausa seguirán en la cola.|Les fichiers restent sur ce PC. Les téléchargements en cours et en pause restent dans la file.|Die Dateien bleiben auf diesem PC. Laufende und pausierte Downloads bleiben in der Warteschlange.
+Cronologia aggiornata. I file restano sul PC.|History updated. Files kept on this PC.|Historial actualizado. Los archivos siguen en el PC.|Historique mis à jour. Les fichiers restent sur le PC.|Verlauf aktualisiert. Die Dateien bleiben auf diesem PC.
+La cronologia è già aggiornata.|History is already up to date.|El historial ya está actualizado.|L’historique est déjà à jour.|Der Verlauf ist bereits aktuell.
+Cronologia vuota|No download history|Historial vacío|Historique vide|Verlauf leer
+Ogni profilo ha i suoi download. Svuotare la cronologia conserva i modelli installati.|Each profile has its own downloads. Clearing history keeps your installed models.|Cada perfil tiene sus propias descargas. Al borrar el historial se conservan los modelos instalados.|Chaque profil a ses propres téléchargements. Effacer l’historique conserve les modèles installés.|Jedes Profil hat seine eigenen Downloads. Beim Leeren des Verlaufs bleiben installierte Modelle erhalten.
+Selezione della cronologia non valida|Invalid history selection|Selección de historial no válida|Sélection d’historique non valide|Ungültige Auswahl im Verlauf

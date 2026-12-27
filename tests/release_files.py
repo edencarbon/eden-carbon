@@ -43,6 +43,8 @@ class ReleaseTest(unittest.TestCase):
         files = documents(ROOT, self.root / "staged")
         self.assertIn("LICENSE", files)
         self.assertIn("docs\\START.it.md", files)
+        self.assertIn("docs\\FIRST-STEPS.it.md", files)
+        self.assertIn("docs\\FIRST-STEPS.md", files)
         self.assertIn("docs\\CONNECTIONS.md", files)
         self.assertIn("docs\\START.md", files)
         self.assertIn("docs\\local-assistant.md", files)

@@ -7,7 +7,7 @@ const groups=[
   'launch','automations','planner','routines','continuity','contextui','recovery','noca-status','actionbridge','comfypack','toolbridge',
   'weightkit','generation','delegation','liveview','remote','benchview','deepread',
   'traffic','note-drafts','modelcopies','canvas-data','canvas-session','nodes-data','desktop','voice','studio-media',
-  'studio-three','pressure','catalog-advice','managed','vision','graphite','noca-models','parallel','managed-media','noca-plan','mcp-guided','localization'
+  'studio-three','pressure','catalog-advice','package-state','managed','vision','graphite','noca-models','parallel','managed-media','noca-plan','mcp-guided','agents-guide','agent-route-links','command-help','model-library','download-history','localization'
 ]
 const flags = {desktop:'--unit', voice:'--unit', 'studio-media':'--unit', 'studio-three':'--core'}
 for (const name of groups) {

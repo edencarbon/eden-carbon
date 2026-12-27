@@ -15,6 +15,7 @@ Download in coda|Downloads queued|Descargas en cola|Téléchargements en attente
 Componente rimosso|Component removed|Componente eliminado|Composant supprimé|Komponente entfernt
 Componente verificato|Component verified|Componente verificado|Composant vérifié|Komponente geprüft
 Pacchetti importati|Packages imported|Paquetes importados|Paquets importés|Pakete importiert
+Importazione parziale. Mancano ancora alcuni file.|Partial import. Some files are still missing.|Importación parcial. Aún faltan algunos archivos.|Importation partielle. Il manque encore des fichiers.|Teilweise importiert. Einige Dateien fehlen noch.
 Installato|Installed|Instalado|Installé|Installiert
 File verificati|Files verified|Archivos verificados|Fichiers vérifiés|Dateien geprüft
 Pacchetto ufficiale per la GPU indicata. Estrai e avvia separatamente.|Official package for this GPU. Extract and launch separately.|Paquete oficial para esta GPU. Extrae y ejecuta por separado.|Paquet officiel pour ce GPU. Décompressez et lancez séparément.|Offizielles Paket für diese GPU. Separat entpacken und starten.
@@ -38,6 +39,12 @@ Per la chat GGUF bastano i componenti inclusi. Scegli solo gli strumenti che vuo
 Scarica e verifica i pacchetti qui. Completa l’installazione con il programma del produttore.|Download and verify packages here. Finish setup with the vendor’s installer.|Descarga y verifica los paquetes aquí. Termina con el instalador del proveedor.|Téléchargez et vérifiez les paquets ici. Terminez avec l’installateur du fournisseur.|Pakete hier herunterladen und prüfen. Schließe die Einrichtung mit dem Installer des Anbieters ab.
 Apri componenti|Open components|Abrir componentes|Ouvrir les composants|Komponenten öffnen
 file|files|archivos|fichiers|Dateien
-Copia link licenza|Copy license link|Copiar enlace de licencia|Copier le lien de licence|Lizenzlink kopieren
+Copia link alla pagina|Copy page link|Copiar enlace de la página|Copier le lien de la page|Link zur Seite kopieren
+File da controllare|Check this file|Revisa este archivo|Fichier à vérifier|Datei prüfen
+Controlla la copia locale e premi Rileva. EDEN non la sovrascrive.|Check the local copy, then select Detect devices. EDEN won’t overwrite it.|Revisa la copia local y pulsa Detectar dispositivos. EDEN no la sobrescribe.|Vérifiez la copie locale et sélectionnez Détecter les appareils. EDEN ne la remplace pas.|Prüfe die lokale Kopie und wähle Geräte erkennen. EDEN überschreibt die Kopie nicht.
+Scarica di nuovo|Download again|Volver a descargar|Télécharger à nouveau|Erneut herunterladen
+Controlla i file indicati nei dettagli. EDEN non sovrascrive i file diversi o non accessibili.|Check the files marked in Details. EDEN won’t overwrite mismatched or inaccessible files.|Revisa los archivos marcados en Detalles. EDEN no sobrescribe los archivos distintos o inaccesibles.|Vérifiez les fichiers signalés dans Détails. EDEN ne remplace pas les fichiers différents ou inaccessibles.|Prüfe die in den Details markierten Dateien. EDEN überschreibt keine abweichenden oder unzugänglichen Dateien.
+Mancano file già scaricati. Scarica solo quelli mancanti oppure importa la cartella.|Some downloaded files are missing. Download just the missing files or import a folder.|Faltan archivos ya descargados. Descarga solo los que faltan o importa una carpeta.|Certains fichiers téléchargés sont introuvables. Téléchargez uniquement les fichiers manquants ou importez un dossier.|Einige heruntergeladene Dateien fehlen. Lade nur die fehlenden Dateien herunter oder importiere einen Ordner.
+I file da scaricare sono cambiati. Aggiorna la selezione prima di confermare.|The download list has changed. Refresh your selection before confirming.|La lista de descargas ha cambiado. Actualiza la selección antes de confirmar.|La liste des téléchargements a changé. Actualisez la sélection avant de confirmer.|Die Downloadliste hat sich geändert. Aktualisiere die Auswahl vor dem Bestätigen.
 Link copiato|Link copied|Enlace copiado|Lien copié|Link kopiert
 Nessun file con il nome previsto|No files with the expected names|Ningún archivo con los nombres esperados|Aucun fichier portant les noms attendus|Keine Dateien mit den erwarteten Namen

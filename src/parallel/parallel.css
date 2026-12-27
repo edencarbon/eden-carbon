@@ -29,14 +29,21 @@
 .parallel-params { display:grid; grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:1rem }
 .parallel-params label { display:grid;gap:.45rem; }
 .parallel-params label small { min-height:1.6em }
-.parallel-side .button.parallel-row {
+.parallel-history .button.parallel-row {
   display:flex;align-items:flex-start; flex-direction:column; text-align:start; gap:.4rem;
   padding:.8rem 1rem;width:100%;overflow:hidden;
 }
-.parallel-side .parallel-row bdi {
+.parallel-history .parallel-row bdi {
   display:-webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;overflow:hidden;
 }
-.parallel-side .parallel-row span {font-size:.83em; font-weight:400;}
+.parallel-history .parallel-row span {font-size:.83em; font-weight:400;}
+.parallel-groups {display:flex;flex-wrap:wrap;gap:.45rem}
+.parallel-groups .button {background:var(--tile);color:var(--ink);border:1px solid var(--line);padding:.5rem .85rem}
+.parallel-groups .button[aria-pressed=true] {background:var(--silver);color:var(--inverse)}
+.parallel-limits {border-bottom:1px solid var(--line);padding-bottom:.8rem}
+.parallel-limits summary {cursor:pointer;color:var(--dim);padding:.4rem 0}
+.parallel-limits summary:hover {color:var(--ink)}
+.parallel-limits .parallel-params {margin-top:.75rem}
 .parallel-layout pre {
   border-radius:.6rem;
   background:var(--tile); padding:1rem; margin:.75rem 0;

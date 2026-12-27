@@ -56,6 +56,24 @@ export function updated(form:Form,index:number,member?:Member):Form {
   return {...form,agents,concurrency}
 }
 
+// Each list uses the stable built-in role order, independent of language.
+const groups = {
+  plan: [0,4], review: [2,4], summary: [1,5], all: [0,1,2,3,4,5]
+}
+export type Group = keyof typeof groups
+export function roleGroup(defaults:Member[],group:Group){
+  if(defaults.length!==6)return defaults
+  return groups[group].map(i=>defaults[i])
+}
+export function presetFor(members:Member[],defaults:Member[]){
+  if(defaults.length!==6)return
+  return (Object.keys(groups) as Group[]).find(group=>{
+    const list=roleGroup(defaults,group)
+    return list.length===members.length && list.every(({role,context},i)=>
+      role===members[i].role && context===members[i].context)
+  })
+}
+
 export function report(run:Run):string{
   return [run.goal,run.model,...run.plan.agents.flatMap((agent,i)=>[
     String(i+1).padStart(2,'0')+' · '+agent.role,run.results[i]?.text||'—'

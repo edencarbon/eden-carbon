@@ -3,7 +3,7 @@ import {change,confirmAction,current,go,route,useStateData} from '../client'
 import {tr} from '../i18n'
 import type {ServiceConnection,System} from '../types'
 import {Button} from '../ui'
-import {engineFiles,gpuHint,strataExample,type Engine} from './logic'
+import {engineFiles,gpuHint,strataExample,weightEngine,type Engine} from './logic'
 import './guide.css'
 
 type Guidance={engine:Engine;adapters:System['adapters']}
@@ -21,6 +21,7 @@ export function HardwareHint({engine,adapters}:Guidance) {
 export function EngineGuide({engine,adapters}:Guidance) {
   const s=useStateData()
   const {revision,weights}=engineFiles(engine,s.transfers)
+  const first=s.transfers.find(t=>weightEngine(t)===engine)
   return <section className="engine-guide" data-engine-guide={engine}>
     <h3>{tr('{engine} sul tuo computer',{engine})}</h3>
     <HardwareHint engine={engine} adapters={adapters}/>
@@ -40,7 +41,7 @@ export function EngineGuide({engine,adapters}:Guidance) {
           <Button className="small" data-guide="models" onClick={()=>go('hub',engine)}>
             {tr('Modelli {engine}',{engine})} <ArrowRight size={15}/>
           </Button>
-          {weights>0&&<Button className="small" data-guide="weights" onClick={()=>go('downloads')}>
+          {weights>0&&first&&<Button className="small" data-guide="weights" onClick={()=>go('hub','installed:'+first.id)}>
             {tr('File scaricati · {count}',{count:weights})}
           </Button>}
         </div>

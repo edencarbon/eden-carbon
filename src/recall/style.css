@@ -1,0 +1,102 @@
+.recall-open.button {
+  gap: .45rem;
+  min-height: 2.3rem;
+  padding: .38rem .72rem;
+  border: 1px solid var(--line);
+  background: var(--tile);
+  flex: 0 0 auto;
+}
+.recall-open.button:not(:disabled):hover {
+  background: var(--hover);
+  border-color: var(--edge-strong);
+}
+.managed-chat-row { container-type: inline-size; }
+.managed-chat-row .recall-open:first-child { margin-inline-start: auto; }
+@container (max-width: 34rem) {
+  .managed-chat-row .recall-open.button { padding-inline: .5rem; }
+  .managed-chat-row .recall-open span { display: none; }
+}
+.recall-body {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.48;
+  container-type: inline-size;
+}
+.recall-body :is(p, blockquote, small, strong, code, details) { margin: 0; min-width: 0; }
+.recall-body > *, .recall-scope > span { min-width: 0; }
+.recall-body .button { white-space: normal; }
+.recall-scope, .recall-line, .recall-search, .recall-ok {
+  display: flex;
+  align-items: center;
+  gap: .6rem 1rem;
+  min-width: 0;
+}
+.recall-scope, .recall-line {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.recall-scope > span { display: grid; flex: 1 1 10rem; gap: .08rem; }
+.recall-scope bdi { font-weight: 600; }
+.recall-scope, .recall-query { padding-inline: .1rem; }
+.recall-body small { color: var(--dim); }
+.recall-search { gap: .6rem; }
+.recall-search input { min-width: 0; width: auto; flex: 1; }
+.recall-search > button { flex: 0 0 auto; }
+.recall-query, .recall-empty, .recall-field, .recall-results, .recall-settings,
+.recall-package, .recall-clear, .recall-hit {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .7rem;
+}
+.recall-query { gap: .55rem; }
+.recall-empty { padding-block: .65rem; justify-items: start; }
+.recall-index, .recall-hit {
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--tile);
+}
+.recall-index > summary {
+  display: flex;
+  align-items: center;
+  gap: .72rem;
+  padding: .85rem 1rem;
+  border-radius: .85rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.recall-index > summary span { display: grid; gap: .1rem; flex: 1 1 0; }
+.recall-index > summary:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.recall-index > summary:hover { background: var(--hover); }
+.recall-index[open] > summary svg:last-child { transform: rotate(180deg); }
+.recall-settings { padding: 1rem; border-top: 1px solid var(--line); gap: .9rem; }
+.recall-settings > button { justify-self: start; }
+.recall-settings p, .recall-empty { font-size: .96rem; }
+.recall-settings .recall-line:has(label) { align-items: end; }
+.recall-settings progress { display: block; width: 100%; margin-bottom: .35rem; height: .38rem; }
+.recall-ok { gap: .3rem; font-size: .85rem; }
+.recall-field { gap: .28rem; flex: 1; min-width: min(13rem, 100%); }
+.recall-package { gap: .25rem; }
+.recall-package summary { cursor: pointer; font-size: .9rem; }
+.recall-package code { display: block; font-size: .83rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.recall-clear { border-top: 1px solid var(--line); padding-top: .9rem; }
+.recall-clear .recall-line { justify-content: end; }
+.recall-results { gap: .85rem; }
+.recall-results .select { min-width: 0; max-width: min(100%, 24rem); }
+.recall-results .select select { text-overflow: ellipsis; }
+.recall-hit { padding: 1rem; }
+.recall-hit blockquote {
+  border-inline-start: 2px solid var(--edge-strong);
+  padding-inline-start: .9rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 30rem) {
+  .recall-search { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .recall-search input { width: 100%; }
+  .recall-hit, .recall-settings, .recall-index > summary { padding: .8rem; }
+  .recall-hit .button, .recall-settings .recall-line > button, .recall-results .select { width: 100%; }
+}

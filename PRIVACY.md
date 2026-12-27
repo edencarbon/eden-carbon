@@ -13,7 +13,19 @@ This document describes the development preview. It helps you choose what to sen
 
 Importing a folder reads supported local files, keeps a preview in memory, and writes a copy into a new project after confirmation. The report can contain relative filenames. Copied PDF and image files are stored as attachments and never sent to a text model. The exported folder includes all project attachments and active notes, including notes excluded from AI memory. Only save it to a destination you trust.
 
+## Project memory
+
+Keyword search works without an additional model. If you choose semantic search, EDEN uses the optional E5 model on your CPU. Building the index stores numeric representations of passages, source identifiers, revisions, text positions and expiry times in the project database. Treat this index as private data. New entries can last 7, 30 or 90 days, or until you remove them. Editing, archiving or excluding a source makes the old passages unavailable to search.
+
+Review a passage before copying it into a draft or an agent's context. Clearing an index leaves the original notes and any text already copied to drafts, conversations, completed runs, exports and backups in place. See [local assistant](docs/local-assistant.md) for controls.
+
 ## Desktop assistant
+
+Opening **Screens** reads the positions and sizes of your monitors. The display map contains no screenshots. **Show windows** requires confirmation and briefly lists eligible app names on the selected monitor. Windows process and window identity checks are local. EDEN keeps temporary identifiers in memory, reads no document titles and can bring a window to the front only when you select it. It sends no simulated mouse clicks or keyboard input.
+
+**Choose what to show** requests one silent preview through the Windows picker. Anyone looking at the Carbon window can see the chosen source. Hide notifications and sensitive information first. The preview stays on this PC and ends when you stop it, hide Carbon, leave the view, change chat or project, or reach ten minutes. **Use a still frame** stops the stream and copies one frame to the editor. NOCA, agents and cloud services receive no live frames.
+
+Changing focus alone can leave a preview running. Carbon stops sharing before its minimize button acts. While you are choosing or viewing a source, Carbon also checks whether Windows has minimized its window and stops sharing as soon as it detects this. A late picker result is discarded. Restoring the window does not restart the preview. The system may take a moment to release its indicator.
 
 [Desktop assistant](docs/DESKTOP.md) reads one image at a time. Open a file, paste a screenshot, or use the optional Windows picker to choose a single window. The preview stays on this PC. Crop and redact sensitive areas before you approve a scan. Windows OCR receives the edited image in grayscale. You can stop a scan or dismiss the tool. A system picker may stay open after you stop, but EDEN discards its late result.
 
@@ -67,6 +79,8 @@ Closing a chat or uninstalling the app keeps its data. A note can have older rev
 For issues, use the [project tracker](https://github.com/edencarbon/eden-carbon/issues) with a minimal synthetic example. Reports are public. Do not attach real workspace files, personal paths or secrets.
 
 ## Sintesi in italiano
+
+La ricerca per parole funziona senza un modello aggiuntivo. Se crei l’indice semantico, E5 usa la CPU e salva nel progetto rappresentazioni numeriche dei passaggi, riferimenti e scadenze. Puoi scegliere 7, 30 o 90 giorni oppure conservare i nuovi dati fino alla cancellazione. Le modifiche, l’archiviazione e le esclusioni rendono indisponibili i vecchi passaggi. Cancellare l’indice lascia intatte le note, le copie di sicurezza e le citazioni già inserite. Trovi i comandi nella [guida locale](docs/local-assistant.it.md).
 
 Le squadre conservano il piano e una copia del testo confermato per ogni incarico. EDEN Remote è facoltativo e parte spento. Serve un certificato HTTPS dedicato e attendibile. Questa versione richiede una chiave temporanea in memoria. Le anteprime precedenti potevano lasciare una chiave importata in Windows. Verifica il codice sui due schermi e controlla ogni richiesta. Un dispositivo può conservare i contenuti che gli hai già inviato.
 

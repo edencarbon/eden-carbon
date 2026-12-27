@@ -5,7 +5,6 @@ use std::os::windows::{
     ffi::OsStrExt,
     io::{AsRawHandle, FromRawHandle, OwnedHandle},
 };
-use std::path::Path;
 use windows_sys::Win32::{
     Foundation::WAIT_TIMEOUT,
     System::{JobObjects::*, Threading::*},
@@ -30,7 +29,7 @@ fn affinity(available: usize) -> usize {
     result
 }
 
-fn limited_job() -> Result<OwnedHandle> {
+fn limited_job(task: Task<'_>) -> Result<OwnedHandle> {
     let mut allowed = 0usize;
     let mut system = 0usize;
     // SAFETY: pseudo handle is borrowed, output masks are disjoint, and the
@@ -53,10 +52,15 @@ fn limited_job() -> Result<OwnedHandle> {
         limits.BasicLimitInformation.ActiveProcessLimit = 1;
         limits.BasicLimitInformation.PriorityClass = BELOW_NORMAL_PRIORITY_CLASS;
         limits.BasicLimitInformation.Affinity = affinity(allowed & system);
-        limits.JobMemoryLimit = usize::try_from(JOB_BYTES).context(FAILED)?;
+        limits.JobMemoryLimit = usize::try_from(task.bytes()).context(FAILED)?;
         let rate = JOBOBJECT_CPU_RATE_CONTROL_INFORMATION {
             ControlFlags: JOB_OBJECT_CPU_RATE_CONTROL_ENABLE | JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP,
-            Anonymous: JOBOBJECT_CPU_RATE_CONTROL_INFORMATION_0 { CpuRate: CPU_RATE },
+            Anonymous: JOBOBJECT_CPU_RATE_CONTROL_INFORMATION_0 {
+                CpuRate: match task {
+                    Task::Vision(_) => CPU_RATE,
+                    Task::Embed => 250,
+                },
+            },
         };
         ensure!(
             SetInformationJobObject(
@@ -92,6 +96,25 @@ fn file_arg(file: &Path) -> Result<&str> {
         MISSING
     );
     Ok(text)
+}
+
+fn embedding_command(exe: &Path, model: &Path, port: u16) -> Result<Vec<u16>> {
+    ensure!(port != 0, FAILED);
+    // The pinned E5 GGUF omits this scalar. Its token_types.weight tensor
+    // is [384,2], matching the upstream model's type_vocab_size of 2.
+    let line = format!(
+        "\"{}\" -m \"{}\" --host 127.0.0.1 --port {port} --offline --no-webui --no-agent \
+         --no-slots --no-ui-mcp-proxy --no-mmproj --alias {EMBED_ALIAS} --device none \
+         --n-gpu-layers 0 --parallel 1 --ctx-size 512 --threads 1 --threads-batch 1 \
+         --batch-size 512 --ubatch-size 512 --embeddings --pooling mean --cache-ram 0 \
+         --threads-http 1 --override-kv tokenizer.ggml.token_type_count=int:2 \
+         --no-warmup --cors-origins localhost --log-disable",
+        file_arg(exe)?,
+        file_arg(model)?
+    );
+    let command = line.encode_utf16().chain([0]).collect::<Vec<_>>();
+    ensure!(command.len() < 32767, MISSING);
+    Ok(command)
 }
 
 fn command(exe: &Path, model: &Path, projector: &Path, port: u16) -> Result<Vec<u16>> {
@@ -151,21 +174,25 @@ pub(super) struct Server {
 }
 impl Server {
     pub(super) fn launch(
-        files: &Files,
+        dir: &Path,
+        model: &Path,
         reserve: TcpListener,
         key: &str,
         input: &Input<'_>,
     ) -> Result<Self> {
         alive(input)?;
-        let exe = files.dir.join("llama-server.exe");
+        let exe = dir.join("llama-server.exe");
         let port = reserve.local_addr()?.port();
-        let mut args = command(&exe, files.text.path(), &files.projector, port)?;
+        let mut args = match input.task {
+            Task::Vision(projector) => command(&exe, model, projector, port)?,
+            Task::Embed => embedding_command(&exe, model, port)?,
+        };
         let app = wide(&exe);
-        let cwd = wide(&files.dir);
+        let cwd = wide(dir);
         let sys = crate::hardware::system_dir().context(MISSING)?;
         let env = environment(&sys, key)?;
-        let job = limited_job()?;
-        ensure!(has_room(HEADROOM + JOB_BYTES)?, FAILED);
+        let job = limited_job(input.task)?;
+        ensure!(has_room(HEADROOM + input.task.bytes())?, FAILED);
         alive(input)?;
         // SAFETY: strings are pinned NUL-terminated UTF-16 buffers. The command
         // line is mutable. Windows gets no inherited handles and copies the
@@ -267,6 +294,26 @@ mod tests {
         assert!(command(exe, Path::new("relative.gguf"), projector, 1).is_err());
         assert!(command(exe, model, Path::new("C:\\bad\"file"), 1).is_err());
         assert!(command(exe, model, projector, 0).is_err());
+        let embed = String::from_utf16(&embedding_command(exe, model, 50101)?)?;
+        for flag in [
+            "--offline",
+            "--no-webui",
+            "--no-mmproj",
+            "--embeddings",
+            "--pooling mean",
+            "--device none",
+            "--n-gpu-layers 0",
+            "--threads 1",
+            "--alias eden-recall",
+            "--log-disable",
+        ] {
+            assert!(embed.contains(flag), "{flag}");
+        }
+        assert!(!embed.contains("vision.gguf"));
+        assert!(embed.contains("--override-kv tokenizer.ggml.token_type_count=int:2"));
+        assert!(!line.contains("--override-kv"));
+        assert!(!embed.contains("--api-key"));
+        assert!(embedding_command(exe, model, 0).is_err());
         let synthetic = "a".repeat(64);
         let block = environment(Path::new(r"C:\Windows\System32"), &synthetic)?;
         let text = String::from_utf16(&block)?;

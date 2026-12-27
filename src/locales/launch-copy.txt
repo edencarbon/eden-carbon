@@ -1,0 +1,2 @@
+Copia comando|Copy command|Copiar comando|Copier la commande|Befehl kopieren
+Seleziona il comando e premi Ctrl+C.|Select the command and press Ctrl+C.|Selecciona el comando y pulsa Ctrl+C.|Sélectionnez la commande et appuyez sur Ctrl+C.|Markiere den Befehl und drücke Strg+C.

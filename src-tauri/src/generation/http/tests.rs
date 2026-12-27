@@ -8,15 +8,22 @@ use std::{
 };
 
 fn png_with_metadata() -> Vec<u8> {
+    rgb_png(1, 1, [11, 22, 33])
+}
+
+fn rgb_png(width: u32, height: u32, color: [u8; 3]) -> Vec<u8> {
     let mut bytes = vec![];
-    let mut encoder = png::Encoder::new(&mut bytes, 1, 1);
+    let mut encoder = png::Encoder::new(&mut bytes, width, height);
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::Fast);
     encoder
         .add_text_chunk("prompt".into(), "never-export".into())
         .unwrap();
     let mut writer = encoder.write_header().unwrap();
-    writer.write_image_data(&[11, 22, 33]).unwrap();
+    writer
+        .write_image_data(&color.repeat((width * height) as usize))
+        .unwrap();
     writer.finish().unwrap();
     bytes
 }
@@ -120,10 +127,15 @@ fn ack(job: &Job) -> Reply {
 }
 
 fn history(job: &Job, filename: &str) -> Reply {
+    let image = json!({"filename":filename,"subfolder":"","type":"output"});
+    image_history(job, &[image])
+}
+
+fn image_history(job: &Job, images: &[Value]) -> Reply {
     let mut response = json!({});
     response[&job.id] = json!({
         "status":{"completed":true,"status_str":"success"},
-        "outputs":{"9":{"images":[{"filename":filename,"subfolder":"","type":"output"}]}}
+        "outputs":{"9":{"images":images}}
     });
     reply(response)
 }
@@ -189,6 +201,119 @@ fn exactly_one_submission_and_a_normalized_download() {
         seen[2].0,
         format!("GET /view?filename={filename}&type=output&subfolder= HTTP/1.1")
     );
+}
+
+fn video_fixture(job: &Job) -> (Options, Vec<Value>) {
+    let mut sample = Recipe::Video.sample();
+    sample.prompt = "A paper boat pauses in the stream".into();
+    assert_eq!((sample.width, sample.height, sample.frames), (512, 288, 17));
+    let prefix = recipes::prefix(&job.id);
+    let images = (1..=17)
+        .map(|n| {
+            let filename = format!("{prefix}_{n:05}_.png");
+            json!({"filename":filename,"subfolder":"","type":"output"})
+        })
+        .collect();
+    (sample, images)
+}
+
+fn video_frame(sample: &Options, tag: u8) -> Reply {
+    Reply {
+        status: "200 OK",
+        headers: "Content-Type: image/png",
+        bytes: rgb_png(sample.width, sample.height, [tag, 22, 33]),
+    }
+}
+
+#[test]
+fn video_downloads_all_17_frames_in_order_including_identical_pixels() {
+    let job = Job::new("x", "y");
+    let (sample, images) = video_fixture(&job);
+    // Two distinct filenames have the same pixels during a pause.
+    let tags = [
+        19, 3, 5, 8, 24, 2, 91, 77, 77, 20, 33, 99, 14, 23, 10, 1, 42,
+    ];
+    let mut replies = vec![ack(&job), image_history(&job, &images)];
+    replies.extend(tags.map(|tag| video_frame(&sample, tag)));
+    let (api, server) = fixture(replies);
+    let frames = api
+        .generate(&job, Recipe::Video, &sample, || Ok(()))
+        .unwrap();
+    let seen = server.join().unwrap();
+    assert_eq!(seen.len(), 19);
+    assert_eq!(seen[0].0, "POST /prompt HTTP/1.1");
+    assert_eq!(seen[0].1["prompt_id"], job.id);
+    let graph = &seen[0].1["prompt"];
+    assert_eq!(graph["2"]["class_type"], "EmptyHunyuanLatentVideo");
+    assert_eq!(graph["2"]["inputs"]["length"], 17);
+    let prefix = recipes::prefix(&job.id);
+    assert_eq!(graph["9"]["inputs"]["filename_prefix"], prefix);
+    assert_eq!(seen[1].0, format!("GET /history/{} HTTP/1.1", job.id));
+    assert_eq!((frames.width, frames.height), (512, 288));
+    assert_eq!(frames.pngs.len(), 17);
+    let mut pixels = vec![0; 512 * 288 * 3];
+    for (i, tag) in tags.into_iter().enumerate() {
+        let filename = format!("{prefix}_{:05}_.png", i + 1);
+        assert_eq!(
+            seen[i + 2].0,
+            format!("GET /view?filename={filename}&type=output&subfolder= HTTP/1.1")
+        );
+        let png = &frames.pngs[i];
+        assert!(!png.windows(12).any(|s| s == b"never-export"));
+        let mut reader = png::Decoder::new(Cursor::new(png)).read_info().unwrap();
+        let frame = reader.next_frame(&mut pixels).unwrap();
+        assert_eq!((frame.width, frame.height), (512, 288));
+        let matches = pixels.chunks_exact(3).all(|p| p == [tag, 22, 33]);
+        assert!(matches, "{filename}");
+    }
+}
+
+#[test]
+fn video_rejects_bad_history_before_any_frame_download() {
+    let job = Job::new("x", "y");
+    let (sample, images) = video_fixture(&job);
+    let mut duplicate = images.clone();
+    duplicate[16] = images[15].clone();
+    let mut reordered = images.clone();
+    reordered.swap(15, 16);
+    let mut foreign = images.clone();
+    foreign[16]["subfolder"] = json!("elsewhere");
+    for bad in [&duplicate[..], &reordered[..], &foreign[..], &images[..16]] {
+        let (api, server) = fixture(vec![ack(&job), image_history(&job, bad)]);
+        let error = api
+            .generate(&job, Recipe::Video, &sample, || Ok(()))
+            .err()
+            .unwrap();
+        assert_eq!(error.to_string(), BAD);
+        let seen = server.join().unwrap();
+        assert_eq!(seen.len(), 2);
+        assert_eq!(seen[1].0, format!("GET /history/{} HTTP/1.1", job.id));
+    }
+}
+
+#[test]
+fn video_rejects_a_wrong_size_png_after_a_valid_frame() {
+    let job = Job::new("x", "y");
+    let (sample, images) = video_fixture(&job);
+    let (api, server) = fixture(vec![
+        ack(&job),
+        image_history(&job, &images),
+        video_frame(&sample, 7),
+        Reply {
+            status: "200 OK",
+            headers: "Content-Type: image/png",
+            bytes: png_with_metadata(),
+        },
+    ]);
+    let error = api
+        .generate(&job, Recipe::Video, &sample, || Ok(()))
+        .err()
+        .unwrap();
+    assert_eq!(error.to_string(), OUTPUT);
+    let seen = server.join().unwrap();
+    assert_eq!(seen.len(), 4);
+    let second = "_00002_.png&type=output&subfolder= HTTP/1.1";
+    assert!(seen[3].0.ends_with(second));
 }
 
 #[test]

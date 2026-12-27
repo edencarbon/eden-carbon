@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, current, refresh, useStateData } from '../client'
+import { engineOf } from '../model-library/logic'
 import { controls, statusOf, type Options, type Status } from './logic'
 
 type Operation = 'start' | 'attach' | 'stop' | 'detach' | 'autostart'
@@ -26,6 +27,11 @@ export function useManaged(enabled = true) {
   const s = useStateData()
   const { project, chat, profile: { id } } = s
   const scope = enabled && s.managedInstalled === true ? JSON.stringify([id, project, chat]) : ''
+  // Only a completed Basalt weight can affect the native catalog. Progress,
+  // transfers for other tools and hiding download history do not invalidate it.
+  const catalog = scope ? s.transfers.filter(t => engineOf(t) === 'Basalt')
+    .map(t => [t.id, t.size, t.updated].join(':')).sort().join('|') : ''
+  const observed = useRef(catalog)
   const [snapshot, set] = useState<Snapshot>({ scope: '' })
   const active = useRef<Operation | undefined>(undefined)
   const serial = useRef(0)
@@ -61,8 +67,17 @@ export function useManaged(enabled = true) {
   }, [matches, scope, project, chat])
 
   useEffect(() => {
-    if (scope) void read()
-  }, [read, scope, s.stopped, s.paused, s.managedBusy, s.connection?.active, s.connection?.pending, s.connection?.id])
+    if (!scope || active.current) return
+    observed.current = catalog
+    void read()
+  }, [read, scope, catalog, s.stopped, s.paused, s.managedBusy, s.connection?.active, s.connection?.pending, s.connection?.id])
+  // A transfer can finish while a start or stop is in flight. Defer this
+  // read until the action settles and let the native status decide eligibility.
+  useEffect(() => {
+    if (!scope || active.current || data.action || observed.current === catalog) return
+    observed.current = catalog
+    void read()
+  }, [read, scope, catalog, data.action])
   useEffect(() => {
     if (!scope || data.action || data.reading || data.stale) return
     if (data.status?.state !== 'starting' && data.status?.state !== 'stopping') return

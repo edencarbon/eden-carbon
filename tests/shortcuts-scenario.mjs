@@ -25,8 +25,15 @@ export async function shortcutsScenario(page,expect,problems,capture){
   await box.fill('/connections')
   await box.press('Escape')
   await send.click()
-  await expect(api).toHaveAttribute('aria-pressed','false')
-  await expect(usage).toHaveAttribute('aria-pressed','false')
+  // With no active service the generic shortcut must leave the choice to
+  // the user. It must not land on the last API or usage tab.
+  const choice=page.locator('[data-connection-guide]')
+  await expect(choice).toBeVisible()
+  await expect(choice.locator('[data-connection-choice=local]')).toBeVisible()
+  await expect(choice.locator('[data-connection-choice=api]')).toBeVisible()
+  await expect(api).toHaveCount(0)
+  await expect(usage).toBeVisible()
+  await expect(usage).not.toHaveAttribute('aria-pressed',/.+/)
   await go('chat')
   await box.fill('/api argument-must-stay-local')
   await box.press('Enter')
@@ -47,10 +54,20 @@ export async function shortcutsScenario(page,expect,problems,capture){
   await op('link')
   await expect(page.locator('.connection-tag')).toContainText('fixture-dialogue')
   await box.fill('Outline the report @provider')
+  // Select the completed text right after the key handler has committed.
+  // A deferred caret reset would undo this selection on the next frame.
+  await box.evaluate(el=>{
+    window.addEventListener('keydown',event=>{
+      if(event.key==='Tab')queueMicrotask(()=>el.select())
+    },{once:true})
+  })
   await box.press('Tab')
   await expect(page.locator('.chips')).toContainText('fixture-dialogue')
   await expect(box).toHaveValue('Outline the report ')
+  await box.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  assert.deepEqual(await box.evaluate(el=>[el.selectionStart,el.selectionEnd]),[0,'Outline the report '.length])
   await box.fill('Outline the report')
+  await expect(box).toHaveValue('Outline the report')
   await box.press('Enter')
   await expect(page.locator('.connection-preview')).toHaveText('Outline the report')
   await page.keyboard.press('Escape')

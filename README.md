@@ -2,7 +2,7 @@
 
 **[Build on Windows](docs/BUILD.md)** · [Italiano](README.it.md) · [Privacy](PRIVACY.md) · [License](LICENSE)
 
-[First steps](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[First steps](docs/FIRST-STEPS.md) · [First project](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 EDEN Carbon brings models, agents and project tools into one Windows x64 app. Give it a goal, review the steps and let local agents turn your notes into a plan. You can also chat offline with a GGUF model, connect an API or generate images and short clips through a separate local ComfyUI service.
 
@@ -16,6 +16,8 @@ EDEN Carbon brings models, agents and project tools into one Windows x64 app. Gi
 - **[Compare models](#comparisons-and-backups)** with a blind test in Model Arena. Reveal the model names when you have a preference.
 - **[Bring your notes](#library-exchange)** into a separate project, review the imported copy and export a Markdown folder.
 - **[Plan a team](docs/TEAMS.md)** to hand research to one local agent and editing to another. Review exactly what each receives.
+- **[Find files you already downloaded](docs/MODELS.md)** by checking installed models and the active profile. Clearing the [download history](docs/DOWNLOADS.md) keeps the files.
+- **[View a screen](docs/DESKTOP.md)** by choosing a source in Windows. Move EDEN between monitors, switch to an app, or review one frame locally.
 - **[Open Creative studio](#creative-studio)** to turn a prompt into an image or short clip, edit a file or arrange a 3D scene.
 
 ## How local chat works
@@ -33,7 +35,7 @@ EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY
 3. Pick the local model. Send a short message. Stop generation from Chat or use **Ctrl+Shift+X** to stop active work. A global stop can be resumed from the controls.
 4. Save a reply as a note. Open **Library** to edit Markdown, search and create links such as `[[Project outline]]`. Projects have separate conversations, notes and settings.
 
-**Ctrl+K** finds commands. **Ctrl+,** opens settings. **Ctrl++**, **Ctrl+−** and **Ctrl+0** adjust or reset zoom. You can also use Ctrl and the mouse wheel, drag the window edges or use the window controls. **F11** toggles full screen. **Esc** exits full screen when no other overlay is active. Light, dark and Windows themes are available.
+**Ctrl+K** finds commands, chats, projects and models in the current profile. Select a model to open its details without starting it. **Ctrl+,** opens settings. **Ctrl++**, **Ctrl+−** and **Ctrl+0** adjust or reset zoom. You can also use Ctrl and the mouse wheel, drag the window edges or use the window controls. **F11** toggles full screen. **Esc** exits full screen when no other overlay is active. Light, dark and Windows themes are available.
 
 ## Choose a runtime
 
@@ -49,6 +51,10 @@ EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY
 
 | Goal | Open | What you control |
 | --- | --- | --- |
+| Find a downloaded model | [My models](docs/MODELS.md) | Check the profile and local files. Recover a verified download or pick it for the right task. |
+| Clear past downloads | [Downloads](docs/DOWNLOADS.md) | Remove a record, a filtered selection or the whole history while keeping the files. |
+| Ask one local agent | [Agents](docs/AGENTS-GUIDE.md) | Pick a model, assign a role, review the goal and approve the request. |
+| Work across monitors | [Screens](docs/DESKTOP.md#screens) | Move Carbon, switch to a visible app or choose a local preview. Only a separate, reviewed still can go to OCR or local vision. |
 | Dictate a question or listen to a reply | Local voice | Review a transcription before sending. Dictation uses the optional local Whisper package. Playback uses a Windows voice. |
 | Read text from a screenshot | [Desktop assistant](docs/DESKTOP.md) | Crop and redact the image before Windows OCR reads it. Review which lines go into the draft. |
 | Find a reference | Web search | Check the query before it leaves the PC. Pick a source and save it with a report. |

@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 mod ocr;
 #[cfg(test)]
 mod probe;
+mod screens;
 #[cfg(test)]
 mod tests;
 
@@ -36,6 +37,7 @@ const LIFETIME: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Default)]
 pub(crate) struct Workspace {
+    windows: Mutex<Option<screens::Lease>>,
     session: Mutex<Option<Session>>,
     mta: Mutex<Option<ocr::Lease>>,
 }
@@ -80,10 +82,12 @@ impl Workspace {
     }
     pub(crate) fn revoke_all(&self) {
         self.session.lock().unwrap().take();
+        self.windows.lock().unwrap().take();
     }
     // Called after committing a chat switch, still holding the DB lock. A
     // switch back cannot resurrect an authorization for a previous visit.
     pub(crate) fn select_chat(&self, p: &str, ch: &str) {
+        self.windows.lock().unwrap().take();
         let mut slot = self.session.lock().unwrap();
         if slot
             .as_ref()
@@ -159,11 +163,29 @@ impl Drop for Frame {
         self.gray.fill(0)
     }
 }
+/// A frozen frame and a single-window snapshot are separate, reviewable
+/// inputs. A live stream is never an OCR or vision input.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ImageSource {
+    File,
+    Window,
+    Still,
+}
+impl ImageSource {
+    pub(crate) fn read(value: &Value) -> Option<Self> {
+        match string(value, "source") {
+            "file" => Some(Self::File),
+            "window" => Some(Self::Window),
+            "screen-still" => Some(Self::Still),
+            _ => None,
+        }
+    }
+}
 // The ticket holds only dimensions, source kind, language and the hash of
 // the approved grayscale pixels. Never keep a screenshot or path in a session.
 #[derive(Clone)]
 struct Approved {
-    window: bool,
+    source: ImageSource,
     width: usize,
     height: usize,
     language: String,
@@ -171,11 +193,7 @@ struct Approved {
 }
 impl Approved {
     fn parse(a: &Value) -> Result<Self> {
-        let window = match string(a, "source") {
-            "file" => false,
-            "window" => true,
-            _ => bail!(DENIED),
-        };
+        let source = ImageSource::read(a).context(DENIED)?;
         let (width, height, tag) = shape(a)?;
         let digest = string(a, "sha256");
         ensure!(
@@ -186,7 +204,7 @@ impl Approved {
             DENIED
         );
         Ok(Self {
-            window,
+            source,
             width,
             height,
             language: tag.into(),
@@ -211,7 +229,7 @@ impl Recognition {
             width == approved.width
                 && height == approved.height
                 && tag == approved.language
-                && string(a, "source") == if approved.window { "window" } else { "file" },
+                && ImageSource::read(a) == Some(approved.source),
             DENIED
         );
         let frame = decode(a)?;
@@ -340,6 +358,9 @@ impl Service {
     pub(crate) fn desktop_action(&self, method: &str, a: &Value) -> Result<Value> {
         let p = id(a, "project")?;
         let ch = id(a, "chat")?;
+        if method.starts_with("desktop.screens.") {
+            return self.screen_action(method, a, p, ch);
+        }
         if method == "desktop.revoke" {
             self.desktop.revoke(p, ch, id(a, "session")?);
             return Ok(Value::Null);

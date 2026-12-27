@@ -1,0 +1,3 @@
+Hai scelto {name}.|You chose {name}.|Has elegido {name}.|Vous avez choisi {name}.|Du hast {name} ausgewählt.
+Per cambiare modello, ferma Basalt e controlla la nuova selezione prima di avviarlo.|To switch models, stop Basalt and check your new selection before starting it.|Para cambiar de modelo, detén Basalt y comprueba la nueva selección antes de iniciarlo.|Pour changer de modèle, arrêtez Basalt et vérifiez votre nouvelle sélection avant de le relancer.|Um das Modell zu wechseln, stoppe Basalt und prüfe die neue Auswahl vor dem Neustart.
+Mantieni il modello attuale|Keep current model|Mantener el modelo actual|Conserver le modèle actuel|Aktuelles Modell behalten

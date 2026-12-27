@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { api, current, useStateData } from '../client'
+import { teamGoal } from '../launch/open'
 import { accepts, candidate, type Approval, type Config, type Form, type Member, type Run, type State } from './model'
 
 const issue = (err:unknown) => {
@@ -11,16 +12,25 @@ const issue = (err:unknown) => {
   return 'Operazione non completata. Aggiorna lo stato e verifica la squadra.'
 }
 type Pending = {review:Approval,config:Config,projectBudget:number}
+type Options = {
+  result?: string
+  // The guided, single-role dialog only needs availability and a review.
+  // The dashboard will read the resulting run after explicit confirmation.
+  task?: {goal:string, onStarted:(id:string)=>void}
+}
 
-export function useParallel(defaults:Member[]) {
+export function useParallel(defaults:Member[], {result, task}:Options={}) {
   const s=useStateData(), {project,chat}=s
   const scope=useMemo(()=>({project,chat}),[project,chat])
-  const [form,setForm]=useState<Form>(()=>({goal:'',agents:defaults,concurrency:'',limit:'1024',budget:''}))
+  const [form,setForm]=useState<Form>(()=>({
+    goal:task?.goal??(result?'':teamGoal(s)), agents:defaults, concurrency:'',
+    limit:task?String(Math.min(s.settings.limit,4096)):'1024', budget:''
+  }))
   const [state,setState]=useState<State>()
   const [grant,setGrant]=useState<Pending>()
   const [working,setWorking]=useState('')
   const [error,setError]=useState('')
-  const [selected,select]=useState<string>()
+  const [selected,select]=useState<string|undefined>(result)
   const [run,setRun]=useState<Run>()
   const [version,refresh]=useState(0)
   const alive=useRef(false),serial=useRef(0),last=useRef<Pending|undefined>(undefined)
@@ -63,7 +73,7 @@ export function useParallel(defaults:Member[]) {
           budget:prev.budget||String(Math.min(value.budget,24000)),
           concurrency:prev.concurrency||(value.ready?String(Math.min(prev.agents.length,value.parallel)):'')
         }))
-        const id=selected||value.active
+        const id=task?undefined:selected||value.active
         if(id){
           const result=await api<Run>('parallel.read',{...scope,id})
           if(!ok())return
@@ -97,7 +107,8 @@ export function useParallel(defaults:Member[]) {
     if(working)return
     reset();setError('');setRun(undefined);select(id);fetchAgain()
   }
-  const enabled=!!state?.ready&&!s.paused&&!s.stopped&&!!s.connection?.managed&&!!s.connection.active
+  const enabled=!!state?.ready&&!s.paused&&!s.stopped&&!!s.connection?.managed&&!!s.connection.active&&
+    !s.connection.cloud&&!s.connection.pending
   const config=enabled?candidate(scope,form,state):undefined
   async function act(action:'review'|'start'|'cancel'){
     if(working)return
@@ -125,7 +136,10 @@ export function useParallel(defaults:Member[]) {
         }
         last.current=undefined;setGrant(undefined)
         const {id}=await api<{id:string}>('parallel.start',{...grant.config,ticket:grant.review.ticket,consent:true})
-        if(live()){setRun(undefined);select(id);fetchAgain()}
+        if(live()){
+          if(task)task.onStarted(id)
+          else{setRun(undefined);select(id);fetchAgain()}
+        }
       }
     }catch(e){
       if(live()){

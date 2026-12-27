@@ -586,8 +586,8 @@ impl Service {
                 let base = self.copy_base()?;
                 let copy = verified_copy(&base, uid)?;
                 ensure!(copy.join("Dati") != self.root, "Copia già aperta");
-                let mut cmd = std::process::Command::new(std::env::current_exe()?);
-                if base
+                let launch = crate::startup::Launch::current()?;
+                let profile = if base
                     .parent()
                     .and_then(Path::file_name)
                     .is_some_and(|s| s == "Profili")
@@ -597,9 +597,20 @@ impl Service {
                         .and_then(|v| v.to_str())
                         .filter(|v| is_id(v))
                         .context("Profilo non valido")?;
-                    cmd.args(["--profile-id", profile]);
+                    Some(profile)
+                } else {
+                    None
+                };
+                let args = launch.child_args(profile, Some(uid), None)?;
+                if launch.secondary {
+                    ensure!(
+                        !crate::profiles::session_in_use(&copy.join("Dati"))?,
+                        "La copia è già aperta in un’altra finestra."
+                    );
                 }
-                cmd.args(["--restore-id", uid]).spawn()?;
+                std::process::Command::new(std::env::current_exe()?)
+                    .args(args)
+                    .spawn()?;
                 Ok(Value::Null)
             }
             _ => bail!("Comando di backup non valido"),
