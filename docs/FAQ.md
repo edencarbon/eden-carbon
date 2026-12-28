@@ -4,11 +4,22 @@
 
 ## Where is the Windows installer?
 
-EDEN Carbon is a development preview. There is no public executable, signed installer or binary release. GitHub’s **Download ZIP** gives you the source. To make a local Windows x64 test build, follow the [build guide](BUILD.md). Review the downloads before running the build scripts. The resulting installer is unsigned.
+Open [GitHub Releases](https://github.com/edencarbon/eden-carbon/releases) and select the Windows x64 preview you want. Starting with 0.5.10 the two files under **Assets** are the installer and `SHA256SUMS.txt`. **Download ZIP** on the repository page gives you the source. You can also [build from source](BUILD.md).
+
+**These preview installers are unsigned.** Windows may warn that the publisher is unknown. A matching checksum confirms that the file matches the published bytes. It does not prove who built the file. Check the repository owner and release tag. If you have doubts or the hashes differ, stop.
+
+1. Save both files in the same folder and open PowerShell there.
+2. Run `Get-FileHash -Algorithm SHA256 .\EDEN-Carbon-Setup-0.5.10-x64.exe` for this version. Replace the filename for a different version.
+3. Compare all 64 characters of the hash with the entry for that filename in `SHA256SUMS.txt` and the release notes. The case of the letters does not matter.
+4. Save your work, back up your projects and close EDEN Carbon before updating. Keep Windows security protections enabled.
+
+## Verifica del download
+
+In [Release](https://github.com/edencarbon/eden-carbon/releases) scegli una versione per Windows x64 e scarica il file EXE e `SHA256SUMS.txt`. Le anteprime sono **senza firma digitale** e Windows potrebbe mostrare un avviso. Apri PowerShell nella cartella dei file e usa il comando del punto 2 con il nome dell’installer. Confronta tutte le 64 cifre esadecimali con il file e con le note della stessa versione. Maiuscole e minuscole sono equivalenti. Se i valori differiscono o hai dubbi, fermati. Il controllo verifica l’integrità del file ma non certifica l’identità dell’autore. Salva il lavoro, esegui una copia di sicurezza dei progetti e chiudi EDEN prima di aggiornare.
 
 ## Does a new commit update my installed copy?
 
-An installed copy keeps the code it was built from. To try a change, build the selected revision and install that test package after backing up your work. **Settings → Updates** checks published GitHub releases. It cannot install a commit or run an installer for you.
+An installed copy keeps the code it was built from. Download and install the new preview or build it from source to update. **Settings → Updates** checks published GitHub releases, including previews that have an installer and a checksum file. EDEN never installs a commit or launches a downloaded installer for you.
 
 ## What do I need for offline chat?
 

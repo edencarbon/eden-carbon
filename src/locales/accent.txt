@@ -1,0 +1,9 @@
+Colore in evidenza|Accent color|Color de acento|Couleur d’accentuation|Akzentfarbe
+Del tema|Theme|Del tema|Du thème|Wie Design
+Ametista|Amethyst|Amatista|Améthyste|Amethyst
+Oceano|Ocean|Océano|Océan|Ozean
+Ambra|Amber|Ámbar|Ambre|Bernstein
+Foglia|Leaf|Hoja|Feuille|Blatt
+Rosa|Rose|Rosa|Rose|Rosa
+Colore non disponibile|Color unavailable|Color no disponible|Couleur indisponible|Farbe nicht verfügbar
+Fondi scuri per OLED con il colore scelto per comandi e selezioni.|Dark OLED surfaces with your chosen color for controls and selections.|Fondos oscuros para OLED con el color elegido para controles y selecciones.|Fonds sombres pour OLED avec la couleur choisie pour les commandes et les sélections.|Dunkle OLED-Flächen mit der gewählten Farbe für Bedienelemente und Auswahlen.

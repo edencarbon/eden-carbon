@@ -2,11 +2,16 @@
 //! authoritative even if Windows declines foreground activation.
 use std::{
     ffi::OsString,
-    os::windows::ffi::OsStringExt,
-    path::{Path, PathBuf},
+    fs::File,
+    os::windows::{ffi::OsStringExt, fs::OpenOptionsExt, io::AsRawHandle},
+    path::{Component, Path, PathBuf, Prefix},
 };
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, LPARAM},
+    Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
+        FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, GetFileInformationByHandle,
+    },
     System::Threading::{
         OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     },
@@ -36,6 +41,47 @@ pub(crate) fn tag(window: &tauri::WebviewWindow, root: &Path) {
     }
 }
 
+// QueryFullProcessImageNameW and current_exe can spell the same Windows
+// path differently. Only accept aliases of the same installed file *and*
+// directory. A second installation may even hard-link its executable.
+fn local_id(path: &Path) -> Option<(u32, u64)> {
+    let Component::Prefix(prefix) = path.components().next()? else {
+        return None;
+    };
+    if !path.is_absolute() || !matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) {
+        return None;
+    }
+    let file = File::options()
+        .read(true)
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .ok()?;
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the live file owns the handle and info is an initialized output buffer.
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0
+        || info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    {
+        return None;
+    }
+    let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+    (index != 0 && info.dwVolumeSerialNumber != 0).then_some((info.dwVolumeSerialNumber, index))
+}
+
+fn same_installation(exe: &Path, image: &Path) -> bool {
+    if exe == image {
+        return true;
+    }
+    let Some(file) = local_id(exe) else {
+        return false;
+    };
+    local_id(image) == Some(file)
+        && exe
+            .parent()
+            .and_then(local_id)
+            .is_some_and(|parent| image.parent().and_then(local_id) == Some(parent))
+}
+
 fn matches_image(window: HWND, exe: &Path) -> bool {
     let mut pid = 0u32;
     // SAFETY: Windows fills a process identifier and a bounded UTF-16 buffer.
@@ -55,7 +101,7 @@ fn matches_image(window: HWND, exe: &Path) -> bool {
         CloseHandle(handle);
         ok != 0
             && size as usize <= path.len()
-            && PathBuf::from(OsString::from_wide(&path[..size as usize])) == exe
+            && same_installation(exe, Path::new(&OsString::from_wide(&path[..size as usize])))
     }
 }
 
@@ -111,5 +157,26 @@ mod tests {
         let b = super::property(std::path::Path::new("Example/Profili/a/Dati"));
         assert_ne!(a, b);
         assert!(a.len() < 255 && a.last() == Some(&0));
+    }
+
+    #[test]
+    fn image_aliases_do_not_admit_other_installations() -> std::io::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let dir = temp.path();
+        let exe = dir.join("EDEN Carbon.exe");
+        std::fs::write(&exe, b"fixture")?;
+        assert!(super::same_installation(&exe, &exe));
+        assert!(super::same_installation(&exe, &exe.canonicalize()?));
+
+        let other = dir.join("other");
+        std::fs::create_dir(&other)?;
+        let copy = other.join("EDEN Carbon.exe");
+        assert!(!super::same_installation(&exe, &copy));
+        std::fs::copy(&exe, &copy)?;
+        assert!(!super::same_installation(&exe, &copy));
+        let link = other.join("linked.exe");
+        std::fs::hard_link(&exe, &link)?;
+        assert!(!super::same_installation(&exe, &link));
+        Ok(())
     }
 }

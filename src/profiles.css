@@ -1,6 +1,10 @@
 .profile-choices {display:grid;min-width:0;gap:10px}
 .profile-choices>div {display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);min-height:60px;flex-wrap:wrap}
-.profile-choices>div>strong {flex:1;min-width:8rem}
+.profile-choices .profile-label {display:grid;gap:4px;flex:1;min-width:9rem;overflow-wrap:anywhere}
+.profile-choices .profile-label small {display:flex;align-items:center;gap:5px;color:var(--dim)}
+.profile-choices [data-profile-default] {font-size:.875rem;line-height:1.35;color:inherit}
+.profile-choices button {white-space:normal;overflow-wrap:anywhere}
+.profile-choices svg {flex:none}
 .profile-choices>div>span {display:flex;align-items:center;gap:6px;color:var(--dim)}
 .profile-choices>small {line-height:1.55;color:var(--dim)}
 .profile-identity {flex-wrap:wrap}

@@ -20,16 +20,38 @@ fn parse_version(tag: &str) -> Option<Version> {
         None
     }
 }
+// A source-only preview is not an app update. Only advertise the matching
+// Windows installer and checksum pair. Never trust a link from remote JSON.
+fn downloadable_preview(row: &Value, version: &Version) -> bool {
+    let Some(assets) = row["assets"].as_array() else {
+        return false;
+    };
+    let uploaded = |name: &str| {
+        assets.iter().any(|a| {
+            a["name"] == name
+                && a["state"] == "uploaded"
+                && a["size"].as_u64().is_some_and(|size| size > 0)
+                && string(a, "digest")
+                    .strip_prefix("sha256:")
+                    .is_some_and(|hex| {
+                        hex.len() == 64 && hex.bytes().all(|c| c.is_ascii_hexdigit())
+                    })
+        })
+    };
+    uploaded(&format!("EDEN-Carbon-Setup-{version}-x64.exe")) && uploaded("SHA256SUMS.txt")
+}
 fn latest(data: &Value) -> Result<Value> {
     let list = data
         .as_array()
         .context("Risposta aggiornamenti non valida")?;
     let best = list
         .iter()
-        .filter(|v| {
-            v["draft"] == false && v["prerelease"] == false && v["published_at"].is_string()
-        })
+        .filter(|v| v["draft"] == false && v["published_at"].is_string())
         .filter_map(|v| Some((parse_version(string(v, "tag_name"))?, v)))
+        .filter(|(version, row)| {
+            row["prerelease"] == false
+                || (row["prerelease"] == true && downloadable_preview(row, version))
+        })
         .max_by(|a, b| a.0.cmp(&b.0));
     if let Some((version, row)) = best {
         let body = string(row, "body")
@@ -38,7 +60,7 @@ fn latest(data: &Value) -> Result<Value> {
             .take(2400)
             .collect::<String>();
         Ok(
-            json!({"version":version.to_string(),"tag":row["tag_name"],"notes":body,"date":cut(string(row,"published_at"),32)}),
+            json!({"version":version.to_string(),"tag":row["tag_name"],"notes":body,"date":cut(string(row,"published_at"),32),"preview":row["prerelease"] == true}),
         )
     } else if list
         .iter()
@@ -221,6 +243,39 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn public_preview_requires_a_finished_installer_and_checksum_for_the_tag() -> Result<()> {
+        let asset = |name: &str| json!({"name":name,"size":128,"state":"uploaded","digest":format!("sha256:{}","b".repeat(64))});
+        let mut row = json!({"tag_name":"v1.2.3","draft":false,"prerelease":true,"published_at":"2026-02-01",
+            "assets":[asset("EDEN-Carbon-Setup-1.2.3-x64.exe"),asset("SHA256SUMS.txt")]});
+        let notice = latest(&json!([row]))?;
+        assert_eq!(notice["version"], "1.2.3");
+        assert_eq!(notice["preview"], true);
+        for (field, bad) in [
+            ("draft", json!(true)),
+            ("tag_name", json!("v2.0.0")),
+            ("published_at", Value::Null),
+            ("assets", json!([row["assets"][0]])),
+        ] {
+            let mut other = row.clone();
+            other[field] = bad;
+            assert!(latest(&json!([other]))?.is_null());
+        }
+        for (field, bad) in [
+            ("state", json!("starter")),
+            ("size", json!(0)),
+            ("digest", json!("sha256:bad")),
+            ("name", json!("other.txt")),
+        ] {
+            let mut other = row.clone();
+            other["assets"][1][field] = bad;
+            assert!(latest(&json!([other]))?.is_null());
+        }
+        row["prerelease"] = json!(false);
+        row["assets"] = json!([]);
+        assert_eq!(latest(&json!([row]))?["preview"], false);
+        Ok(())
+    }
     #[test]
     fn startup_errors_are_throttled_across_restarts_without_replacing_success() -> Result<()> {
         let d = tempfile::tempdir()?;

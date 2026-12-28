@@ -1,6 +1,6 @@
 # Reporting a security issue
 
-EDEN Carbon is a source-only development preview. There is no public binary release or signed installer. Identify the affected source commit so a maintainer can review the same code. A local package or checksum does not establish who built it.
+EDEN Carbon is a development preview. Windows preview installers are unsigned. Include the affected release tag or source commit in your report. A checksum can detect a changed file but cannot establish who built it.
 
 ## Contact a maintainer privately
 

@@ -6,6 +6,32 @@ use std::path::{Path, PathBuf};
 
 mod recovery;
 
+// Only an exact presentation-only change can skip revoking in-flight work.
+// In particular, omitted fields and new or unknown keys are other changes.
+fn appearance_only(mut stored: Value, next: &Value) -> bool {
+    if !stored.is_object() || stored == *next {
+        return false;
+    }
+    for key in ["accent", "theme", "density", "zoom"] {
+        if stored.get(key) == next.get(key) {
+            continue;
+        }
+        let Some(value) = next.get(key) else {
+            return false;
+        };
+        let valid = match key {
+            "density" => matches!(value.as_str(), Some("normal" | "compact")),
+            "zoom" => value.is_u64(),
+            _ => value.is_string(),
+        };
+        if !valid {
+            return false;
+        }
+        stored[key] = value.clone();
+    }
+    stored == *next
+}
+
 const DEFAULTS: [(&str, &str); 7] = [
     ("Studio e compiti", "book"),
     ("Coding e app", "code"),
@@ -215,6 +241,8 @@ impl Service {
         ensure_chat(&c, &p, &ch)?;
         let mut result = json!({
             "personalProfile":setting(&c,"setupOwner").as_str().is_some_and(|id|self.root.parent().and_then(Path::file_name).is_some_and(|name|name==id)),
+            "startupFallback":self.startup_fallback.load(std::sync::atomic::Ordering::SeqCst),
+            "personalCount":self.personal_count.load(std::sync::atomic::Ordering::SeqCst),
             "managedInstalled":self.managed_installed(),
             "managedBusy":self.managed.busy(),
             "restored":setting(&c,"restored"),"profile":setting(&c,"profile"),"update":crate::updates::snapshot(&c),"intro":setting(&c,"intro"),"project":p,"chat":ch,
@@ -264,7 +292,8 @@ impl Service {
                 let mut v = a["value"].clone();
                 required(&v, "name", 100)?;
                 ensure!(v.to_string().len() < 300_000, "Profilo troppo grande");
-                v["id"] = setting(&tx, "profile")["id"].clone();
+                let previous = setting(&tx, "profile");
+                v["id"] = previous["id"].clone();
                 ensure!(
                     v["zoom"]
                         .as_i64()
@@ -287,6 +316,13 @@ impl Service {
                     "Tema non disponibile"
                 );
                 ensure!(
+                    v.get("accent").is_none_or(|value| matches!(
+                        value.as_str(),
+                        Some("default" | "amethyst" | "ocean" | "amber" | "leaf" | "rose")
+                    )),
+                    "Colore non disponibile"
+                );
+                ensure!(
                     matches!(string(&v, "energy"), "" | "eco" | "balanced" | "fast"),
                     "Profilo energetico non valido"
                 );
@@ -294,6 +330,15 @@ impl Service {
                     v.get("gpuMonitor").is_none_or(Value::is_boolean),
                     "Impostazione monitoraggio GPU non valida"
                 );
+                if self.offline.load(std::sync::atomic::Ordering::Acquire) == (v["offline"] == true)
+                    && self.gpu_monitor.load(std::sync::atomic::Ordering::Acquire)
+                        == (v["gpuMonitor"] != false)
+                    && appearance_only(previous, &v)
+                {
+                    set(&tx, "profile", &v)?;
+                    tx.commit()?;
+                    return Ok(out);
+                }
                 if v["offline"] == true {
                     self.offline
                         .store(true, std::sync::atomic::Ordering::Release);

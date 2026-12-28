@@ -69,6 +69,8 @@ await exercise(async({size,shot,page,click,tab,btn,cdp})=>{
  await page.locator('.shell[data-mode=hard]').waitFor()
  await tab('chat')
  const separator=page.getByRole('separator',{name:'Ridimensiona dettagli'})
+ await separator.waitFor({state:'hidden'})
+ await click('Mostra dettagli')
  await separator.focus();await separator.press('ArrowLeft')
  assert.equal(await separator.getAttribute('aria-valuenow'),'32')
  await click('Nascondi dettagli')

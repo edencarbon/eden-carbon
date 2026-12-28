@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowUp, Box, Check, ChevronRight, Cpu, Eye, FileBox, FolderOpen, Mic, RefreshCw, ShieldCheck, Star, Trash2 } from 'lucide-react'
-import { api, change, confirmAction, favorite, formatBytes, go, notify, open, refresh, route, snapshot, useStateData } from '../client'
+import { ArrowRight, ArrowUp, Box, Check, ChevronRight, Cpu, Eye, FileBox, FolderOpen, Mic, RefreshCw, ShieldCheck, Star } from 'lucide-react'
+import { api, change, favorite, formatBytes, go, notify, open, refresh, route, snapshot, useStateData } from '../client'
 import { tr, userLabel } from '../i18n'
+import { openPersonalProfile } from '../ProfileSwitcher'
 import { Button, Empty, Row, SearchBox } from '../ui'
 import { PackageActions } from '../Catalog'
 import { UseModel, usePreparation } from '../continuity'
 import { useAgentVisit } from '../agents-guide/modelVisit'
 import { useManaged, type Managed } from '../managed/useManaged'
-import { engineOf, library, matchesModel, type Entry, type Inventory } from './logic'
+import { MemoryButton, useResidents } from '../model-memory'
+import { RemoveModelButton } from '../model-memory/RemoveModel'
+import { engineOf, library, isVisionFile, matchesModel, visionIds, visionRepairs, type Entry, type Inventory } from './logic'
 import RestorePackage from './RestorePackage'
 import { OmniRuntime } from './OmniRuntime'
 import './style.css'
@@ -53,7 +56,7 @@ function ExtraFile({entry, managed, active, manager}: {entry: Entry; managed: bo
     {entry.kind === 'studio' && <Button primary onClick={() => go('studio', 'generation')}>{tr('Genera')} <ArrowRight size={18}/></Button>}
     {entry.kind === 'file' && <p>{tr('File per un altro programma o parte di un modello. Non si può usare da solo nella chat.')}</p>}
     {vision && <p>{tr('Apri Visione locale per controllare i componenti e scegliere una sola immagine da analizzare.')}</p>}
-    {t.meta.external && !t.meta.weightkit && <PackageActions t={t} hideSetup/>}
+    {t.meta.external && <PackageActions t={t} hideSetup/>}
   </>
 }
 
@@ -65,8 +68,16 @@ export default function ModelLibrary({pick, recommended}: Props) {
   const trip = usePreparation() ?? assignment
   const canSwitch = !trip && !s.restored
   const manager = useManaged(!trip)
+  const {rows: residents} = useResidents(manager)
   const status = manager.stale ? undefined : manager.status
-  const [query, search] = useState('')
+  const [query, setSearch] = useState('')
+  const [filter, setFilter] = useState('all')
+  function search(text: string) {
+    // A new search always includes the full profile, even if a different
+    // category was previously selected.
+    setSearch(text)
+    setFilter('all')
+  }
   const [verified, setVerified] = useState('')
   const [selected, select] = useState(page.target?.startsWith('installed:') ? page.target.slice(10) : '')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -74,12 +85,30 @@ export default function ModelLibrary({pick, recommended}: Props) {
   const [backTo, setBackTo] = useState('')
   const [inventory, setInventory] = useState<Inventory>()
   const entries = library(s, inventory)
+  const elsewhere = canSwitch && !s.personalProfile && !!s.personalCount
   const managed = (item: Entry) => item.format === 'Basalt' && item.kind === 'engine' &&
     !!status?.choices.some(choice => choice.id === item.id && choice.bytes === item.bytes)
   const active = s.connection?.active && !trip ? s.connection.managed && status?.attached ? status.selected : '' : s.settings.model
-  const items = entries.filter(entry => matchesModel(entry, query, role(entry, managed(entry))))
+  const matches = entries.filter(entry => matchesModel(entry, query, role(entry, managed(entry))))
+  const categories = [
+    {id:'all', title:'Tutti', files:matches},
+    {id:'chat', title:'Chat', files:matches.filter(entry=>entry.kind==='chat'||entry.kind==='engine')},
+    {id:'vision', title:'Visione', files:matches.filter(isVisionFile)},
+    {id:'voice', title:'Voce locale', files:matches.filter(entry=>entry.kind==='voice')},
+    {id:'loaded', title:'In memoria', files:matches.filter(entry=>residents.some(row=>row.id === entry.id))},
+  ].filter(group=>group.id==='all' || group.files.length && group.files.length < matches.length)
+  const category = categories.find(group=>group.id===filter) ?? categories[0]
+  const items = category.files
+  useEffect(()=>{ if(category.id !== filter)setFilter('all') },[category.id,filter])
   const chosen = items.find(item => item.id === selected) ?? items.find(item => item.id === active) ?? items[0]
   const model = chosen?.model
+  const repairs = trip ? [] : visionRepairs(s, inventory)
+  const removed = repairs.filter(entry => entry.removed && matchesModel(entry, query, tr(roles[entry.kind])))
+  const repair = repairs.find(entry => entry.id === chosen?.id && !entry.removed)
+  const alternate = elsewhere && <Button primary={!items.length} className={items.length ? 'small plain' : ''}
+    data-open-personal="" onClick={s.personalCount === 1 ? openPersonalProfile : () => open('profiles')}>
+    {tr(s.personalCount === 1 ? 'Apri profilo personale' : 'Scegli un profilo')} <ArrowRight size={17} aria-hidden/>
+  </Button>
   const live = () => page === route.get() && snapshot.get()?.profile.id === s.profile.id &&
     snapshot.get()?.project === s.project && snapshot.get()?.chat === s.chat
   function showDetails(id: string, button?: HTMLButtonElement) {
@@ -163,23 +192,44 @@ export default function ModelLibrary({pick, recommended}: Props) {
           </Button>
         </div>
         {s.restored ? <small className="library-hint">{tr('Questa copia ripristinata usa soltanto il suo profilo.')}</small> :
-          !s.stopped && !inventory && <small className="library-hint">{canSwitch ?
+          elsewhere && !!items.length && s.personalCount === 1 ?
+            <div className="library-hint inline spread wrap"><small>{tr('Ogni profilo ha la sua libreria.')}</small>{alternate}</div> :
+          (!elsewhere || !!items.length) && !s.stopped && !inventory && <small className="library-hint">{canSwitch ?
             tr('Manca un modello? Controlla i file locali o cambia profilo.') :
             tr('Manca un modello? Controlla i file locali di questo profilo.')}</small>}
       </div>
       {inventory && <small role="status">{tr('File recuperabili · {count} / Non raggiungibili · {missing}', {
         count: inventory.recoverable.length, missing: inventory.missing.length,
       })}{!!inventory.unchecked?.length && ' / ' + tr('Non controllati · {count}', {count: inventory.unchecked.length})}</small>}
-      <SearchBox placeholder={tr('Cerca modelli…')} value={query} onChange={search}/>
+      <div className="library-search">
+        <SearchBox placeholder={tr('Cerca modelli…')} value={query} onChange={search}/>
+        {categories.length>1&&<div className="library-filters" role="group" aria-label={tr('Filtra i file installati')}>
+          {categories.map(group=><Button key={group.id} data-library-filter={group.id}
+            aria-pressed={category.id===group.id} className="plain small" onClick={()=>setFilter(group.id)}>
+            {tr(group.title)} <span>{group.files.length}</span>
+          </Button>)}
+        </div>}
+      </div>
+      {!!removed.length && <div className="library-vision-repairs inline wrap">
+        <small>{tr('File di visione rimossi')}</small>
+        {removed.map(entry => <Button key={entry.id} className="small plain" data-vision-repair={entry.kind}
+          label={tr('Verifica {name} in Visione locale', {name: entry.name})}
+          onClick={() => go('desktop', 'vision:' + entry.kind)}>
+          <bdi>{entry.name}</bdi> <ArrowRight size={16} aria-hidden/>
+        </Button>)}
+      </div>}
       <div className="list">
         {items.map(item => {
           const Icon = icons[item.kind]
           const current = item.id === active && !item.missing && !item.unchecked && item.kind !== 'recover'
+          const loaded = residents.some(row=>row.id === item.id)
           return <div className={'modelitem ' + (chosen?.id === item.id ? 'active' : '')} key={item.id}>
             <Button className="plain grow" aria-pressed={chosen?.id === item.id} onClick={e => showDetails(item.id, e.currentTarget)}>
-              <Icon size={23} aria-hidden/><span><strong><bdi>{item.name}</bdi></strong>
-                <small>{role(item, managed(item))} · {item.format} · {formatBytes(item.bytes)}</small>
-                {current && <small className="library-current"><Check size={14}/>{tr('In uso')}</small>}
+              <Icon size={20} aria-hidden/><span><strong><bdi>{item.name}</bdi></strong>
+                <small>{item.kind === 'hud' && 'HUD · '}{role(item, managed(item))} · {item.format} · {formatBytes(item.bytes)}</small>
+                {(current || loaded) && <small className="library-current"><Check size={14} aria-hidden/>
+                  {[current && tr('In uso'), loaded && tr('In memoria')].filter(Boolean).join(' · ')}
+                </small>}
               </span>
               <ChevronRight className="library-direction" size={18} aria-hidden="true"/>
             </Button>
@@ -189,7 +239,16 @@ export default function ModelLibrary({pick, recommended}: Props) {
             </Button>}
           </div>
         })}
-        {!items.length && <Empty icon={Box} title={query ? tr('Nessun modello corrispondente') : tr('Nessun modello installato')}
+        {!items.length && elsewhere ?
+          <Empty icon={Box} title={tr(query ? 'Nessun modello corrispondente' : 'Il profilo standard non ha modelli')} action={
+            <div className="actions wrap library-alternate">
+              {alternate}
+              {query ? <Button className="plain" onClick={() => search('')}>{tr('Pulisci ricerca')}</Button> :
+                <Button className="plain" onClick={recommended}>{tr('Vedi i consigliati')}</Button>}
+            </div>}>
+            {tr('Hai già scaricato modelli in un altro profilo? Aprilo per usarli senza scaricarli di nuovo.')}
+          </Empty> :
+         !items.length && <Empty icon={Box} title={query ? tr('Nessun modello corrispondente') : tr('Nessun modello installato')}
           action={query ? <Button onClick={() => search('')}>{tr('Pulisci ricerca')}</Button> :
             <Button onClick={recommended}>{tr('Vedi i consigliati')}</Button>}/>}
       </div>
@@ -203,6 +262,7 @@ export default function ModelLibrary({pick, recommended}: Props) {
           </Button>
         </div> : <small>{role(chosen, managed(chosen))}</small>}
         <h2 ref={heading} tabIndex={-1}><bdi>{chosen.name}</bdi></h2>
+        {!trip && <MemoryButton manager={manager} modelId={chosen.id}/>}
         {chosen.kind === 'studio' && <small>{tr('Il controllo riguarda la copia in EDEN. I file esportati in ComfyUI restano esclusi.')}</small>}
         {chosen.unchecked ? <>
           <p>{tr('Impossibile controllare questa registrazione. Riprova al termine dei download.')}</p>
@@ -214,7 +274,12 @@ export default function ModelLibrary({pick, recommended}: Props) {
           <Button primary onClick={() => go('storage')}>{tr('Archiviazione')} <ArrowRight size={18}/></Button>
         </> : !trip && chosen.canRestorePackage && chosen.transfer ?
           <RestorePackage key={chosen.id + ':' + chosen.transfer.updated} transfer={chosen.transfer} restored={restored}/>
-        : chosen.missing ? <>
+        : repair ? <>
+          <p>{tr('Il file manca. In Visione locale puoi verificare il download prima di confermarlo.')}</p>
+          <Button primary data-vision-repair={repair.kind} onClick={() => go('desktop', 'vision:' + repair.kind)}>
+            {tr('Apri Visione locale')} <ArrowRight size={18} aria-hidden/>
+          </Button>
+        </> : chosen.missing ? <>
           {chosen.kind === 'engine' ?
             <p>{tr('Il file è incompleto o non accessibile. Controlla la cartella e verifica di nuovo i file locali.')}</p> :
           ['memory', 'voice', 'studio'].includes(chosen.kind) ?
@@ -238,6 +303,8 @@ export default function ModelLibrary({pick, recommended}: Props) {
           {!trip && s.connection?.active && <small>{tr('Scegliendo un GGUF scolleghi la chat da {name}.', {name: s.connection.engine})}</small>}
           <UseModel id={model.id} current={active === model.id} detail/>
           {chosen.vision && !trip && <Button onClick={() => go('desktop', 'vision:general')}><Eye size={17}/>{tr('Descrivi l’immagine')}</Button>}
+          {model.id === visionIds.qwen && !chosen.vision && repairs.some(entry => entry.kind === 'general') &&
+            <small>{tr('La chat è disponibile. Per le immagini serve anche il file mmproj di Qwen3-VL.')}</small>}
           <div className="actions wrap">
             {chosen.transfer?.meta.file?.toLowerCase().endsWith('.gguf') &&
               <Button data-guide="gguf-file" onClick={() => api('download.folder', {id: model.id})}>
@@ -247,11 +314,7 @@ export default function ModelLibrary({pick, recommended}: Props) {
               await api('model.verify', {id: model.id})
               if (live()) {setVerified(model.id); notify('Integrità confermata')}
             }}><ShieldCheck size={17}/>{verified === model.id ? tr('Verificato') : tr('Verifica file')}</Button>
-            <Button className="icon" label={tr('Rimuovi copia gestita')} onClick={() => confirmAction(tr('Rimuovi modello'),
-              tr('Elimina la sola copia gestita di {name}. Le chat restano disponibili.', {name: chosen.name}),
-              tr('Rimuovi'), () => change('model.remove', {id: model.id, consent: true}, 'Modello rimosso'))}>
-              <Trash2 size={17}/>
-            </Button>
+            {!trip && <RemoveModelButton model={model}/>}
           </div>
         </> : trip ? <p>{tr('Questo file non è un GGUF per la chat.')}</p> :
           <ExtraFile entry={chosen} managed={managed(chosen)} active={chosen.id === active} manager={manager}/>}
@@ -267,8 +330,14 @@ export default function ModelLibrary({pick, recommended}: Props) {
           <p className="mono">SHA-256 · {chosen.id}</p>
         </details>
       </> : <>
-        <h2>{tr('File locali')}</h2>
-        <p>{tr('Puoi importare un singolo GGUF compatibile. Le voci esterne non verificate non vengono eseguite.')}</p>
+        {elsewhere ? <>
+          <h2>{tr('Profilo di avvio')}</h2>
+          <p>{tr('Per ritrovare i modelli ogni volta, scegli il profilo che li contiene e premi «Usa all’avvio».')}</p>
+          <div className="actions wrap"><Button onClick={()=>open('profiles')}>{tr('Imposta profilo di avvio')}</Button></div>
+        </> : <>
+          <h2>{tr('File locali')}</h2>
+          <p>{tr('Puoi importare un singolo GGUF compatibile. Le voci esterne non verificate non vengono eseguite.')}</p>
+        </>}
       </>}
     </aside>
   </div>

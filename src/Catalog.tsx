@@ -1,7 +1,8 @@
 import {tr,regional} from './i18n'
 import {useRef,useState} from 'react'
-import {Box,ArrowRight,Check,ChevronRight,Copy,Download,FileBox,FolderOpen,HardDrive,Search,ShieldCheck,SlidersHorizontal,Star,Trash2,X} from 'lucide-react'
-import {action,api,change,confirmAction,exportText,formatBytes,go,notify,open,telemetry,useStateData,statusLabel} from './client'
+import {Box,ArrowRight,Check,ChevronRight,Copy,Download,FileBox,FolderOpen,HardDrive,Search,ShieldCheck,SlidersHorizontal,Star,X} from 'lucide-react'
+import {action,api,change,exportText,formatBytes,go,notify,open,telemetry,useStateData,statusLabel} from './client'
+import {RemoveModelButton} from './model-memory/RemoveModel'
 import {Button,Empty,Row,Select,SearchBox} from './ui'
 import type {Catalog,System,Transfer} from './types'
 import {candidate,catalogTransfer,hostEstimate,samePackage} from './catalog-advice'
@@ -36,7 +37,7 @@ export function PackageActions({t,history=false,hideSetup=false}:{t:Transfer;his
  <Button onClick={()=>api('download.folder',{id:t.id})}><FolderOpen size={17}/>{tr("Mostra file")}</Button>
  <Button className="icon" label={tr("Copia percorso")} onClick={copy}><Copy size={17}/></Button>
  <Button className="icon" label={tr("Verifica integrità")} onClick={()=>change('download.verify',{id:t.id},'Integrità confermata')}><ShieldCheck size={18}/></Button>
- {!history&&<Button label={tr("Rimuovi file gestito")} className="icon" onClick={()=>confirmAction(tr("Rimuovi copia gestita"),tr('Eliminerò solo la copia verificata di {file}. Verifica prima che nessun altro programma la stia usando.',{file:t.meta.file}),tr("Rimuovi"),()=>change('download.remove',{id:t.id,consent:true},'File rimosso'))}><Trash2 size={17}/></Button>}
+ {!history&&<RemoveModelButton transfer={t}/>}
  {engine&&!hideSetup&&<Button data-connect-engine={engine} onClick={()=>go('connections',engine)}>{tr('Configura {engine}',{engine})} <ArrowRight size={16}/></Button>}
  </div>
 }

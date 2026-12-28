@@ -1,5 +1,6 @@
 // Opt-in only. Uses the existing intercepted first-run fixture.
 import assert from 'node:assert/strict'
+import { accentScenario } from './accent-scenario.mjs'
 
 async function fit(page,expect,zone,width,height){
   await page.setViewportSize({width,height})
@@ -120,6 +121,7 @@ export async function graphiteScenario(page,expect,problems,capture){
   await preferences.getByRole('button',{name:'Reset appearance',exact:true}).click()
   await saved(preferences,'dark')
   await expect(preferences.locator('.theme-options > small')).toHaveCount(0)
+  await accentScenario(page,expect,preferences,readable,capture)
   const summary=await report()
   assert.deepEqual([...summary.faults,...problems],[])
   assert.equal(summary.api,false)

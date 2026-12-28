@@ -2,6 +2,7 @@ import {contextHistory, fixedPoints, metricHistory, readings, responses} from '.
 import EasyHome from './EasyHome'
 import SystemService,{activeService} from './managed/SystemService'
 import {useManaged} from './managed/useManaged'
+import {MemoryButton} from './model-memory'
 import WindowsMemory from './pressure'
 import {useState} from 'react'
 import {ArrowRight,Power,Check,ChartSpline,HardDrive,LoaderCircle,Activity,Monitor} from 'lucide-react'
@@ -68,18 +69,21 @@ function Start({advanced,manager}:{advanced:boolean;manager:ReturnType<typeof us
    {advanced && <ResourceStrip/>}
  </EasyHome>
 }
-function Processes(){
+function Processes({manager}:{manager:ReturnType<typeof useManaged>}){
  const s=useStateData(), sys=telemetry.use().at(-1), model=s.models.find(m=>m.id===sys?.engine?.model),selected=getModel(s)
  const service=activeService(s),loaded=!!sys?.engine
  const context=loaded?sys.engine?.context:service?undefined:s.settings.context
  const busy=s.jobs.filter(j=>j.status==='running').length
  async function engine(){
-  if(!selected&&!loaded)return go('hub')
-  if(loaded)await api('engine.unload')
-  else await api('engine.load')
-  await measure();notify(loaded?'Modello scaricato dalla RAM':'Modello pronto')
+  if(!selected)return go('hub')
+  await api('engine.load')
+  await measure();notify('Modello pronto')
  }
  return <article className="panel processes"><h2>{tr("Processi locali")}</h2>
+ {service?.target!=='managed' && manager.status?.live && !manager.stale &&
+  <div className="inline spread wrap"><bdi>Basalt · {manager.status.model}</bdi>
+   <MemoryButton manager={manager} kind="basalt"/>
+  </div>}
  <div className="rows">
  {service&&!loaded?<Row label={tr(selected?'GGUF selezionato':'Modelli GGUF')} onClick={()=>go('hub','installed')}>
    {selected?<bdi>{selected.name}</bdi>:s.models.length+' '+tr('installati')}
@@ -95,21 +99,22 @@ function Processes(){
  {context!=null&&context>0&&<Row label={tr(service?'Contesto GGUF':'Contesto per richiesta')}>{tr('{count} token',{count:context.toLocaleString(regional())})}</Row>}
  </div>
  <div className="actions stretch"><Button primary onClick={()=>go('bench')}>{tr("Motori e GPU")}</Button><Button onClick={()=>open('settings')}>{tr("Limiti")}</Button>
-   <Button onClick={engine} disabled={busy>0} hint={busy?tr("Attendi la fine del lavoro"):loaded?tr("Libera la RAM senza eliminare il file"):selected?tr("Avvia il motore locale"):tr('Apri Model Hub')}>
-     {service?tr(loaded?'Libera GGUF':selected?'Carica GGUF':'Scegli GGUF'):tr(loaded?'Libera memoria':selected?'Carica modello':'Scegli modello')}
-   </Button>
+   {loaded ? <MemoryButton manager={manager} kind="gguf"/> :
+    <Button onClick={engine} disabled={busy>0} hint={busy?tr("Attendi la fine del lavoro"):selected?tr("Avvia il motore locale"):tr('Apri Model Hub')}>
+     {service?tr(selected?'Carica GGUF':'Scegli GGUF'):tr(selected?'Carica modello':'Scegli modello')}
+    </Button>}
  </div></article>
 }
 export default function Home({system=false}:{system?:boolean}){
  const s=useStateData(),[focus,setFocus]=useState(()=>system ? initialGauge():0)
- const manager=useManaged(!system)
+ const manager=useManaged()
  if(!system)return <Start advanced={s.profile.mode==='advanced'} manager={manager}/>
  const service=activeService(s)
  return <><PageHead title={tr('Risorse di sistema')}><MainActions/></PageHead>
-  {service?<SystemService service={service}/>:<ConfigBar/>}
+  {service?<SystemService service={service} manager={manager}/>:<ConfigBar/>}
   <Gauges focus={focus} setFocus={setFocus} system/>
   <WindowsMemory/>
-  <div className="homegrid"><Processes/><MeterPanel focus={focus}/></div></>
+  <div className="homegrid"><Processes manager={manager}/><MeterPanel focus={focus}/></div></>
 }
 // Fixed documentation links from docs/BUILD.md. Copying is local and never
 // launches a browser, a download or a privileged installer.

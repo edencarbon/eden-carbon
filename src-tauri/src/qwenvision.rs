@@ -102,10 +102,16 @@ impl Artifact {
     }
 }
 
+// Deleting the verified projector copy remains possible after the user
+// has removed the text model. Restoring it still requires the matched pair.
+pub(crate) fn check_projector_package(projection: &Value) -> Result<()> {
+    PROJECTOR.check(projection)
+}
+
 // A removed projector can only be offered again for this exact, registered
 // text model in the same profile. This checks receipts, not user files.
 pub(crate) fn check_projector_receipt(db: &rusqlite::Connection, projection: &Value) -> Result<()> {
-    PROJECTOR.check(projection)?;
+    check_projector_package(projection)?;
     let raw: String = db.query_row(
         "SELECT t.meta FROM transfers t JOIN models m ON m.id=t.id
          WHERE t.id=?1 AND t.size=?2 AND t.done=t.size AND t.state='done'

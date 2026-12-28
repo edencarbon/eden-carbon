@@ -1,4 +1,4 @@
-//! Shared only by the two opt-in service probes. The regular test suite
+//! Shared only by the opt-in service probes. The regular test suite
 //! cannot create a model fixture or start these workers by accident.
 use super::*;
 
@@ -191,4 +191,72 @@ impl Trial {
         ensure!(self.app.runtime.status().is_null());
         Ok(())
     }
+}
+
+// Set EDEN_ROUTINE_CPU_TEST=1 and point EDEN_TEST_MODEL at an approved local
+// fixture. Select only this test with --ignored --exact --test-threads=1.
+#[test]
+#[ignore = "Two sequential loads of the same approved GGUF on one CPU thread"]
+fn release_resident_cpu() -> Result<()> {
+    use std::os::windows::io::{AsRawHandle, OwnedHandle};
+    use std::sync::atomic::AtomicU8;
+    use windows_sys::Win32::{
+        Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT},
+        System::Threading::WaitForSingleObject,
+    };
+
+    fn signal(process: &OwnedHandle) -> u32 {
+        // SAFETY: the live duplicate refers to the original child even if
+        // its PID is recycled. No process enumeration or GPU probe is used.
+        unsafe { WaitForSingleObject(process.as_raw_handle(), 0) }
+    }
+
+    exercise(|trial| {
+        trial.idle()?;
+        let app = &trial.app;
+        let scope = json!({"project":trial.project});
+        let load = || app.dispatch("engine.load", &scope);
+        let release = |args: &Value| app.dispatch("engine.unload", args);
+        let first = load()?;
+        trial.resident(true)?;
+        let child = app.runtime.resident_handle()?;
+        ensure!(signal(&child) == WAIT_TIMEOUT);
+        let mut target = json!({
+            "project":trial.project, "chat":trial.snapshot()?["chat"],
+            "model":trial.model, "generation":id(&first, "generation")?
+        });
+        ensure!(load()?["generation"] == first["generation"]);
+        {
+            let _lane = app.runtime.lane.lock().unwrap();
+            ensure!(release(&target).is_err());
+        }
+        // Exercise the gap between a job's stages, when the lane is free.
+        *app.active.lock().unwrap() = Some(crate::jobs::Active {
+            id: crate::util::new_id(),
+            project: trial.project.clone(),
+            flag: Arc::new(AtomicU8::new(0)),
+        });
+        let blocked = release(&target);
+        *app.active.lock().unwrap() = None;
+        ensure!(blocked.is_err());
+        let mut wrong = target.clone();
+        wrong["model"] = json!(FAKE);
+        ensure!(release(&wrong).is_err());
+        ensure!(signal(&child) == WAIT_TIMEOUT && app.runtime.is_loaded(&trial.model));
+        ensure!(release(&target)?.is_null());
+        ensure!(signal(&child) == WAIT_OBJECT_0 && !app.runtime.is_loaded(&trial.model));
+        trial.idle()?;
+        ensure!(release(&target).is_err());
+        ensure!(release(&scope)?.is_null());
+
+        // A stale click must not stop even a reload of the exact same file.
+        let second = load()?;
+        trial.resident(true)?;
+        let another = app.runtime.resident_handle()?;
+        ensure!(first["generation"] != second["generation"]);
+        ensure!(release(&target).is_err() && signal(&another) == WAIT_TIMEOUT);
+        target["generation"] = second["generation"].clone();
+        ensure!(release(&target)?.is_null() && signal(&another) == WAIT_OBJECT_0);
+        trial.idle()
+    })
 }

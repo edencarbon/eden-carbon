@@ -42,6 +42,8 @@ import { teamusageBridge } from './teamusage-bridge.mjs'
 import { teamusageScenario } from './teamusage-scenario.mjs'
 import { benchguideBridge } from './benchguide-bridge.mjs'
 import { benchguideFixture, benchguideScenario } from './benchguide-scenario.mjs'
+import { chatLayoutScenario } from './chat-layout-scenario.mjs'
+import { layoutFixture } from './chat-layout-bridge.mjs'
 import { rowfitBridge } from './rowfit-bridge.mjs'
 import { rowfitScenario } from './rowfit-scenario.mjs'
 import { shortcutsBridge } from './shortcuts-bridge.mjs'
@@ -188,7 +190,8 @@ async function welcome(page,expect,problems) {
   }
   await page.setViewportSize({width:1440,height:900})
   const primary=page.locator('nav.nav .navstrip button[data-view]')
-  await expect(primary).toHaveCount(6)
+  await expect(primary).toHaveCount(7)
+  await expect(page.locator('nav.nav .navstrip [data-view=downloads]')).toBeVisible()
   const more=page.getByRole('button',{name:'Altro',exact:true})
   await more.click()
   await expect(page.locator('#other-sections [data-view=studio]')).toBeVisible()
@@ -199,7 +202,8 @@ async function welcome(page,expect,problems) {
   await expect(more).toHaveAttribute('aria-expanded','false')
   await page.locator('.topbar .mode-switch').getByRole('button',{name:'Avanzata',exact:true}).click()
   await expect(page.locator('.shell')).toHaveAttribute('data-mode','hard')
-  await expect(primary).toHaveCount(8)
+  await expect(primary).toHaveCount(9)
+  await expect(page.locator('nav.nav .navstrip [data-view=downloads]')).toBeVisible()
   for(const [w,h] of [[3200,1720],[1440,900],[1200,820],[1080,670],[820,670],[720,670],[360,620]]){
     await checkFit(page,expect,w,h,false)
     if(w!==3200)await capture(page,'advanced-'+w)
@@ -348,12 +352,21 @@ async function scenario(page,expect,problems) {
   await check('Chat still shows the cloud service and a draft with no send')
 
   for (const [command,label,text] of [
-    ['Una barca al vento /video','Video','Una barca al vento'],
+    ['/video Una barca al vento','Video','Una barca al vento'],
     ['/image Una lanterna rossa','Immagine','Una lanterna rossa'],
   ]) {
     const field = page.locator('textarea[aria-label="Messaggio"]')
     await field.fill(command)
-    if(command.endsWith('/video')) await expect(page.locator('#suggest-0')).toContainText('Genera video')
+    if(label==='Video'){
+      // An inline /video is plain text. Only a leading token may open a draft.
+      await field.fill(text+' /video')
+      await expect(page.locator('#suggestions')).toHaveCount(0)
+      await expect(field).toHaveValue(text+' /video')
+      await field.fill('/video')
+      await expect(page.locator('#suggest-0')).toContainText('Genera video')
+      await field.fill(command)
+      await expect(page.locator('.composer .primary')).toContainText('Genera video')
+    }
     await field.press('Enter')
     await expect(view('studio')).toBeVisible()
     await expect(button(page.locator('.gen-switch'),label)).toHaveAttribute('aria-pressed','true')
@@ -595,7 +608,7 @@ async function scenario(page,expect,problems) {
 
 async function main() {
   const generationScenario = async (...args) => (await import('./generation-scenario.mjs')).generationScenario(...args)
-  const cases={'--generation':generationScenario,'--connection-guide':connectionGuideScenario,'--screens':screensScenario,'--library-view':libraryViewScenario,'--recall':recallScenario,'--history-view':historyViewScenario,'--voice':voiceScenario,'--phone':phoneScenario,'--mcpguide':mcpguideScenario,'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--noca-screens':nocaScreensScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
+  const cases={'--generation':generationScenario,'--connection-guide':connectionGuideScenario,'--screens':screensScenario,'--library-view':libraryViewScenario,'--recall':recallScenario,'--history-view':historyViewScenario,'--voice':voiceScenario,'--phone':phoneScenario,'--mcpguide':mcpguideScenario,'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--chat-layout':chatLayoutScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--noca-screens':nocaScreensScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
   const suites=Object.keys(cases)
   const switches=process.argv.slice(2).filter(arg=>suites.includes(arg))
   if(switches.length>1)throw Error('Use one explicit scenario per process.')
@@ -656,6 +669,7 @@ async function main() {
     else if(run===managedScenario)await page.addInitScript(managedBridge,{origin})
     else if(run===teamusageScenario)await page.addInitScript(teamusageBridge,{origin})
     else if(run===benchguideScenario)await page.addInitScript(benchguideBridge,{origin,fixture:benchguideFixture})
+    else if(run===chatLayoutScenario)await page.addInitScript(rowfitBridge,{origin,layout:layoutFixture()})
     else if(run===rowfitScenario)await page.addInitScript(rowfitBridge,{origin})
     else if(run===shortcutsScenario)await page.addInitScript(shortcutsBridge,{origin})
     else if(run===engineguideScenario)await page.addInitScript(engineguideBridge,{origin,fixture:engineguideFixture})

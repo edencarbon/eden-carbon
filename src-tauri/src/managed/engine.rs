@@ -21,6 +21,9 @@ use windows_sys::Win32::System::{
     Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW},
 };
 
+#[cfg(test)]
+mod unload_tests;
+
 const MIB: u64 = 1024 * 1024;
 const MAX_HOST_MIB: u64 = 26624;
 const PROMPT: &str = r#"import sys
@@ -39,6 +42,53 @@ pub(super) struct Resident {
     pub plan: Plan,
     group: Option<OwnedHandle>,
     _files: Vec<File>,
+}
+impl Resident {
+    // The CUDA worker belongs to the same job as the Python launcher.
+    // Terminating only the launcher cannot establish that its worker exited.
+    pub(super) fn begin_release(&mut self) -> Result<()> {
+        if let Some(job) = &self.group {
+            // SAFETY: this is the owned, unnamed job created for this resident.
+            ensure!(
+                unsafe { TerminateJobObject(job.as_raw_handle(), 1) } != 0,
+                super::unload::UNCONFIRMED
+            );
+        } else {
+            // Isolated tests can supply a single child without a job.
+            self.child.kill().context(super::unload::UNCONFIRMED)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn released(&mut self) -> Result<bool> {
+        if self
+            .child
+            .try_wait()
+            .context(super::unload::UNCONFIRMED)?
+            .is_none()
+        {
+            return Ok(false);
+        }
+        let Some(job) = &self.group else {
+            return Ok(true);
+        };
+        let mut info = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
+        // SAFETY: job is held for the duration of this call. The API fills
+        // the given fixed-size accounting buffer and retains no pointer.
+        ensure!(
+            unsafe {
+                QueryInformationJobObject(
+                    job.as_raw_handle(),
+                    JobObjectBasicAccountingInformation,
+                    std::ptr::from_mut(&mut info).cast(),
+                    std::mem::size_of::<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>() as u32,
+                    std::ptr::null_mut(),
+                )
+            } != 0,
+            super::unload::UNCONFIRMED
+        );
+        Ok(info.ActiveProcesses == 0)
+    }
 }
 impl Drop for Resident {
     fn drop(&mut self) {

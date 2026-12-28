@@ -1,8 +1,9 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,ChevronRight,Monitor,MessageSquare,Shield,SlidersHorizontal,UserRound,BookOpen,ArrowUpRight,RotateCcw,Globe,Scale,HardDrive} from 'lucide-react'
 import {Button,PageHead,Select} from './ui'
 import {change,go,open,route,useStateData,current,fail,telemetry,measure} from './client'
 import {LanguageList,ThemeList,Energy} from './Appearance'
+import AccentPicker from './AccentPicker'
 import {Updates} from './Updates'
 import {Reference} from './Reference'
 import {ModeSwitch} from './ModeSwitch'
@@ -36,7 +37,17 @@ export default function Preferences(){
  const [show,panel]=useState(target||'general'),[zoom,setZoom]=useState(p.zoom)
  useEffect(()=>setZoom(p.zoom),[p.zoom])
  useEffect(()=>{if(target)panel(target)},[target])
- const set=(patch:Partial<Profile>)=>change('profile',{value:{...current().profile,...patch}})
+ // A profile write replaces the entire record. Apply each edit to the
+ // refreshed profile so fast color, theme and size changes do not race.
+ const pending=useRef(Promise.resolve())
+ const set=(patch:Partial<Profile>)=>{
+  const write=pending.current.then(async()=>{
+   const profile=current().profile
+   if(profile.id===p.id)await change('profile',{value:{...profile,...patch}})
+  })
+  pending.current=write.catch(()=>{})
+  return write
+ }
  const [pendingNetwork,network]=useState<boolean>()
  async function switchNetwork(value:boolean){
   if(pendingNetwork!==undefined)return
@@ -49,12 +60,13 @@ export default function Preferences(){
  <div className="prefsbody">
  {show==='updates'&&<Updates/>}
  {show==='general'&&<>
- <section className="panel column"><div className="inline spread"><h2>{tr('Aspetto')}</h2><Button className="plain small" onClick={()=>set({theme:'dark',density:'normal',zoom:100,motion:true,chatPanel:30,chatDetails:true,simpleChatDetails:false,mode:'simple'})}><RotateCcw size={16}/>{tr('Ripristina aspetto')}</Button></div>
- <ThemeList value={p.theme} onChange={theme=>set({theme})}/>
+ <section className="panel column"><div className="inline spread"><h2>{tr('Aspetto')}</h2><Button className="plain small" onClick={()=>set({theme:'dark',accent:'default',density:'normal',zoom:100,motion:true,chatPanel:30,chatDetails:true,simpleChatDetails:false,mode:'simple'})}><RotateCcw size={16}/>{tr('Ripristina aspetto')}</Button></div>
+ <ThemeList value={p.theme} accent={p.accent} onChange={theme=>set({theme})}/>
+ <AccentPicker value={p.accent} onChange={accent=>set({accent})}/>
  <div className="formgrid"><ZoomRange value={zoom} change={setZoom} save={saveZoom}/>
  <label>{tr('Densità')}<Select label={tr('Densità')} items={[[ 'normal',tr('Normale')],['compact',tr('Compatta')]]} value={p.density} onChange={density=>set({density})}/></label>
  <label>{tr('Area iniziale')}<Select label={tr('Area iniziale')} items={(['home','chat','spaces','hub','library','system','nodes'] as View[]).map(v=>[v,tr(pages[v][0])])} value={p.start} onChange={start=>set({start:start as View})}/></label>
- <div className="field">{tr('Interfaccia')}<ModeSwitch explain/></div>
+ <div className="field">{tr('Interfaccia')}<ModeSwitch explain onSelect={mode=>set({mode})}/></div>
  <label className="check"><input type="checkbox" checked={p.motion!==false} onChange={e=>set({motion:e.target.checked})}/>{tr('Animazioni')}</label></div>
  <small>{tr('Le modifiche si salvano automaticamente.')}</small></section>
  <section className="panel column"><h2>{tr('Lingua')}</h2><LanguageList select={locale=>set({locale})}/></section>

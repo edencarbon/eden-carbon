@@ -110,7 +110,11 @@ A normal upgrade preserves the previous build in the next available `app.previou
 
 Tests marked ignored have specific prerequisites. Review each test before opting in. Some require an authorized local model, GPU libraries, approved package fixtures, or access to public metadata. Never point tests at a personal workspace, running model service or real API key. Live API billing, clean Windows, WSL2 and additional GPUs require separate testing.
 
-## Before public binary distribution
+## Preview and stable builds
+
+A preview may be attached to a GitHub pre-release after manual review of its source, licenses, payload, installation and SHA-256. Keep binaries out of the source tree. Label every unsigned package clearly and publish the exact filename and SHA-256 in the release notes and in `SHA256SUMS.txt`. See [how to check a download](FAQ.md#where-is-the-windows-installer).
+
+### Before a stable release
 
 Review dependency and data-flow changes, external terms, the notice inventory and source availability. Test clean installation, repair, rollback, uninstall and offline use on fresh supported machines. Obtain a suitable signing identity, check signatures and release hashes, and require a human release decision. This repository does not publish binaries automatically.
 

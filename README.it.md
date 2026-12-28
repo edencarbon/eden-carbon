@@ -2,11 +2,13 @@
 
 **[Compila per Windows](docs/BUILD.md)** · [Cronologia delle versioni](CHANGELOG.md#cronologia-delle-versioni) · [English](README.md) · [Licenza](LICENSE)
 
-[Primi passi](docs/FIRST-STEPS.it.md) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
+[Primi passi](docs/FIRST-STEPS.it.md) · [Chat, profili e memoria](docs/CHAT-AND-PROFILES.it.md) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
 
 EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi [trasformare una nota in un piano di lavoro](docs/AUTOMATIONS.md#dalla-riunione-al-piano-di-lavoro), chattare in locale, collegare un’API o generare immagini e brevi video con ComfyUI.
 
-> **[Anteprima 0.5.9 per Windows x64](docs/RELEASE-NOTES.md).** Il repository contiene sorgenti e documentazione. L’installer di prova si genera in locale, è privo di firma e non è distribuito al pubblico. I modelli si scaricano separatamente dopo averne controllato le licenze.
+> **[Scarica l’anteprima 0.5.10 per Windows x64](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.10/EDEN-Carbon-Setup-0.5.10-x64.exe)** · [Novità e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.10)
+>
+> **Installer di prova senza firma digitale.** Windows potrebbe mostrare un avviso. [Verifica il file prima di eseguirlo](docs/FAQ.md#verifica-del-download) e fai una copia dei progetti. I modelli si scaricano separatamente dopo averne controllato le licenze.
 
 ## Prima chat
 

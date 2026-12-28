@@ -6,6 +6,8 @@ import {api,change,go,close,dismiss,modal,open,notify,getChat,getSpace,getProjec
 import {pages,registry} from './registry'
 import Palette from './Palette'
 import {ProfileSwitcher} from './ProfileSwitcher'
+import {MemoryDialog} from './model-memory'
+import {RemoveModelDialog} from './model-memory/RemoveModel'
 import {DownloadDialog,ImportDialog,pickModel} from './Hub'
 import {Delegate,EditAgent} from './Agents'
 import {HistoryDialog} from './Chat'
@@ -42,7 +44,7 @@ import {tr,userLabel,localTitle,greet,spaceName} from './i18n'
 function ProfileDialog(){
  const s=useStateData(),[p,P]=useState<Profile>(s.profile)
  const set=(x:Partial<Profile>)=>P(h=>({...h,...x}))
- const reset=()=>set({name:'Utente',initials:'',avatar:'',greeting:'Bentornato',density:'normal',zoom:100,start:'home',motion:true,mode:'simple',energy:'balanced',timezone:'Europe/Rome',theme:'dark'})
+ const reset=()=>set({name:'Utente',initials:'',avatar:'',greeting:'Bentornato',density:'normal',zoom:100,start:'home',motion:true,mode:'simple',energy:'balanced',timezone:'Europe/Rome',theme:'dark',accent:'default'})
  const img=async(f:File)=>{
   if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>190000)throw Error('Usa un PNG, JPEG o WebP fino a 190 KB')
   const r=new FileReader();r.onload=()=>set({avatar:String(r.result)});r.readAsDataURL(f)
@@ -125,6 +127,8 @@ function OneDialog(d:DialogData){
  case 'intro':return <Intro/>
  case 'profile':return <ProfileDialog/>
  case 'profiles':return <ProfileSwitcher/>
+ case 'modelMemory':return <MemoryDialog/>
+ case 'removeModel':return <RemoveModelDialog copy={data}/>
  case 'settings':return <SettingsDialog/>
  case 'presets':return <PresetsDialog/>
  case 'palette':return <Palette key={s.project}/>

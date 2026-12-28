@@ -109,6 +109,45 @@ fn drop_service(s: Arc<Service>) {
     wait_for(|| w.strong_count() == 0);
 }
 #[test]
+fn accent_is_optional_validated_and_scoped_across_restarts() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let s = open(&d);
+    let mut profile = s.snapshot()?["profile"].clone();
+    let original = profile.clone();
+    assert!(profile.get("accent").is_none());
+    s.dispatch("profile", &json!({"value":profile}))?;
+    for accent in ["default", "amethyst", "ocean", "amber", "leaf", "rose"] {
+        profile["accent"] = json!(accent);
+        s.dispatch("profile", &json!({"value":profile}))?;
+        assert_eq!(s.snapshot()?["profile"], profile);
+    }
+    for bad in [
+        Value::Null,
+        json!(false),
+        json!(1),
+        json!([]),
+        json!({}),
+        json!("red"),
+        json!("#ffaabb"),
+    ] {
+        let mut candidate = profile.clone();
+        candidate["accent"] = bad;
+        assert!(s.dispatch("profile", &json!({"value":candidate})).is_err());
+        assert_eq!(s.snapshot()?["profile"], profile);
+    }
+    drop_service(s);
+    let other = tempfile::tempdir()?;
+    let s = open(&other);
+    assert!(s.snapshot()?["profile"].get("accent").is_none());
+    drop_service(s);
+    let s = open(&d);
+    assert_eq!(s.snapshot()?["profile"], profile);
+    s.dispatch("profile", &json!({"value":original}))?;
+    assert_eq!(s.snapshot()?["profile"], original);
+    drop_service(s);
+    Ok(())
+}
+#[test]
 fn disable_periodic_gpu_readings_across_restarts() -> Result<()> {
     let d = tempfile::tempdir()?;
     let s = open(&d);

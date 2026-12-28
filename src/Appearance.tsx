@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react'
+import {useLayoutEffect,useRef,useState} from 'react'
 import {Moon,Sun,Monitor,Gem,Check,ArrowRight,ArrowLeft,HardDrive,Plug,Download,FolderOpen,ShieldCheck} from 'lucide-react'
 import {api,change,current,fail,go,telemetry,useStateData} from './client'
 import {Button,Dialog,Select} from './ui'
@@ -6,8 +6,10 @@ import {languages,tr,language} from './i18n'
 import type {Profile,View} from './types'
 import {ModeSwitch} from './ModeSwitch'
 import {pickModel} from './Hub'
+import {accentId, type Accent} from './accent'
 import './appearance.css'
 import './graphite.css'
+import './accent.css'
 function Flag({code}:{code:string}){
  const field=(color:string,x=0,y=0,width=36,height=24)=><rect x={x} y={y} width={width} height={height} fill={color}/>
  return <svg width="36" height="24" className="langflag" viewBox="0 0 36 24" aria-hidden="true">
@@ -24,10 +26,12 @@ const themes=[
  ['graphite','Graphite',Gem],
 ] as const
 const themeId=(value?:string)=>themes.find(([id])=>id===value)?.[0]??'dark'
-export function ThemeList({value,onChange}:{value?:string;onChange:(name:string)=>unknown}){
+export function ThemeList({value,accent,onChange}:{value?:string;accent?:Accent;onChange:(name:string)=>unknown}){
  const selected=themeId(value)
  const [busy,setBusy]=useState(false)
- const detail=tr('Fondi scuri per OLED, selezioni ciano e dettagli viola per gli agenti.')
+ const detail=accentId(accent)==='default'
+   ?tr('Fondi scuri per OLED, selezioni ciano e dettagli viola per gli agenti.')
+   :tr('Fondi scuri per OLED con il colore scelto per comandi e selezioni.')
  async function choose(id:string){
   if(busy||id===selected)return
   setBusy(true)
@@ -50,17 +54,20 @@ export function applyAppearance(p:Profile,systemLight=window.matchMedia('(prefer
  html.style.setProperty('--scale','1')
  const choice=themeId(p.theme)
  html.dataset.theme=choice==='system'?(systemLight?'light':'dark'):choice
+ const accent=accentId(p.accent)
+ if(accent==='default')delete html.dataset.accent
+ else html.dataset.accent=accent
  html.classList.toggle('compact',p.density==='compact')
  html.classList.toggle('reduce',p.motion===false)
 
 }
 export function useAppearance(p:Profile) {
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const theme=window.matchMedia('(prefers-color-scheme: light)')
   const apply=()=>applyAppearance(p,theme.matches)
   apply();theme.addEventListener('change',apply)
   return ()=>theme.removeEventListener('change',apply)
- },[p.theme,p.density,p.zoom,p.motion])
+ },[p.theme,p.accent,p.density,p.zoom,p.motion])
 }
 export function Energy({profile,set}:{profile:Profile;set:(v:Partial<Profile>)=>unknown}){
  const cpu=telemetry.use().at(-1)?.threadProfiles
@@ -87,7 +94,7 @@ export function Intro(){
  <div className="setupstep"><span>{tr('Configurazione')} · {next?2:1} / 2</span><progress max={2} value={next?2:1}/></div>
  {!next?<><div><h1>{tr('Scegli la lingua')}</h1><p className="muted">{tr('Puoi cambiarla in Impostazioni.')}</p></div>
  <LanguageList select={locale=>update({locale})}/>
- <div className="list"><h3>{tr('Tema')}</h3><ThemeList value={s.profile.theme} onChange={theme=>update({theme})}/></div></>:<>
+ <div className="list"><h3>{tr('Tema')}</h3><ThemeList value={s.profile.theme} accent={s.profile.accent} onChange={theme=>update({theme})}/></div></>:<>
  <h1>{tr('Come vuoi iniziare?')}</h1>
  <div className="intro-mode"><h3>{tr('Modalità interfaccia')}</h3><ModeSwitch explain onSelect={mode=>update({mode})}/></div>
  <label>{tr('Nome visualizzato (facoltativo)')}<input maxLength={45} value={name} onChange={e=>N(e.target.value)} placeholder={tr('Utente')}/></label>

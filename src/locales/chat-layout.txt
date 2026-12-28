@@ -1,0 +1,9 @@
+Chat del progetto|Project chats|Chats del proyecto|Discussions du projet|Projektchats
+Chat precedenti|Older chats|Chats anteriores|Discussions précédentes|Ältere Chats
+Filtra le chat|Filter chats|Filtrar chats|Filtrer les discussions|Chats filtern
+Apri chat · {title}|Open chat · {title}|Abrir chat · {title}|Ouvrir la discussion · {title}|Chat öffnen · {title}
+Tutte le chat|All chats|Todos los chats|Toutes les discussions|Alle Chats
+Nascondi elenco chat|Hide chat list|Ocultar lista de chats|Masquer les discussions|Chatliste ausblenden
+Mostra elenco chat|Show chat list|Mostrar lista de chats|Afficher les discussions|Chatliste anzeigen
+Ripristina vista chat|Restore chat view|Restaurar vista del chat|Restaurer la vue de discussion|Chatansicht wiederherstellen
+Espandi chat|Expand chat|Ampliar chat|Agrandir la discussion|Chat vergrößern

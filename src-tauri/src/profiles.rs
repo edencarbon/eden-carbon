@@ -12,10 +12,27 @@ use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 mod instance;
 mod legacy;
+mod preference;
 pub(super) use instance::{activate, tag};
 
 const UNAVAILABLE: &str = "Profilo non disponibile. Riapri la lista dei profili.";
 const MARKER: &str = ".eden-personal";
+
+// Resolve only an ordinary double-click. Explicit profile, restore and
+// manual-start requests are handled by the launcher before it calls us.
+pub(super) fn startup_root(base: &Path) -> Result<Option<PathBuf>> {
+    preference::selected(base, None).map_err(|_| anyhow::anyhow!(UNAVAILABLE))
+}
+
+// Show a shortcut for a single registration or a chooser for several.
+// Count markers only. This never opens someone else's database.
+pub(super) fn personal_count(base: &Path) -> usize {
+    choices(base)
+        .iter()
+        .filter(|item| item.id.is_some())
+        .take(2)
+        .count()
+}
 
 fn plain_dir(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.is_dir() && m.file_attributes() & 0x400 == 0)
@@ -167,6 +184,8 @@ fn choices(base: &Path) -> Vec<Choice> {
 // "In use here" row even if its marker is missing. This also lets its owner
 // reach another registered profile without repairing the marker first.
 fn list_rows(mut items: Vec<Choice>, base: &Path, root: &Path) -> Value {
+    // Never use the read-only fallback row below as a startup destination.
+    let startup = preference::selected(base, Some(&items));
     if !items.iter().any(|item| item.root == root) {
         let id = (root != base.join("Dati"))
             .then(|| root.parent()?.file_name()?.to_str().map(String::from))
@@ -181,9 +200,19 @@ fn list_rows(mut items: Vec<Choice>, base: &Path, root: &Path) -> Value {
         items
             .iter()
             .map(|item| {
-                json!({
-                    "key":item.key(),"personal":item.id.is_some(),"current":item.root==root
-                })
+                let selected = match &startup {
+                    Ok(Some(dir)) => item.root.parent() == Some(dir.as_path()),
+                    Ok(None) => item.id.is_none(),
+                    Err(_) => false,
+                };
+                let mut row = json!({
+                    "key":item.key(),"personal":item.id.is_some(),"current":item.root==root,
+                    "startup":selected
+                });
+                if startup.is_err() {
+                    row["startupInvalid"] = json!(true);
+                }
+                row
             })
             .collect(),
     )
@@ -268,7 +297,15 @@ impl Service {
         ensure!(eligible(&base, &self.root, &*self.conn()?), UNAVAILABLE);
         if method == "profiles.discover" {
             let added = legacy::discover(&base, a).map_err(|_| anyhow::anyhow!(UNAVAILABLE))?;
+            if self.root == base.join("Dati") {
+                self.personal_count
+                    .store(personal_count(&base), std::sync::atomic::Ordering::SeqCst);
+            }
             return Ok(json!({"added":added}));
+        }
+        if method == "profiles.startup" {
+            preference::save(&base, a).map_err(|_| anyhow::anyhow!(UNAVAILABLE))?;
+            return Ok(list_rows(choices(&base), &base, &self.root));
         }
         let choices = choices(&base);
         if method == "profiles.list" {
@@ -362,6 +399,123 @@ mod tests {
         }
         db
     }
+
+    #[test]
+    fn startup_is_explicit_and_independent_of_the_current_window() -> Result<()> {
+        let t = tempfile::tempdir()?;
+        let base = t.path();
+        let standard = base.join("Dati");
+        let marker = base.join(preference::FILE);
+        assert_eq!(startup_root(base)?, None);
+        assert_eq!(personal_count(base), 0);
+        assert!(!standard.exists() && !marker.exists());
+        let _standard = seed(&standard, None);
+        let owner = new_id();
+        let personal = base.join("Profili").join(&owner);
+        let root = personal.join("Dati");
+        let db = seed(&root, Some(&owner));
+        enroll(base, &root, &db)?;
+        assert_eq!(personal_count(base), 1);
+        let rows = list_rows(choices(base), base, &root);
+        assert_eq!(rows[0]["startup"], true);
+        assert_eq!(rows[1]["startup"], false);
+        assert_eq!(rows[1]["current"], true);
+        assert!(!marker.exists());
+        let key = rows[1]["key"].as_str().unwrap();
+        preference::save(
+            base,
+            &json!({"key":key,"consent":true,"project":new_id(),"chat":new_id()}),
+        )?;
+        assert_eq!(fs::read(&marker)?, key.as_bytes());
+        assert_eq!(key.len(), 64);
+        assert_eq!(startup_root(base)?, Some(personal));
+        let other = list_rows(choices(base), base, &standard);
+        assert_eq!(other[0]["current"], true);
+        assert_eq!(other[0]["startup"], false);
+        assert_eq!(other[1]["startup"], true);
+        assert!(other[1].get("startupInvalid").is_none());
+        preference::save(base, &json!({"key":rows[0]["key"],"consent":true}))?;
+        assert_eq!(startup_root(base)?, None);
+        assert_eq!(
+            fs::read_to_string(marker)?,
+            rows[0]["key"].as_str().unwrap()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn startup_revalidates_ownership_and_allows_explicit_recovery() -> Result<()> {
+        let t = tempfile::tempdir()?;
+        let base = t.path();
+        let standard = base.join("Dati");
+        let _standard = seed(&standard, None);
+        let owner = new_id();
+        let root = base.join("Profili").join(&owner).join("Dati");
+        let db = seed(&root, Some(&owner));
+        enroll(base, &root, &db)?;
+        let entries = choices(base);
+        let key = entries[1].key();
+        let selection = json!({"key":key,"consent":true});
+        for invalid in [
+            json!({"key":key}),
+            json!({"key":key,"consent":false}),
+            json!({"key":owner,"consent":true}),
+            json!({"key":key,"consent":true,"path":"other"}),
+            json!({"key":key,"consent":true,"project":"../Dati"}),
+            json!({"key":"0".repeat(64),"consent":true}),
+        ] {
+            assert!(preference::save(base, &invalid).is_err());
+        }
+        let marker = base.join(preference::FILE);
+        assert!(!marker.exists());
+        preference::save(base, &selection)?;
+        set(&db, "restored", &json!(true))?;
+        assert!(startup_root(base).is_err());
+        assert!(preference::save(base, &selection).is_err());
+        set(&db, "restored", &json!(false))?;
+        set(&db, "setupOwner", &json!(new_id()))?;
+        assert!(startup_root(base).is_err());
+        set(&db, "setupOwner", &json!(owner))?;
+        fs::write(root.parent().unwrap().join(MARKER), new_id())?;
+        assert!(startup_root(base).is_err());
+        assert!(preference::save(base, &selection).is_err());
+        let rows = list_rows(choices(base), base, &root);
+        assert_eq!(rows.as_array().unwrap().len(), 2);
+        for row in rows.as_array().unwrap() {
+            assert_eq!(row["startup"], false);
+            assert_eq!(row["startupInvalid"], true);
+        }
+        assert_eq!(fs::read_to_string(&marker)?, key);
+        fs::write(&marker, "broken")?;
+        assert!(startup_root(base).is_err());
+        preference::save(base, &json!({"key":entries[0].key(),"consent":true}))?;
+        assert_eq!(startup_root(base)?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn startup_rejects_aliases_and_counts_only_registered_personal_profiles() -> Result<()> {
+        let t = tempfile::tempdir()?;
+        let base = t.path();
+        let _standard = seed(&base.join("Dati"), None);
+        let key = choices(base)[0].key();
+        let other = base.join("other");
+        fs::write(&other, &key)?;
+        fs::hard_link(&other, base.join(preference::FILE))?;
+        assert!(startup_root(base).is_err());
+        assert!(preference::save(base, &json!({"key":key,"consent":true})).is_err());
+        assert_eq!(fs::read_to_string(&other)?, key);
+        for n in 0..3 {
+            let id = new_id();
+            let root = base.join("Profili").join(&id).join("Dati");
+            let db = seed(&root, Some(&id));
+            assert_eq!(personal_count(base), n);
+            enroll(base, &root, &db)?;
+        }
+        assert_eq!(personal_count(base), 2);
+        Ok(())
+    }
+
     #[test]
     fn list_only_registered_profiles_and_revalidate_before_open() {
         let t = tempfile::tempdir().unwrap();

@@ -8,6 +8,7 @@
 //! No GUI, existing inference server, installed models or downloads are needed.
 mod continuity;
 mod cpu_probe;
+mod cuda_probe;
 mod flow_probe;
 mod team_probe;
 use super::*;

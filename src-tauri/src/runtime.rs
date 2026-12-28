@@ -1,6 +1,7 @@
 //! Single-tenant local inference. Rust owns the only child process and authenticates
 //! every inference request on loopback. A Windows Job Object also covers abrupt exit.
 pub(crate) mod memory;
+mod release;
 
 use crate::{Service, devices, util::*};
 use anyhow::{Context, Result, bail, ensure};
@@ -115,6 +116,7 @@ struct Resident {
     _group: OwnedHandle,
     endpoint: Endpoint,
     model: String,
+    generation: String,
     context: u64,
     threads: usize,
     touched: Instant,
@@ -148,7 +150,11 @@ impl Runtime {
             if r.child.try_wait().ok().flatten().is_some() {
                 *guard = None;
             } else {
-                return json!({"backend":r.endpoint.backend,"model":r.model,"context":r.context,"threads":r.threads,"pid":r.child.id(),"idle":r.touched.elapsed().as_secs()});
+                return json!({
+                    "backend":r.endpoint.backend, "model":r.model, "generation":r.generation,
+                    "context":r.context, "threads":r.threads, "pid":r.child.id(),
+                    "idle":r.touched.elapsed().as_secs()
+                });
             }
         }
         Value::Null
@@ -291,6 +297,7 @@ impl Runtime {
             _group: group,
             endpoint: endpoint.clone(),
             model: mid.into(),
+            generation: new_id(),
             context,
             threads,
             touched: Instant::now(),
@@ -571,6 +578,13 @@ use rusqlite::params;
 
 #[cfg(test)]
 impl Runtime {
+    pub(crate) fn resident_handle(&self) -> Result<OwnedHandle> {
+        use std::os::windows::io::AsHandle;
+        let slot = self.child.lock().unwrap();
+        let server = slot.as_ref().context("No test server")?;
+        Ok(server.child.as_handle().try_clone_to_owned()?)
+    }
+
     pub(crate) fn isolated_adapter_target(&self) -> (u16, String) {
         let lock = self.child.lock().unwrap();
         let ep = &lock.as_ref().unwrap().endpoint;

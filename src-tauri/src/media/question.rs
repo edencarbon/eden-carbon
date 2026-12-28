@@ -245,6 +245,12 @@ impl Workspace {
     pub(crate) fn revoke_all(&self) {
         self.cancel(|_| true);
     }
+    pub(crate) fn uses_generation(&self, generation: &str) -> bool {
+        self.lock().as_ref().is_some_and(|entry| {
+            entry.request.bound.generation == generation
+                && entry.review.as_ref().is_none_or(Review::fresh)
+        })
+    }
     pub(crate) fn revoke_project(&self, p: &str) {
         self.cancel(|r| r.client.project == p);
     }

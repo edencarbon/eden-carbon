@@ -270,7 +270,9 @@ export async function shortcutsScenario(page,expect,problems,capture){
   await expect(card('desk-start')).toContainText('2')
   await expect(page.locator('.messages .empty')).toBeHidden()
   await expect(launcher).toHaveCount(0)
-  assert.ok(await page.locator('.view-chat .content').evaluate(el=>{
+  // The full-width workspace includes the sidebar. Both the reading area
+  // and the interactive NOCA card must keep a real inset from both edges.
+  for(const visible of [page.locator('.view-chat .conversation'),card('desk-start')])assert.ok(await visible.evaluate(el=>{
     const r=el.getBoundingClientRect()
     return r.left>=8&&r.right<=window.innerWidth-8
   }))

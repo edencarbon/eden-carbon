@@ -1,8 +1,15 @@
-# EDEN Carbon 0.5.9 · Windows x64 development preview
+# EDEN Carbon 0.5.10 · Windows x64 development preview
 
-The repository provides source and documentation. Windows test installers are local and unsigned. Back up your work before trying a new build.
+[Windows x64 preview and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.10). The test installer is unsigned. Windows may show a warning. [Verify the download](FAQ.md#where-is-the-windows-installer) and back up your work before updating.
 
 ## New in this preview
+
+- Pick [a startup profile](CHAT-AND-PROFILES.md) to open the right model library from the Start menu. Missing vision files have their own repair links.
+- Use the project sidebar to filter chats. **Ctrl+Shift+F** expands the conversation without interrupting the draft. Five optional accent colors are available in Settings.
+- Enter `/unload` to free memory. **Delete from PC** in Model Hub is a separate, confirmed operation that removes the local copy managed by EDEN. Clearing download history keeps the file.
+- Opening the same profile again brings its existing window forward. If a custom startup profile becomes unavailable, EDEN warns you before you choose a new one.
+
+## 0.5.9
 
 Start with the short walkthrough in [English](FIRST-STEPS.md) or [Italian](FIRST-STEPS.it.md).
 

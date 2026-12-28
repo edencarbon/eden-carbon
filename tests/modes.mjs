@@ -68,6 +68,8 @@ await exercise(async ({ page, btn, click, tab, shot, size, pick }) => {
   assert.equal(await page.locator('.bubble').count(), 0)
   assert.equal(await page.locator('.config,.resizebar').count(), 0)
   await changeMode(page, 'Avanzata')
+  assert.equal(await page.locator('.resizebar').count(), 0)
+  await click('Mostra dettagli')
   await page.locator('.resizebar').waitFor()
   assert.equal(await box.inputValue(), draft)
   await changeMode(page, 'Essenziale')

@@ -61,10 +61,11 @@ async function loadCommands(){
 test('Guide and command palette resolve common questions to one safe destination',async()=>{
   const {registry,searchCommands,runCommand,serviceAction}=await loadCommands()
   assert.equal(new Set(registry.map(c=>c.id)).size,registry.length)
-  assert.equal(registry.length,80)
+  assert.equal(registry.length,81)
   const cases=[
     ['installati',['view','hub','installed'],['/installati','Dove sono i miei modelli?','modelli gia scaricati','My models','installed models','missing model','modelli','Glimmer','Muse-Glimmer']],
     ['modello',['view','hub'],['Model Hub','import gguf','scarica modello']],
+    ['libera',['dialog','modelMemory'],['/libera','/unload','/vram','Libera VRAM','Libera RAM','free vram','unload model','togli il modello dalla vram']],
     ['connessioni',['view','connections'],['scollega servizio','modifica connessione','disconnect chat','switch provider','/connections']],
     ['basalt',['view','components','basalt'],['Basalt','/basalt']],
     ['api-keys',['view','connections','api'],['/api','api keys','chiave API']],
@@ -79,6 +80,7 @@ test('Guide and command palette resolve common questions to one safe destination
     ['storia',['dialog','history'],['cronologia chat','chat history']],
   ]
   const buttons={
+    libera:['Libera VRAM','Libera RAM'],
     installati:['Cambia profilo','Controlla i file locali','Verifica e recupera','Importa GGUF'],
     connessioni:['Scollega servizio','Scollega chat','Ferma Basalt','Scegli un servizio'],
     'api-keys':['Carica modelli','Verifica accesso','Usa nella chat'],
@@ -122,6 +124,7 @@ test('Guide and command palette resolve common questions to one safe destination
 test('Localized navigation shortcuts only show a page or a dialog and never accept command arguments',async()=>{
   const {registry,searchCommands,runCommand,serviceAction}=await loadCommands()
   const routes={
+    libera:['dialog','modelMemory'],
     basalt:['view','components','basalt'],
     squadra:['view','agents','team'],
     parallela:['view','components','basalt'],

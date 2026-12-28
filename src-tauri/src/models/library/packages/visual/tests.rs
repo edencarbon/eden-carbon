@@ -61,6 +61,30 @@ fn cleared(s: &Arc<Service>, scope: &Value, item: &Value) -> Result<Value> {
 }
 
 #[test]
+fn removing_an_unpaired_visual_asset_still_checks_the_exact_file() -> Result<()> {
+    let (_dir, s, scope) = setup()?;
+    for mid in [PROJECTOR_ID, DETECTOR_ID] {
+        let data = asset(mid);
+        let target = s.external_file(&data)?;
+        fs::write(&target, b"preserve")?;
+        s.transfer_update(&data, data["bytes"].as_u64().unwrap(), "done", "", 0.)?;
+        let request =
+            json!({"id":mid,"consent":true,"project":scope["project"],"chat":scope["chat"]});
+        // The text model is intentionally absent. Removal accepts a valid
+        // projector receipt but must still reject mismatched file contents.
+        let error = s.dispatch("download.remove", &request).unwrap_err();
+        assert_eq!(error.to_string(), INVALID);
+        assert_eq!(fs::read(&target)?, b"preserve");
+        assert!(
+            s.conn()?
+                .has_row("SELECT 1 FROM transfers WHERE id=? AND state='done'", [mid])?
+        );
+    }
+    s.close();
+    Ok(())
+}
+
+#[test]
 fn removed_detector_uses_one_reviewed_queue_entry_after_history_clear() -> Result<()> {
     let (_dir, s, scope) = setup()?;
     let data = asset(DETECTOR_ID);

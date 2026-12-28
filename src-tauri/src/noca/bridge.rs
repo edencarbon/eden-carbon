@@ -136,8 +136,11 @@ impl Review {
             && a["borrow"].as_bool() == Some(self.borrow)
             && borrow == self.borrow
             && self.target == *current
-            && self.issued.elapsed() < TTL
-            && now() < self.expires
+            && self.fresh()
+    }
+
+    fn fresh(&self) -> bool {
+        self.issued.elapsed() < TTL && now() < self.expires
     }
 }
 
@@ -258,6 +261,40 @@ fn validate(method: &str, a: &Value) -> Result<()> {
 }
 
 impl Service {
+    // Serialize with review, connection and shutdown. An ordinary gateway or
+    // unrelated virtual desktops can stay open. This never probes Windows,
+    // starts WSL or asks the resident for credentials.
+    pub(crate) fn guard_noca_unload(
+        &self,
+        generation: &str,
+    ) -> Result<std::sync::MutexGuard<'_, ()>> {
+        let operation = self
+            .noca
+            .operation
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!(BUSY))?;
+        let linked = self
+            .noca
+            .tracked
+            .lock()
+            .unwrap()
+            .bridge
+            .as_ref()
+            .is_some_and(|link| link.target.uses_generation(generation));
+        let reviewing = self
+            .noca
+            .bridge_review
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|r| r.target.uses_generation(generation) && r.fresh());
+        ensure!(
+            !linked && !reviewing,
+            "NOCA usa Basalt. Chiudi il collegamento o annulla l’anteprima prima di liberare la memoria."
+        );
+        Ok(operation)
+    }
+
     pub(super) fn noca_bridge_link(&self) -> Option<Link> {
         self.noca.tracked.lock().unwrap().bridge.clone()
     }

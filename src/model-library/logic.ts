@@ -9,6 +9,10 @@ export type Inventory = {
   unchecked?: string[]
   recoverable: Array<{id: string; updated: number; published?: boolean}>
   restorePackages?: Array<{id: string; updated: number}>
+  restoreVision?: Array<{
+    id: string; kind: 'qwen' | 'omni'; updated: number; file: string; repo: string
+    revision: string; bytes: number; license: string; missing?: true
+  }>
 }
 type Kind = 'chat' | 'engine' | 'general' | 'hud' | 'voice' | 'memory' | 'studio' | 'file' | 'recover'
 export type Entry = {
@@ -78,6 +82,37 @@ export function hasOmniReceipt(t: Transfer) {
   return complete(t) && usage(t) === 'hud'
 }
 
+// A removed receipt is a route to the existing vision review, never a model
+// or an executable download. Match native offers to this exact revision, even
+// when another download of the same model completed while checking the disk.
+export function visionRepairs(s: Pick<State, 'models' | 'transfers'>, inventory?: Inventory) {
+  const repairs: Array<Entry & {kind: 'general' | 'hud'; removed: boolean}> = []
+  for (const t of s.transfers) {
+    if (t.id !== projector && t.id !== omni) continue
+    const m = t.meta
+    const removed = t.state === 'removed' && t.done === 0
+    if (!m || t.id !== m.id || m.blocked || m.component || m.weightkit || m.ticket || m.origin !== 'hf' ||
+        !m.external || m.bytes !== t.size || !(t.size > 0) || inventory?.unchecked?.includes(t.id) ||
+        !removed && (!complete(t) || !inventory?.missing.includes(t.id))) continue
+    const kind = usage(t)
+    if (kind !== 'general' && kind !== 'hud') continue
+    if (kind === 'general') {
+      const base = s.transfers.find(row => row.id === qwen)
+      if (m.container !== 'GGUF' || !base || !complete(base) || base.meta.external || base.meta.repo !== qwenRepo ||
+          base.meta.revision !== m.revision || inventory?.missing.includes(qwen) || inventory?.unchecked?.includes(qwen) ||
+          !s.models.some(model => model.id === qwen && model.bytes === base.size)) continue
+    }
+    if (inventory && !inventory.restoreVision?.some(offer =>
+      offer.id === t.id && offer.kind === (kind === 'general' ? 'qwen' : 'omni') &&
+      offer.updated === t.updated && offer.bytes === t.size && offer.file === m.file && offer.repo === m.repo &&
+      offer.revision === m.revision && offer.license === m.license && offer.missing === (removed ? undefined : true)
+    )) continue
+    repairs.push({id:t.id, kind, removed, name:kind === 'general' ? 'Qwen3-VL · mmproj' : 'OmniParser V2',
+      bytes:t.size, format:m.container || m.format, meta:m})
+  }
+  return repairs
+}
+
 // A component receipt describes the installation only. The detector must
 // still pass the combined native checks before the user can select it.
 export function omniRuntimeState(value: unknown): 'installed' | 'missing' | 'unknown' {
@@ -137,11 +172,19 @@ export function library(s: Pick<State, 'models' | 'catalog' | 'transfers'>, inve
 const words = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '')
   .toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
+// The GGUF remains a vision asset even while its projector needs repair.
+// The separate "vision" flag still gates actual image actions.
+export function isVisionFile(entry: Entry) {
+  return entry.kind === 'hud' || entry.kind === 'general' || entry.id === qwen || !!entry.vision
+}
+
 export function matchesModel(entry: Entry, query: string, label = '') {
   const tokens = words(query)
   if (!tokens.length) return true
+  const visual = isVisionFile(entry)
   const fields = [entry.name, entry.format, entry.model?.architecture, entry.meta?.repo,
-    entry.meta?.file, entry.meta?.format, entry.meta?.quant, entry.id, label].join(' ')
+    entry.meta?.file, entry.meta?.format, entry.meta?.quant, entry.id, label,
+    entry.kind === 'hud' ? 'HUD' : '', visual ? 'vision visione Bildanalyse' : ''].join(' ')
   const key = words(fields).join('')
   return tokens.every(token => key.includes(token))
 }

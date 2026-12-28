@@ -48,6 +48,78 @@ fn profiles_cannot_select_an_arbitrary_parent_or_borrow_a_restore() -> Result<()
 }
 
 #[test]
+fn unload_serializes_with_noca_and_preserves_a_matching_review() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let service = Service::open(
+        temp.path().join("data"),
+        temp.path().join("engine"),
+        true,
+        Box::new(|_| {}),
+    )?;
+    let generation = new_id();
+    let target = target::identity("fixture", 8082, 42, &generation, &new_id())?;
+    let review = Review::new(&new_id(), target, false);
+    let ticket = review.ticket.clone();
+    *service.noca.bridge_review.lock().unwrap() = Some(review);
+    assert!(service.guard_noca_unload(&generation).is_err());
+    {
+        let _admission = service.guard_noca_unload(&new_id())?;
+        assert!(service.noca.operation.try_lock().is_err());
+    }
+    {
+        let mut slot = service.noca.bridge_review.lock().unwrap();
+        let review = slot.as_mut().unwrap();
+        assert_eq!(review.ticket, ticket);
+        review.expires = now() - 1;
+    }
+    drop(service.guard_noca_unload(&generation)?);
+    service.close();
+    Ok(())
+}
+
+#[test]
+fn offline_appearance_changes_leave_noca_review_intact() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let service = Service::open(
+        temp.path().join("data"),
+        temp.path().join("engine"),
+        true,
+        Box::new(|_| {}),
+    )?;
+    let state = service.snapshot()?;
+    let mut profile = state["profile"].clone();
+    profile["offline"] = json!(true);
+    service.dispatch("profile", &json!({"value":profile}))?;
+    // The real stop path clears this ticket before looking for a distribution.
+    // No distribution, live session, network service or process is required.
+    let target = target::identity("fixture", 8082, 42, &new_id(), &new_id())?;
+    let review = Review::new(string(&state, "project"), target, false);
+    let ticket = review.ticket.clone();
+    *service.noca.bridge_review.lock().unwrap() = Some(review);
+    for (field, value) in [
+        ("accent", json!("ocean")),
+        ("theme", json!("light")),
+        ("density", json!("compact")),
+        ("zoom", json!(130)),
+    ] {
+        profile[field] = value;
+        service.dispatch("profile", &json!({"value":profile}))?;
+        assert_eq!(service.snapshot()?["profile"], profile);
+        let slot = service.noca.bridge_review.lock().unwrap();
+        assert_eq!(slot.as_ref().unwrap().ticket, ticket);
+    }
+
+    // Combining a visual change with any other edit retains the regular
+    // profile guard. The existing offline stop policy must still apply.
+    profile["accent"] = json!("leaf");
+    profile["gpuMonitor"] = json!(false);
+    service.dispatch("profile", &json!({"value":profile}))?;
+    assert!(service.noca.bridge_review.lock().unwrap().is_none());
+    service.close();
+    Ok(())
+}
+
+#[test]
 fn one_distribution_one_windows_lease() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let inst = Instance {

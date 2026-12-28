@@ -3,6 +3,117 @@ use super::*;
 
 const BYTES: &[u8] = b"synthetic model data";
 
+#[test]
+fn confirmed_removal_checks_scope_locks_and_retires_only_matching_launch_grants() -> Result<()> {
+    let (dir, s, scope) = setup()?;
+    let data = item(BYTES, "Basalt");
+    let mid = string(&data, "id");
+    let file = s.external_file(&data)?;
+    let source = dir.path().join("original.basalt");
+    let partial = s.partial_path(&data)?;
+    let alias = dir.path().join("alias.basalt");
+    fs::write(&file, BYTES)?;
+    fs::write(&source, BYTES)?;
+    s.transfer_update(&data, BYTES.len() as u64, "done", "", 0.)?;
+    let auto = format!("managedAuto:{}", string(&scope, "project"));
+    let unrelated = format!("managedAuto:{}", new_id());
+    let plan = json!({"id":mid,"reasoning":"none","context":8192,"parallel":1});
+    let other = json!({"id":hash(b"unrelated")});
+    let updated: i64 = {
+        let db = s.conn()?;
+        set(&db, "managedBasalt", &plan)?;
+        set(&db, &auto, &plan)?;
+        set(&db, &unrelated, &other)?;
+        set(&db, "anotherSetting", &plan)?;
+        db.query_row("SELECT updated FROM transfers WHERE id=?", [mid], |row| {
+            row.get(0)
+        })?
+    };
+    let request = json!({"project":scope["project"],"chat":scope["chat"],"id":mid,"updated":updated,"consent":true});
+    let remove = |args: &Value| s.dispatch("download.remove", args);
+    for (field, invalid) in [
+        ("chat", json!(new_id())),
+        ("project", json!(new_id())),
+        ("updated", json!(updated - 1)),
+        ("consent", json!(false)),
+        ("path", json!("original.basalt")),
+    ] {
+        let mut bad = request.clone();
+        bad[field] = invalid;
+        assert!(remove(&bad).is_err());
+    }
+    {
+        let _step = s.begin_installer("test")?;
+        assert!(remove(&request).is_err());
+    }
+    {
+        let _opened = fs::File::options().read(true).share_mode(0).open(&file)?;
+        assert!(remove(&request).is_err());
+    }
+    fs::hard_link(&file, &alias)?;
+    assert!(remove(&request).is_err());
+    assert_eq!(fs::read(&alias)?, BYTES);
+    fs::remove_file(alias)?;
+    fs::write(&partial, b"keep")?;
+    assert!(remove(&request).is_err());
+    assert_eq!(fs::read(&partial)?, b"keep");
+    fs::remove_file(partial)?;
+    assert_eq!(fs::read(&file)?, BYTES);
+    assert_eq!(setting(&*s.conn()?, &auto), plan);
+    assert!(s.transfers.lock().unwrap().is_empty());
+    assert!(remove(&request)?.is_null());
+    assert!(!file.exists());
+    assert_eq!(fs::read(&source)?, BYTES);
+    assert!(remove(&request).is_err());
+    let db = s.conn()?;
+    assert!(setting(&db, "managedBasalt").is_null());
+    assert!(setting(&db, &auto).is_null());
+    assert_eq!(setting(&db, &unrelated), other);
+    assert_eq!(setting(&db, "anotherSetting"), plan);
+    assert!(db.has_row(
+        "SELECT 1 FROM transfers WHERE id=? AND state='removed' AND done=0",
+        [mid]
+    )?);
+    drop(db);
+    s.close();
+    Ok(())
+}
+
+#[test]
+fn failed_removal_commit_revokes_windows_delete_and_preserves_receipt() -> Result<()> {
+    let (_dir, s, scope) = setup()?;
+    let data = item(BYTES, "Strata");
+    let mid = string(&data, "id");
+    let file = s.external_file(&data)?;
+    fs::write(&file, BYTES)?;
+    s.transfer_update(&data, BYTES.len() as u64, "done", "", 0.)?;
+    // Fail COMMIT, after the file passed the exclusive-handle checks and
+    // received its delete disposition. A BEFORE UPDATE abort is too early.
+    s.conn()?.execute_batch(
+        "PRAGMA foreign_keys=ON;
+         CREATE TABLE removal_parent (id INTEGER PRIMARY KEY);
+         CREATE TABLE removal_child (link INTEGER REFERENCES removal_parent(id)
+            DEFERRABLE INITIALLY DEFERRED);
+         CREATE TRIGGER removal_failure AFTER UPDATE ON transfers
+            WHEN NEW.state='removed'
+            BEGIN INSERT INTO removal_child VALUES (42); END;",
+    )?;
+    let req = json!({"project":scope["project"],"chat":scope["chat"],"id":mid,"consent":true});
+    let failure = s.dispatch("download.remove", &req).unwrap_err();
+    assert!(failure.to_string().contains("FOREIGN KEY"), "{failure}");
+    assert_eq!(fs::read(&file)?, BYTES);
+    assert!(s.conn()?.has_row(
+        "SELECT 1 FROM transfers WHERE id=? AND state='done' AND done=size",
+        [mid]
+    )?);
+    assert!(s.transfers.lock().unwrap().is_empty());
+    s.conn()?.execute_batch("DROP TRIGGER removal_failure")?;
+    s.dispatch("download.remove", &req)?;
+    assert!(!file.exists());
+    s.close();
+    Ok(())
+}
+
 fn request(s: &Arc<Service>, scope: &Value, data: &Value) -> Result<Value> {
     let mid = string(data, "id");
     s.transfer_update(data, BYTES.len() as u64, "done", "", 0.)?;

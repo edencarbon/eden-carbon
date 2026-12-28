@@ -150,6 +150,10 @@ impl Sample {
 type Bytes = std::result::Result<Vec<u8>, Outcome>;
 
 impl Target {
+    pub(super) fn uses_generation(&self, generation: &str) -> bool {
+        self.generation == generation
+    }
+
     pub fn from_service(s: &Service) -> Result<Self> {
         current(s).map(|p| p.0)
     }

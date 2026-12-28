@@ -51,7 +51,14 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("docs\\local-assistant.it.md", files)
         self.assertIn("docs\\MCP.md", files)
         self.assertIn("CHANGELOG.md", files)
-        self.assertIn("0.5.9", files["CHANGELOG.md"].read_text("utf8"))
+        version = json.loads((ROOT / "package.json").read_text("utf8"))["version"]
+        history = files["CHANGELOG.md"].read_text("utf8")
+        self.assertIn(f"### {version}\n", history)
+        self.assertIn(f"### Versione {version}\n", history)
+        for locale in ("", ".it"):
+            guide = f"docs\\CHAT-AND-PROFILES{locale}.md"
+            self.assertIn(guide, files)
+            self.assertIn("/unload", files[guide].read_text("utf8"))
         controls = "docs\\NOCA-CONTROLS.md"
         self.assertIn(controls, files)
         self.assertEqual(files[controls].read_bytes(), (ROOT / "docs" / "NOCA-CONTROLS.md").read_bytes())

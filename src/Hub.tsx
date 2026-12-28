@@ -3,8 +3,10 @@ import {UseModel,useModelChoice,usePreparation} from './continuity'
 import {continuity} from './continuity/session'
 import {agentVisit,useAgentVisit} from './agents-guide/modelVisit'
 import {useEffect,useRef,useState} from 'react'
-import {Box,Plus,Download,Star,ShieldCheck,FolderOpen,Trash2,FilePlus2} from 'lucide-react'
-import {api,change,open,go,getModel,route,snapshot,formatBytes,notify,importProgress,confirmAction,close,telemetry,useStateData,favorite,modal,refresh} from './client'
+import {Box,Plus,Download,Star,ShieldCheck,FolderOpen,FilePlus2} from 'lucide-react'
+import {api,change,open,go,getModel,route,snapshot,formatBytes,notify,importProgress,close,telemetry,useStateData,favorite,modal,refresh} from './client'
+import {MemoryButton} from './model-memory'
+import {RemoveModelButton} from './model-memory/RemoveModel'
 import {Button,Dialog,PageHead,Row,Tabs,Empty,SearchBox} from './ui'
 import CatalogSearch,{CatalogMemory,destination,memoryLabel} from './Catalog'
 import ModelLibrary from './model-library'
@@ -88,7 +90,10 @@ function ShowModelFile({id}:{id:string}) {
 export default function Hub(){
  const page=route.use(),target=page.target
  const [preset,clearPreset]=useState(()=>catalogPreset(target))
- const s=useStateData(),[tab,T]=useState<string>(()=>preset?'Catalogo online':target==='installed'||target?.startsWith('installed:')||library(s).length?'Installati':'Consigliati'),[query,Q]=useState(''),[selection,select]=useState(getModel(s)?.id||s.catalog[0]?.id||''),[checked,setChecked]=useState('')
+ const s=useStateData()
+ const [tab,T]=useState<string>(()=>preset?'Catalogo online':target==='installed'||target?.startsWith('installed:')||
+   library(s).length||!target&&s.personalCount&&!s.personalProfile&&!s.restored?'Installati':'Consigliati')
+ const [query,Q]=useState(''),[selection,select]=useState(getModel(s)?.id||s.catalog[0]?.id||''),[checked,setChecked]=useState('')
  const all=[...s.catalog,...s.models.filter(m=>!s.catalog.some(c=>c.id===m.id))]
  const items=all.filter(x=>(tab==='Consigliati'?'repo'in x:s.favorites?.includes(x.id))&&(x.name+('repo'in x?x.repo+' '+x.license+' '+x.format:x.architecture)).toLowerCase().includes(query.toLowerCase()))
  const chosen=items.find(m=>m.id===selection)||items[0]
@@ -143,7 +148,7 @@ export default function Hub(){
  </div>{hard&&data&&<div className="mono muted">{data.file}</div>}
  <details><summary>{tr('Integrità e revisione')}</summary><p className="mono">SHA-256 · {chosen.id}</p>{data&&<p className="mono">{data.repo} · {data.revision}</p>}</details>
  {local?<><div className="actions wrap">{saved&&<ShowModelFile id={local.id}/>}<Button onClick={async()=>{await api('model.verify',{id:local.id});setChecked(local.id);notify('Integrità confermata')}}><ShieldCheck size={17}/>{checked===local.id?tr("Verificato"):tr("Verifica file")}</Button>
- <Button className="icon" label={tr("Rimuovi copia gestita")} onClick={()=>confirmAction(tr("Rimuovi modello"),tr('Elimina la sola copia gestita di {name}. Le chat restano disponibili.',{name:local.name}),tr("Rimuovi"),()=>change('model.remove',{id:local.id,consent:true},'Modello rimosso'))}><Trash2/></Button></div>
+ {!trip&&<><MemoryButton kind="gguf" modelId={local.id}/><RemoveModelButton model={local}/></>}</div>
  <UseModel id={local.id} current={installed} detail/></>:transfer?<Button primary className="push" onClick={()=>go('downloads')}>{tr("Vedi download")}</Button>:s.profile.offline?<Button className="push" onClick={()=>open('profile')}>{tr("Solo locale attivo · Profilo")}</Button>:<Button primary className="push" onClick={()=>open('download',data)}><Download/>{tr("Scarica modello")}</Button>}
  </aside>:<aside className="panel column detail"><h2>{tr("File locali")}</h2><p className="muted">{tr("Puoi importare un singolo GGUF compatibile. Le voci esterne non verificate non vengono eseguite.")}</p><Button className="push" onClick={pickModel}><FilePlus2/> {tr("Importa GGUF")}</Button></aside>}</div>}</>
 }

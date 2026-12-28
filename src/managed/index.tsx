@@ -3,6 +3,7 @@ import { ArrowRight, Check, Cpu, Play, Plug, RefreshCw, SlidersHorizontal, Squar
 import { formatBytes, getProject, go, kilo, useStateData } from '../client'
 import { localTitle, regional, tr } from '../i18n'
 import { Button, Select } from '../ui'
+import { MemoryButton } from '../model-memory'
 import { contexts, controls, defaults, levels, memory, type Options, type Reasoning, type Status } from './logic'
 import type { Managed } from './useManaged'
 import './style.css'
@@ -70,7 +71,9 @@ function Actions({ owner, status, options, compact, switching }: OperationProps)
           </Button>}
         </>
       )}
-      {(!compact || canStop || action==='stop')&&<Button data-managed="stop" disabled={!canStop || action === 'stop'}
+      <MemoryButton manager={owner} kind="basalt"/>
+      {(!compact || canStop && (!status.live || stale) || action==='stop')&&<Button data-managed="stop" disabled={!canStop || action === 'stop'}
+        hint={tr('Arresto forzato. Interrompe anche i lavori di Basalt.')}
         onClick={() => { void run('stop', options) }}>
         <Square size={15} aria-hidden />{tr('Ferma Basalt')}
       </Button>}

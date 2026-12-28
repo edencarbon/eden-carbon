@@ -28,7 +28,7 @@ export function libraryViewBridge({origin}) {
   const visionParts = ['omnivision', 'python', 'numpy', 'flatbuffers', 'protobuf', 'packaging']
   const visionFiles = visionParts.map((code, index) =>
     file(digest(17 + index), code, 'ZIP', code + '.zip', {...component, code}))
-  let visionInstalled = false
+  let visionInstalled = false, visionGaps = false
   const studio = file(digest(12), 'Studio sample', 'Safetensors', 'sample.safetensors', {weightkit: true})
   const unknown = file(digest(13), 'Old entry', 'Basalt', 'old.basalt')
   const second = file(digest(14), 'Second drive model', 'GGUF', 'second.gguf')
@@ -74,12 +74,19 @@ export function libraryViewBridge({origin}) {
   let releaseStatus
   const firstStatus = new Promise(resolve => { releaseStatus = resolve })
   let counter = 0, permit = '', inventory = false, profileList = false, discovered = false, vision = 0
+  let startup = 'active', emptyStandard = false
+  const profileCalls = []
+  function registrations() {
+    const profiles = [{key: 'active', current: true, personal: false}, {key: 'fixture', current: false, personal: true}]
+    if (discovered) profiles.push({key: 'old', current: false, personal: true})
+    return profiles.map(row => ({...row, startup: row.key === startup, startupInvalid: !startup}))
+  }
   function refresh() {
     for (const [handler, event] of events) if (event === 'carbon')
       callbacks.get(handler)?.({event, id: handler, payload: {kind: 'refresh'}})
   }
   function command(name) {
-    if (['profiles.open', 'profiles.discover', 'model.recover', 'model.use', 'model.inventory',
+    if (['profiles.open', 'profiles.startup', 'profiles.discover', 'model.recover', 'model.use', 'model.inventory',
       'hub.search', 'hub.files', 'download.start', 'restore-bad', 'restore-local', 'restore-download'].includes(name)) {
       check(!permit, 'unused permission')
       permit = name
@@ -122,16 +129,62 @@ export function libraryViewBridge({origin}) {
       visionInstalled = true
       return
     }
+    else if (name === 'vision-gaps' || name === 'vision-receipt-changed' || name === 'vision-restored') {
+      check(visionInstalled && !permit && state.profile.offline, 'unexpected vision receipt change')
+      const projector = state.transfers.find(t => t.id === projection.id)
+      const detector = state.transfers.find(t => t.id === omni.id)
+      if (name === 'vision-receipt-changed') {
+        check(visionGaps, 'missing initial vision report')
+        detector.updated++
+      } else {
+        visionGaps = name === 'vision-gaps'
+        Object.assign(projector, visionGaps ? {state:'removed', done:0} : transfer(projection))
+        Object.assign(detector, transfer(omni))
+      }
+    }
     else if (name === 'simulate-online') state.profile.offline = false // only the simulated IPC below is available
     else if (name === 'simulate-offline') state.profile.offline = true
     else if (name === 'package-change' || name === 'package-restore') {
       state.transfers.find(t => t.id === runtime.id).state = name === 'package-change' ? 'removed' : 'done'
     }
     else if (name === 'restored') state.restored = true
+    else if (name === 'empty-standard') {
+      check(!emptyStandard && !permit && state.restored, 'unexpected empty profile transition')
+      emptyStandard = true
+      profileList = discovered = false
+      Object.assign(state, {restored: false, personalProfile: false, personalCount: 1, startupFallback: false,
+        models: [], catalog: [], transfers: [], managedInstalled: false, connection: null,
+        downloads: {active: [], waiting: []}})
+      state.settings.model = ''
+    }
+    else if (name === 'additional-registration') {
+      check(emptyStandard && !discovered && !permit, 'unexpected additional registration')
+      // Another window registered a profile after the current snapshot was read.
+      discovered = true
+      return
+    }
+    else if (name === 'voice-only' || name === 'clear-voice') {
+      check(emptyStandard && !discovered && !permit && !state.models.length, 'unexpected standard library')
+      state.transfers = name === 'voice-only' ? [transfer(voice)] : []
+    }
+    else if (name === 'two-personal') {
+      check(emptyStandard && discovered && !permit, 'missing second profile')
+      state.personalCount = 2
+    }
+    else if (name === 'invalid-startup') {
+      check(emptyStandard && !permit && startup === 'active', 'unexpected startup fallback')
+      startup = ''
+      state.startupFallback = true
+    }
     else reject('unknown fixture command')
     refresh()
   }
   function call(method, a) {
+    if (emptyStandard) {
+      check(['snapshot','system','remote.signal','profiles.list','profiles.open','profiles.startup'].includes(method),
+        'unexpected operation in empty profile ' + method)
+      if (method.startsWith('profiles.')) profileCalls.push([method, a.key ?? null])
+    }
     if (method === 'snapshot') return state
     if (method === 'system') return {...system, at: Date.now()}
     if (method === 'remote.signal') return {running: false, expires: null, pending: 0}
@@ -143,9 +196,7 @@ export function libraryViewBridge({origin}) {
     if (method === 'profiles.list') {
       check(exact(a), 'unexpected profile probe')
       profileList = true
-      const profiles = [{key: 'active', current: true, personal: false}, {key: 'fixture', current: false, personal: true}]
-      if (discovered) profiles.push({key: 'old', current: false, personal: true})
-      return profiles
+      return registrations()
     }
     if (method === 'desktop.inventory') {
       check(exact(a), 'unexpected desktop arguments')
@@ -154,7 +205,7 @@ export function libraryViewBridge({origin}) {
     if (method === 'vision.inventory') {
       check(exact(a), 'unexpected vision arguments')
       vision++
-      return {engines: ['qwen', 'omni'].map(id => ({id, ready: id !== 'omni' || visionInstalled, edge: 160, pixels: 12800}))}
+      return {engines: ['qwen', 'omni'].map(id => ({id, ready: !visionGaps && (id !== 'omni' || visionInstalled), edge: 160, pixels: 12800}))}
     }
     if (method === 'component.status') {
       check(exact(a), 'unexpected package probe')
@@ -217,8 +268,16 @@ export function libraryViewBridge({origin}) {
       state.downloads.waiting = [a.id]
       return {id: a.id}
     }
+    if (method === 'profiles.startup') {
+      check(emptyStandard && profileList && exact(a, ['key','consent']) && a.consent === true &&
+        registrations().some(row => row.key === a.key && !row.startup), 'unexpected startup change')
+      startup = a.key
+      state.startupFallback = false
+      return registrations()
+    }
     if (method === 'profiles.open') {
-      check(profileList && exact(a, ['key','consent']) && a.key === 'fixture' && a.consent === true, 'unexpected profile open')
+      const expected = emptyStandard && state.personalCount === 2 ? 'old' : 'fixture'
+      check(profileList && exact(a, ['key','consent']) && a.key === expected && a.consent === true, 'unexpected profile open')
       if (changes.filter(name=>name==='profiles.open').length === 1) return {busy:true}
       if (changes.filter(name=>name==='profiles.open').length === 2) return {busy:true,secondaryOnly:true}
       return null // opening another profile never replaces this window
@@ -231,6 +290,12 @@ export function libraryViewBridge({origin}) {
     if (method === 'model.inventory') {
       check(exact(a), 'a path or other unexpected inventory arguments were sent')
       inventory = true
+      if (visionGaps) return {
+        missing: [omni.id], recoverable: [],
+        restoreVision: [projection, omni].map(({id, file, repo, revision, bytes, license}) =>
+          ({id, file, repo, revision, bytes, license, updated: now,
+            ...(id === omni.id ? {kind: 'omni', missing: true} : {kind: 'qwen'})})),
+      }
       const toRestore = [alpha, moved].filter(m => (m !== alpha || !localRestored) &&
         state.transfers.some(t => t.id === m.id && t.state === 'done'))
       return {missing: [lost.id, voice.id, memory.id, studio.id, second.id, ...toRestore.map(m => m.id)],
@@ -282,6 +347,6 @@ export function libraryViewBridge({origin}) {
   }
   Object.defineProperty(window, '__libraryViewCommand', {value: command})
   Object.defineProperty(window, '__isolatedReport', {value: () => structuredClone({
-    faults, changes, permit, vision, selected: state.settings.model, profileList,
+    faults, changes, permit, vision, selected: state.settings.model, profileList, profileCalls, startup,
   })})
 }

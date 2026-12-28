@@ -1,0 +1,23 @@
+.model-memory {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.model-memory p { margin: 0; line-height: 1.5 }
+.model-memory small { color: var(--dim); line-height: 1.45 }
+.model-memory-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.model-memory-row > div { flex: 1 1 11rem; display: grid; min-width: 0; gap: .26rem }
+.model-memory-row > svg,
+button.model-memory-button > svg { flex: none }
+.button.model-memory-button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.3 }
+.model-memory .button { margin-inline-start: auto; max-width: 100%; white-space: normal }
+.model-memory .inline > small { flex: 1 1 12rem }
+.model-memory .mono { font-size: .88rem; overflow-wrap: anywhere; white-space: normal }

@@ -3,6 +3,8 @@ import {go} from '../client'
 import {regional, tr} from '../i18n'
 import type {State} from '../types'
 import {Button} from '../ui'
+import {MemoryButton} from '../model-memory'
+import type {Managed} from './useManaged'
 
 // The chat binding is in the project snapshot. A passing connection test
 // alone does not select a service. GGUF telemetry describes a separate process.
@@ -22,7 +24,7 @@ export function activeService(s: Pick<State, 'connection'>) {
 
 type Active = NonNullable<ReturnType<typeof activeService>>
 
-export default function SystemService({service}: {service: Active}) {
+export default function SystemService({service, manager}: {service: Active; manager: Managed}) {
   const {target, engine, model, context, manage} = service
   const Icon = target === 'managed' ? Cpu : target === 'api' ? Cloud : Server
   const description = target === 'managed' ? 'Gestito da EDEN' : target === 'api' ? 'Servizio online' : 'Servizio locale'
@@ -38,6 +40,7 @@ export default function SystemService({service}: {service: Active}) {
       <small className="muted">{tr('Contesto del modello')}</small>
       <div>{tr('{count} token', {count: context.toLocaleString(regional())})}</div>
     </div>}
+    {target === 'managed' && <MemoryButton manager={manager} kind="basalt"/>}
     <Button primary data-service-manage="" onClick={manage}>
       {tr(target === 'managed' ? 'Gestisci Basalt' : 'Gestisci connessione')} <ArrowRight size={17} aria-hidden/>
     </Button>

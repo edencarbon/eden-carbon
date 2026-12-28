@@ -69,6 +69,16 @@ fn one_time_ticket_rejects_replay_late_scope_and_stale_cancel() -> Result<()> {
     let me = client();
     let work = Workspace::default();
     let first = approved(&work, &me, false)?;
+    let generation = work
+        .lock()
+        .as_ref()
+        .unwrap()
+        .request
+        .bound
+        .generation
+        .clone();
+    assert!(work.uses_generation(&generation));
+    assert!(!work.uses_generation(&new_id()));
     assert_eq!(first.len(), 32);
     assert!(work.consume(&client(), &first).is_err());
     assert!(work.consume(&me, &new_id()).is_err());
@@ -77,8 +87,19 @@ fn one_time_ticket_rejects_replay_late_scope_and_stale_cancel() -> Result<()> {
     assert!(work.begin(me.clone(), target()).is_err());
     work.cancel(|r| r.ticket == first);
     assert!(guard.request.abort.stopped());
+    assert!(work.uses_generation(&generation));
     drop(guard);
+    assert!(!work.uses_generation(&generation));
     let expired = approved(&work, &me, true)?;
+    let stale = work
+        .lock()
+        .as_ref()
+        .unwrap()
+        .request
+        .bound
+        .generation
+        .clone();
+    assert!(!work.uses_generation(&stale));
     assert!(work.consume(&me, &expired).is_err());
     let second = approved(&work, &me, false)?;
     work.cancel(|r| r.ticket == first);

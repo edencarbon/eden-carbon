@@ -93,4 +93,38 @@ impl Service {
         }
         result
     }
+
+    // Called with the DB and resident locked. No new job or managed link can
+    // be admitted between checking the last use and taking this generation.
+    pub(crate) fn unlink_idle_managed(
+        &self,
+        db: &Connection,
+        project: &str,
+        generation: &str,
+        begin_stop: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
+        let mut slots = self.connections.lock().unwrap();
+        let owns = |info: &ConnectionInfo| {
+            info.managed
+                .as_ref()
+                .is_some_and(|b| b.generation == generation)
+        };
+        ensure!(
+            !slots.iter().any(|(p, info)| p != project && owns(info)),
+            "Basalt è collegato a un altro progetto. Scollegalo prima di liberare la memoria."
+        );
+        let current = slots.get(project).filter(|c| owns(c));
+        if let Some(info) = current {
+            checks::require_idle(db, project, &info.id).context(
+                "Attendi la fine delle richieste a Basalt, comprese quelle in pausa o in coda.",
+            )?;
+        }
+        // All preconditions hold. Keep the link intact if Windows refuses
+        // termination. No operation below this point may fail or wait.
+        begin_stop()?;
+        if current.is_some() {
+            slots.remove(project);
+        }
+        Ok(())
+    }
 }

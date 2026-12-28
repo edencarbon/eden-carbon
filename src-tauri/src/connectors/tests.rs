@@ -72,6 +72,36 @@ fn activate(service: &Service, p: &str) -> Result<Value> {
 }
 
 #[test]
+fn unlink_idle_managed_preserves_an_api_and_a_new_generation() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let service = isolated(&temp)?;
+    let state = service.snapshot()?;
+    let project = string(&state, "project");
+    let api = activate(&service, project)?;
+    let old = new_id();
+    service.unlink_idle_managed(&*service.conn()?, project, &old, || Ok(()))?;
+    assert_eq!(service.connection_info(project), api);
+    service.forget_connection(project);
+    let model = crate::managed::LocalModel {
+        id: "fixture".into(),
+        port: 8082,
+        pid: 42,
+        generation: new_id(),
+        token: new_id(),
+    };
+    let db = service.conn()?;
+    service.link_managed(&db, project, &model, "none", 8192, json!({}))?;
+    service.unlink_idle_managed(&db, project, &old, || Ok(()))?;
+    assert!(
+        service
+            .unlink_idle_managed(&db, project, &model.generation, || anyhow::bail!("refused"))
+            .is_err()
+    );
+    assert!(service.is_managed_link(project, &model.generation));
+    Ok(())
+}
+
+#[test]
 fn provider_pin_is_rechecked_before_queuing_and_excluded_from_history() -> Result<()> {
     let temp = tempfile::tempdir()?;
     let service = isolated(&temp)?;

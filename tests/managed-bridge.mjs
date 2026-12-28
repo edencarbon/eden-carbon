@@ -35,7 +35,7 @@ export function managedBridge({origin}) {
   })
   const status={installed:true,ready:false,state:'idle',context:8192,parallel:1,reasoning:'none',
     kv:'INT8',spec:2,freeMiB:16384,attached:false,selected:first.id,choices:[first,second]}
-  let counter=0,revision=1000,reads=0,approval='',hold='',pending=null
+  let counter=0,revision=1000,reads=0,approval='',hold='',pending=null,occupied=false
   function refresh(){
     check(events.size>0,'missing refresh listener')
     for(const [handler,event] of events)if(event==='carbon'){
@@ -68,6 +68,15 @@ export function managedBridge({origin}) {
         state.settings.model=local.id
         break
       case 'clear-local':state.models=[];state.settings.model='';break
+      case 'resident-local':
+        check(status.ready&&state.connection?.managed&&!system.engine,'expected just the managed process')
+        state.models=[local]
+        system.engine={model:local.id,generation:id(++revision),backend:'CPU',pid:89,threads:2,context:4096,idle:0}
+        break
+      case 'busy-basalt':
+        check(status.live&&state.connection?.managed&&!occupied,'missing managed process')
+        occupied=true
+        return
       case 'long-label':case 'short-label':{
         check(state.connection?.managed && status.selected===second.id, 'expected attached Sample B')
         const label=name==='long-label'?'Sample-B-'+ 'LongAlias-'.repeat(9)+'fp4':'Sample B'
@@ -140,6 +149,7 @@ export function managedBridge({origin}) {
   }
   function attach(){
     status.attached=true;status.ready=true;status.state='ready';status.port=3456
+    status.live??={id:status.selected,generation:id(++revision)}
     status.model=status.choices.find(item=>item.id===status.selected).name
     state.connection={id:id(++revision),managed:true,cloud:false,engine:'Basalt',model:status.model,
       residentContext:status.context,active:true,authenticated:false,tested:now,port:status.port,latency:1,pending:false}
@@ -163,6 +173,31 @@ export function managedBridge({origin}) {
     check(approval===method,'unexpected IPC '+method)
     approval=''
     changes.push(method)
+    if(method==='model.remove'){
+      check(exact(a,base+' id consent')&&a.consent===true&&a.id===local.id&&!system.engine&&
+        state.models.length===1&&state.models[0].id===a.id,'unreviewed model deletion')
+      state.models=[]
+      return null
+    }
+    if(method==='engine.unload'){
+      check(exact(a,base+' model generation')&&system.engine&&a.model===system.engine.model&&
+        a.generation===system.engine.generation,'wrong GGUF process')
+      system.engine=null
+      return null
+    }
+    if(method==='managed.unload'){
+      check(exact(a,base+' id generation consent')&&a.consent===true&&status.ready&&status.live&&
+        a.id===status.live.id&&a.generation===status.live.generation&&state.connection?.managed,
+        'wrong Basalt process')
+      if(occupied){
+        occupied=false
+        throw Error('Attendi la fine delle richieste a Basalt, comprese quelle in pausa o in coda.')
+      }
+      state.connection=null
+      delete status.live
+      Object.assign(status,{ready:false,state:'idle',attached:false})
+      return {unloaded:true}
+    }
     if(method==='profiles.list'){
       check(exact(a,base)&&!state.restored&&!state.managedInstalled,'unexpected profile lookup')
       return [{key:'fixture',current:true,personal:false}]
@@ -177,6 +212,7 @@ export function managedBridge({origin}) {
     if(method==='managed.stop'){
       check(exact(a,base)&&(!state.connection||state.connection.managed),'stop targeted another process')
       state.connection=null
+      delete status.live
       Object.assign(status,{ready:false,state:'idle',attached:false})
       return status
     }
@@ -246,6 +282,7 @@ export function managedBridge({origin}) {
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
     faults,changes,approval,reads,pending:pending?.kind,offline:state.profile.offline,
     active:state.connection?.active===true,managed:state.connection?.managed===true,
-    state:status.state,hasDraft:thread.draft===prompt,
+    state:status.state,hasDraft:thread.draft===prompt,autoStart:status.autoStart,
+    ggufLoaded:!!system.engine,modelCount:state.models.length,packageCount:state.transfers.length,
   })})
 }

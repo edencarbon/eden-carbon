@@ -11,6 +11,12 @@ const topics:Record<string,string[]> = {
     'find my models','i already have a model','check local files',
   ],
   modello:['scarica modello','scarica modelli','importa gguf','download a model','download models','import gguf'],
+  libera:[
+    'libera memoria','libera vram','libera ram','togli dalla vram','togli il modello dalla vram',
+    'scarica dalla memoria','scarica il modello dalla memoria','scarica modello dalla vram','scarica dalla vram',
+    'unload model','free memory','free vram','free ram','unload gguf','unload basalt',
+    'liberar vram','liberar ram','libérer la vram','libérer la ram','vram freigeben','ram freigeben',
+  ],
   download:[
     'nascondi dalla cronologia','elimina file parziale','hide from history','delete partial file',
     'cronologia download','cronologia dei download','svuota cronologia','svuota cronologia download',

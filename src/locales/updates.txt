@@ -1,3 +1,5 @@
+Anteprima disponibile|Preview available|Vista previa disponible|Aperçu disponible|Vorschau verfügbar
+Anteprima senza firma digitale. Verifica il codice SHA-256 prima di installarla.|Unsigned preview. Check the SHA-256 checksum before installing.|Vista previa sin firma digital. Verifica la suma SHA-256 antes de instalarla.|Aperçu sans signature numérique. Vérifiez la somme SHA-256 avant l’installation.|Vorschau ohne digitale Signatur. Prüfe vor der Installation die SHA-256-Prüfsumme.
 Aggiornamenti|Updates|Actualizaciones|Mises à jour|Updates
 Controlla le versioni pubblicate su GitHub.|Check for releases on GitHub.|Comprobar versiones en GitHub.|Vérifier les versions sur GitHub.|Auf GitHub nach Versionen suchen.
 Versione installata|Installed version|Versión instalada|Version installée|Installierte Version

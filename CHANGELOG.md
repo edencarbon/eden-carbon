@@ -4,7 +4,15 @@
 
 ## Version history
 
-These are Windows x64 development previews. The repository provides source and documentation. Test installers are built locally and unsigned. Back up your work before updating.
+These are Windows x64 development previews. Starting with 0.5.10, [Releases](https://github.com/edencarbon/eden-carbon/releases) offers an unsigned test installer with a SHA-256 checksum. Back up your work before updating.
+
+### 0.5.10
+
+**Windows x64 preview**
+
+- Pick [a startup profile](docs/CHAT-AND-PROFILES.md) to open the right model library from the Start menu. Missing vision files have their own repair links.
+- Use the project sidebar to filter chats. **Ctrl+Shift+F** expands the conversation without interrupting the draft. Five optional accent colors are available in Settings.
+- Enter `/unload` to free memory. **Delete from PC** in Model Hub is a separate, confirmed operation that removes the local copy managed by EDEN. Clearing download history keeps the file.
 
 ### 0.5.9
 
@@ -59,7 +67,15 @@ These are Windows x64 development previews. The repository provides source and d
 
 ## Cronologia delle versioni
 
-Queste versioni sono anteprime di sviluppo per Windows x64. Il repository contiene sorgenti e documentazione. Gli installer di prova si creano in locale e sono privi di firma. Prima di aggiornare, salva una copia del tuo lavoro.
+Queste versioni sono anteprime per Windows x64. Dalla 0.5.10 trovi in [Release](https://github.com/edencarbon/eden-carbon/releases) un installer di prova senza firma e il codice SHA-256. Prima di aggiornare, salva una copia del tuo lavoro.
+
+### Versione 0.5.10
+
+**Anteprima Windows x64**
+
+- Scegli [il profilo di avvio](docs/CHAT-AND-PROFILES.it.md) per ritrovare i modelli dal menu Start. Se mancano file per la visione, la libreria propone il ripristino.
+- Filtra le chat del progetto nella barra laterale. **Ctrl+Maiusc+F** espande la conversazione e conserva la bozza. In Impostazioni puoi scegliere fra cinque colori in evidenza oltre al colore del tema.
+- Digita `/libera` per liberare memoria. In Model Hub, **Elimina dal PC** richiede una conferma separata e rimuove la copia gestita da EDEN. La pulizia della cronologia dei download conserva il file.
 
 ### Versione 0.5.9
 

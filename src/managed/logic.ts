@@ -9,6 +9,7 @@ export type Choice = Estimate & { id: string; name: string; bytes: number }
 export type Status = Estimate & {
   installed: boolean
   autoStart?: boolean
+  live?: { id: string; generation: string }
   ready: boolean
   state: 'absent' | 'idle' | 'starting' | 'ready' | 'stopping' | 'error'
   name?: string
@@ -54,7 +55,14 @@ export function statusOf(raw: unknown): Status | undefined {
       })
     }
   }
+  // Only a live, owned process has an identity for a voluntary release.
+  // A selected file, connection label or server address is never sufficient.
+  const live = state === 'ready' && raw.ready && object(raw.live) &&
+    typeof raw.live.id === 'string' && /^[a-f0-9]{64}$/.test(raw.live.id) &&
+    typeof raw.live.generation === 'string' && /^[a-f0-9]{32}$/.test(raw.live.generation)
+    ? { id: raw.live.id, generation: raw.live.generation } : undefined
   return {
+    live,
     installed: true, ready: raw.ready, state, autoStart: raw.autoStart === true, ...estimates(raw),
     choices: [...choices.values()].filter((item): item is Choice => !!item),
     selected: clean(raw.selected), name: clean(raw.name), model: clean(raw.model),

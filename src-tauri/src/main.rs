@@ -37,6 +37,9 @@ mod research;
 mod routines;
 mod runtime;
 mod startup;
+#[cfg(test)]
+#[path = "tests/startup_reopen.rs"]
+mod startup_reopen;
 mod storage;
 mod store;
 mod studio;
@@ -64,10 +67,32 @@ use tauri::{Emitter, Manager};
 use util::*;
 
 type EmitterFn = Box<dyn Fn(Value) + Send + Sync>;
+
+#[derive(Debug)]
+struct ProfileInUse;
+
+impl std::fmt::Display for ProfileInUse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Archivio già aperto in un’altra finestra di EDEN Carbon")
+    }
+}
+
+fn lock_profile(lock: &File) -> Result<()> {
+    match fs2::FileExt::try_lock_exclusive(lock) {
+        Ok(()) => Ok(()),
+        Err(e) if e.raw_os_error() == fs2::lock_contended_error().raw_os_error() => {
+            Err(anyhow::Error::new(e).context(ProfileInUse))
+        }
+        Err(e) => Err(e).context("Impossibile bloccare l’archivio di EDEN Carbon"),
+    }
+}
+
 struct Service {
     root: PathBuf,
     engine_dir: PathBuf,
     portable: bool,
+    startup_fallback: AtomicBool,
+    personal_count: std::sync::atomic::AtomicUsize,
     db: Mutex<Connection>,
     _lock: File,
     runtime: runtime::Runtime,
@@ -125,8 +150,7 @@ impl Service {
             .write(true)
             .truncate(false)
             .open(root.join(".session"))?;
-        fs2::FileExt::try_lock_exclusive(&lock)
-            .context("Archivio già aperto in un’altra finestra di EDEN Carbon")?;
+        lock_profile(&lock)?;
         let db = store::init(&root)?;
         parallel::init(&db)?;
         recall::init(&db)?;
@@ -138,6 +162,8 @@ impl Service {
             root,
             engine_dir,
             portable,
+            startup_fallback: false.into(),
+            personal_count: 0.into(),
             db: Mutex::new(db),
             _lock: lock,
             runtime: Default::default(),
@@ -296,8 +322,12 @@ impl Service {
         ensure!(!self.closing.load(SeqCst), "Chiusura in corso");
         match method {
             "snapshot" => self.snapshot(),
-            "profiles.list" | "profiles.open" | "profiles.discover" => {
-                self.profiles_action(method, a)
+            "profiles.list" | "profiles.open" | "profiles.discover" | "profiles.startup" => {
+                let result = self.profiles_action(method, a)?;
+                if method == "profiles.startup" {
+                    self.startup_fallback.store(false, SeqCst);
+                }
+                Ok(result)
             }
             "daily.read" | "daily.configure" | "daily.run" => self.daily_action(method, a),
             "context.read" | "context.source" | "context.revoke" | "context.enable" => {
@@ -380,7 +410,7 @@ impl Service {
                 self.component_action(method, a)
             }
             "managed.status" | "managed.start" | "managed.attach" | "managed.stop"
-            | "managed.autostart" => self.managed_action(method, a),
+            | "managed.autostart" | "managed.unload" => self.managed_action(method, a),
             "connection.models"
             | "connection.use"
             | "connection.test"
@@ -421,15 +451,7 @@ impl Service {
                 ensure!(info.contains("13665"), "Versione del motore non prevista");
                 Ok(json!({"version":info.lines().next().unwrap_or("b13665")}))
             }
-            "engine.unload" => {
-                let _lock = self
-                    .runtime
-                    .lane
-                    .try_lock()
-                    .map_err(|_| anyhow::anyhow!("Interrompi prima la generazione"))?;
-                self.runtime.unload();
-                Ok(Value::Null)
-            }
+            "engine.unload" => self.release_engine(a),
             "engine.load" => {
                 let p = id(a, "project")?;
                 let opts = {
@@ -591,9 +613,40 @@ async fn call(
     .await
     .map_err(|_| "Operazione interrotta. Riapri EDEN Carbon".to_owned())?
 }
+// A simultaneous double-click may reach the lock before the first window
+// has finished placement. Only reuse a tagged window of this installation.
+// Passive starts must never foreground a window or show a dialog.
+fn duplicate_launch(
+    strict: bool,
+    fallback: bool,
+    mut activate: impl FnMut() -> bool,
+    mut wait: impl FnMut(),
+) -> (i32, Option<&'static str>) {
+    if strict {
+        return (1, None);
+    }
+    for attempt in 0..=5 {
+        if attempt != 0 {
+            wait();
+        }
+        if activate() {
+            let warning = fallback.then_some(
+                "Il profilo di avvio non è disponibile. È aperto il profilo standard. Usa «Cambia profilo» per scegliere il profilo di avvio.",
+            );
+            return (0, warning);
+        }
+    }
+    let message = if fallback {
+        "Il profilo di avvio non è disponibile e il profilo standard è già in uso. Passa alla finestra di EDEN Carbon aperta e scegli «Cambia profilo»."
+    } else {
+        "Il profilo è già in uso in un’altra finestra di EDEN Carbon. Passa a quella finestra oppure chiudila e riprova."
+    };
+    (1, Some(message))
+}
+
 fn main() {
     // Invalid secondary requests must never fall back to a normal launch.
-    let Ok(launch) = startup::Launch::current() else {
+    let Ok(mut launch) = startup::Launch::current() else {
         std::process::exit(1);
     };
     let strict = launch.secondary;
@@ -603,14 +656,28 @@ fn main() {
             let original = app.path().app_local_data_dir()?;
             let mut base = original.clone();
             let mut args = std::env::args_os().skip(1).peekable();
-            let isolated = args.peek().is_some_and(|a| a == "--profile-id");
-            if !launch.accepts(isolated) {
+            let explicit = args.peek().is_some_and(|a| a == "--profile-id");
+            if !launch.accepts(explicit) {
                 return Err("Missing isolated profile".into());
             }
             if launch.standard {
                 profiles::verify_standard(&original)?;
             }
-            if isolated {
+            // Only a bare launch (including the normal Start menu shortcut)
+            // can use the preference. A switch back to standard has the
+            // --manual-start flag. Restores and passive launches stay scoped.
+            let mut fallback = false;
+            if args.peek().is_none() {
+                match profiles::startup_root(&original) {
+                    Ok(Some(personal)) => base = personal,
+                    Ok(None) => {}
+                    Err(_) => {
+                        fallback = true;
+                        launch.manual = true;
+                    }
+                }
+            }
+            if explicit {
                 args.next();
                 let id = args
                     .next()
@@ -619,6 +686,7 @@ fn main() {
                 let profile = uuid::Uuid::parse_str(&id)?;
                 base = base.join("Profili").join(profile.simple().to_string());
             }
+            let isolated = base != original;
             let restored = args.peek().is_some_and(|a| a == "--restore-id");
             if restored {
                 args.next();
@@ -629,19 +697,40 @@ fn main() {
                 base = backup::verified_copy(&base, &id)?;
             }
             let root = base.join("Dati");
-            if !strict && profiles::activate(&root) {
-                std::process::exit(0);
-            }
             let engine = app.path().resource_dir()?.join("engine");
             let h = app.handle().clone();
-            let s = Service::open(
-                root,
+            let s = match Service::open(
+                root.clone(),
                 engine,
                 portable,
                 Box::new(move |v| {
                     let _ = h.emit("carbon", v);
                 }),
-            )?;
+            ) {
+                Ok(service) => service,
+                Err(e) if e.is::<ProfileInUse>() => {
+                    let (code, warning) = duplicate_launch(
+                        strict,
+                        fallback,
+                        || profiles::activate(&root),
+                        || std::thread::sleep(std::time::Duration::from_millis(100)),
+                    );
+                    if let Some(message) = warning {
+                        rfd::MessageDialog::new()
+                            .set_level(rfd::MessageLevel::Warning)
+                            .set_title("EDEN Carbon")
+                            .set_description(message)
+                            .show();
+                    }
+                    std::process::exit(code);
+                }
+                Err(e) => return Err(e.into()),
+            };
+            s.startup_fallback.store(fallback, SeqCst);
+            if !isolated && !restored {
+                s.personal_count
+                    .store(profiles::personal_count(&original), SeqCst);
+            }
             let window = app
                 .get_webview_window("main")
                 .context("Missing main window")?;
@@ -650,7 +739,6 @@ fn main() {
             } else if isolated {
                 let _ = profiles::enroll(&original, &s.root, &*s.conn()?);
             }
-            profiles::tag(&window, &s.root);
             *s.parent_window.lock().unwrap() = Some(window.clone());
             app.manage(s);
             if let Err(error) = startup::show(&window, isolated, launch) {
@@ -660,6 +748,9 @@ fn main() {
                 }
                 return Err(error.into());
             }
+            // Advertising a hidden window earlier could allow the next
+            // launch to show it during strict secondary placement.
+            profiles::tag(&window, &root);
             if !restored && !launch.manual {
                 app.state::<Arc<Service>>().inner().managed_at_open();
             }

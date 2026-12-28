@@ -145,6 +145,23 @@ fn package_uses(item: &Value) -> Result<Vec<&'static str>> {
 }
 
 impl Service {
+    // Keep the transfer's history identity. Only grants for the retired
+    // digest are invalidated, in the same transaction as the receipt.
+    pub(crate) fn retire_model_receipt(
+        tx: &rusqlite::Transaction<'_>,
+        mid: &str,
+        updated: i64,
+    ) -> Result<()> {
+        mark_removed(tx, mid, Some(updated))?;
+        tx.execute(
+            "DELETE FROM settings
+             WHERE (key='managedBasalt' OR key GLOB 'managedAuto:*')
+               AND CASE WHEN json_valid(value) THEN json_extract(value,'$.id') END=?1",
+            [mid],
+        )?;
+        Ok(())
+    }
+
     pub(crate) fn remove_download_copy(&self, item: &Value, path: &Path) -> Result<()> {
         let mid = string(item, "id");
         let _backup = self

@@ -2,11 +2,13 @@
 
 **[Build on Windows](docs/BUILD.md)** · [Version history](CHANGELOG.md#version-history) · [Italiano](README.it.md) · [Privacy](PRIVACY.md) · [License](LICENSE)
 
-[First steps](docs/FIRST-STEPS.md) · [First project](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[First steps](docs/FIRST-STEPS.md) · [Chat, profiles and memory](docs/CHAT-AND-PROFILES.md) · [First project](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 EDEN Carbon brings models, agents and project tools into one Windows x64 app. Give it a goal, review the steps and let local agents turn your notes into a plan. You can also chat offline with a GGUF model, connect an API or generate images and short clips through a separate local ComfyUI service.
 
-> **[Windows x64 preview 0.5.9](docs/RELEASE-NOTES.md).** This repository contains source code and documentation. There is no public installer. Local test builds are unsigned. Choose and download model weights separately after reviewing their licenses.
+> **[Download the Windows x64 preview 0.5.10](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.10/EDEN-Carbon-Setup-0.5.10-x64.exe)** · [Release notes and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.10)
+>
+> **Unsigned test installer.** Windows may display a warning. [Check the file before running it](docs/FAQ.md#where-is-the-windows-installer) and back up your projects. Choose and download model weights separately after reviewing their licenses.
 
 ## Find your starting point
 

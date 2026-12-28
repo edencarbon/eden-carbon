@@ -1,6 +1,6 @@
 # Contributing to EDEN Carbon
 
-EDEN Carbon is a Windows x64 development preview. This repository distributes source and documentation. There is no public installer or signed release.
+EDEN Carbon is a Windows x64 development preview. This repository contains source and documentation. Unsigned preview installers and their SHA-256 checksums are kept separately in GitHub Releases.
 
 ## Pick a starting point
 

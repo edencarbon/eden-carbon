@@ -1,4 +1,4 @@
-import {Component,lazy,Suspense,useEffect,useRef,useState} from 'react'
+import {Component,lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import type {ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Search,ChevronRight,Pause,Play,Square,Ellipsis,ArrowRight,Download,History,AlertTriangle,LoaderCircle,Settings2,X,Menu} from 'lucide-react'
@@ -28,6 +28,7 @@ import {WindowButtons} from './WindowButtons'
 import RemoteBanner from './remote/Banner'
 import './window-frame.css'
 import './start-desk.css'
+import './chat-layout/workspace.css'
 const Routines=lazy(()=>import('./routines'))
 const Components=lazy(()=>import('./Packages'))
 const Noca=lazy(()=>import('./Noca'))
@@ -84,14 +85,34 @@ function Navigation({view}:{view:View}){
  useEffect(()=>{const onResize=()=>resize(innerWidth);window.addEventListener('resize',onResize);return()=>window.removeEventListener('resize',onResize)},[])
  const room=width*Math.min(1,15/(parseFloat(getComputedStyle(document.documentElement).fontSize)||15))
  const simple=s.profile.mode!=='advanced'
- const shown:View[]=room<580?['home','chat','automations']:
+ const candidates:View[]=room<580?['home','chat','automations']:
     room<820?['home','chat','automations','agents','hub']:
     simple?['home','chat','automations','agents','hub','components',...room>=1030?['downloads'] as View[]:[]]:
     room<1080?['home','chat','automations','studio','agents','hub','components']:
     room<1340?['home','chat','automations','studio','agents','hub','components','downloads']:top
+ const strip=useRef<HTMLDivElement>(null)
+ const [capacity,limit]=useState<{key:string;count:number}>()
+ const count=s.transfers.filter(t=>['queued','checking','running'].includes(t.state)).length
+ const layoutKey=[room,s.profile.locale,s.profile.density,s.profile.zoom,simple,count,view].join(':')
+ const shown=capacity?.key===layoutKey?candidates.slice(0,capacity.count):candidates
+ // Labels have very different widths in the supported languages. When a
+ // translation or the download badge needs more room, move the last item
+ // into More before paint. Retest the full set when the layout changes.
+ useLayoutEffect(()=>{
+   const bar=strip.current
+   const fit=()=>{
+     if(bar&&bar.clientWidth>0&&bar.scrollWidth>bar.clientWidth+1&&shown.length>2)
+       limit({key:layoutKey,count:shown.length-1})
+   }
+   fit()
+   if(!bar)return
+   const observer=new ResizeObserver(fit)
+   observer.observe(bar)
+   return()=>observer.disconnect()
+ },[layoutKey,shown.length])
  const rest=[...top.filter(v=>!shown.includes(v)),...extra.filter(v=>v!=='settings'&&!shown.includes(v))]
  const extended:View[]=['nodes','arena','map','bench']
- const active=s.transfers.filter(t=>['queued','checking','running'].includes(t.state)).length
+ const active=count
  useEffect(()=>{
   if(!more)return
   const down=(e:PointerEvent)=>{if(!menu.current?.contains(e.target as Node))M(false)}
@@ -109,7 +130,7 @@ function Navigation({view}:{view:View}){
  {(active>0||s.jobs.some(j=>['running','starting','queued'].includes(j.status))||s.paused||view==='noca'||view==='desktop')&&<div className="transport"><Button className="icon" label={s.paused?tr("Riattiva coda"):tr("Pausa globale")} onClick={()=>change('global',{action:s.paused?'resume':'pause'})}>{s.paused?<Play size={17}/>:<Pause size={17}/>}</Button>
  <Button className="icon" label={tr("Arresta tutto")} onClick={()=>change('global',{action:'stop'},'Arresto globale attivo')}><Square size={16}/></Button></div>}
  </div><WindowButtons/></header>
- <nav className="nav" aria-label={tr("Sezioni")}><div className="navstrip">{shown.map(nav)}</div>
+ <nav className="nav" aria-label={tr("Sezioni")}><div className="navstrip" ref={strip}>{shown.map(nav)}</div>
  <div className="more" ref={menu} onBlur={event=>{if(event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))M(false)}}><Button className={'navitem '+(rest.includes(view)?'selected':'')} aria-expanded={more} aria-controls={more?'other-sections':undefined} onClick={()=>M(!more)}><Ellipsis/>{tr("Altro")}</Button>
  {more&&<div id="other-sections" className="popup nav-popup">
  {([['Spazio di lavoro',['home','chat','automations','spaces','library','search','research','graph','reports','canvas','studio']],['Modelli e strumenti',['hub','agents','nodes','noca','arena','map','voice','desktop','extensions','connections','remote']],['Sistema',['downloads','components','system','bench','storage','backup']]] as [string,View[]][]).map(([title,items])=>{const selected=items.filter(v=>rest.includes(v)&&(!simple||!extended.includes(v)));return selected.length?<section key={title}><h3>{tr(title)}</h3>{selected.map(nav)}</section>:null})}
@@ -170,6 +191,10 @@ function Workspace(){
  if(!s.intro)return <div className="shell intro-shell"><Dialogs/><Toast/></div>
  return <div className={'shell view-'+view} data-mode={s.profile.mode==='advanced'?'hard':'easy'}>
  <Navigation view={view}/><RemoteBanner/><ReleaseNotice/><PreparationBar/>
+ {s.startupFallback&&<div className="restored-copy inline wrap" role="alert">
+   {tr('Il profilo di avvio non è disponibile. È aperto il profilo standard.')}
+   <Button className="small" onClick={()=>open('profiles')}>{tr('Cambia profilo')}</Button>
+ </div>}
  {s.restored&&<div className="restored-copy">{tr('Copia ripristinata')} · {tr('Le modifiche restano in questa copia.')}</div>}
  <main className="content"><Boundary key={view}><Suspense fallback={<div className="splash"><LoaderCircle className="spin"/>{tr("Apertura…")}</div>}><Viewport view={view}/></Suspense></Boundary></main>
  <StatusFooter/><Dialogs/><Toast/></div>

@@ -8,7 +8,11 @@ import {MainActions,ConfigBar,ProjectRows} from './controls'
 import {ModelSetup} from './ModelSetup'
 import {useChatViewport} from './useChatViewport'
 import {api,change,go,open,notify,getChat,getModel,useStateData,chunks,activeChat,action,attempt,current,route,fail,kilo,date,formatBytes,statusLabel,selectChat,writeDraft} from './client'
-import {Button,Mark,PageHead,Empty,Dialog,SearchBox,Help} from './ui'
+import {Button,Mark,Empty,Dialog,SearchBox,Help} from './ui'
+import {ChatShelf} from './chat-layout/ChatShelf'
+import {MemoryButton} from './model-memory'
+import {useManaged} from './managed/useManaged'
+import {Maximize2,Minimize2,PanelLeftClose,PanelLeftOpen} from 'lucide-react'
 import {searchCommands,runCommand,exportChat,serviceAction} from './registry'
 import type {CommandItem} from './registry'
 import type {Message,Ref,State} from './types'
@@ -501,17 +505,63 @@ function Thread(){
 }
 export default function ChatView(){
  const s=useStateData(),chat=getChat(s)
+ const manager=useManaged()
  const root=useRef<HTMLDivElement>(null)
- const [panel,setPanel]=useState(s.profile.chatPanel??30),[narrow,resize]=useState(innerWidth<=900)
+ const [panel,setPanel]=useState(s.profile.chatPanel??30),[size,resize]=useState(innerWidth)
+ const [wide,setWide]=useState(false),[shelf,setShelf]=useState<boolean>()
+ const narrow=size<=900
  useChatViewport(root,narrow)
  const hard=s.profile.mode==='advanced'
- const details=hard?s.profile.chatDetails!==false:s.profile.simpleChatDetails===true
+ const details=!wide&&(hard?s.profile.chatDetails===true:s.profile.simpleChatDetails===true)
+ const canList=!wide&&size>=1080
+ const defaultShelf=!details||size>=1520
+ const showList=canList&&(shelf??defaultShelf)
  const width=useRef(panel)
  const save=(patch:Partial<import('./types').Profile>)=>action('profile',{value:{...current().profile,...patch}})
  const fit=(n:number)=>{width.current=Math.min(46,Math.max(22,Math.round(n)));setPanel(width.current)}
- useEffect(()=>{const onResize=()=>resize(innerWidth<=900);onResize();window.addEventListener('resize',onResize);return()=>window.removeEventListener('resize',onResize)},[s.profile.zoom])
- return <><PageHead title={localTitle(chat.title)}><Button className="api-choice small" onClick={()=>go('connections','api')}>{s.connection?.cloud?s.connection.engine:tr('Collega API')}</Button><Button className="icon" label={details?tr('Nascondi dettagli'):tr('Mostra dettagli')} aria-expanded={details} onClick={()=>save(hard?{chatDetails:!details}:{simpleChatDetails:!details})}>{details?<PanelRightClose/>:<PanelRightOpen/>}</Button>{hard&&<Button className="icon" label={tr("Rinomina chat")} onClick={()=>open('renameChat')}><Pencil size={18}/></Button>}<Button className="icon" label={tr("Cronologia")} onClick={()=>open('history')}><History/></Button><MainActions/></PageHead>
- <ConfigBar expanded={!narrow&&s.profile.mode==='advanced'}/>
+ useEffect(()=>{const onResize=()=>resize(innerWidth);onResize();window.addEventListener('resize',onResize);return()=>window.removeEventListener('resize',onResize)},[s.profile.zoom])
+ useEffect(()=>{
+  const key=(e:KeyboardEvent)=>{
+   if(e.defaultPrevented||e.repeat||document.querySelector('dialog[open]'))return
+   if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.code==='KeyF'){
+    e.preventDefault();setWide(value=>!value)
+   }
+  }
+  window.addEventListener('keydown',key)
+  return ()=>window.removeEventListener('keydown',key)
+ },[])
+ const title=localTitle(chat.title)
+ return <>
+ {showList&&<ChatShelf key={s.project}/>}
+ <div className="chat-heading" data-chat-expanded={wide||undefined}>
+  <div className="pagehead">
+   <div className="chat-ident">
+    {canList&&<Button className="icon plain" data-chat-shelf-toggle="" aria-expanded={showList}
+      aria-controls={showList?'chat-shelf':undefined} label={tr(showList?'Nascondi elenco chat':'Mostra elenco chat')}
+      onClick={()=>setShelf(!showList===defaultShelf?undefined:!showList)}>{showList?<PanelLeftClose/>:<PanelLeftOpen/>}</Button>}
+    <h1 title={title}>{title}</h1>
+   </div>
+   <div className="actions">
+    <MemoryButton manager={manager}/>
+    {!wide&&<>
+     <Button className="api-choice small" onClick={()=>go('connections','api')}>{s.connection?.cloud?s.connection.engine:tr('Collega API')}</Button>
+     <Button className="icon" label={details?tr('Nascondi dettagli'):tr('Mostra dettagli')} aria-expanded={details}
+       onClick={()=>save(hard?{chatDetails:!details}:{simpleChatDetails:!details})}>
+       {details?<PanelRightClose/>:<PanelRightOpen/>}
+     </Button>
+     {hard&&<Button className="icon" label={tr("Rinomina chat")} onClick={()=>open('renameChat')}><Pencil size={18}/></Button>}
+     <Button className="icon" label={tr("Cronologia")} onClick={()=>open('history')}><History/></Button>
+     <MainActions/>
+    </>}
+    <Button className="icon focus-toggle" data-chat-focus="" aria-pressed={wide} aria-keyshortcuts="Control+Shift+F"
+      label={tr(wide?'Ripristina vista chat':'Espandi chat')} hint={tr(wide?'Ripristina vista chat':'Espandi chat')+' · Ctrl Shift F'}
+      onClick={()=>setWide(!wide)}>{wide?<Minimize2/>:<Maximize2/>}</Button>
+   </div>
+  </div>
+  <div className="chat-options" hidden={wide}>
+   <ConfigBar controller={manager} expanded={!narrow&&hard}/>
+  </div>
+ </div>
  <div ref={root} className={'twocol conversation'+(details?'':' chat-only')+(narrow?' chat-narrow':'')} style={{'--detail-size':panel+'%'} as React.CSSProperties}>
  <Thread key={s.project+':'+chat.id}/>
  {details&&<>{!narrow&&<div className="resizebar" role="separator" aria-label={tr('Ridimensiona dettagli')} aria-orientation="vertical" aria-valuenow={panel} aria-valuemin={22} aria-valuemax={46} tabIndex={0}

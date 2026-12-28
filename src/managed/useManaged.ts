@@ -26,7 +26,9 @@ async function readStatus(project: string, chat: string) {
 export function useManaged(enabled = true) {
   const s = useStateData()
   const { project, chat, profile: { id } } = s
-  const scope = enabled && s.managedInstalled === true ? JSON.stringify([id, project, chat]) : ''
+  // An owned process may outlive its on-disk component. Keep the release
+  // path available while it runs, without enabling a subsequent launch.
+  const scope = enabled && (s.managedInstalled || s.managedBusy) ? JSON.stringify([id, project, chat]) : ''
   // Only a completed Basalt weight can affect the native catalog. Progress,
   // transfers for other tools and hiding download history do not invalidate it.
   const catalog = scope ? s.transfers.filter(t => engineOf(t) === 'Basalt')
@@ -38,7 +40,8 @@ export function useManaged(enabled = true) {
   const data: Snapshot = scope && snapshot.scope === scope ? snapshot : { scope, reading: !!scope }
   const matches = useCallback(() => {
     const now = current()
-    return !!scope && now?.profile.id === id && now.project === project && now.chat === chat && now.managedInstalled === true
+    return !!scope && now?.profile.id === id && now.project === project && now.chat === chat &&
+      !!(now.managedInstalled || now.managedBusy)
   }, [scope, id, project, chat])
 
   useLayoutEffect(() => {

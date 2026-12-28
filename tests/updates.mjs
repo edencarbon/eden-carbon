@@ -10,13 +10,16 @@ await exercise(async({page,btn,click,tab,shot})=>{
  const auto=page.getByRole('checkbox',{name:'Controlla all’avvio',exact:true})
  assert.ok(!await auto.isChecked())
  await click('Controlla adesso')
- await page.getByText('Nessuna versione pubblicata',{exact:true}).waitFor({timeout:18000})
+ const versions=page.locator('[data-updates] .rows')
+ await versions.getByText(/^(?:Nessuna versione pubblicata|(?:Anteprima · )?v\d+\.\d+\.\d+)$/).last().waitFor({timeout:18000})
+ await page.locator('[data-updates]').getByText('Da verificare',{exact:true}).first().waitFor({state:'hidden',timeout:18000})
+ assert.equal(await page.locator('[data-updates] [role=alert]').count(),0)
  await shot('updates')
  await auto.click();await click('Indietro',page.locator('dialog[open]'))
  assert.ok(!await auto.isChecked())
  await auto.click();await click('Attiva',page.locator('dialog[open]'))
  await page.locator('[data-updates] input:checked').waitFor()
- console.log('Official release list reachable, no release. Opt-in respected.')
+ console.log('Official release list reachable. Opt-in respected.')
 })
 // Exercise the notification and skip action with a newer version in this isolated profile only.
 execFileSync('py.exe',['-3.13','-B','-c',String.raw`
@@ -26,13 +29,14 @@ assert p.parent.name=='Dati' and p.parent.parent.name==pathlib.Path('.local/qa/p
 assert re.fullmatch('[a-f0-9]{32}',p.parent.parent.name)
 with sqlite3.connect(p) as c:
  assert c.execute("SELECT value FROM settings WHERE key='updateAuto'").fetchone()[0]=='true'
- c.execute("UPDATE settings SET value=? WHERE key='updateCache'",(json.dumps({'release':{'version':'90.1.0','tag':'v90.1.0','notes':'QA fixture <b>safe text</b>'},'checked':int(time.time()*1000)}),))
+ c.execute("UPDATE settings SET value=? WHERE key='updateCache'",(json.dumps({'release':{'version':'90.1.0','tag':'v90.1.0','preview':True,'notes':'QA fixture <b>safe text</b>'},'checked':int(time.time()*1000)}),))
 `,join(data,'carbon.sqlite')],{windowsHide:true})
 await exercise(async({page,btn,click,tab,shot})=>{
  await page.locator('.update-notice').waitFor()
  await click('Dettagli',page.locator('.update-notice'))
  assert.ok(await page.locator('.release-text').innerText().then(x=>x.includes('<b>safe text</b>')))
  assert.equal(await page.locator('.release-text b').count(),0)
+ await page.getByText(/Anteprima senza firma digitale.*SHA-256/).waitFor()
  await tab('home')
  await click('Nascondi questo aggiornamento')
  await page.locator('.update-notice').waitFor({state:'detached'})

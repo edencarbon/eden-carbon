@@ -40,6 +40,8 @@ fn service(work: &Path) -> Result<Arc<Service>> {
         root: work.to_owned(),
         engine_dir: work.join("absent"),
         portable: false,
+        startup_fallback: false.into(),
+        personal_count: 0.into(),
         db: Mutex::new(db),
         _lock: tempfile::tempfile_in(work)?,
         runtime: Default::default(),

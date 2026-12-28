@@ -16,6 +16,7 @@ const serviceShortcuts = new Map<string,string>([
    agente:['agente','agenti','agents','agentes','agenten'],
    squadra:['squadra','team','equipo','équipe','equipe'],live:['live'],
    basalt:['basalt'],
+   libera:['libera','unload','vram','liberar','libérer','liberer','entladen'],
    parallela:['parallela','parallel','paralelo','parallèle','parallele','squadra-parallela','parallel-team','equipo-paralelo','équipe-parallèle','paralleles-team'],
    incarichi:['incarichi','lavori','jobs','trabajos','tâches','taches','aufträge','auftraege'],
    storia:['storia','cronologia','history','historial','historique','verlauf'],

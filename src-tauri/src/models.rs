@@ -309,6 +309,9 @@ impl Service {
             "hub.search" | "hub.files" => self.hub(method, a),
             "download.location" | "download.verify" | "download.remove" => {
                 let item = self.saved_download(mid)?;
+                if method == "download.remove" && self.remove_model_package(a, &item)? {
+                    return Ok(Value::Null);
+                }
                 let _guard = if method == "download.remove"
                     && (item["component"] == "package" || item["component"] == "comfypack")
                 {
@@ -934,6 +937,9 @@ impl Service {
         reason: &str,
         speed: f64,
     ) -> Result<()> {
+        // The confirmation shown by the UI and the stored receipt must
+        // refer to exactly the same update, even on a slow disk.
+        let updated = now();
         self.conn()?.execute(
             "INSERT OR REPLACE INTO transfers VALUES(?,?,?,?,?,?,?)",
             params![
@@ -941,12 +947,12 @@ impl Service {
                 state,
                 item["bytes"].as_i64(),
                 n as i64,
-                now(),
+                updated,
                 reason,
                 item.to_string()
             ],
         )?;
-        self.emit(json!({"kind":"transfer","id":item["id"],"state":state,"done":n,"size":item["bytes"],"speed":speed,"reason":reason,"time":now()}));
+        self.emit(json!({"kind":"transfer","id":item["id"],"state":state,"done":n,"size":item["bytes"],"speed":speed,"reason":reason,"time":updated}));
         Ok(())
     }
     fn download_file(&self, item: &Value, flag: &AtomicU8, local: Option<LocalCopy>) -> Result<()> {

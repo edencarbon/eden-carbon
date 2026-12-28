@@ -56,6 +56,7 @@ export const registry:CommandItem[]=[
  pageCmd('hub','modello'),
  {id:'installati',name:'I miei modelli',icon:FolderOpen,category:'Sezioni',help:'Cerca per nome in Model Hub → Installati. Se manca un file, controlla il profilo con Cambia profilo, ricollega il disco e premi Controlla i file locali. Se disponibile, usa Verifica e recupera. Per un file esterno scegli Importa GGUF.',run:()=>go('hub','installed')},
  pageCmd('downloads','download'),pageCmd('components','componenti'),pageCmd('system','sistema'),pageCmd('map','mappa'),pageCmd('bench','benchmark'),
+ {...dialogCmd('libera','Libera memoria',HardDrive,'modelMemory','Scegli un modello in memoria e premi Libera VRAM o Libera RAM. Le chat e i file restano sul PC.'),example:'/libera',aliases:'unload release gguf basalt vram ram'},
  {id:'aggiornamenti',name:'Aggiornamenti',icon:Download,category:'Sistema',aliases:'updates version github',help:'Controlla le versioni pubblicate su GitHub.',run:()=>go('settings','updates')},
  {...pageCmd('automations'),aliases:'automatizza automate routine plan goal task agents pipeline sequence automatizar automatiser automatisieren'},
  pageCmd('nodes','nodi'),pageCmd('noca'),pageCmd('agents','agente'),pageCmd('reports','report'),pageCmd('settings','impostazioni'),{...pageCmd('backup'),example:'/backup'},pageCmd('storage'),

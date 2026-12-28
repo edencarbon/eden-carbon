@@ -242,6 +242,21 @@
     width: 100%;
   }
 }
+/* A model switch offers two distinct ways to release the service. Keep
+   both visible in one row, with the current state on its own line. */
+@container managed (min-width: 19rem) and (max-width: 31rem) {
+  .managed-main:has([data-managed="switch"]) .managed-actions {
+    gap: .48rem;
+    padding-top: .68rem;
+  }
+  .managed-main:has([data-managed="switch"]) .managed-actions .button {
+    width: auto;
+    flex: 1 1 0;
+    min-height: 2.6rem;
+    padding-inline: .5rem;
+  }
+  .managed-main .managed-note[data-managed="switch"] { padding: .6rem .75rem; line-height: 1.38 }
+}
 @media (max-width: 58rem) {
   .managed-layout {
     grid-template-columns: minmax(0, 1fr);

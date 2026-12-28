@@ -109,14 +109,18 @@ struct Approval {
     at: i64,
 }
 impl Approval {
+    fn fresh(&self) -> bool {
+        self.issued.elapsed() < VALIDITY
+            && (0..VALIDITY.as_millis() as i64).contains(&now().saturating_sub(self.at))
+    }
+
     fn valid(&self, target: &Target, plan: &Plan, ceiling: u64, epoch: u64) -> Result<()> {
         ensure!(
             self.epoch == epoch
                 && self.ceiling == ceiling
                 && &self.target == target
                 && self.fingerprint == plan.digest()?
-                && self.issued.elapsed() < VALIDITY
-                && (0..VALIDITY.as_millis() as i64).contains(&now().saturating_sub(self.at)),
+                && self.fresh(),
             Issue::Review
         );
         Ok(())
@@ -182,6 +186,17 @@ impl Workspace {
     }
     pub(crate) fn revoke_all(&self) {
         self.lock().revoke(|_| true);
+    }
+    pub(crate) fn uses_generation(&self, generation: &str) -> bool {
+        let slots = self.lock();
+        slots
+            .active
+            .as_ref()
+            .is_some_and(|run| run.target.generation == generation)
+            || slots
+                .pending
+                .as_ref()
+                .is_some_and(|review| review.target.generation == generation && review.fresh())
     }
     pub(crate) fn revoke_project(&self, p: &str) {
         self.lock().revoke(|s| s.project == p);

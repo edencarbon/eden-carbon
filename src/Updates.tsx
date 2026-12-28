@@ -12,10 +12,11 @@ export function Updates(){
  return <section className="panel column updates" data-updates><div className="inline spread wrap"><h2>{tr('Aggiornamenti')}</h2><small>Windows x64</small></div>
  <div className="rows">
  <Row label={tr('Versione installata')}>v{u.version}</Row>
- <Row label={tr('Versione pubblicata')}>{u.latest?'v'+u.latest.version:tr(u.checked?'Nessuna versione pubblicata':'Da verificare')}</Row>
+ <Row label={tr('Versione pubblicata')}>{u.latest?(u.latest.preview?tr('Anteprima')+' · ':'')+'v'+u.latest.version:tr(u.checked?'Nessuna versione pubblicata':'Da verificare')}</Row>
  <Row label={tr('Ultimo controllo')}>{u.checked?date(u.checked):'—'}</Row>
  </div>
  {u.latest&&u.available?<div className="column list"><h3>{tr('Aggiornamento disponibile')} · {u.latest.tag}</h3>
+ {u.latest.preview&&<p className="callout">{tr('Anteprima senza firma digitale. Verifica il codice SHA-256 prima di installarla.')}</p>}
  {u.latest.notes&&<p className="release-text">{u.latest.notes}</p>}
  <Button disabled={paused} primary onClick={()=>api('update.open',{version:u.latest?.version,consent:true})}>{tr('Apri versione su GitHub')} <ArrowUpRight size={17}/></Button></div>:u.latest&&!u.stale?<p>{tr('Hai già la versione più recente.')}</p>:null}
  <p className="muted">{details}</p>
@@ -29,5 +30,5 @@ export function Updates(){
 export function ReleaseNotice(){
  const s=useStateData(),u=s.update,v=route.use().view
  if(!s.intro||!u.available||!u.latest||u.dismissed||v==='settings'||v==='nodes'||s.profile.offline)return null
- return <div className="pausebanner update-notice" role="status"><span>{tr('Aggiornamento disponibile')} · EDEN Carbon {u.latest.version}</span><div className="inline"><Button onClick={()=>go('settings','updates')}>{tr('Dettagli')}<ArrowRight size={16}/></Button><Button className="icon" label={tr('Nascondi questo aggiornamento')} onClick={()=>change('update.dismiss',{version:u.latest?.version})}><X size={16}/></Button></div></div>
+ return <div className="pausebanner update-notice" role="status"><span>{tr(u.latest.preview?'Anteprima disponibile':'Aggiornamento disponibile')} · EDEN Carbon {u.latest.version}</span><div className="inline"><Button onClick={()=>go('settings','updates')}>{tr('Dettagli')}<ArrowRight size={16}/></Button><Button className="icon" label={tr('Nascondi questo aggiornamento')} onClick={()=>change('update.dismiss',{version:u.latest?.version})}><X size={16}/></Button></div></div>
 }

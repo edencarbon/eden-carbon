@@ -5,7 +5,7 @@ import {Button,Help,Select,Row,Dialog,SearchBox} from './ui'
 import {getProject,getSpace,getModel,route,open,go,newChat,kilo,change,setSettings,useStateData,listObjects} from './client'
 import type {Settings} from './types'
 import {ManagedPicker,managedLabel} from './managed'
-import {useManaged} from './managed/useManaged'
+import {useManaged, type Managed} from './managed/useManaged'
 import type {Status} from './managed/logic'
 import {tr,regional,spaceName,localTitle} from './i18n'
 import {engineChoices, library, matchesModel, type Entry} from './model-library/logic'
@@ -26,14 +26,14 @@ export function MainActions(){
   <Folder size={17}/><span>{spaceName(getSpace(s).name)} / {localTitle(getProject(s).name)}</span><ChevronDown size={16}/>
  </Button>}
  <Button className="medium" onClick={()=>newChat()}><Plus/> {tr("Chat")}</Button>{hard&&<Button className="widebutton" primary onClick={()=>open('delegate')}><Plus/> {tr("Nuovo lavoro")}</Button>}</>}
-export function ConfigBar({expanded,routineModel,managed}:{expanded?:boolean; routineModel?:React.ReactNode; managed?:Status}={}){
+export function ConfigBar({expanded,routineModel,managed,controller}:{expanded?:boolean; routineModel?:React.ReactNode; managed?:Status; controller?:Managed}={}){
  const s=useStateData(),cfg=s.settings
  const startOpen=expanded??s.profile.mode==='advanced'
  const [full,setFull]=useState(startOpen),model=getModel(s)
  useEffect(()=>setFull(startOpen),[startOpen,s.profile.mode])
  const view=route.use().view,linked=(view==='chat'||view==='home')&&s.connection?.active?s.connection:null
- const chatManager=useManaged(view==='chat'&&!routineModel)
- const basalt=managed??chatManager.status
+ const chatManager=useManaged(view==='chat'&&!routineModel&&!controller)
+ const basalt=managed??controller?.status??chatManager.status
  const linkedName=linked?.managed&&basalt?managedLabel(basalt):linked?tr(linked.engine)+' · '+linked.model:''
  if(s.profile.mode!=='advanced')return <EasyBar model={linked?.model||(model && modelNames(s.models).get(model.id))} basalt={basalt}/>
  const custom=listObjects<Settings>(s,'preset')

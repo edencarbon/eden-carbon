@@ -166,14 +166,22 @@ fn approvals_are_one_shot_scoped_expiring_and_resident_bound() -> Result<()> {
     assert!(expired.valid(&t, &plan, 80000, 0).is_err());
     let w = Workspace::default();
     let run = Arc::new(flight(&s));
+    w.lock().pending = Some(expired);
+    assert!(!w.uses_generation(&t.generation));
     w.lock().pending = Some(approval());
+    assert!(w.uses_generation(&t.generation));
     w.lock().active = Some(run.clone());
+    assert!(w.uses_generation(&run.target.generation));
+    assert!(!w.uses_generation(&new_id()));
     w.revoke_project(&new_id());
     assert!(!run.cancelled.load(SeqCst));
     w.select_chat(&s.project, &s.chat);
     assert!(w.lock().pending.is_some());
     w.select_chat(&s.project, &new_id());
     assert!(w.lock().pending.is_none() && run.cancelled.load(SeqCst));
+    assert!(w.uses_generation(&run.target.generation));
+    w.release(&run);
+    assert!(!w.uses_generation(&run.target.generation));
     Ok(())
 }
 

@@ -1,6 +1,6 @@
 // Serialized by the optional isolated browser harness. This is a static inventory.
 // Only this in-memory fixture changes. No real preferences, tool sessions or file access.
-export function rowfitBridge({origin}) {
+export function rowfitBridge({origin,layout}) {
   if(location.origin!==origin || window!==window.top)return
   const faults=[],calls=[],events=new Map(),callbacks=new Map(),navigation=[],selected=[]
   let counter=0
@@ -57,11 +57,44 @@ export function rowfitBridge({origin}) {
       allowed:false,destructive:false,description:'Synthetic entry',mirrors:[],
       inputSchema:{type:'object',properties:{},additionalProperties:false}})),
   }]}
+  if(layout){
+    Object.assign(state.profile,layout.profile)
+    state.spaces[0].name='Ricerca e AI'
+    state.projects[0].name=layout.project
+    state.chats=layout.names.map((title,i)=>({...chats[0],title,id:id(101+i),modified:Date.now()-i*60*60*20000}))
+    state.models=[{...model,name:layout.model}]
+    state.transfers=[]
+    state.messages=layout.messages
+    state.usage=382
+    window.__layoutVariant=(name)=>{
+      const variant=layout.variants[name]
+      check(variant && Object.hasOwn(layout.variants,name),'invalid variant')
+      Object.assign(state.profile,variant)
+      for(const [handler,event] of events)if(event==='carbon')callbacks.get(handler)?.({event,id:handler,payload:{kind:'refresh'}})
+    }
+  }
   function call(method,a) {
     calls.push(method)
     if(method==='snapshot')return state
     if(method==='system')return system
     if(method==='remote.signal')return {running:false,expires:null,pending:0}
+    if(layout && method==='chat.select'){
+      check(exact(a,'project chat') && a.project===project&&state.chats.some(c=>c.id===a.chat),'invalid thread')
+      state.chat=a.chat
+      state.messages=a.chat===chat ? layout.messages : []
+      return null
+    }
+    if(layout && method==='draft'){
+      const dest=state.chats.find(c=>c.id===a.chat)
+      check(dest && a.project===project && Array.isArray(a.refs)&&!a.refs.length&&typeof a.text==='string','invalid draft')
+      dest.draft=a.text
+      return null
+    }
+    if(layout && method==='profile'){
+      check(a.project===project&&a.chat===state.chat&&a.value?.id===state.profile.id,'invalid preference')
+      state.profile=a.value
+      return null
+    }
     if(method==='chat.select'){
       check(exact(a,'project chat')&&a.project===project&&a.chat===chats[23].id,'unexpected chat')
       state.chat=a.chat

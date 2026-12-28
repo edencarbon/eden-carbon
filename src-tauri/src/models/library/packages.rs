@@ -3,6 +3,7 @@
 use super::*;
 use crate::storage::relocate::{pin_directories, pin_directory};
 
+mod removal;
 #[cfg(test)]
 mod tests;
 mod visual;

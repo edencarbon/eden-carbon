@@ -6,6 +6,7 @@ mod integrity;
 #[cfg(test)]
 mod tests;
 mod transport;
+mod unload;
 
 // Setup and launch must agree on exactly the same runtime and file list.
 pub(crate) fn basalt_manifest_pin() -> Result<&'static str> {
@@ -133,6 +134,19 @@ pub(crate) struct Workspace {
     inner: Mutex<Slot>,
 }
 impl Workspace {
+    // The removal caller also holds installation.lane, just like startup.
+    // During shutdown the resident has moved out of the slot but its file
+    // handles may still be open. Wait until the process has been reaped.
+    pub(crate) fn uses_package(&self, mid: &str) -> bool {
+        let slot = self.inner.lock().unwrap();
+        slot.stopping
+            || slot.live.as_ref().is_some_and(|live| live.plan.id == mid)
+            || slot
+                .pending
+                .as_ref()
+                .is_some_and(|(_, plan)| plan.id == mid)
+    }
+
     pub(crate) fn busy(&self) -> bool {
         let slot = self.inner.lock().unwrap();
         slot.live.is_some() || slot.pending.is_some() || slot.stopping
@@ -194,7 +208,9 @@ impl Service {
     }
     fn managed_view(&self, p: &str) -> Result<Value> {
         if !self.managed_installed() && !self.managed.busy() {
-            return Ok(json!({"installed":false,"ready":false,"state":"absent","choices":[]}));
+            return Ok(
+                json!({"installed":false,"ready":false,"state":"absent","choices":[],"live":null}),
+            );
         }
         let items = integrity::catalog(self)?;
         let (saved, auto_start) = {
@@ -213,8 +229,10 @@ impl Service {
             context: 8192,
             reasoning: "none".into(),
         });
-        let (state, plan, port, model, reason, attached) = {
-            let slot = self.managed.inner.lock().unwrap();
+        let (state, plan, port, model, reason, attached, identity) = {
+            let mut slot = self.managed.inner.lock().unwrap();
+            // A release may finish after the initiating command timed out.
+            slot.reap_release()?;
             let live = slot.live.as_ref();
             let plan = live
                 .map(|l| &l.plan)
@@ -241,6 +259,11 @@ impl Service {
                 live.map(|l| l.model.id.clone()),
                 slot.reason.clone(),
                 attached,
+                live.map(|resident| {
+                    json!({
+                        "id":resident.plan.id,"generation":resident.model.generation
+                    })
+                }),
             )
         };
         let choices = items.iter().map(|v| v.view(&plan)).collect::<Vec<_>>();
@@ -256,7 +279,7 @@ impl Service {
         };
         Ok(json!({
             "installed":true,"ready":state=="ready","state":state,"autoStart":auto_start,
-            "model":model,"port":port,"reason":reason,"attached":attached,
+            "model":model,"port":port,"reason":reason,"attached":attached,"live":identity,
             "selected":current.map(|c|c.id.clone()),"name":current.map(|c|c.name.clone()),
             "context":plan.context,"parallel":plan.parallel,"reasoning":plan.reasoning,"kv":"int8","spec":16,"checkpointPoolMiB":512,
             "freeMiB":free,"requiredMiB":current.map(|c|plan.estimate(c.bytes)),"reserveMiB":RESERVE,
@@ -369,6 +392,21 @@ impl Service {
                 let Some(service) = weak.upgrade() else { break };
                 let exit = {
                     let mut slot = service.managed.inner.lock().unwrap();
+                    if slot.stopping
+                        && slot
+                            .live
+                            .as_ref()
+                            .is_some_and(|l| l.model.generation == generation)
+                    {
+                        if slot.reap_release().unwrap_or(false) {
+                            drop(slot);
+                            if !service.closing.load(SeqCst) {
+                                service.emit(json!({"kind":"refresh"}));
+                            }
+                            break;
+                        }
+                        continue;
+                    }
                     let Some(live) = slot
                         .live
                         .as_mut()
@@ -429,6 +467,9 @@ impl Service {
     }
 
     pub(crate) fn managed_action(self: &Arc<Self>, method: &str, a: &Value) -> Result<Value> {
+        if method == "managed.unload" {
+            return self.unload_managed(a);
+        }
         let p = id(a, "project")?;
         if method == "managed.stop" {
             self.stop_managed()?;

@@ -18,7 +18,27 @@
   color: var(--dim);
 }
 .model-library .modelitem .grow:is(:hover, :focus-visible) .library-direction { color: currentColor }
-.model-library .modelitem strong { font-size: 1.05rem }
+.model-library .library-search { display:grid; min-width:0; gap:.68rem }
+.model-library .library-filters { display:flex; flex-wrap:wrap; gap:.28rem .4rem; min-width:0 }
+.model-library .library-filters > .button {
+  background:transparent; color:var(--dim); gap:.5rem; min-width:0;
+  min-height:2.1rem; padding:.32rem .64rem; font-size:.9rem; border-radius:.58rem;
+  white-space:normal; overflow-wrap:anywhere; line-height:1.35
+}
+.model-library .library-filters > .button span { font-size:.84rem; font-variant-numeric:tabular-nums }
+.model-library .library-filters > .button:hover { background:var(--soft); color:var(--ink) }
+.model-library .library-filters > .button[aria-pressed=true] {
+  background:var(--selection-bg); color:var(--selection-fg); font-weight:580
+}
+@media (forced-colors:active) {
+  .model-library .library-filters > .button[aria-pressed=true] { outline:2px solid Highlight; outline-offset:-2px }
+}
+.model-library .modelitem { gap:.58rem; padding:.58rem .82rem; border-radius:.72rem }
+.model-library .modelitem .button.grow { gap:.82rem }
+.model-library .modelitem .button.grow small { margin-top:.15rem; line-height:1.4; font-size:.88rem }
+.model-library .modelitem strong { font-size:1.01rem; font-weight:600 }
+.model-library .modelitem .button.icon { min-width:2.16rem; min-height:2.16rem; padding:.4rem }
+.model-library .modelitem .button.icon svg { width:1.15rem; height:1.15rem }
 .model-library .modelitem small.library-current {
   display: inline-flex;
   align-items: center;
@@ -35,7 +55,7 @@
 }
 .model-library .detail .push { margin-top: 0 }
 .model-library .detail .button:not(.icon),
-.model-library .library-profile .button,
+.model-library :is(.library-profile,.library-vision-repairs,.library-alternate) .button,
 .model-picker-list .listrow {
   white-space: normal;
   height: auto;
@@ -48,7 +68,14 @@
 .model-library .detail > h2 { line-height: 1.25 }
 .model-library .library-profile { row-gap: .6rem }
 .model-library .library-hint { flex-basis: 100%; line-height: 1.45 }
+.model-library .library-vision-repairs { gap:.35rem .65rem; min-width:0 }
+.model-library .library-vision-repairs small { color:var(--dim); overflow-wrap:anywhere }
+.model-library .library-vision-repairs .button { max-width:100%; min-width:0 }
 .model-library .library-profile h2 { margin: 0 0 .25rem }
+.model-library .library-alternate { justify-content:center; align-items:center; max-width:100% }
+.model-library .empty:has(.library-alternate) { padding: clamp(1rem, 3vw, 2.5rem); overflow-wrap:anywhere }
+.model-library .library-alternate .button { white-space: normal }
+.model-library .empty:has(.library-alternate) p { max-width: 46ch; margin:0; line-height:1.55 }
 .model-picker-list .listrow > span { flex: 1; text-align: start }
 .model-picker-list .listrow small { display: block; margin-top: .2rem }
 @media (max-width: 960px) {

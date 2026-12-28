@@ -16,6 +16,7 @@ import {
 import type {ReactNode} from 'react'
 import { Goal } from './launch/Goal'
 import { ManagedHome } from './managed'
+import { MemoryButton } from './model-memory'
 import type { Managed } from './managed/useManaged'
 import { date, getModel, getProject, getSpace, go, open, selectChat, useStateData } from './client'
 import { greet, localTitle, spaceName, tr, userLabel } from './i18n'
@@ -72,6 +73,7 @@ export default function EasyHome({manager,advanced=false,children}: {manager: Ma
             : greet(s.profile.greeting) + ', ' + userLabel(s.profile.name)
         }
       >
+        <MemoryButton manager={manager} kind="gguf"/>
         <Button
           className="project-shortcut"
           onClick={() => open('chooseProject')}
