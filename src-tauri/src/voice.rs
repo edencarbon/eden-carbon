@@ -1,5 +1,6 @@
 //! Consent-scoped local speech. Only raw mono PCM crosses the native boundary.
-//! No audio files, persistent tokens or transcripts are created here.
+//! Speech itself writes no audio or tokens. A consented call can submit
+//! a recognized turn to this profile's ordinary local chat history.
 use crate::{
     Service,
     util::{ensure_project, id, new_id, setting, string},
@@ -9,15 +10,28 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, Ordering::SeqCst},
+    atomic::{AtomicBool, AtomicU64, Ordering::SeqCst},
 };
 use std::time::{Duration, Instant};
 
+mod call;
 mod engines;
+mod gate;
+mod kokoro;
 mod sapi;
 #[cfg(test)]
 mod tests;
 mod whisper;
+mod worker;
+
+pub(crate) use call::TurnDeadline;
+
+pub(crate) fn whisper_repair_hint(root: &std::path::Path) -> Option<&'static str> {
+    whisper::repair_hint(root)
+}
+
+#[cfg(test)]
+pub(crate) use call::isolated_voice_fixture;
 
 const DENIED: &str = "Autorizza una nuova sessione vocale";
 const CANCELLED: &str = "Attività vocale interrotta";
@@ -29,6 +43,9 @@ const SESSION: Duration = Duration::from_secs(20 * 60);
 #[derive(Default)]
 pub(crate) struct Workspace {
     session: Mutex<Option<Session>>,
+    queue_clock: call::QueueClock,
+    workers: gate::Gate,
+    epoch: AtomicU64,
 }
 struct Session {
     project: String,
@@ -38,9 +55,13 @@ struct Session {
     end: Instant,
     sequence: u64,
     active: Option<Arc<AtomicBool>>,
+    call: Option<call::Permission>,
 }
 impl Session {
     fn stop(&mut self) {
+        if let Some(call) = &mut self.call {
+            call.cancel();
+        }
         if let Some(flag) = self.active.take() {
             flag.store(true, SeqCst)
         }
@@ -130,6 +151,9 @@ fn input(a: &Value) -> Result<(&str, i32)> {
     Ok((text, rate as i32))
 }
 fn wave(samples: &[u8]) -> Vec<u8> {
+    wave_at(samples, 16_000)
+}
+fn wave_at(samples: &[u8], hz: u32) -> Vec<u8> {
     let size = samples.len() as u32;
     let mut wav = Vec::with_capacity(samples.len() + 44);
     wav.extend(b"RIFF");
@@ -138,8 +162,8 @@ fn wave(samples: &[u8]) -> Vec<u8> {
     wav.extend(16u32.to_le_bytes());
     wav.extend(1u16.to_le_bytes());
     wav.extend(1u16.to_le_bytes());
-    wav.extend(16_000u32.to_le_bytes());
-    wav.extend(32_000u32.to_le_bytes());
+    wav.extend(hz.to_le_bytes());
+    wav.extend((hz * 2).to_le_bytes());
     wav.extend(2u16.to_le_bytes());
     wav.extend(16u16.to_le_bytes());
     wav.extend(b"data");
@@ -162,10 +186,52 @@ fn transcript(language: &str) -> Result<&str> {
     Ok(language)
 }
 impl Workspace {
-    pub(crate) fn revoke_all(&self) {
-        self.session.lock().unwrap().take();
+    pub(crate) fn ticket(&self) -> u64 {
+        self.epoch.load(SeqCst)
     }
-    fn begin(&self, p: &str, a: &Value) -> Result<Value> {
+
+    pub(crate) fn ipc_ticket(
+        &self,
+        method: &str,
+        args: &Value,
+        focused: impl FnOnce() -> bool,
+    ) -> Result<Option<u64>, String> {
+        // Sample before checking native focus and scheduling work. Stop and
+        // revoke must still work when the window is in the background.
+        let ticket = (method == "voice.begin").then(|| self.ticket());
+        if (ticket.is_some() || method == "voice.call.send") && !focused() {
+            let is_call = method == "voice.call.send"
+                || args.get("call").is_some()
+                || args.get("autoSend").is_some();
+            let message = if is_call {
+                "Per usare la chiamata torna alla finestra principale"
+            } else {
+                DENIED
+            };
+            return Err(message.into());
+        }
+        Ok(ticket)
+    }
+
+    pub(crate) fn revoke_all(&self) {
+        let mut current = self.session.lock().unwrap();
+        self.epoch.fetch_add(1, SeqCst);
+        current.take();
+    }
+    fn begin(&self, p: &str, a: &Value, ticket: u64) -> Result<Value> {
+        ensure!(
+            a.get("call").is_none() && a.get("autoSend").is_none(),
+            DENIED
+        );
+        self.issue(p, a, None, ticket)
+    }
+    fn issue(
+        &self,
+        p: &str,
+        a: &Value,
+        call: Option<call::Permission>,
+        ticket: u64,
+    ) -> Result<Value> {
         let input = a["input"] == true;
         let output = a["output"] == true;
         ensure!(a["consent"] == true && (input || output), DENIED);
@@ -178,25 +244,38 @@ impl Workspace {
             end: Instant::now() + SESSION,
             sequence: 0,
             active: None,
+            call,
         };
-        *self.session.lock().unwrap() = Some(active);
+        let mut current = self.session.lock().unwrap();
+        // A blur or a newer session can invalidate even a pending read-only
+        // request. Compare and publish under the same lock as revocation.
+        ensure!(ticket == self.ticket(), DENIED);
+        self.epoch.fetch_add(1, SeqCst);
+        *current = Some(active);
         Ok(json!({"session":token,"seconds":SESSION.as_secs()}))
     }
     fn stop(&self, p: &str, a: &Value, revoke: bool) -> Result<Value> {
         let mut lock = self.session.lock().unwrap();
+        let mut stopping = None;
         if let Some(s) = lock
             .as_mut()
             .filter(|s| s.project == p && s.token == string(a, "session"))
         {
             if revoke {
+                stopping = s.active.clone();
                 *lock = None
             } else {
                 let n = sequence(a)?;
                 if n >= s.sequence {
                     s.sequence = n;
+                    stopping = s.active.clone();
                     s.stop()
                 }
             }
+        }
+        drop(lock);
+        if let Some(flag) = stopping {
+            self.workers.released(&flag)?;
         }
         Ok(Value::Null)
     }
@@ -212,6 +291,9 @@ impl Workspace {
             DENIED
         );
         ensure!(s.active.is_none(), "Un’attività vocale è già in corso");
+        if let Some(call) = &mut s.call {
+            call.start(a)?;
+        }
         let cancel = Arc::new(AtomicBool::new(false));
         s.sequence = seq;
         s.active = Some(cancel.clone());
@@ -220,9 +302,13 @@ impl Workspace {
 }
 impl Service {
     pub(crate) fn voice_action(&self, method: &str, a: &Value) -> Result<Value> {
+        self.voice_action_at(method, a, self.voice.ticket())
+    }
+
+    pub(crate) fn voice_action_at(&self, method: &str, a: &Value, ticket: u64) -> Result<Value> {
         let p = id(a, "project")?;
         if matches!(method, "voice.stop" | "voice.revoke") {
-            return self.voice.stop(p, a, method == "voice.revoke");
+            return self.with_voice_cleanup(|| self.voice.stop(p, a, method == "voice.revoke"));
         }
         current(self, p)?;
         ensure!(
@@ -231,57 +317,87 @@ impl Service {
         );
         match method {
             "voice.inventory" => {
-                let engines: Vec<Value> = engines::list()
+                let mut engines: Vec<Value> = engines::list()
                     .iter()
                     .map(engines::Engine::public)
                     .collect();
-                return Ok(json!({"engines":engines,"whisper":whisper::available(self)}));
+                whisper::add_turbo(self, &mut engines);
+                kokoro::add(self, &mut engines);
+                let mut result = json!({"engines":engines,"whisper":whisper::available(self)});
+                if let Some(kind) = whisper::repair_hint(&self.root) {
+                    result["whisperRepair"] = json!(kind);
+                }
+                return Ok(result);
             }
-            "voice.begin" => return self.voice.begin(p, a),
+            "voice.begin" if a.get("call").is_some() || a.get("autoSend").is_some() => {
+                return self.begin_call(p, a, ticket);
+            }
+            "voice.begin" => return self.with_voice_cleanup(|| self.voice.begin(p, a, ticket)),
+            "voice.call.send" => return self.send_voice_turn(a),
             "voice.synthesize" | "voice.recognize" => {}
             _ => bail!("Operazione non disponibile"),
         }
         let now = Instant::now();
         let listen = method == "voice.recognize";
         let (cancel, end) = self.voice.start(p, a, listen)?;
-        let task = Task {
+        let mut task = Task {
             app: self,
             cancel,
             project: p,
             end,
         };
-        let check = || task.check();
+        let _worker = self.voice.workers.acquire(&task.cancel)?;
+        self.check_call_scope(a, &task)?;
         let output = if listen {
-            let mut samples = pcm(a)?;
+            let lang = string(a, "language");
+            let decoder = whisper::decoder(string(a, "engine"), lang)?;
+            let mut samples = zeroize::Zeroizing::new(pcm(a)?);
             let duration = samples.len() * 1000 / sapi::BYTES_PER_SEC;
-            let value = if string(a, "engine") == "whisper" {
-                let lang = transcript(string(a, "language"))?;
-                whisper::decode(&task, &wave(&samples), lang)
+            let value = if let Some(selected) = decoder {
+                task.end = task.end.min(now + selected.timeout());
+                let wav = zeroize::Zeroizing::new(wave(&samples));
+                whisper::decode(&task, &wav, lang, selected)
             } else {
                 let engine = matching(a, "dictation")?;
                 // Additional silence lets SAPI end the last utterance before EOF.
-                samples.resize(samples.len() + sapi::BYTES_PER_SEC, 0);
-                sapi::with_com(|| sapi::recognize(&engine, &samples, &check))
+                let padded = samples.len() + sapi::BYTES_PER_SEC;
+                samples.resize(padded, 0);
+                sapi::with_com(|| sapi::recognize(&engine, &samples, &|| task.check()))
                     .context("Dettatura locale non disponibile per questa lingua")
             };
             samples.fill(0);
             task.scope()?;
-            let text = value?;
+            let text = zeroize::Zeroizing::new(value?);
             ensure!(
                 !text.trim().is_empty() && text.len() <= 16_384,
                 "Non ho riconosciuto una frase"
             );
+            self.voice.remember(a, &task, text.trim())?;
             json!({"text":text.trim(),"duration":duration,"elapsed":now.elapsed().as_millis()})
         } else {
             let (text, rate) = input(a)?;
-            let engine = matching(a, "voice")?;
-            let result = sapi::with_com(|| sapi::synthesize(&engine, text, rate, &check));
-            task.scope()?;
-            let mut pcm = result.context("Lettura non disponibile con questa voce")?;
-            let wav = wave(&pcm);
-            let duration = pcm.len() * 1000 / sapi::BYTES_PER_SEC;
-            pcm.fill(0);
-            json!({"wav":STANDARD.encode(wav),"duration":duration,"elapsed":now.elapsed().as_millis()})
+            let requested = string(a, "engine");
+            let (pcm, hz) = if requested.starts_with("kokoro:") {
+                task.end = task.end.min(now + kokoro::TIMEOUT);
+                (
+                    kokoro::synthesize(&task, requested, text, rate)?,
+                    kokoro::HZ,
+                )
+            } else {
+                let engine = matching(a, "voice")?;
+                let result =
+                    sapi::with_com(|| sapi::synthesize(&engine, text, rate, &|| task.check()));
+                task.scope()?;
+                (
+                    zeroize::Zeroizing::new(
+                        result.context("Lettura non disponibile con questa voce")?,
+                    ),
+                    16_000,
+                )
+            };
+            let wav = zeroize::Zeroizing::new(wave_at(&pcm, hz));
+            let duration = pcm.len() * 1000 / (2 * hz as usize);
+            json!({"wav":STANDARD.encode(wav.as_slice()),"duration":duration,"elapsed":now.elapsed().as_millis()})
         };
         task.check()?;
         Ok(output)

@@ -142,7 +142,7 @@ export function Output({ session, project, result, ffmpeg, busy, remove }: {
         <Button primary disabled={busy} onClick={() => {
           close()
           if (frame && result === session.get().result) editGeneratedImage(project, frame.png)
-        }}>{tr('Apri in Immagini')}</Button></>}>
+        }}>{tr('Apri nell’editor di immagini')}</Button></>}>
       <p>{tr('L’immagine verrà aggiunta alla composizione del progetto e potrà essere salvata in automatico. Salva prima una copia PNG se vuoi conservarla a parte.')}</p>
     </Dialog>}
   </section>

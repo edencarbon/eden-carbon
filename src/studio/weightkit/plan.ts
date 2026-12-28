@@ -48,11 +48,26 @@ export function rowsFor(recipe: Recipe, transfers: Transfer[], mode: Mode, retry
       && transfer.size === file.bytes && transfer.done === file.bytes
       && transfer.meta?.external === true && transfer.meta.container === 'Safetensors'
       && transfer.meta.id === file.sha256 && transfer.meta.bytes === file.bytes
-    const selectable = matches.length <= 1 && (mode === 'copy' ? cached
-      : !transfer || ['removed','cancelled','error','paused'].includes(transfer.state)
-        || (retryCache && cached))
-    return {file,transfer,cached,selectable}
+    const queueable = matches.length <= 1 && (!transfer ||
+      ['removed','cancelled','error','paused'].includes(transfer.state))
+    const selectable = mode === 'copy' ? cached : queueable || (retryCache && cached)
+    return {file,transfer,cached,queueable,selectable}
   })
+}
+
+// Checking a folder describes the destination. The current transfer list
+// determines how to fill its gaps, independently of the visible mode.
+export function missingActions(rows: ReturnType<typeof rowsFor>, checked: Check, downloads: State['downloads']) {
+  const copy: string[] = [], queue: string[] = [], inspect: string[] = []
+  for (const {file, cached, queueable} of rows) {
+    const id = file.sha256
+    if (!checked.missing.includes(id)) continue
+    if (downloads.active.includes(id) || downloads.waiting.includes(id)) inspect.push(id)
+    else if (cached) copy.push(id)
+    else if (queueable) queue.push(id)
+    else inspect.push(id)
+  }
+  return {copy,queue,inspect}
 }
 
 export function review(source: Source, mode: Mode, rows: ReturnType<typeof rowsFor>, selected: string[]) {

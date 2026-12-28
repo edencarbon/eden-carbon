@@ -13,6 +13,8 @@
 }
 .studio-views {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: stretch;
   gap: 0.22rem;
   padding: 0.24rem;
@@ -21,12 +23,20 @@
   background: var(--panel);
 }
 .studio-views .button.plain {
+  min-width: 0;
+  justify-content: center;
   font-size: 1rem;
   min-height: 2.45rem;
-  padding: 0.45rem 1.1rem;
+  padding: 0.45rem clamp(0.55rem, 1.1vw, 1rem);
   gap: 0.58rem;
   border-radius: 0.5rem;
   color: var(--dim);
+}
+.studio-views .button.plain span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .studio-views .button[aria-pressed='true'] {
   color: var(--inverse);
@@ -58,7 +68,6 @@
   }
   .studio-views .button.plain {
     flex: auto;
-    min-width: 0;
     padding: 0.4rem 0.5rem;
     font-size: 0.96rem;
     gap: 0.32rem;
@@ -68,17 +77,11 @@
   .studio-views .button.plain svg {
     display: none;
   }
-  .studio-views .button.plain {
-    white-space: normal;
-  }
 }
 
-@media (max-width: 620px) {
+@media (max-width: 680px) {
   .studio-views {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .studio-views .button.plain {
-    justify-content: center;
   }
 }

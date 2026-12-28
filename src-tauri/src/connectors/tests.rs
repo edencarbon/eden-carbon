@@ -28,6 +28,7 @@ fn provider_pin_binds_a_single_session_and_never_becomes_an_attachment() -> Resu
 
 fn catalog() -> ConnectionInfo {
     ConnectionInfo {
+        request_limits: None,
         managed: None,
         id: new_id(),
         engine: "Anthropic".into(),
@@ -69,6 +70,23 @@ fn activate(service: &Service, p: &str) -> Result<Value> {
     )?;
     assert_ne!(active["id"], initial);
     Ok(active)
+}
+
+#[test]
+fn service_request_limits_are_scoped_to_the_selected_api_model() -> Result<()> {
+    let mut info = catalog();
+    cloud::activate(&mut info, &json!({"model":"claude-example-a"}))?;
+    info.active = true;
+    let current = info.id.clone();
+    info.request_limits = Some([8192, 1500]);
+    assert!(cloud::activate(&mut info, &json!({"model":"absent"})).is_err());
+    cloud::activate(&mut info, &json!({"model":"claude-example-a"}))?;
+    assert_eq!(info.id, current);
+    assert_eq!(info.request_limits, Some([8192, 1500]));
+    cloud::activate(&mut info, &json!({"model":"claude-example-b"}))?;
+    assert_ne!(info.id, current);
+    assert!(info.request_limits.is_none());
+    Ok(())
 }
 
 #[test]
@@ -179,6 +197,110 @@ fn budget_failure_keeps_draft_and_history_unchanged() -> Result<()> {
     }
     assert_eq!(after["usage"], 75905);
     assert_eq!(after["chats"][0]["draft"], message);
+    Ok(())
+}
+
+#[test]
+fn tool_guide_uses_remaining_budget_and_never_switches_after_review() -> Result<()> {
+    for keep_guide in [true, false] {
+        let temp = tempfile::tempdir()?;
+        let service = isolated(&temp)?;
+        let state = service.snapshot()?;
+        let p = string(&state, "project");
+        let chat = string(&state, "chat");
+        let link = activate(&service, p)?;
+        let text = "Caffè";
+        let mut args = json!({"project":p, "chat":chat, "connection":link["id"],
+            "text":text, "refs":[], "consent":true, "edenTools":true});
+        service.store("draft", &args)?;
+        let mut opts = state["settings"].clone();
+        let preview = service.connector_action("connection.preview", &args)?;
+        assert_eq!(preview["edenTools"], true);
+        assert_eq!(preview["text"], jobs::eden_tools::link_prompt(text));
+        args["digest"] = preview["digest"].clone();
+
+        // Even a larger budget must be reviewed again, despite identical text.
+        let budget = opts["budget"].as_u64().unwrap() + 1;
+        opts["budget"] = json!(budget);
+        service.store("options", &json!({"project":p, "value":opts}))?;
+        assert!(service.send(&args).is_err());
+        let guided = service.connector_action("connection.preview", &args)?;
+        assert_eq!(guided["text"], preview["text"]);
+        assert_ne!(guided["digest"], preview["digest"]);
+        args["digest"] = guided["digest"].clone();
+        let guided_cost = guided["reserve"].as_u64().unwrap();
+        let plain_cost = reserve("Anthropic", text, &opts, 0)?;
+        assert!(guided_cost > plain_cost);
+        let cost = if keep_guide { guided_cost } else { plain_cost };
+        service.conn()?.execute(
+            "INSERT INTO messages(id,chat,role,text,status,created,meta)
+             VALUES(?,?,'assistant','old','done',0,?)",
+            params![
+                new_id(),
+                chat,
+                json!({"budgetTokens":budget-cost, "total":1}).to_string()
+            ],
+        )?;
+        if !keep_guide {
+            // The original request still fits. Do not silently downgrade an
+            // already approved request or clear its draft during validation.
+            assert!(service.send(&args).is_err());
+            let after = service.snapshot()?;
+            assert_eq!(after["chats"][0]["draft"], text);
+            assert_eq!(after["messages"].as_array().unwrap().len(), 1);
+            assert_eq!(after["jobs"], json!([]));
+        }
+        let approved = service.connector_action("connection.preview", &args)?;
+        assert_eq!(approved["reserve"], cost);
+        assert_eq!(approved["edenTools"], keep_guide);
+        assert_eq!(approved["digest"] == guided["digest"], keep_guide);
+        args["digest"] = approved["digest"].clone();
+        service.send(&args)?;
+        let queued = service.snapshot()?;
+        let spec = &queued["jobs"][0]["spec"];
+        assert_eq!(spec["edenTools"] == true, keep_guide);
+        let replay = if spec["edenTools"] == true {
+            jobs::eden_tools::link_prompt(text)
+        } else {
+            text.to_owned()
+        };
+        assert_eq!(approved["text"], replay);
+        assert_eq!(approved["bytes"], replay.len());
+        assert_eq!(spec["digest"], digest(&replay, &spec["settings"]));
+        assert_eq!(spec["digest"], approved["digest"]);
+    }
+    Ok(())
+}
+
+#[test]
+fn tool_guide_respects_the_service_context_and_original_errors() -> Result<()> {
+    let db = rusqlite::Connection::open_in_memory()?;
+    db.execute_batch("CREATE TABLE messages(chat TEXT, role TEXT, meta TEXT);")?;
+    let mut link = json!({"engine":"Basalt","managed":true,"residentContext":581});
+    let mut opts = json!({"context":4096,"limit":512,"budget":4096,"temperature":0.0});
+    let mut text = "Hello".to_owned();
+    assert_eq!(
+        chat_preflight(&db, "c", &link, &mut text, &opts, true)?,
+        (false, 581)
+    );
+    assert_eq!(text, "Hello");
+    link["residentContext"] = json!(580);
+    assert!(chat_preflight(&db, "c", &link, &mut text, &opts, true).is_err());
+    link["residentContext"] = json!(4096);
+    opts["budget"] = json!(580);
+    assert!(chat_preflight(&db, "c", &link, &mut text, &opts, true).is_err());
+    opts["budget"] = json!(4096);
+    let mut long = "x".repeat(3520);
+    assert_eq!(
+        chat_preflight(&db, "c", &link, &mut long, &opts, true)?,
+        (false, 4096)
+    );
+    assert_eq!(long.len(), 3520);
+    assert_eq!(
+        chat_preflight(&db, "c", &link, &mut text, &opts, false)?,
+        (false, 581)
+    );
+    assert_eq!(text, "Hello");
     Ok(())
 }
 
@@ -348,6 +470,82 @@ fn offline_revokes_pending_and_active_sessions_without_interrupting_a_local_job(
         "SELECT 1 FROM jobs WHERE id=? AND status='queued'",
         [&local]
     )?);
+    Ok(())
+}
+
+#[test]
+fn refusal_content_cannot_become_a_successful_tool_reply() -> Result<()> {
+    let mut info = catalog();
+    info.engine = "OpenAI".into();
+    let text = "EDEN:noca_start";
+    for (kind, marker, expected) in [
+        ("response.refusal.delta", false, "other"),
+        ("response.output_text.delta", true, "other"),
+        ("response.output_text.delta", false, "stop"),
+    ] {
+        let mut stream = Stream {
+            accepted_cloud: true,
+            provider: info.engine.clone(),
+            ..Default::default()
+        };
+        let output = if marker {
+            json!([{"type":"message","content":[{"type":"refusal","refusal":text}]}])
+        } else {
+            json!([])
+        };
+        let started = Instant::now();
+        for event in [
+            json!({"type":kind,"delta":text}),
+            json!({"type":"response.completed","response":{"status":"completed","output":output,
+                "usage":{"input_tokens":8,"output_tokens":5,"total_tokens":13}}}),
+        ] {
+            stream.accept(&event.to_string(), started, &mut |_, _| Ok(()))?;
+        }
+        assert!(stream.finished);
+        assert_eq!(stream.text, text);
+        let metrics = stream.metrics(&info, 10, 90, 4096, true);
+        assert_eq!(metrics["finish"], expected);
+        assert_eq!(metrics["budgetTokens"], 13);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_stop_trailer_cannot_repair_an_ambiguous_stream() -> Result<()> {
+    let mut info = catalog();
+    info.port = 30202;
+    info.engine = "Basalt".into();
+    for (first, later, refusal, expected) in [
+        ("length", "", false, "other"),
+        ("content_filter", "", false, "other"),
+        ("stop", "start", false, "other"),
+        ("stop", "", true, "other"),
+        ("stop", "", false, "stop"),
+    ] {
+        let mut stream = Stream::default();
+        let started = Instant::now();
+        let text = if later.is_empty() {
+            "EDEN:noca_start"
+        } else {
+            "EDEN:noca_"
+        };
+        let mut delta = json!({"content":text});
+        if refusal {
+            delta["refusal"] = json!("refused");
+        }
+        for event in [
+            json!({"choices":[{"delta":delta,"finish_reason":first}]}),
+            json!({"choices":[{"delta":{"content":later},"finish_reason":"stop"}],
+                "usage":{"prompt_tokens":8,"completion_tokens":5,"total_tokens":13}}),
+        ] {
+            stream.accept(&event.to_string(), started, &mut |_, _| Ok(()))?;
+        }
+        stream.accept("[DONE]", started, &mut |_, _| Ok(()))?;
+        assert_eq!(stream.text, "EDEN:noca_start");
+        let metrics = stream.metrics(&info, 10, 90, 4096, true);
+        assert_eq!(metrics["finish"], expected);
+        assert_eq!(metrics["budgetTokens"], 13);
+    }
     Ok(())
 }
 

@@ -56,7 +56,7 @@ export function useVoiceDevices(room: Session | undefined, warn: (message: strin
     }
     if (!room.valid || request !== serial.current || document.hidden) return
     const route = room.device
-    if (route && !available(next[route.kind], route.id)) room.stop()
+    if (route && !room.awaitingInitialInput && !available(next[route.kind], route.id)) room.stop()
     update(next)
   }, [room, canList, canRoute])
 
@@ -64,11 +64,14 @@ export function useVoiceDevices(room: Session | undefined, warn: (message: strin
     if (!room) return
     const changed = () => {
       if (!room.valid) return
-      // An output route can fall back to external speakers. Stop on the
-      // notification itself, even before a fresh device list is available.
-      if (room.device?.kind === 'output') {
+      // The Windows default can switch endpoints without changing its ID.
+      // Discard input or silence output before a slow device list arrives.
+      const route = room.device
+      if (route && !room.awaitingInitialInput) {
         room.stop()
-        warn(tr('Dispositivi cambiati. Controlla l’uscita prima di rileggere il testo.'))
+        warn(tr(route.kind === 'input'
+          ? 'Dispositivi cambiati. Controlla il microfono prima di dettare di nuovo.'
+          : 'Dispositivi cambiati. Controlla l’uscita prima di rileggere il testo.'))
       }
       void refresh()
     }

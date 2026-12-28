@@ -27,6 +27,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 mod library;
 #[cfg(test)]
 mod network_tests;
+pub(crate) mod removal;
 
 const INSTALLER_UNAVAILABLE: &str =
     "Installer non disponibile. Controlla il pacchetto in Componenti e riprova.";
@@ -56,6 +57,18 @@ fn request_failure(error: &reqwest::Error) -> &'static str {
         None if error.is_redirect() => SERVER_ERROR,
         None => UNREACHABLE,
     }
+}
+
+// Only data files shipped through the pinned model CDN. Never infer this
+// from an arbitrary transfer's URL, filename, origin or claimed code.
+fn weight_package(code: &str) -> bool {
+    matches!(code, "whisper-tiny" | "recall-e5") || crate::components::pinned_voice_weight(code)
+}
+
+// These packages are opened in place at runtime. The shared Whisper CLI
+// archive is also required, but remains an executable, not a model weight.
+pub(crate) fn runtime_package(code: &str) -> bool {
+    code == "whisper" || weight_package(code)
 }
 
 fn ordinary_model(item: &Value) -> bool {
@@ -444,6 +457,12 @@ impl Service {
                 }
                 Ok(opts)
             }
+            "model.removalCheck" => {
+                let active = self.transfers.lock().unwrap().contains_key(mid);
+                let block = removal::check(&*self.conn()?, a, false)?;
+                Ok(json!({"blocked":block.or(active.then_some("transfer"))}))
+            }
+            "model.unpinPreset" => removal::unpin(&mut *self.conn()?, a),
             "model.remove" => {
                 let _admission = self.relocate.admit()?;
                 ensure!(
@@ -460,7 +479,6 @@ impl Service {
                     .lane
                     .try_lock()
                     .map_err(|_| anyhow::anyhow!("Motore occupato"))?;
-                let file = self.model_file(mid)?;
                 ensure!(
                     !self.transfers.lock().unwrap().contains_key(mid),
                     "Trasferimento già attivo"
@@ -469,43 +487,9 @@ impl Service {
                     !self.runtime.is_loaded(mid),
                     "Scarica prima il modello dalla RAM in Sistema"
                 );
-                let mut c = self.conn()?;
-                let t = c.transaction()?;
-                ensure!(
-                    t.has_row("SELECT 1 FROM models WHERE id=?", [mid])?,
-                    "Modello non registrato"
-                );
-                crate::storage::relocate::allow_removal(&t, mid)?;
-                ensure!(!t.has_row("SELECT 1 FROM jobs WHERE instr(spec,?) AND status IN ('queued','running','paused','starting','approval')",[mid])?,"Un lavoro utilizza ancora questo modello");
-                ensure!(!t.has_row("SELECT 1 FROM objects WHERE kind IN ('flow','preset','agent') AND instr(data,?)",[mid])?,"Rimuovi prima il riferimento nei flussi, agenti o preset");
-                t.execute("DELETE FROM models WHERE id=?", [mid])?;
-                t.execute(
-                    "UPDATE transfers SET state='removed',done=0,reason='Copia rimossa' WHERE id=?",
-                    [mid],
-                )?;
-                t.execute("UPDATE settings SET value=json_set(value,'$.model','') WHERE key LIKE 'options:%' AND json_extract(value,'$.model')=?",[mid])?;
-                if setting(&t, "defaultModel") == mid {
-                    set(&t, "defaultModel", &json!(""))?;
-                }
-                if file.try_exists()? {
-                    crate::storage::relocate::check_removal(&file)?;
-                    let tmp = file.with_extension("removing");
-                    ensure!(!tmp.try_exists()?, "Rimozione precedente da verificare");
-                    ensure!(
-                        file_hash(&file)? == mid,
-                        "Il file è stato modificato. Rimozione automatica bloccata"
-                    );
-                    fs::rename(&file, &tmp)?;
-                    if let Err(e) = t.commit() {
-                        fs::rename(&tmp, &file)?;
-                        return Err(e.into());
-                    }
-                    fs::remove_file(tmp)?;
-                } else {
-                    t.commit()?
-                }
-                Ok(Value::Null)
+                self.remove_registered_gguf(a)
             }
+            "download.recheck" if a.get("updated").is_some() => self.recheck_package(a),
             "download.start" | "download.resume" | "download.recheck" => {
                 let intent = match method {
                     "download.resume" => Intent::Resume,
@@ -907,7 +891,16 @@ impl Service {
         cut(name, 110)
     }
     fn register(&self, mid: &str, name: &str, source: &str, info: &gguf::Info) -> Result<Value> {
-        let db = self.conn()?;
+        Self::register_in(&*self.conn()?, mid, name, source, info)
+    }
+
+    fn register_in(
+        db: &rusqlite::Connection,
+        mid: &str,
+        name: &str,
+        source: &str,
+        info: &gguf::Info,
+    ) -> Result<Value> {
         db.execute(
             "INSERT OR IGNORE INTO models(id,name,bytes,source,installed,context,architecture)
              VALUES(?,?,?,?,?,?,?)",
@@ -937,10 +930,23 @@ impl Service {
         reason: &str,
         speed: f64,
     ) -> Result<()> {
+        let event = Self::record_transfer(&*self.conn()?, item, n, state, reason, speed)?;
+        self.emit(event);
+        Ok(())
+    }
+
+    fn record_transfer(
+        db: &rusqlite::Connection,
+        item: &Value,
+        n: u64,
+        state: &str,
+        reason: &str,
+        speed: f64,
+    ) -> Result<Value> {
         // The confirmation shown by the UI and the stored receipt must
         // refer to exactly the same update, even on a slow disk.
         let updated = now();
-        self.conn()?.execute(
+        db.execute(
             "INSERT OR REPLACE INTO transfers VALUES(?,?,?,?,?,?,?)",
             params![
                 string(item, "id"),
@@ -952,8 +958,39 @@ impl Service {
                 item.to_string()
             ],
         )?;
-        self.emit(json!({"kind":"transfer","id":item["id"],"state":state,"done":n,"size":item["bytes"],"speed":speed,"reason":reason,"time":updated}));
-        Ok(())
+        Ok(
+            json!({"kind":"transfer","id":item["id"],"state":state,"done":n,"size":item["bytes"],"speed":speed,"reason":reason,"time":updated}),
+        )
+    }
+
+    fn finish_download(
+        &self,
+        item: &Value,
+        bytes: u64,
+        reason: &str,
+        info: Option<gguf::Info>,
+    ) -> Result<()> {
+        if let Some(info) = info {
+            let mid = string(item, "id");
+            let name = string(item, "name");
+            let repo = string(item, "repo");
+            if mid == crate::qwenvision::TEXT_ID {
+                // Qwen vision needs both records. Publish a single completion
+                // event only after the two writes and their triggers commit.
+                let event = {
+                    let mut db = self.conn()?;
+                    let tx = db.transaction()?;
+                    Self::register_in(&tx, mid, name, repo, &info)?;
+                    let event = Self::record_transfer(&tx, item, bytes, "done", reason, 0.)?;
+                    tx.commit()?;
+                    event
+                };
+                self.emit(event);
+                return Ok(());
+            }
+            self.register(mid, name, repo, &info)?;
+        }
+        self.transfer_update(item, bytes, "done", reason, 0.)
     }
     fn download_file(&self, item: &Value, flag: &AtomicU8, local: Option<LocalCopy>) -> Result<()> {
         let _slot = self.reserve_download(string(item, "id"), flag, local.is_some())?;
@@ -971,22 +1008,24 @@ impl Service {
             return self.transfer_from(item, flag, &http, &url);
         }
         let component = item["component"].is_string();
-        let url = if item["component"] == "package" {
+        let (url, pinned_weight) = if item["component"] == "package" {
             let pin =
                 crate::components::pinned(string(item, "id")).context("Pacchetto non previsto")?;
-            string(&pin, "source").to_owned()
+            (
+                string(&pin, "source").to_owned(),
+                weight_package(string(&pin, "code")),
+            )
         } else if component {
-            format!(
-                "https://github.com/ggml-org/llama.cpp/releases/download/b13665/{}",
-                string(item, "file")
+            (
+                format!(
+                    "https://github.com/ggml-org/llama.cpp/releases/download/b13665/{}",
+                    string(item, "file")
+                ),
+                false,
             )
         } else {
-            crate::hub::file_url(item)?
+            (crate::hub::file_url(item)?, false)
         };
-        // Only these digest-pinned data files use the model CDN.
-        let pinned_weight = item["component"] == "package"
-            && crate::components::pinned(string(item, "id"))
-                .is_some_and(|p| matches!(string(&p, "code"), "whisper-tiny" | "recall-e5"));
         let http = reqwest::Client::builder()
             .https_only(true)
             .user_agent("EDEN-Carbon/0.1")
@@ -1262,11 +1301,7 @@ impl Service {
         } else {
             fs::rename(partial, &final_path)?;
         }
-        if let Some(info) = info {
-            self.register(mid, string(item, "name"), string(item, "repo"), &info)?;
-        }
-        self.transfer_update(item, expected, "done", progress_reason, 0.)?;
-        Ok(())
+        self.finish_download(item, expected, progress_reason, info)
     }
 }
 

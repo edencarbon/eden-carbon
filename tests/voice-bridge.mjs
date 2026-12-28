@@ -3,6 +3,8 @@
 export function voiceBridge({origin}){
   if (location.origin!==origin || window!==window.top) return
   const faults=[],calls=[],events=new Map(),callbacks=new Map()
+  let fullscreen=false
+  let catalog='tiny'
   const reject=code=>{faults.push(code);throw Error('Rejected mock operation')}
   const check=(ok,code)=>{if(!ok)reject(code)}
   const exact=(obj,keys)=>obj && Object.keys(obj).sort().join(' ')===keys.split(' ').sort().join(' ')
@@ -23,9 +25,10 @@ export function voiceBridge({origin}){
     favorites:null,recent:null,jobs:[],downloads:{active:[],waiting:[]},tags:[],transfers:[],portable:false,
   }
   let counter=0, issued=0, session, sequence=0, rights
+  let serial=0, missRead=false, holdRead=false, running
   const pending=new Map(), delayed=new Set(), expected=new Set()
   const counts={enumerations:0,captures:0,tracks:0,contexts:0,connections:0,reads:0,plays:0,
-    recognitions:0,revocations:0,live:0,speaking:0,blobs:0}
+    recognitions:0,revocations:0,live:0,speaking:0,blobs:0,missedReads:0,cancellations:0}
   const connected={input:true,output:true}
   let source,player,mic='',sink='',deny=false,failList=false
   const define=(obj,name,value)=>Object.defineProperty(obj,name,{value,configurable:true})
@@ -59,8 +62,10 @@ export function voiceBridge({origin}){
   }
   devices.getUserMedia=async constraints=>{
     requireAction('capture')
-    check(!!session&&rights.input&&constraints.video===false&&constraints.audio.deviceId?.exact==='in','input route')
-    mic='in'
+    const systemDefault=expected.delete('default-input')
+    check(!!session&&rights.input&&constraints.video===false&&
+      (systemDefault?!('deviceId' in constraints.audio):constraints.audio.deviceId?.exact==='in'),'input route')
+    mic=systemDefault?'default':'in'
     counts.captures++
     if(deny){deny=false;throw new DOMException('Denied','NotAllowedError')}
     await gate('capture')
@@ -138,7 +143,20 @@ export function voiceBridge({origin}){
 
   async function call(method,a){
     calls.push(method)
-    if(method==='snapshot')return state
+    if(method==='snapshot'){
+      if(missRead){
+        missRead=false
+        counts.missedReads++
+        throw Error('Synthetic snapshot unavailable')
+      }
+      if(holdRead){
+        holdRead=false
+        const stale=structuredClone(state)
+        await gate('receipt-read')
+        return stale
+      }
+      return state
+    }
     if(method==='remote.signal')return {running:false,expires:null,pending:0}
     if(method==='system')return {gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,
       diskFree:200e9,diskTotal:500e9,threadProfiles:{eco:1,balanced:2,performance:2},at:now,engine:null,
@@ -146,7 +164,16 @@ export function voiceBridge({origin}){
     check(a.project===project&&a.chat===chat,'wrong project or chat')
     if(method==='voice.inventory'){
       check(exact(a,'project chat'),'unexpected inventory fields')
-      return {engines:[{id:'reader',name:'Sample',lang:'en',mode:'voice'}],whisper:true}
+      const reader={id:'reader',name:'Sample',lang:'en',mode:'voice'}
+      if(catalog==='tiny')return {engines:[reader],whisper:true}
+      const engines=[reader,{id:'sapi-en',name:'English',lang:'en',mode:'dictation'}]
+      if(catalog==='turbo-it')engines.push(
+        {id:'sapi-it',name:'Italiano',lang:'it',mode:'dictation'},
+        {id:'reader-it',name:'Windows',lang:'it',mode:'voice'},
+        {id:'kokoro:if_sara',name:'Kokoro',lang:'it',mode:'voice',recommended:true},
+        {id:'whisper-turbo:it',name:'Whisper Turbo',lang:'it',mode:'dictation',recommended:true},
+      )
+      return {engines,whisper:false}
     }
     if(method==='voice.begin'){
       requireAction('grant')
@@ -161,20 +188,42 @@ export function voiceBridge({origin}){
     }
     if(method==='connection.preview'||method==='chat.send'){
       const preview=method==='connection.preview'
-      requireAction(preview?'preview':'send')
-      const fields='project chat text refs connection history'
-      check(!!session&&state.connection?.managed&&!state.connection.cloud&&state.connection.active&&
-        state.connection.id===a.connection&&exact(a,preview?fields:fields+' digest consent')&&
-        a.history===false&&Array.isArray(a.refs)&&!a.refs.length&&a.text==='Sample text','unexpected voice route')
+      const managed=!!state.connection
+      requireAction(preview?'preview':managed?'send':'send-local')
+      check(!!session&&!running&&Array.isArray(a.refs)&&!a.refs.length&&a.text==='Sample text','unexpected voice route')
+      const fields='project chat text refs'
+      if(managed){
+        const linked=fields+' connection history'
+        check(state.connection.managed&&!state.connection.cloud&&state.connection.active&&
+          state.connection.id===a.connection&&a.history===false&&exact(a,preview?linked:linked+' digest consent'),
+          'unexpected managed voice route')
+      }else check(!preview&&settings.model===model.id&&exact(a,fields),'unexpected GGUF route')
       if(preview){
         await gate('preview')
         return {text:a.text,digest:'c'.repeat(64),bytes:11,reserve:100}
       }
-      check(a.consent===true&&a.digest==='c'.repeat(64),'missing reviewed digest')
-      const receipt={id:id(811),message:id(812)}
-      state.jobs=[{id:receipt.id,kind:'chat',status:'done',spec:{message:receipt.message,settings},created:now,modified:now}]
-      state.messages=[{id:receipt.message,role:'assistant',text:'Local fixture response',status:'done',meta:{},created:now}]
+      if(managed)check(a.consent===true&&a.digest==='c'.repeat(64),'missing reviewed digest')
+      if(expected.delete('reject-send'))throw Error('Synthetic submission refused')
+      const n=811+2*serial++
+      const receipt={id:id(n),message:id(n+1)}
+      if(delayed.has('send')||delayed.has('receipt-read'))running=receipt
+      await gate('send')
+      missRead=expected.delete('miss-read')
+      holdRead=delayed.has('receipt-read')
+      const status=running?'running':'done'
+      state.jobs=[{id:receipt.id,kind:'chat',status,spec:{message:receipt.message,settings},created:now,modified:now}]
+      const text=running?'':'Local [fixture](https://example.invalid/never-speak-this-url) response'
+      state.messages=[{id:receipt.message,role:'assistant',text,status,meta:{},created:now}]
       return receipt
+    }
+    if(method==='job.action'){
+      requireAction('cancel')
+      check(exact(a,'project chat id action')&&running&&running.id===a.id&&a.action==='cancel'&&
+        state.jobs[0].id===a.id&&state.messages[0].id===running.message,'unexpected voice cancellation')
+      counts.cancellations++
+      state.jobs[0].status=state.messages[0].status='cancelled'
+      running=undefined
+      return null
     }
     check(!!session&&a.session===session,'missing session')
     if(method==='voice.revoke'){
@@ -191,17 +240,25 @@ export function voiceBridge({origin}){
     }
     check(a.consent===true,'missing per-call consent')
     if(method==='voice.recognize'){
-      requireAction('recognize')
+      const short=expected.has('recognize-short')
+      requireAction(short?'recognize-short':'recognize')
       check(rights.input&&exact(a,'project chat session sequence consent pcm engine language')&&
-        a.engine==='whisper'&&a.language==='en'&&atob(a.pcm).length===4800,'unexpected transcript')
+        a.engine==='whisper'&&a.language==='en'&&atob(a.pcm).length===(short?44800:4800),'unexpected transcript')
       counts.recognitions++
       await gate('recognize')
-      return {text:'Synthetic transcript',elapsed:13,duration:150}
+      return {text:'Synthetic transcript',elapsed:13,duration:short?1400:150}
     }
     if(method==='voice.synthesize'){
-      requireAction('synthesize')
+      const part = a.text==='First '.repeat(22).trim()+'.' ? 'first' :
+        a.text==='Second '.repeat(19).trim()+'.' ? 'second' : ''
+      const reply=a.text==='Local fixture response'
+      requireAction(part?'read-'+part:reply?'read-answer':'synthesize')
       check(rights.output&&exact(a,'project chat session sequence consent text rate engine')&&
-        a.engine==='reader'&&a.rate===0&&a.text==='Sample text','unexpected read')
+        a.engine==='reader'&&a.rate===0&&(part||reply||a.text==='Sample text'),'unexpected read')
+      if(part==='second') {
+        check(!!player,'next phrase should begin only after playback')
+        await gate('read-second')
+      }
       counts.reads++
       sink=''
       return {wav:'AAAA',duration:1,elapsed:12}
@@ -211,6 +268,19 @@ export function voiceBridge({origin}){
 
   function command([op,arg]){
     switch(op){
+      case 'catalog':
+        check(!session&&['windows-en','tiny'].includes(arg),'invalid speech inventory')
+        catalog=arg
+        return
+      case 'voice-receipt':{
+        check(!session&&catalog==='windows-en','unexpected voice installation')
+        catalog='turbo-it'
+        const meta={id:'b'.repeat(64),repo:'fixture',revision:'c'.repeat(40),
+          file:'turbo.bin',format:'GGML',name:'Whisper Turbo',bytes:128,
+          component:'package',code:'whisper-turbo',license:'MIT'}
+        state.transfers=[{id:meta.id,meta,state:'done',done:128,size:128,updated:1000}]
+        break
+      }
       case 'arm':expected.add(arg);return
       case 'defer':delayed.add(arg);return
       case 'release':
@@ -218,10 +288,14 @@ export function voiceBridge({origin}){
         pending.get(arg)()
         pending.delete(arg)
         return
-      case 'frames':
+      case 'silence':case 'frames':{
         check(counts.live===1&&!!source?.port.onmessage,'mock input not connected')
-        for(let i=0;i<3;i++)source.port.onmessage({data:new Int16Array(800).fill(2000)})
+        // A quiet room can exceed the native flat-line threshold.
+        const packets=arg??3
+        check([1,2,3,25].includes(packets),'invalid packet count')
+        for(let i=0;i<packets;i++)source.port.onmessage({data:new Int16Array(800).fill(op==='frames'?2000:100)})
         return
+      }
       case 'blur':window.dispatchEvent(new Event('blur'));return
       case 'hide':
         define(document,'hidden',true)
@@ -237,6 +311,19 @@ export function voiceBridge({origin}){
       case 'deny':deny=true;return
       case 'end':check(!!player,'expected playback');player.onended();return
       case 'unsupported':delete HTMLMediaElement.prototype.setSinkId;return
+      case 'voice-route':{
+        check(!session&&['new','registered','offline','recover','restored','busy','default'].includes(arg),'invalid voice route')
+        state.profile.offline=arg==='offline'||arg==='default'
+        state.personalCount=arg==='registered'||arg==='restored'?1:0
+        state.restored=arg==='restored'
+        state.managedBusy=state.managedInstalled=arg==='busy'
+        state.models=arg==='default'||arg==='busy'?[model]:[]
+        state.settings.model=state.models.length?model.id:''
+        const meta={id:'f'.repeat(64),repo:'fixture/local',revision:'b'.repeat(40),
+          file:'recover.gguf',name:'Local receipt',format:'Q4',bytes:128,external:false}
+        state.transfers=arg==='recover'?[{id:meta.id,meta,state:'done',done:128,size:128,updated:1000}]:[]
+        break
+      }
       case 'connection':
         state.connection=arg ? {active:true,id:id(arg==='renewed'?902:901),cloud:arg==='cloud',
           managed:arg!=='manual',pending:false,engine:'Basalt',model:'Voice fixture',port:12345} : null
@@ -266,8 +353,13 @@ export function voiceBridge({origin}){
         case 'plugin:event|listen':events.set(payload.handler,payload.event);return payload.handler
         case 'plugin:event|unlisten':events.delete(payload.eventId);return null
         case 'plugin:webview|set_webview_zoom':return null
-        case 'plugin:window|is_maximized':
-        case 'plugin:window|is_fullscreen':return false
+        case 'plugin:window|is_maximized':return false
+        case 'plugin:window|is_fullscreen':return fullscreen
+        case 'plugin:window|set_fullscreen':
+          check(payload.label==='main' && payload.value===!fullscreen,'invalid fullscreen change')
+          requireAction(payload.value?'fullscreen-on':'fullscreen-off')
+          fullscreen=payload.value
+          return null
         case 'plugin:window|inner_size':return {width:innerWidth,height:innerHeight}
         case 'plugin:window|scale_factor':return 1
         case 'call':return structuredClone(await call(payload.method,payload.args || {}))

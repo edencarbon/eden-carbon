@@ -4,13 +4,15 @@ import {change, discardPreparation, go, route, snapshot, useStateData} from '../
 import {agentVisit, returnToAgents, useAgentVisit} from '../agents-guide/modelVisit'
 import {tr} from '../i18n'
 import {Button} from '../ui'
-import {continuity, homeOf, modelChoice, type Card} from './session'
+import {chooseChatModel} from '../model-memory/chatChoice'
+import {NocaReturn} from '../noca/SetupReturn'
+import {continuity, homeOf, modelChoice, type Card, type StudioExit} from './session'
 import './continuity.css'
 
-export function useSetupSource(kind:Card['kind'], capture:()=>Card|null) {
+export function useSetupSource(kind:Card['kind'], capture:()=>Card|null, studioExit?:()=>StudioExit|undefined) {
   const page = route.use()
   const {project} = useStateData()
-  useLayoutEffect(()=>continuity.bind({page,project,kind,capture}),[page,project,kind,capture])
+  useLayoutEffect(()=>continuity.bind({page,project,kind,capture,studioExit}),[page,project,kind,capture,studioExit])
 }
 
 export function usePreparation() {
@@ -28,7 +30,7 @@ export function PreparationBar() {
     <Button className="small" onClick={()=>returnToAgents(agent)}><ArrowLeft size={16} aria-hidden/>{tr('Torna agli agenti')}</Button>
     <small role="status">{tr('Scegli un GGUF per gli agenti del progetto. Il servizio della chat resta collegato.')}</small>
   </aside>
-  if (!card) return null
+  if (!card) return <NocaReturn/>
   const label = card.kind==='routine' ? tr('Torna al piano') :
     card.kind==='video' ? tr('Torna al video') : tr('Torna all’immagine')
   function back() {
@@ -76,8 +78,16 @@ export function useModelChoice() {
 
 export function UseModel({id, current=false, detail=false}:{id:string;current?:boolean;detail?:boolean}) {
   const {choose,agent,routine,media} = useModelChoice()
+  const s = useStateData()
   if (media) return null
-  return <Button primary className={detail ? 'push' : ''} onClick={()=>choose(id)}>
+  function activate() {
+    if (agent || routine) return choose(id)
+    // An already-selected GGUF is a link to the conversation. Reapplying it
+    // would discard the pending switch after releasing a managed model.
+    if (current && !s.connection && id === s.settings.model) return go('chat')
+    return chooseChatModel(s,id,()=>choose(id))
+  }
+  return <Button primary className={detail ? 'push' : ''} onClick={activate}>
     {agent ? tr('Usa per gli agenti') : routine ? tr('Usa nel piano') : current ? tr('Apri chat') : tr('Usa nella chat')}
     {detail && <ArrowRight/>}
   </Button>

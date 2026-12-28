@@ -1,8 +1,11 @@
 import {useSyncExternalStore} from 'react'
 import {api,current,notify,refresh,snapshot,stopping,telemetry} from '../client'
+import {tr} from '../i18n'
 import type {State} from '../types'
 import {busyStates,expired,interrupted,reviewScope,sameScope,type SetupInput,type SetupPlan} from './plan'
 import {deadlineMs,runSetup,type Work} from './run'
+import {voiceKit} from './voice-kit'
+import {recordVoiceCheck} from './voice-recheck'
 
 export type SetupState={plan:SetupPlan;work:Work;stopping?:boolean;finished?:'success'|'failed';message?:string}
 let session:SetupState|undefined
@@ -13,7 +16,16 @@ const status=()=>session
 const publish=(value:SetupState|undefined)=>{session=value;listeners.forEach(fn=>fn())}
 export const useSetup=()=>useSyncExternalStore(subscribe,status,status)
 export const closeSetup=()=>{if(session?.finished)publish(undefined)}
+export const clearSetupFailure=(task:SetupState|undefined)=>{
+ if(task?.finished==='failed'&&session===task)publish(undefined)
+}
 export const stopSetup=()=>cancel?.(interrupted)
+
+export function setupError(error:unknown){
+ const message=error instanceof Error?error.message:String(error)
+ const suffix=' · scarica prima il pacchetto'
+ return message.endsWith(suffix)?tr('{name} · scarica prima il pacchetto',{name:message.slice(0,-suffix.length)}):message
+}
 
 // A stalled read cannot authorize a later write. Native writes keep the
 // coordinator occupied until their result or native cancellation arrives.
@@ -29,9 +41,9 @@ async function readOnly<T>(method:string,scope:{project:string;chat:string}):Pro
 
 // The coordinator belongs to the application, not to the card or route.
 // Only an explicit click starts it. Nothing is persisted for automatic replay.
-export async function beginSetup(plan:SetupPlan,mayLaunch?:(slot:number)=>boolean){
- if(session&&!session.finished)return
- if(plan.extras?.launch!==undefined&&!mayLaunch?.(plan.extras.launch))return
+export async function beginSetup(plan:SetupPlan,mayLaunch?:(slot:number)=>boolean):Promise<'declined'|'success'|'failed'>{
+ if(session&&!session.finished)return 'declined'
+ if(plan.extras?.launch!==undefined&&mayLaunch?.(plan.extras.launch)!==true)return 'declined'
  reviewScope(current(),plan)
  const {project,chat}=plan.scope
  const scope={project,chat}
@@ -96,16 +108,16 @@ export async function beginSetup(plan:SetupPlan,mayLaunch?:(slot:number)=>boolea
    desktopStatus:()=>readOnly('noca.screens.status',scope),
    async startDesktop(slot){
     check()
-    // Closing this exact chat card revokes its optional launch. Preparation
+    // Closing or hiding the originating view revokes the launch. Preparation
     // may finish in the background. Viewing or entering input is never part of setup.
-    if(document.hidden||slot!==plan.extras?.launch||!mayLaunch?.(slot))throw Error(interrupted)
+    if(document.hidden||slot!==plan.extras?.launch||mayLaunch?.(slot)!==true)throw Error(interrupted)
     return api('noca.screens.start',{...scope,slot,consent:true})
    },
    async install(method){
     check()
     native=true
     try{
-     const extra=method==='component.install'?{code:plan.code}:method==='noca.agent'?{imageConsent:true}:{}
+     const extra=method==='component.install'||method==='component.verify'?{code:plan.code}:method==='noca.agent'?{imageConsent:true}:{}
      return await api(method,{...scope,...extra,consent:true})
     }finally{native=false}
    },
@@ -116,14 +128,18 @@ export async function beginSetup(plan:SetupPlan,mayLaunch?:(slot:number)=>boolea
    show:(next)=>{if(!reason)publish({plan,work:next})},
   })
   check()
+  if(plan.code===voiceKit)recordVoiceCheck(plan.scope.profile,true)
   publish({plan,work:session!.work,finished:'success'})
   if(owns())notify(plan.method==='files'?'File verificati':'Operazione completata')
+  return 'success'
  }catch(error){
   // Preserve partial files and never affect unrelated queue entries.
   if(!native&&owns())await pauseOwned().catch(()=>{})
-  const message=reason||(error instanceof Error?error.message:String(error))
+  const message=reason||setupError(error)
+  if(plan.code===voiceKit&&session!.work.phase==='verify')recordVoiceCheck(plan.scope.profile,false)
   publish({plan,work:session!.work,finished:'failed',message})
   if(owns())notify(message,true)
+  return 'failed'
  }finally{
   offState();offStop()
   window.clearTimeout(limit)

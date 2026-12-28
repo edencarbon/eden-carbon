@@ -134,6 +134,7 @@ struct Service {
     system: Mutex<sysinfo::System>,
     gpu_monitor: AtomicBool,
     suspend_gpu_monitor: bool,
+    light_launch: bool,
     hardware: std::sync::OnceLock<hardware::Hardware>,
 }
 impl Service {
@@ -143,6 +144,7 @@ impl Service {
         portable: bool,
         emit_fn: EmitterFn,
     ) -> Result<Arc<Service>> {
+        let launch = startup::Launch::current()?;
         fs::create_dir_all(&root)?;
         let lock = File::options()
             .create(true)
@@ -204,7 +206,8 @@ impl Service {
             parent_window: Mutex::new(None),
             system: Mutex::new(sysinfo::System::new()?),
             gpu_monitor: (profile["gpuMonitor"] != false).into(),
-            suspend_gpu_monitor: startup::Launch::current()?.suspend_gpu,
+            suspend_gpu_monitor: launch.suspend_gpu,
+            light_launch: launch.light,
             hardware: Default::default(),
         });
         s.downloads
@@ -273,6 +276,7 @@ impl Service {
     }
     fn close(&self) {
         self.closing.store(true, SeqCst);
+        self.desktop.clear_windows();
         // Release this guard before touching any other service or worker lock.
         self.connections
             .lock()
@@ -337,7 +341,7 @@ impl Service {
                 self.research_action(method, a)
             }
             "voice.inventory" | "voice.begin" | "voice.synthesize" | "voice.recognize"
-            | "voice.stop" | "voice.revoke" => self.voice_action(method, a),
+            | "voice.call.send" | "voice.stop" | "voice.revoke" => self.voice_action(method, a),
             m if m.starts_with("desktop.") => self.desktop_action(m, a),
             m if m.starts_with("vision.") => self.vision_action(m, a),
             m if m.starts_with("parallel.") => self.parallel_action(m, a),
@@ -465,6 +469,7 @@ impl Service {
             "arena.preview" | "arena.start" | "arena.get" | "arena.rate" | "arena.reveal"
             | "arena.cancel" => self.arena(method, a),
             "chat.send" => self.send(a),
+            "chat.acceptLocal" => self.accept_local(a),
             "job.create" => self.create_job(a),
             "flow.validate" | "flow.prepare" | "flow.submit" | "flow.discard" | "flow.commit" => {
                 self.flow(method, a)
@@ -488,6 +493,8 @@ impl Service {
             | "model.recover"
             | "model.restorePackage"
             | "model.use"
+            | "model.removalCheck"
+            | "model.unpinPreset"
             | "model.remove"
             | "download.start"
             | "download.resume"
@@ -560,6 +567,23 @@ async fn call(
     method: String,
     args: Value,
 ) -> Result<Value, String> {
+    // The local main webview may request a native review. It can never
+    // return an approval. Cancellation remains available while unfocused.
+    if method.starts_with("desktop.screens.")
+        && (window.label() != "main"
+            || method == "desktop.screens.window"
+                && (!window.is_visible().unwrap_or(false)
+                    || window.is_minimized().unwrap_or(true)
+                    || !window.is_focused().unwrap_or(false)))
+    {
+        return Err("Torna in EDEN e aggiorna le finestre disponibili.".into());
+    }
+    let ticket = service.voice.ipc_ticket(&method, &args, || {
+        window.label() == "main"
+            && window.is_visible().unwrap_or(false)
+            && !window.is_minimized().unwrap_or(true)
+            && window.is_focused().unwrap_or(false)
+    })?;
     if matches!(
         method.as_str(),
         "noca.screens.input" | "noca.screens.arm" | "noca.screens.open" | "noca.screens.frame"
@@ -573,7 +597,23 @@ async fn call(
     let s = service.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut args = args;
-        let result = s.dispatch(&method, &args);
+        let result = if let Some(ticket) = ticket {
+            s.voice_action_at(&method, &args, ticket)
+        } else {
+            s.dispatch(&method, &args)
+        };
+        if method.starts_with("voice.")
+            || matches!(
+                method.as_str(),
+                "vision.draft" | "vision.revoke" | "vision.analyze"
+            )
+        {
+            for key in ["pcm", "session", "text"] {
+                if let Some(Value::String(value)) = args.get_mut(key) {
+                    zeroize::Zeroize::zeroize(value);
+                }
+            }
+        }
         if matches!(
             method.as_str(),
             "vision.begin" | "vision.analyze" | "managed.media.ask" | "noca.plan.preview"
@@ -660,14 +700,19 @@ fn main() {
             if !launch.accepts(explicit) {
                 return Err("Missing isolated profile".into());
             }
-            if launch.standard {
+            let window = app
+                .get_webview_window("main")
+                .context("Missing main window")?;
+            startup::check_light_display(&window, launch)?;
+            if launch.standard && !launch.inherited_light {
                 profiles::verify_standard(&original)?;
             }
-            // Only a bare launch (including the normal Start menu shortcut)
-            // can use the preference. A switch back to standard has the
-            // --manual-start flag. Restores and passive launches stay scoped.
+            // Only a direct Light command resolves the verified default.
+            // Light descendants use the explicit profile or restored copy.
             let mut fallback = false;
-            if args.peek().is_none() {
+            if launch.uses_light_default() {
+                base = profiles::light_root(&original)?;
+            } else if !launch.inherited_light && args.peek().is_none() {
                 match profiles::startup_root(&original) {
                     Ok(Some(personal)) => base = personal,
                     Ok(None) => {}
@@ -696,6 +741,10 @@ fn main() {
                     .unwrap_or_default();
                 base = backup::verified_copy(&base, &id)?;
             }
+            let light_target = launch
+                .inherited_light
+                .then(|| profiles::pin_light_target(&original, &base, restored))
+                .transpose()?;
             let root = base.join("Dati");
             let engine = app.path().resource_dir()?.join("engine");
             let h = app.handle().clone();
@@ -709,6 +758,14 @@ fn main() {
             ) {
                 Ok(service) => service,
                 Err(e) if e.is::<ProfileInUse>() => {
+                    if launch.light {
+                        // The normal instance may have won the race since
+                        // light_root checked its lock. Never activate it.
+                        return Err(
+                            "Il profilo è già aperto. Chiudi la sua finestra prima dell’avvio leggero."
+                                .into(),
+                        );
+                    }
                     let (code, warning) = duplicate_launch(
                         strict,
                         fallback,
@@ -726,20 +783,19 @@ fn main() {
                 }
                 Err(e) => return Err(e.into()),
             };
+            drop(light_target);
             s.startup_fallback.store(fallback, SeqCst);
             if !isolated && !restored {
                 s.personal_count
                     .store(profiles::personal_count(&original), SeqCst);
             }
-            let window = app
-                .get_webview_window("main")
-                .context("Missing main window")?;
             if restored {
                 window.set_title("EDEN Carbon · Restored copy")?;
-            } else if isolated {
+            } else if isolated && !launch.light {
                 let _ = profiles::enroll(&original, &s.root, &*s.conn()?);
             }
             *s.parent_window.lock().unwrap() = Some(window.clone());
+            s.observe_voice_queue();
             app.manage(s);
             if let Err(error) = startup::show(&window, isolated, launch) {
                 if strict {
@@ -758,6 +814,27 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![call])
         .on_window_event(|w, e| {
+            if w.label() == "main"
+                && let Some(s) = w.try_state::<Arc<Service>>()
+            {
+                match e {
+                    tauri::WindowEvent::Focused(false) => {
+                        // Drop consent now. A busy SQLite writer must not
+                        // stall the window's event loop on a focus change.
+                        if let Some(turn) = s.voice.revoke_call() {
+                            let service = Arc::clone(s.inner());
+                            drop(tauri::async_runtime::spawn_blocking(move || {
+                                if turn.finish(&service).is_err() {
+                                    service.emit(json!({"kind":"error","message":"Archivio bloccato. Riapri EDEN Carbon"}));
+                                }
+                            }));
+                        }
+                        s.desktop.window_blur();
+                    }
+                    tauri::WindowEvent::CloseRequested { .. } => s.desktop.clear_windows(),
+                    _ => {}
+                }
+            }
             if let tauri::WindowEvent::Destroyed = e {
                 if let Some(service) = w.try_state::<Arc<Service>>() {
                     service.close();

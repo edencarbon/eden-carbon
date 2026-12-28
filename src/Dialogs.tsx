@@ -1,22 +1,25 @@
 import { labeledModels } from './model-library/labels'
-import {useState} from 'react'
+import {useEffect,useLayoutEffect,useState} from 'react'
+import {changedTarget,chatSettings,presetData,responseMaximum,serviceLimitError,serviceMaximum,settingsTarget,targetReady,type SettingsTarget} from './serviceLimits'
 import {ArrowRight,Plus,ChevronRight,Check,LockKeyhole,Globe,Folder,Copy,ShieldCheck,Notebook,Settings2,Download} from 'lucide-react'
 import {Button,Dialog,Mark,Row,Select,Field,Help} from './ui'
 import {api,change,go,close,dismiss,modal,open,notify,getChat,getSpace,getProject,current,refresh,route,chooseProject,setSettings,useStateData,listObjects,date,exportText,fail} from './client'
 import {pages,registry} from './registry'
 import Palette from './Palette'
 import {ProfileSwitcher} from './ProfileSwitcher'
+import {queueDisplayChange} from './ViewControls'
 import {MemoryDialog} from './model-memory'
 import {RemoveModelDialog} from './model-memory/RemoveModel'
 import {DownloadDialog,ImportDialog,pickModel} from './Hub'
 import {Delegate,EditAgent} from './Agents'
+import {Coordinator} from './coordinator/Coordinator'
 import {HistoryDialog} from './Chat'
 import {presets,tasks} from './controls'
 import type {Dialog as DialogData,Profile,Settings,View,Note} from './types'
 const help:Record<string,string>={
- 'Modello':'Scegli un GGUF installato o apri il Model Hub per importarne uno. La modifica si applica al prossimo avvio. Il file viene letto sul PC e richiede RAM.',
+ 'Modello':'Passare al GGUF scollega il servizio di chat. Il GGUF si carica alla prima richiesta. Se Basalt è ancora in memoria, usa /libera in chat.',
  'Compito':'Cambia le istruzioni della prossima richiesta. Per esempio, Studio chiede una spiegazione guidata. Chat ripristina la conversazione generale.',
- 'Modalità':'Diretta usa il motore locale. Con Delega puoi controllare i dati e preparare un lavoro. Nessun avvio si basa sul contenuto di una nota.',
+ 'Modalità':'Diretta usa il modello scelto. Se hai collegato un servizio locale o cloud, controlla l’anteprima e conferma l’invio. Con Delega a un agente… rivedi i dati prima di avviare il lavoro.',
  'Temperatura':'Tra 0 e 2. Un valore basso riduce la variabilità, per esempio 0,2 per il codice. Il profilo Bilanciato usa 0,55.',
  'Limite risposta':'Numero massimo di token da generare. Il valore iniziale è 512. Riserva spazio nella finestra, riducilo per lasciare più spazio agli allegati.',
  'Contesto':'Finestra per una singola richiesta, in token. Il valore iniziale è 4096. Una finestra più ampia richiede più RAM. I messaggi che non entrano restano in cronologia.',
@@ -25,7 +28,7 @@ const help:Record<string,string>={
  'Solo locale':'Quando è attivo blocca le nuove richieste al catalogo online e mette in pausa i trasferimenti. I modelli installati continuano a funzionare. La chat locale non utilizza il cloud neppure quando questa opzione è disattivata.',
  'Profilo':'Le modifiche restano in questo archivio. Il nome è indipendente dai file e dall’account Windows.',
  'Preset':'Copia una configurazione nelle impostazioni del progetto. Bilanciato usa un massimo di 512 token e temperatura 0,55. Apri Gestisci preset per salvare, duplicare o ripristinare.',
- 'Invio per inviare':'Premi Invio per inviare una richiesta al motore locale. Maiusc + Invio inserisce una riga. Esc interrompe la generazione.',
+ 'Invio per inviare':'Premi Invio per inviare il messaggio o aprire l’anteprima del servizio collegato. Se richiesto, conferma il modello. Maiusc + Invio va a capo. Esc interrompe la risposta.',
  'Allega file':'Importa nel progetto una copia di testo UTF-8 fino a 1 MB. I riferimenti si possono rimuovere prima di inviare.',
  'Riferimenti':'Digita @ per cercare note, allegati, chat e risorse del progetto. Premi Tab per confermare un riferimento. Esc chiude il menu.',
  'Comandi':'Digita / per trovare i comandi e usa le frecce. Il primo Invio seleziona la voce. Puoi annullare con Esc.',
@@ -40,16 +43,91 @@ export function helpText(topic:string){
  return tr('Controllo della vista {view}. {help} Usa Tab per spostarti tra i controlli ed Esc per chiudere. La guida è disponibile offline.',{view:tr(view),help:tr(description)})
 }
 import {Intro,Energy} from './Appearance'
-import {tr,userLabel,localTitle,greet,spaceName} from './i18n'
+import {tr,userLabel,localTitle,greet,spaceName,regional} from './i18n'
+
+// Keep form values, draft text and select options out of help headings.
+export function focusedHelp(target:EventTarget|null){
+ const top=modal.get().at(-1)?.name
+ const front=document.querySelector('dialog[open][data-front]')
+ if(top==='help'||front?.querySelector(':scope > form > footer > fieldset[disabled]'))return
+ const el=target instanceof Element?target.closest<HTMLElement>('button,input,textarea,select,summary,[data-tip]'):null
+ const first=el?.closest('label')?.firstChild
+ const label=first?.nodeType===Node.TEXT_NODE?first.textContent?.trim():undefined
+ const name=el?.getAttribute('aria-label')||label||(el?.matches('button,summary')?el.textContent?.trim():undefined)
+ const title=name?.slice(0,70)||front?.querySelector('header h2')?.textContent||tr(pages[route.get().view][0])
+ if(top==='intro')return open('help',{title:tr('Configurazione'),
+   text:tr('Scegli una lingua e un tema, poi scegli la modalità di EDEN. Con Tab passi al controllo successivo. Chiudi la guida per riprendere la configurazione.')})
+ if(top==='confirm')return open('help',{title:tr('Conferma'),
+   text:tr('Chiudi la guida per tornare alla richiesta. Per annullare, scegli Indietro. Puoi confermare solo nella richiesta originale.')})
+ if(top==='profile'&&!el?.dataset.tip)return open('help',{title:tr('Profilo locale'),text:helpText(tr('Profilo'))})
+ open('help',{title,text:el?.dataset.tip!==title?el?.dataset.tip:undefined})
+}
+
+// Replacing a topic with the guide must preserve its owner, including a
+// component-owned dialog, the first-run form or a pending confirmation.
+function HelpLayer({name,data}:DialogData){
+ useLayoutEffect(()=>{
+  // Dialog.showModal runs in a passive effect, so the opener still has focus.
+  const field=document.activeElement
+  const panel=field?.closest('dialog')
+  const menuToggle=field?.closest('.nav-popup')?.parentElement?.querySelector(':scope > button')
+    ??field?.closest('.view-menu')?.parentElement?.querySelector('.zoom-toggle')
+  const owner=modal.get().at(-2),page=route.get()
+  const {profile:{id},project,chat}=current()
+  return ()=>{requestAnimationFrame(()=>{
+   const now=current()
+   if(!now||now.profile.id!==id||now.project!==project||now.chat!==chat||
+      !document.hasFocus()||route.get()!==page||modal.get().at(-1)!==owner||
+      document.querySelector('dialog[open][data-front]')!==(panel??null))return
+   if(document.activeElement!==document.body&&document.activeElement!==panel&&document.activeElement!==field)return
+   // Never land on the action that approves a request when returning.
+   const approving=owner?.name==='confirm'||(panel&&owner?.name!=='intro'&&field?.matches('button[type=submit],button.primary'))
+   const safe=approving?panel?.querySelector('form > header > button'):field?.isConnected?field:menuToggle
+   if(safe instanceof HTMLElement&&safe.isConnected&&!safe.matches(':disabled'))safe.focus({preventScroll:true})
+  })}
+ },[])
+ if(name==='guide')return <Palette guide/>
+ function guide(){
+  const stack=modal.get()
+  if(stack.at(-1)?.name!=='help'||stack.at(-1)?.data!==data)return
+  if(stack.at(-2)?.name==='guide')return close()
+  modal.set([...stack.slice(0,-1),{name:'guide'}])
+ }
+ return <Dialog title={data.title} footer={<>
+   <Button onClick={guide}>{tr('Guida offline')}</Button>
+   <Button primary onClick={close}>{tr('Ho capito')}</Button>
+ </>}><p>{data.text||helpText(data.title)}</p></Dialog>
+}
+
 function ProfileDialog(){
- const s=useStateData(),[p,P]=useState<Profile>(s.profile)
- const set=(x:Partial<Profile>)=>P(h=>({...h,...x}))
+ const s=useStateData(),[edits,edit]=useState<Partial<Profile>>({})
+ const p={...s.profile,...edits}
+ const set=(x:Partial<Profile>)=>edit(h=>({...h,...x}))
+ // Keyboard and wheel zoom are live even while this form is open. Leave
+ // the user's other pending text alone when the global setting changes.
+ useLayoutEffect(()=>edit(old=>{
+  if(old.zoom===undefined)return old
+  const next={...old}
+  delete next.zoom
+  return next
+ }),[s.profile.zoom])
+ function save(){
+  const owner=modal.get().at(-1)
+  return queueDisplayChange(async()=>{
+   const latest=current().profile
+   if(latest.id!==s.profile.id||modal.get().at(-1)!==owner)return
+   const value={...latest,...edits,name:(edits.name??latest.name).trim()||'Utente'}
+   if(latest.zoom!==s.profile.zoom)value.zoom=latest.zoom
+   await change('profile',{value},'Profilo salvato')
+   if(modal.get().at(-1)===owner)close()
+  })
+ }
  const reset=()=>set({name:'Utente',initials:'',avatar:'',greeting:'Bentornato',density:'normal',zoom:100,start:'home',motion:true,mode:'simple',energy:'balanced',timezone:'Europe/Rome',theme:'dark',accent:'default'})
  const img=async(f:File)=>{
   if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>190000)throw Error('Usa un PNG, JPEG o WebP fino a 190 KB')
   const r=new FileReader();r.onload=()=>set({avatar:String(r.result)});r.readAsDataURL(f)
  }
- return <Dialog wide title={tr("Profilo locale")} submit={async()=>{await change('profile',{value:{...p,name:p.name.trim()||'Utente'}},'Profilo salvato');close()}} footer={<><Button className="plain" onClick={reset}>{tr("Ripristina")}</Button><Button onClick={close}>{tr("Annulla")}</Button><Button primary type="submit">{tr("Salva")}</Button></>}>
+ return <Dialog wide title={tr("Profilo locale")} submit={save} footer={<><Button className="plain" onClick={reset}>{tr("Ripristina")}</Button><Button onClick={close}>{tr("Annulla")}</Button><Button primary type="submit">{tr("Salva")}</Button></>}>
  <div className="inline profile-identity"><Avatar profile={p}/><div><h3>{greet(p.greeting)}, {userLabel(p.name||'Utente')}</h3>
  {!s.restored&&<small>{s.personalProfile?tr('Profilo personale'):tr('Profilo standard')}</small>}</div>
  {!s.restored&&<Button onClick={()=>open('profiles')}>{tr('Cambia profilo')}<ChevronRight size={16}/></Button>}</div>
@@ -68,31 +146,95 @@ function ProfileDialog(){
  </Dialog>
 }
 export function Avatar({profile:p}:{profile:Profile}){return <span className="avatar">{p.avatar?<img src={p.avatar} alt=""/>:(p.initials||p.name.trim().slice(0,1)).toUpperCase()}</span>}
-export function SettingsDialog({page=false}:{page?:boolean}){
- const s=useStateData(),[cfg,C]=useState<Settings>(s.settings)
+function useSettingsTarget(initial?:SettingsTarget){
+ const s=useStateData()
+ const [target,bind]=useState(()=>initial??settingsTarget(s))
+ const [expired,expire]=useState(false)
+ const ready=targetReady(s,target)
+ useEffect(()=>{if(!ready)expire(true)},[ready])
+ function refreshTarget(){
+   const state=current()
+   if(state.connection?.pending)throw Error(changedTarget)
+   bind(settingsTarget(state,target.local))
+   expire(false)
+   return target.local?state.settings:chatSettings(state)
+ }
+ return {s,target,blocked:expired||!ready,refreshTarget}
+}
+
+function StaleParameters({title}:{title:string}){
+ return <Dialog title={title} footer={<Button onClick={close}>{tr('Chiudi')}</Button>}>
+   <p role="alert">{tr(changedTarget)}</p>
+ </Dialog>
+}
+
+export function SettingsDialog({page=false,initial}:{page?:boolean;initial?:SettingsTarget}){
+ const {s,target,blocked,refreshTarget}=useSettingsTarget(initial)
+ const [cfg,C]=useState<Settings>(()=>target.local?s.settings:chatSettings(s))
  const set=(x:Partial<Settings>)=>C(v=>({...v,...x}))
- const save=async()=>{await change('options',{value:cfg},'Parametri aggiornati');if(!page)close()}
+ if(blocked)return page?<section className="panel column formpage">
+   <h2>{tr('Chat e risposte')}</h2>
+   <p role="alert">{tr(changedTarget)}</p>
+   <Button disabled={!!s.connection?.pending} onClick={()=>C(refreshTarget())}>{tr('Aggiorna')}</Button>
+ </section>:<StaleParameters title={tr('Parametri del progetto')}/>
+ const linked=!target.local&&s.connection?.active?s.connection:null
  const selected=s.models.find(x=>x.id===cfg.model)
+ const maxContext=linked?serviceMaximum(linked):selected?.context||100000
+ const maxReply=linked?responseMaximum(cfg.context):16384
+ const issue=linked&&serviceLimitError(linked,cfg)
+ const save=async()=>{
+   const owner=modal.get().at(-1)
+   await setSettings(cfg,target,'Parametri aggiornati')
+   if(!page&&owner&&modal.get().at(-1)===owner)close()
+ }
+ const reset=()=>{
+   const context=Math.min(maxContext,4096)
+   set({context,limit:linked?Math.min(512,responseMaximum(context)):512,temperature:0.55,budget:80000,instructions:'',preset:'Bilanciato',task:'Chat'})
+ }
  const body=<><div className="formgrid">
- <Field label={tr("Modello")}><Select label={tr("Modello locale")} value={cfg.model} items={s.models.length?labeledModels(s.models).map(m=>[m.id,m.name]):[['',tr('Nessun modello')]]} onChange={model=>set({model})}/></Field>
+ {linked?<div className="field" data-service-limits="" style={{minWidth:0,overflowWrap:'anywhere'}}>
+   <div className="fieldlabel">{tr('Servizio attivo')}</div>
+   <strong><bdi>{linked.engine}</bdi> · <bdi>{linked.model}</bdi></strong>
+ </div>:<Field label={tr("Modello")}><Select label={tr("Modello locale")} value={cfg.model} items={s.models.length?labeledModels(s.models).map(m=>[m.id,m.name]):[['',tr('Nessun modello')]]} onChange={model=>set({model})}/></Field>}
  <Field label={tr("Compito")}><Select label={tr("Compito attivo")} value={cfg.task} items={tasks.map(t=>[t,tr(t)])} onChange={task=>set({task})}/></Field>
- {s.profile.mode==='advanced'&&([['context','Contesto',512,selected?.context||100000],['limit','Limite risposta',1,16384],['budget','Budget',1,100000000],['temperature','Temperatura',0,2]] as const).map(([k,label,min,max])=>
+ {s.profile.mode==='advanced'&&([['context','Contesto',512,maxContext],['limit','Limite risposta',1,maxReply],['budget','Budget',1,100000000],['temperature','Temperatura',0,2]] as const).map(([k,label,min,max])=>
  <Field label={tr(label)} key={k}><input type="number" aria-label={tr(label)} value={cfg[k]} min={min} max={max} step={k==='temperature'?0.05:1} onChange={e=>set({[k]:Number(e.target.value)})}/></Field>)}</div>
+ {linked&&<small data-service-limits-hint="">{tr('Contesto e limite di risposta valgono per questa connessione. Quando la scolleghi, ritrovi i limiti del GGUF.')}</small>}
+ {issue&&<small role="alert">{tr(issue)}{cfg.context>maxContext?' · '+tr('{count} token',{count:maxContext.toLocaleString(regional())}):
+   cfg.context>=512?' · '+tr('Risposta max')+' '+maxReply.toLocaleString(regional()):''}</small>}
  {s.profile.mode!=='advanced'&&<small>{tr('Per regolare contesto, temperatura e limiti scegli la modalità Avanzata.')}</small>}
  <Field label={tr("Istruzioni")}><textarea rows={4} aria-label={tr("Istruzioni personalizzate")} maxLength={4000} value={cfg.instructions} onChange={e=>set({instructions:e.target.value})} placeholder={tr("Per esempio, spiega ogni passaggio con un esempio.")}/></Field>
  <small>{tr("Valori per")} {localTitle(getProject(s).name)}{tr(". I lavori già in corso mantengono le impostazioni iniziali.")}</small></>
- const buttons=<><Button className="plain" onClick={()=>set({context:Math.min(selected?.context||4096,4096),limit:512,temperature:0.55,budget:80000,instructions:'',preset:'Bilanciato',task:'Chat'})}>{tr("Ripristina")}</Button>{s.profile.mode==='advanced'&&<Button onClick={()=>open('presets')}>{tr("Preset")}</Button>}<Button primary type={page?'button':'submit'} onClick={page?save:undefined}>{tr("Applica")}</Button></>
+ const buttons=<><Button className="plain" onClick={reset}>{tr("Ripristina")}</Button>
+ {s.profile.mode==='advanced'&&<Button onClick={()=>open('presets',target)}>{tr("Preset")}</Button>}
+ <Button primary disabled={!!issue} type={page?'button':'submit'} onClick={page?save:undefined}>{tr("Applica")}</Button></>
  return page?<><section className="panel column formpage"><h2>{tr('Chat e risposte')}</h2>{body}<div className="actions">{buttons}</div></section></>:<Dialog wide title={tr("Parametri del progetto")} submit={save} footer={buttons}>{body}</Dialog>
 }
 
-function PresetsDialog(){
- const s=useStateData(),[name,N]=useState('')
- const saved=listObjects<Settings>(s,'preset')
+function PresetsDialog({initial}:{initial?:SettingsTarget}){
+ const {s,target,blocked}=useSettingsTarget(initial)
+ const [name,N]=useState('')
+ if(blocked)return <StaleParameters title={tr('Preset')}/>
+ const saved=listObjects<Partial<Settings>>(s,'preset')
  const presetLabel=(n:string)=>Object.hasOwn(presets,n)?tr(n):n
- return <Dialog title={tr("Preset")} submit={async()=>{const n=name.trim();if(!n||n in presets||saved.some(x=>x.name===n))throw Error('Scegli un nome nuovo');await change('object.save',{name:n,kind:'preset',data:{...s.settings,preset:n}});N('');notify('Preset salvato')}} footer={<Button primary type="submit">{tr("Salva configurazione corrente")}</Button>}>
- <div className="list">{[...Object.entries(presets),...saved.map(x=>[x.name,x.data] as [string,Settings])].map(([n,values])=><div key={n} className="inline">
- <Button className="listrow grow" onClick={async()=>{await setSettings({...values,preset:n});dismiss();notify('Preset applicato')}}>{presetLabel(n)}{s.settings.preset===n&&<Check size={18}/>}</Button>
- <Button className="icon" label={tr('Duplica {name}',{name:presetLabel(n)})} onClick={async()=>{await change('object.save',{name:n+' · '+(saved.length+1),kind:'preset',data:{...s.settings,...values}})}}><Copy size={17}/></Button>
+ const save=(name:string,values:Partial<Settings>,copy=false)=>change('object.save',{
+   name,kind:'preset',data:presetData(current(),target,values,copy)
+ })
+ return <Dialog title={tr("Preset")} submit={async()=>{
+   const n=name.trim()
+   if(!n||n in presets||saved.some(x=>x.name===n))throw Error('Scegli un nome nuovo')
+   await save(n,{preset:n})
+   N('');notify('Preset salvato')
+ }} footer={<Button primary type="submit">{tr("Salva configurazione corrente")}</Button>}>
+ {!target.local&&s.connection?.active&&<small>{tr('Salvando la configurazione corrente conservi i limiti della connessione senza associare il GGUF.')}</small>}
+ <div className="list">{[...Object.entries(presets),...saved.map(x=>[x.name,x.data] as [string,Partial<Settings>])].map(([n,values])=><div key={n} className="inline">
+ <Button className="listrow grow" onClick={async()=>{
+   const owner=modal.get().at(-1)
+   await setSettings({...values,preset:n},target)
+   if(owner&&modal.get().at(-1)===owner)dismiss()
+   notify('Preset applicato')
+ }}>{presetLabel(n)}{s.settings.preset===n&&<Check size={18}/>}</Button>
+ <Button className="icon" label={tr('Duplica {name}',{name:presetLabel(n)})} onClick={()=>save(n+' · '+(saved.length+1),values,!Object.hasOwn(presets,n))}><Copy size={17}/></Button>
  <Button className="icon" label={tr('Esporta {name}',{name:presetLabel(n)})} onClick={()=>exportText(JSON.stringify({name:n,settings:values},null,2),'json')}><Download size={17}/></Button></div>)}</div><input value={name} onChange={e=>N(e.target.value)} placeholder={tr("Nome del nuovo preset")} maxLength={64}/></Dialog>
 }
 function BasicForm({name,data}:DialogData){
@@ -122,22 +264,22 @@ function BasicForm({name,data}:DialogData){
 function OneDialog(d:DialogData){
  const {name,data}=d,s=useStateData()
  switch(name){
+ case 'coordinator':return <Coordinator initial={data?.goal}/>
  case 'delegate':return <Delegate data={data}/>
  case 'editAgent':return <EditAgent agent={data}/>
  case 'intro':return <Intro/>
- case 'profile':return <ProfileDialog/>
+ case 'profile':return <ProfileDialog key={s.profile.id}/>
  case 'profiles':return <ProfileSwitcher/>
  case 'modelMemory':return <MemoryDialog/>
  case 'removeModel':return <RemoveModelDialog copy={data}/>
- case 'settings':return <SettingsDialog/>
- case 'presets':return <PresetsDialog/>
+ case 'settings':return <SettingsDialog initial={data}/>
+ case 'presets':return <PresetsDialog initial={data}/>
  case 'palette':return <Palette key={s.project}/>
- case 'guide':return <Palette key={s.project} guide/>
+ case 'guide':case 'help':return <HelpLayer key={s.project} {...d}/>
  case 'history':return <HistoryDialog/>
  case 'import':return <ImportDialog item={data}/>
  case 'download':return <DownloadDialog item={data}/>
- case 'confirm':return <Dialog title={data.title} submit={async()=>{await data.onAccept();if(modal.get().at(-1)?.data===data)close()}} footer={<><Button onClick={close}>{tr("Indietro")}</Button><Button primary type="submit">{data.ok}</Button></>}><p>{data.details}</p></Dialog>
- case 'help':return <Dialog title={data.title} footer={<><Button onClick={()=>{dismiss();open('guide')}}>{tr("Guida offline")}</Button><Button primary onClick={close}>{tr("Ho capito")}</Button></>}><p>{data.text||helpText(data.title)}</p></Dialog>
+ case 'confirm':return <Dialog newNoticesOnly title={data.title} submit={async()=>{await data.onAccept();if(modal.get().at(-1)?.data===data)close()}} footer={<><Button onClick={close}>{tr("Indietro")}</Button><Button primary type="submit">{data.ok}</Button></>}><p>{data.details}</p></Dialog>
  case 'viewNote':return <Dialog title={tr("Nota salvata")} footer={<><Button onClick={close}>{tr("Chiudi")}</Button><Button primary onClick={()=>go('library',data.id)}>{tr("Apri nota")} <ArrowRight/></Button></>}><h3>{data.title}</h3><small>{localTitle(getProject(s).name)} · Markdown</small><div className="excerpt">{data.content}</div></Dialog>
  case 'chatPreview':return <Dialog title={tr("Dati inclusi")} wide><p>{tr("Modello locale · Nessun invio esterno")}</p>{(data as {name:string;text:string}[]).map((v,i)=><div key={i}><h3>{v.name}</h3><p className="excerpt">{v.text}</p><small>{tr('Circa {count} token · stima',{count:Math.ceil(v.text.length/3)})}</small></div>)}</Dialog>
  case 'chooseProject':return <Dialog title={tr("Scegli progetto")} footer={<><Button onClick={()=>go('spaces')}>{tr("Gestisci progetti")}</Button><Button primary onClick={()=>open('newProject')}><Plus/>{tr("Nuovo progetto")}</Button></>}><div className="list">{s.spaces.map(a=><div key={a.id}><small>{spaceName(a.name)}</small>{s.projects.filter(p=>p.space===a.id&&!p.archived).map(p=><Button className="listrow" key={p.id} onClick={()=>chooseProject(p.id,route.get().view)}><Folder size={17}/>{a.private&&getSpace(s).id!==a.id?tr('Progetto riservato'):localTitle(p.name)}{s.project===p.id&&<Check size={17}/>}</Button>)}</div>)}</div></Dialog>
@@ -145,4 +287,8 @@ function OneDialog(d:DialogData){
  default:return null
  }
 }
-export function Dialogs(){const items=modal.use();return <>{items.map((d,i)=><OneDialog {...d} key={i+'-'+d.name}/>)}</>}
+export function Dialogs(){
+ const items=modal.use()
+ // Keep the focus owner while switching from F1 to the offline guide.
+ return <>{items.map((d,i)=><OneDialog {...d} key={i+'-'+(d.name==='guide'?'help':d.name)}/>)}</>
+}

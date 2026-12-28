@@ -1,9 +1,9 @@
 import {Component,lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import type {ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Search,ChevronRight,Pause,Play,Square,Ellipsis,ArrowRight,Download,History,AlertTriangle,LoaderCircle,Settings2,X,Menu} from 'lucide-react'
-import {activeChat,api,action,change,bootError,go,modal,open,route,snapshot,start,toast,useStateData,fail,current,notify} from './client'
-import {Avatar,Dialogs,helpText} from './Dialogs'
+import {Search,ChevronRight,Pause,Play,Square,Ellipsis,ArrowRight,Download,History,AlertTriangle,LoaderCircle,Settings2,X,Menu,Feather} from 'lucide-react'
+import {activeChat,api,action,change,bootError,dialogOpening,go,modal,open,route,snapshot,start,toast,useStateData,fail,current,notify} from './client'
+import {Avatar,Dialogs,focusedHelp} from './Dialogs'
 import {useAppearance} from './Appearance'
 import {downloadStatus} from './DownloadsHistory'
 import {tr,userLabel} from './i18n'
@@ -116,9 +116,11 @@ function Navigation({view}:{view:View}){
  useEffect(()=>{
   if(!more)return
   const down=(e:PointerEvent)=>{if(!menu.current?.contains(e.target as Node))M(false)}
-  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();M(false);menu.current?.querySelector('button')?.focus()}}
+  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){e.stopPropagation();M(false);menu.current?.querySelector('button')?.focus()}}
+  const hide=()=>M(false)
+  window.addEventListener(dialogOpening,hide)
   document.addEventListener('pointerdown',down);document.addEventListener('keydown',key,true)
-  return ()=>{document.removeEventListener('pointerdown',down);document.removeEventListener('keydown',key,true)}
+  return ()=>{window.removeEventListener(dialogOpening,hide);document.removeEventListener('pointerdown',down);document.removeEventListener('keydown',key,true)}
  },[more])
  function nav(v:View){const [label,Icon,tip]=pages[v];return <Button key={v} hint={tr(tip)} data-view={v} aria-current={view===v?'page':undefined} className={'navitem '+(view===v?'selected':'')} onClick={()=>{M(false);go(v)}}><Icon/><span>{tr(label)}</span>{v==='downloads'&&!!active&&<b>{active}</b>}</Button>}
  return <><header className="topbar" data-tauri-drag-region><div className="identity" data-tauri-drag-region><Button className="brand plain" label="EDEN Carbon" onClick={()=>go('home')}><Mark size={30}/><span>EDEN Carbon</span></Button><ModeSwitch/></div>
@@ -152,7 +154,10 @@ function StatusFooter(){
  const label=failed?tr('Download da controllare · {n}',{n:failed}):
    active?tr('Download in corso · {n}',{n:active}):paused?tr('Download in pausa · {n}',{n:paused}):
    history?tr('Cronologia download'):tr('Apri download')
- return <footer className="statusfooter"><span>EDEN Carbon <span className="minor">· {s.portable?tr('Portatile'):'Windows'} · {s.connection?.active&&s.connection.cloud?s.connection.engine+' · API':s.profile.offline?tr("Solo locale"):tr("Inferenza locale")}</span></span>
+ return <footer className="statusfooter"><span>{s.lightLaunch?
+   <Button className="plain small" data-light-launch="" onClick={()=>go('settings','hardware')} hint={tr('Caricamento manuale dei modelli per questa sessione')}>
+    <Feather size={15} aria-hidden/>{tr('Avvio leggero')}
+   </Button>:'EDEN Carbon'} <span className="minor">· {s.portable?tr('Portatile'):'Windows'} · {s.connection?.active&&s.connection.cloud?s.connection.engine+' · API':s.profile.offline?tr("Solo locale"):tr("Inferenza locale")}</span></span>
  <Button className="plain" data-transfer-status="" hint={idle?tr('Nessun download attivo'):undefined}
    onClick={()=>go('downloads',failed?'errors':history?'history':undefined)}>
    {icon}{label}
@@ -170,18 +175,35 @@ function Workspace(){
  useEffect(()=>{
   function key(e:KeyboardEvent){
    if(e.key==='F1'){
-    e.preventDefault();const el=(e.target as HTMLElement)?.closest<HTMLElement>('button,input,textarea,select,[data-tip]')
-    const title=el?.getAttribute('aria-label')||el?.textContent?.trim().slice(0,70)||tr(pages[route.get().view][0])
-    open('help',{title,text:el?.dataset.tip&&el.dataset.tip!==title?el.dataset.tip:helpText(title)});return
+    if(e.defaultPrevented||e.isComposing)return
+    e.preventDefault()
+    if(!e.repeat)focusedHelp(e.target)
+    return
    }
-   if(e.ctrlKey&&e.key===','){e.preventDefault();if(!modal.get().length)go('settings');return}
-   if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();if(!modal.get().length)open('palette');return}
+   // Component-owned dialogs (including approvals) are outside modal.
+   // A global shortcut must not replace their view or expose live commands.
+   if(e.ctrlKey&&(e.key===','||e.key.toLowerCase()==='k')){
+    if(e.defaultPrevented||e.isComposing||e.altKey||e.metaKey)return
+    e.preventDefault()
+    if(e.repeat||modal.get().length||document.querySelector('dialog[open]'))return
+    if(e.key===',')go('settings')
+    else open('palette')
+    return
+   }
    if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='x'){
     e.preventDefault()
     if(!e.repeat)void action('global',{action:'stop'})
     return
    }
-   if(modal.get().length)return
+   // Local dialogs (read-aloud, model choice, draft review) receive Escape
+   // before the browser dispatches their cancel event. Never stop the
+   // underlying chat too, including a held key after dismissal.
+   const dialog=modal.get().length||document.querySelector('dialog[open]')
+   if(e.repeat&&dialog&&(e.key==='Escape'||e.key==='Enter'&&e.target instanceof HTMLButtonElement)){
+    e.preventDefault()
+    return
+   }
+   if(dialog||e.defaultPrevented||e.isComposing||e.repeat)return
    if(e.key==='Escape'&&route.get().view==='chat'){
     const job=activeChat(current());if(job)void action('job.action',{id:job.id,action:'cancel'})
    }

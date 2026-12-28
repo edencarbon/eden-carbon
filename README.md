@@ -2,11 +2,11 @@
 
 **[Build on Windows](docs/BUILD.md)** · [Version history](CHANGELOG.md#version-history) · [Italiano](README.it.md) · [Privacy](PRIVACY.md) · [License](LICENSE)
 
-[First steps](docs/FIRST-STEPS.md) · [Chat, profiles and memory](docs/CHAT-AND-PROFILES.md) · [First project](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[First steps](docs/FIRST-STEPS.md) · [Chat, profiles and memory](docs/CHAT-AND-PROFILES.md) · [Voice and vision](docs/VOICE-AND-VISION.md) · [First project](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 EDEN Carbon brings models, agents and project tools into one Windows x64 app. Give it a goal, review the steps and let local agents turn your notes into a plan. You can also chat offline with a GGUF model, connect an API or generate images and short clips through a separate local ComfyUI service.
 
-> **[Download the Windows x64 preview 0.5.10](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.10/EDEN-Carbon-Setup-0.5.10-x64.exe)** · [Release notes and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.10)
+> **[Download the Windows x64 preview 0.5.11](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.11/EDEN-Carbon-Setup-0.5.11-x64.exe)** · [Release notes and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.11)
 >
 > **Unsigned test installer.** Windows may display a warning. [Check the file before running it](docs/FAQ.md#where-is-the-windows-installer) and back up your projects. Choose and download model weights separately after reviewing their licenses.
 
@@ -14,6 +14,7 @@ EDEN Carbon brings models, agents and project tools into one Windows x64 app. Gi
 
 - **[Automate a task](docs/AUTOMATIONS.md)** with a worked example. Extract deadlines, check assignments and save an action plan.
 - **[Start a conversation](#start-a-conversation)** with a model you already have or select one in Model Hub.
+- **[Open tools from Chat](#open-tools-from-chat)** by typing “Show me my models” or “Start NOCA”.
 - **[Choose a runtime](#choose-a-runtime)** by comparing the same workload on the devices available to you.
 - **[Compare models](#comparisons-and-backups)** with a blind test in Model Arena. Reveal the model names when you have a preference.
 - **[Bring your notes](#library-exchange)** into a separate project, review the imported copy and export a Markdown folder.
@@ -26,7 +27,7 @@ EDEN Carbon brings models, agents and project tools into one Windows x64 app. Gi
 
 ![The React interface runs in a Tauri window. The Rust service manages llama.cpp for the local GGUF model and SQLite for project data.](docs/art/local-path.svg)
 
-The [Rust service](src-tauri/src/jobs.rs) queues your prompt and passes it to a [local llama.cpp process](src-tauri/src/runtime.rs). The reply appears as it is generated. SQLite stores conversation history and project settings on your PC.
+When you send a message to a local GGUF model, the [Rust service](src-tauri/src/jobs.rs) queues your prompt and passes it to a [local llama.cpp process](src-tauri/src/runtime.rs). The reply appears as it is generated. SQLite stores conversation history and project settings on your PC.
 
 EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY.md) before connecting an external service or sharing an export.
 
@@ -38,6 +39,22 @@ EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY
 4. Save a reply as a note. Open **Library** to edit Markdown, search and create links such as `[[Project outline]]`. Projects have separate conversations, notes and settings.
 
 **Ctrl+K** finds commands, chats, projects and models in the current profile. Select a model to open its details without starting it. **Ctrl+,** opens settings. **Ctrl++**, **Ctrl+−** and **Ctrl+0** adjust or reset zoom. You can also use Ctrl and the mouse wheel, drag the window edges or use the window controls. **F11** toggles full screen. **Esc** exits full screen when no other overlay is active. Light, dark and Windows themes are available.
+
+## Open tools from Chat
+
+Select the **Chat** task and type a single request without attachments or references. EDEN recognizes common phrases in English, Italian, Spanish, French and German. Look for **Local action** before pressing **Enter**.
+
+| Try typing | What happens when you press Enter |
+| --- | --- |
+| “Show me my models” | Opens **Model Hub → Installed**, even with no model selected. |
+| “Start NOCA” | Shows the local controls. If NOCA is ready to start, choose **Yes, start** or **No**. If setup is missing, review the installation first. |
+| “Open NOCA screens” | Opens the virtual desktop list. Choose separately what to start, view or control. |
+
+EDEN handles these phrases locally. Choose **Send as text** before submitting if you meant to ask the model instead.
+
+For other questions about EDEN, the model may suggest one of [41 built-in tools](src/assistant/actions.json). Check the suggestion before accepting. A model can pick the wrong tool or answer in plain text. EDEN keeps each tool’s usual checks and confirmation steps.
+
+With the message box empty, use **Chat tools → EDEN actions in chat** to turn this feature off for the current window. For connected services, [review the tool guide in the preview](PRIVACY.md#chat-actions-and-model-suggestions). When included, it uses context and may add to your API bill.
 
 ## Choose a runtime
 
@@ -54,13 +71,15 @@ EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY
 
 | Goal | Open | What you control |
 | --- | --- | --- |
+| Turn a goal into a plan | [Coordinate](docs/COORDINATOR.md) | Enter `/coordinate` and your goal. Review the steps or choose an agent. Reopen the results under **Project activity**. |
 | Find a downloaded model | [My models](docs/MODELS.md) | Check the profile and local files. Recover a verified download or pick it for the right task. |
 | Clear past downloads | [Downloads](docs/DOWNLOADS.md) | Remove a record, a filtered selection or the whole history while keeping the files. |
 | Ask one local agent | [Agents → Profiles](docs/AGENTS-GUIDE.md) | Check the model, select **Assign** beside a role and describe the result you want. |
 | Compare several answers to one question | [Agents → Parallel team](docs/local-assistant.md#compare-answers-from-several-roles) | Review each role’s instructions. All roles share one managed Basalt model and reply separately. |
-| Work across monitors | [Screens](docs/DESKTOP.md#screens) | Move Carbon, switch to a visible app or choose a local preview. Only a separate, reviewed still can go to OCR or local vision. |
+| Work across monitors | [Screens](docs/DESKTOP.md#screens) | Type `/noca pc` to pick a display, bring an app forward or place two windows side by side. Confirm each operation. |
 | Use a temporary Linux desktop | [NOCA commands and screens](docs/NOCA-CONTROLS.md) | Enter `/noca screens 2` in Chat. Start, view and control the desktop separately. Stopping the desktop or NOCA or closing EDEN discards temporary files. Stop desktops before changing projects. |
-| Dictate a question or listen to a reply | Local voice | Review a transcription before sending. Dictation uses the optional local Whisper package. Playback uses a Windows voice. |
+| Talk to a local model | [Chat → Dictate or Call](docs/VOICE-AND-VISION.md) | Dictate an editable draft or start a conversation with spoken answers. Calls use local GGUF or EDEN-managed Basalt. |
+| Describe an image or identify icons | [Chat → +](docs/VOICE-AND-VISION.md) | Review one picture on your PC. Add a description or list of detections to a draft if you choose. |
 | Read text from a screenshot | [Desktop assistant](docs/DESKTOP.md) | Crop and redact the image before Windows OCR reads it. Review which lines go into the draft. |
 | Find a reference | Web search | Check the query before it leaves the PC. Pick a source and save it with a report. |
 | Repeat a sequence of steps | Node studio | Wire a note, model and output together. Validate the graph and review the proposed run. |
@@ -80,9 +99,11 @@ Use **More → Model Arena** to compare local models, different settings of the 
 
 **More → Storage** shows local file sizes in this EDEN profile. Use **Check duplicates** to compare known attachments by SHA-256 without deleting them. Select cached installers, review verified sizes, then confirm removal. The launcher checks the files again and keeps installed components, incomplete downloads, models and working files. Repair may require a new download. External backups and WSL are outside this calculation.
 
-EDEN stores the default workspace in `%LOCALAPPDATA%\local.eden.carbon\Dati`. The database is **not encrypted by EDEN**. Read the [privacy and network guide](PRIVACY.md) before connecting services. For a manual backup, exit the application and copy the whole data folder to a secure location. Keep separate backups of referenced files and external environments.
+The standard workspace lives in `%LOCALAPPDATA%\local.eden.carbon\Dati`. Personal workspaces live in `%LOCALAPPDATA%\local.eden.carbon\Profili\<id>\Dati`. **Use at startup** changes which profile opens. Your data stays in its original folder.
 
-Use **Settings → Updates** for a manual check against this repository's public GitHub releases. Optional startup checks run at most once per day. Offline mode suppresses contact. A notice never runs an installer. A source change or Git commit does not update an installed copy.
+For a manual backup of all profiles, close every EDEN window, wait for the app to exit, then copy the entire `%LOCALAPPDATA%\local.eden.carbon` folder to a secure location. Include hidden files. Back up referenced files, models moved to other drives and external environments separately. A project ZIP covers only the selected project content. EDEN does not encrypt the database. Read the [privacy and network guide](PRIVACY.md) before connecting services.
+
+Use **Settings → Updates** for a manual check against this repository's public GitHub releases. Optional startup checks run at most once per day. Offline mode suppresses contact. A notice never runs an installer. A source change or Git commit does not update an installed copy. Once a release check supplies the checksum, use **Verify downloaded installer** to compare your local copy.
 
 To repair the test installation, close EDEN and run the matching setup in the existing directory. To remove the application use Windows **Settings → Apps**. Removing the application keeps workspace data, models and separately managed components. It does not unregister a WSL distribution.
 

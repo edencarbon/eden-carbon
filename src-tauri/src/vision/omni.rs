@@ -21,6 +21,7 @@ const MODEL: &str = "OmniParser-v2.0/icon_detect_v3";
 const REPO: &str = "hjc4869/OmniParser-v2.0-ONNX";
 const ARTIFACT: &str = "icon_detect/model.onnx";
 pub(crate) const DIGEST: &str = "cd605c0633d50be46dba060a763840a065b00bcf9d7ab47e8753e91428109357";
+const SETUP_REVISION: &str = "fb003f610597ceb7acf111fe29c8289e4e3ee8e7";
 const BYTES: u64 = 116_430_055;
 const MEMORY: usize = 2 * 1024 * 1024 * 1024;
 const MAX_OUTPUT: usize = 32 * 1024;
@@ -57,6 +58,19 @@ pub(crate) fn check_detector_receipt(item: &Value) -> Result<()> {
     // This is the export repository's declared value, not a grant of rights.
     ensure!(item["license"] == "other", UNAVAILABLE);
     Ok(())
+}
+
+// The repository uses a mixed license. Its icon_detect/LICENSE covers only
+// the exported v3 detector. Keep the actual repository tag on the receipt.
+pub(super) fn setup_file() -> Result<Value> {
+    let item = json!({
+        "id":DIGEST,"repo":REPO,"revision":SETUP_REVISION,"name":"OmniParser V2",
+        "file":ARTIFACT,"bytes":BYTES,"origin":"hf","license":"other",
+        "container":"ONNX","format":"ONNX","external":true,
+        "blocked":"","verified":false,"scanned":false
+    });
+    check_detector_receipt(&item)?;
+    Ok(item)
 }
 
 fn isolated_path(contents: &[u8]) -> bool {

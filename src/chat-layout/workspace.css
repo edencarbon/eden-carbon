@@ -103,7 +103,7 @@
 .shell.view-chat .chat-heading .api-choice:hover { background:var(--hover) }
 .shell.view-chat .chat-heading .pagehead .button[aria-pressed=true],
 .shell.view-chat .chat-heading .pagehead .button[aria-expanded=true] { color:var(--selection-fg); background:var(--selection-bg) }
-.chat-heading .chat-options { min-width:0 }
+.chat-heading .chat-options { min-width:0; display:block; margin:0; padding:0; border:0 }
 .chat-heading .chat-options[hidden] { display:none }
 .shell.view-chat .chat-options .summarybar { margin:0; padding:.06rem 0 .4rem; border-bottom:1px solid var(--subline) }
 .shell.view-chat .chat-options .summarybar .plain { min-height:1.85rem; font-size:.9rem; gap:.45rem }

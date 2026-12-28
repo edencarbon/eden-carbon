@@ -13,6 +13,18 @@ This document describes the development preview. It helps you choose what to sen
 
 Importing a folder reads supported local files, keeps a preview in memory, and writes a copy into a new project after confirmation. The report can contain relative filenames. Copied PDF and image files are stored as attachments and never sent to a text model. The exported folder includes all project attachments and active notes, including notes excluded from AI memory. Only save it to a destination you trust.
 
+When you connect EDEN-managed Basalt, the profile keeps a pending model choice for that project. It contains a random identifier and, when available, the package digest. It does not store a server address, access key, prompt or recording. After disconnection EDEN checks this record before switching the chat to a local GGUF, including after a restart. Confirming the local choice clears it. Reconnecting replaces it. Permanently removing the project clears it. Project exports and EDEN Remote omit this record.
+
+## Chat actions and model suggestions
+
+With the **Chat** task selected and no attachments or references, EDEN can recognize a direct request in English, Italian, Spanish, French or German. Check for **Local action** before sending. “Show me my models” opens Installed on this PC. “Start NOCA” opens local controls. EDEN handles the recognized action without sending the phrase to your chat provider. Text you type can still be saved as a local draft. Choosing **Send as text** puts the phrase back on the normal chat path.
+
+For a relevant question about EDEN, the app may add instructions and a fixed list of [41 tool identifiers](src/assistant/actions.json) to the model request. The guide requires a context setting of at least 1,024 tokens and uses part of that space. It contains no inventory of your files, screens or installed models. A connected service's preview shows the added text before you approve sending it. A cloud provider may charge for those tokens even if you later decline a suggestion. The budget estimate in tokens is separate from the provider's final price.
+
+The model may suggest a single tool or just reply. A suggestion can be wrong. EDEN displays it for your decision and keeps the existing review steps. NOCA can show local status before you decide whether to start or stop it. A suggestion cannot supply arbitrary commands, paths or tool arguments. Opening a chat from history does not restore permission to act on an old suggestion.
+
+To turn off both natural language actions and model suggestions for this window, clear **Chat tools → EDEN actions in chat**. Explicit slash commands remain available.
+
 ## Project memory
 
 Keyword search works without an additional model. If you choose semantic search, EDEN uses the optional E5 model on your CPU. Building the index stores numeric representations of passages, source identifiers, revisions, text positions and expiry times in the project database. Treat this index as private data. New entries can last 7, 30 or 90 days, or until you remove them. Editing, archiving or excluding a source makes the old passages unavailable to search.
@@ -21,7 +33,7 @@ Review a passage before copying it into a draft or an agent's context. Clearing 
 
 ## Desktop assistant
 
-Opening **Screens** with `/screens` reads the positions and sizes of your Windows monitors. The display map contains no screenshots. **Show windows** requires confirmation and briefly lists eligible app names on the selected monitor. Windows process and window identity checks are local. EDEN keeps temporary identifiers in memory, reads no document titles and can bring a window to the front only when you select it. The Windows preview sends no simulated mouse clicks or keyboard input to other applications.
+Opening **Screens** with `/screens` reads the positions and sizes of your Windows monitors. The display map contains no screenshots. **Show windows** requires confirmation and briefly lists eligible app names on the selected monitor. Windows process and window identity checks are local. EDEN keeps temporary identifiers in memory, reads no document titles and can bring a window to the front only when you select it. The Windows preview sends no simulated mouse clicks or keyboard input to other applications. With `/noca pc` you can also review a request to maximize, restore or tile a compatible window. Each placement needs its own Windows confirmation. EDEN keeps the recent action list only in memory. Agents receive no list of applications and cannot confirm these operations.
 
 **Choose what to show** requests one silent preview through the Windows picker. Anyone looking at the Carbon window can see the chosen source. Hide notifications and sensitive information first. The preview stays on this PC and ends when you stop it, hide Carbon, leave the view, change chat or project, or reach ten minutes. Choosing **Read text**, **Ask a question** or **Find buttons** under **Use a still frame** stops the stream and copies one frame to the editor. Analysis requires separate approval. NOCA, agents and cloud services receive no live frames.
 
@@ -30,6 +42,8 @@ Changing focus alone can leave a preview running. Carbon stops sharing before it
 [Desktop assistant](docs/DESKTOP.md) reads one image at a time. Open a file, paste a screenshot, or use the optional Windows picker to choose a single window. The preview stays on this PC. Crop and redact sensitive areas before you approve a scan. Windows OCR receives the edited image in grayscale. You can stop a scan or dismiss the tool. A system picker may stay open after you stop, but EDEN discards its late result.
 
 Review the recognized lines before adding them to a draft. That second confirmation saves the text in the project like any other unencrypted draft. Sending the message is a separate action. An image can contain misleading instructions. Check the text before sending it to a model or sharing it with a service.
+
+[Local vision](docs/VOICE-AND-VISION.md) can offer a description or a list of detections for the current local chat. You can review this text and add it as a quote within two minutes. This saves the quote to the existing draft. The image stays out of the draft. The approval is valid once and expires on a chat or project change. Connected cloud and external endpoints are excluded.
 
 ## NOCA commands and temporary Linux desktops
 
@@ -43,7 +57,9 @@ Starting a desktop, viewing it and enabling mouse and keyboard input are separat
 
 ## Voice, plugins and skills
 
-Windows voices and the optional Whisper Tiny CPU package process short clips locally. EDEN asks separately for microphone input and speech output. The app drops its temporary recording and transcription on revocation, navigation or session expiry. Windows device permissions are managed in Windows. Sending a reviewed transcript creates a normal local chat message. Saving a draft or copying text can retain the words beyond that session.
+[Voice controls](docs/VOICE-AND-VISION.md) use Windows speech or optional CPU packages for Whisper Tiny, Whisper Large v3 Turbo and Kokoro. You can check the components before enabling a microphone. Windows manages device permissions. **Dictate** adds the recognized phrase to an editable draft. You decide when to send it. EDEN drops temporary audio after use.
+
+**Call** requires a separate approval to reopen the microphone and send each recognized phrase automatically. Calls last up to 20 minutes in the foreground. Each turn allows 30 seconds of speech. GGUF uses the local chat context. EDEN-managed Basalt gets the latest phrase only. Neither external endpoints nor cloud models can take calls. Press **Esc** to end a call. Ending it does not erase the transcribed messages or replies already saved to chat.
 
 A [plugin or skill](docs/EXTENSIONS.md) contains text and declares one of the supported operations. EDEN stores its definitions and revisions with the project. Restored packages require a fresh grant. Check the entire draft, including inserted instructions, before sharing it with a model or service.
 
@@ -92,6 +108,12 @@ For issues, use the [project tracker](https://github.com/edencarbon/eden-carbon/
 
 ## Sintesi in italiano
 
+Con il compito **Chat** e senza allegati o riferimenti, EDEN riconosce le richieste dirette in italiano, inglese, spagnolo, francese e tedesco. Quando compare **Azione locale**, «Mostrami i modelli» apre Installati e «Avvia NOCA» mostra i controlli locali. La frase non va al servizio di chat. Il testo digitato può restare in una bozza locale. **Invia come testo** ripristina il normale invio in chat.
+
+Per una domanda pertinente su EDEN, l’app può aggiungere alla richiesta una guida con i nomi dei [41 strumenti](src/assistant/actions.json). La guida richiede un contesto impostato ad almeno 1.024 token e occupa una parte dello spazio disponibile. Non contiene l’inventario dei file, degli schermi o dei modelli installati. Con un servizio collegato puoi leggerla in anteprima prima di autorizzare l’invio. Il fornitore può addebitare i token aggiuntivi anche se poi rifiuti la proposta. La stima del budget in token è distinta dal prezzo finale.
+
+Il modello può suggerire uno strumento, sbagliare o rispondere solo con del testo. Puoi rifiutare la proposta. Restano valide le normali verifiche. NOCA può mostrare lo stato locale prima della conferma di avvio o arresto. Il modello non può specificare comandi arbitrari, percorsi o parametri degli strumenti. Riaprire una chat non riattiva le vecchie proposte. Da **Strumenti della chat → Azioni di EDEN nella chat** puoi disattivare la funzione per questa finestra. Restano disponibili i comandi che iniziano con `/`.
+
 In **Chat**, `/schermi` mostra la mappa dei monitor Windows. Per vedere una finestra o uno schermo scegli la sorgente nel selettore di Windows. L’anteprima resta sul PC, senza audio, e non invia clic o tasti alle app. L’analisi di un fotogramma richiede una conferma separata.
 
 I [comandi NOCA](docs/NOCA-CONTROLS.md#comandi-e-schermi-noca) aprono controlli locali. Comando e obiettivo restano fuori dalla cronologia e dal servizio della chat. **Esamina obiettivo** prepara l’anteprima. Solo **Genera un piano** invia testo e istruzioni al modello Basalt scelto tramite il router NOCA in WSL. EDEN esclude cronologia, file e immagini dello schermo. Router e servizio possono conservare registri propri.
@@ -110,7 +132,11 @@ La chat con il motore integrato usa il PC. Le ricerche nel catalogo, i download,
 
 **Impostazioni → Dati e privacy → Solo locale** limita EDEN. I servizi separati, Windows e le applicazioni installate mantengono le proprie regole. Per cancellare dati chiudi prima l’app, verifica il profilo corretto e salva ciò che vuoi conservare. Le segnalazioni pubbliche devono usare esempi inventati e privi di dati personali.
 
-La voce locale usa Windows e, se installato, Whisper Tiny su CPU. Gli accessi a microfono e riproduzione sono separati. La revoca chiude la sessione. I messaggi confermati restano nella chat. Plugin e skill sono testi salvati nel progetto. Controlla le bozze prima dell’invio. La ricerca web trasmette termini e filtri solo dopo conferma a Wikipedia e/o Crossref. Un server MCP riceve i dati di connessione e gli argomenti delle chiamate confermate. La disconnessione non annulla le operazioni già effettuate sul server.
+Apri `/noca pc` per scegliere un monitor Windows. Ogni richiesta di ingrandire, ripristinare o affiancare una finestra richiede la tua conferma. L’elenco delle app e le operazioni recenti restano in memoria sul PC. Agenti e modelli non ricevono l’elenco. Puoi aggiungere un risultato di [visione locale](docs/VOICE-AND-VISION.it.md) alla bozza della chat locale dopo aver letto il testo. Hai due minuti per confermare. Si salva solo la citazione. L’invio è separato.
+
+La voce usa Windows oppure i componenti facoltativi Whisper Tiny, Whisper Large v3 Turbo e Kokoro su CPU. **Detta** aggiunge il testo alla bozza. **Chiamata** richiede la conferma per riaprire il microfono e inviare ogni frase trascritta al modello locale per un massimo di 20 minuti. Ogni turno permette 30 secondi di parlato. GGUF usa il contesto della chat. Basalt gestito da EDEN riceve l’ultima frase. EDEN scarta l’audio e conserva i messaggi in chat. Premi **Esc** per chiudere.
+
+Plugin e skill sono testi salvati nel progetto. Controlla le bozze prima dell’invio. La ricerca web trasmette termini e filtri solo dopo conferma a Wikipedia e/o Crossref. Un server MCP riceve i dati di connessione e gli argomenti delle chiamate confermate. La disconnessione non annulla le operazioni già effettuate sul server.
 
 ## Creative projects
 

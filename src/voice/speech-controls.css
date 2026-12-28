@@ -1,0 +1,38 @@
+.cv-review .cv-speech { min-width: 0; font-size: .9rem }
+.cv-speech summary {
+  cursor: pointer;
+  line-height: 1.5;
+  padding-block: .3rem;
+  color: var(--ink);
+}
+.cv-speech summary span {
+  color: var(--dim);
+  white-space: nowrap;
+  margin-inline-start: .45rem;
+  font-variant-numeric: tabular-nums;
+}
+.cv-speech-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .75rem;
+  padding-block: .32rem;
+}
+.cv-speech-row label { min-width: 0; gap: .15rem }
+.cv-speech-row input[type="range"] {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  min-height: 1.85rem;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+.cv-speech-row input[type="range"]:disabled { cursor: default }
+.cv-speech :is(input,summary,button):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .cv-speech :is(input,summary,button):focus-visible { outline-color: Highlight }
+}

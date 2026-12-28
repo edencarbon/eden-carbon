@@ -1,6 +1,6 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
-const minimizing = 'eden:before-minimize'
+export const minimizing = 'eden:before-minimize'
 
 // Stop and detach live tracks synchronously, before the window IPC call.
 export function beforeMinimize() {

@@ -237,11 +237,6 @@
   font-size: 1.04rem;
   line-height: 1.5;
 }
-.shell[data-mode='easy'] .conversation.chat-only .thread {
-  max-width: 67rem;
-  width: 100%;
-  justify-self: center;
-}
 .shell[data-mode='easy'] .easy-bar .plain {
   color: var(--ink);
   font-weight: 450;

@@ -36,7 +36,21 @@ fn category(path: &Path) -> &'static str {
     {
         return "partial";
     }
-    if path.starts_with("Componenti/Pacchetti") {
+    if let Ok(relative) = path.strip_prefix("Componenti/Pacchetti") {
+        // The speech and recall workers read these exact files in place.
+        // They are still needed after the executable bundle is installed.
+        let code = relative.parent().and_then(Path::to_str).unwrap_or_default();
+        if models::runtime_package(code)
+            && components::pin(code).is_ok_and(|pin| {
+                relative.file_name().and_then(|f| f.to_str()) == Some(string(pin, "file"))
+            })
+        {
+            return if code == "whisper" {
+                "runtimes"
+            } else {
+                "models"
+            };
+        }
         return "packages";
     }
     if path.starts_with("Componenti") {
@@ -138,7 +152,9 @@ impl Service {
             let db = self.conn()?;
             let catalog=rows(&db,"SELECT id,name,bytes,
              (SELECT count(*) FROM settings WHERE key LIKE 'options:%' AND json_extract(value,'$.model')=m.id) projects,
-             (SELECT count(*) FROM objects WHERE kind IN ('flow','preset','agent') AND instr(data,m.id)) refs,
+             (SELECT count(*) FROM objects WHERE kind IN ('flow','preset','agent') AND
+               CASE WHEN kind='preset' AND json_valid(data) THEN json_extract(data,'$.model')=m.id
+                    ELSE instr(data,m.id) END) refs,
              (SELECT count(*) FROM jobs WHERE instr(spec,m.id) AND status IN ('queued','running','starting','paused','approval')) jobs
              FROM models m ORDER BY bytes DESC",[])?;
             let ids = rows(

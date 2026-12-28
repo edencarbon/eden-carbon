@@ -1,0 +1,4 @@
+La risposta contiene codice. Puoi leggerlo nella chat.|The reply contains code. You can read it in the chat.|La respuesta contiene código. Puedes leerlo en el chat.|La réponse contient du code. Vous pouvez le lire dans le chat.|Die Antwort enthält Code. Du kannst ihn im Chat lesen.
+Ho saltato il codice. Lo trovi nella chat.|I skipped the code. You can find it in the chat.|He omitido el código. Lo encontrarás en el chat.|J’ai omis le code. Vous le trouverez dans le chat.|Ich habe den Code übersprungen. Du findest ihn im Chat.
+Puoi leggere il resto della risposta nella chat.|You can read the rest of the reply in the chat.|Puedes leer el resto de la respuesta en el chat.|Vous pouvez lire la suite de la réponse dans le chat.|Den Rest der Antwort kannst du im Chat lesen.
+Puoi leggere la risposta nella chat.|You can read the reply in the chat.|Puedes leer la respuesta en el chat.|Vous pouvez lire la réponse dans le chat.|Du kannst die Antwort im Chat lesen.

@@ -27,6 +27,15 @@ const item = { label: 'Indicator', x: 70, y: 29, width: 20, height: 16, confiden
 const reply = { engine: 'omni', sha256: review.sha256, text: '', items: [item], elapsed: 0 }
 assert.deepEqual(readAnalysis(reply, review), { text: '', items: [item], elapsed: 0 })
 assert.deepEqual(readAnalysis({ ...reply, items: [] }, review).items, [])
+const offer = { draftToken: 'd'.repeat(32), draftText: 'Menu' }
+const proposal = readAnalysis({ ...reply, ...offer }, review).draft
+assert.equal(proposal.text, 'Menu')
+assert.equal(proposal.token, offer.draftToken)
+assert.ok(proposal.until > Date.now() && proposal.until <= Date.now() + 120000)
+for (const bad of [
+  { draftToken: undefined }, { draftToken: 'not-an-id' }, {draftText: 0}, {draftText: ''},
+  { draftText: '\u202e' }, {draftText: '👍'.repeat(4001)}, { items: [] },
+]) assert.throws(() => readAnalysis({ ...reply, ...offer, ...bad }, review))
 for (const bad of [
   { x: -0.5 }, { y: Infinity }, { x: 71 }, { height: 17 }, { width: 0 }, { height: -1 },
   { confidence: 1.01 }, { confidence: NaN }, { label: '\u202e' }, { label: '' },

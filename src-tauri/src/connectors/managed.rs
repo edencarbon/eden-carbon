@@ -9,6 +9,7 @@ pub(super) struct Binding {
     pub generation: String,
     pub reasoning: String,
     pub context: u64,
+    choice: String,
 }
 
 impl Service {
@@ -30,6 +31,16 @@ impl Service {
                     .is_some_and(|m| m.generation == generation)
         })
     }
+    pub(crate) fn owns_managed_choice(&self, p: &str, connection: &str, ticket: &str) -> bool {
+        self.connections.lock().unwrap().get(p).is_some_and(|c| {
+            c.active
+                && !c.pending
+                && c.id == connection
+                && c.managed
+                    .as_ref()
+                    .is_some_and(|binding| binding.choice == ticket)
+        })
+    }
     pub(crate) fn link_managed(
         &self,
         db: &Connection,
@@ -44,7 +55,9 @@ impl Service {
             !slots.contains_key(p) && self.can_use_owned(),
             "Scollega il servizio corrente prima di collegare Basalt"
         );
+        let choice = new_id();
         let link = ConnectionInfo {
+            request_limits: None,
             id: new_id(),
             engine: "Basalt".into(),
             port: model.port,
@@ -55,6 +68,7 @@ impl Service {
                 generation: model.generation.clone(),
                 reasoning: reasoning.into(),
                 context,
+                choice: choice.clone(),
             }),
             active: true,
             latency: 0,
@@ -67,6 +81,7 @@ impl Service {
             tx.execute("DELETE FROM settings WHERE key GLOB 'managedAuto:*'", [])?;
         }
         set(&tx, "managedBasalt", &prefs)?;
+        crate::store::service_choice::record(&tx, p, &choice, string(&prefs, "id"))?;
         tx.commit()?;
         slots.insert(p.to_owned(), link);
         Ok(())

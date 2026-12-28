@@ -2,29 +2,109 @@
 // node tests/voice.mjs --unit
 // node tests/voice.mjs --fresh (instrumented QA app, local approved package folder)
 import assert from 'node:assert/strict'
+import { voiceReading } from './voice-reading.mjs'
+import { readingPages } from '../src/voice/readingPages.ts'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { VoiceGate, speechChunks, binary, encode, pcmFromWave } from '../src/voice/signal.ts'
+import { VoiceGate, hasSpeechText, speechChunks, binary, encode, pcmFromWave } from '../src/voice/signal.ts'
 
 function units() {
+  assert.deepEqual(readingPages(' \n\t  '), [])
+  assert.deepEqual(readingPages('  Read\n\n this   reply.  '), ['Read this reply.'])
+  const paragraph = 'Very long text. '.repeat(421).trim()
+  const pages = readingPages(paragraph)
+  assert.equal(pages.length, 2)
+  assert.equal(pages.join(' '), paragraph)
+  assert.ok(pages[0].endsWith('.'))
+  const continuous = '😀'.repeat(14555)
+  const long = readingPages(continuous)
+  assert.equal(long.join(''), continuous)
+  assert.deepEqual(long.map(page => [...page].length), [6000, 6000, 2555])
+  assert.ok(long.every(page => speechChunks(page).length > 0 && !page.includes('�')))
   const gate = new VoiceGate()
   const frame = new Int16Array(800)
   for (let i = 0; i < 30; i++) assert.equal(gate.update(frame).silence, false)
+  assert.equal(gate.hasDictation, false)
+  const short = new VoiceGate()
+  short.update(new Int16Array(800).fill(2000))
+  assert.equal(short.hasDictation, false)
+  short.update(new Int16Array(800).fill(2000))
+  assert.equal(short.hasDictation, true)
+  assert.equal(short.hasSpeech, false)
+  // Two or three voiced packets can make a short word. The 1.3 s pause
+  // must finish an explicit draft, but never authorize a call submission.
+  for (const voiced of [1, 2, 3, 4]) {
+    for (const isCall of [true, false]) {
+      const sample = new VoiceGate()
+      for (let i = 0; i < voiced; i++) sample.update(new Int16Array(800).fill(2000), isCall)
+      for (let i = 0; i < 25; i++) assert.equal(sample.update(frame, isCall).silence, false)
+      assert.equal(sample.update(frame, isCall).silence, voiced >= (isCall ? 4 : 2))
+    }
+  }
   for (let i = 0; i < 5; i++) gate.update(new Int16Array(800).fill(4000))
   for (let i = 0; i < 25; i++) assert.equal(gate.update(frame).silence, false)
   assert.equal(gate.update(frame).silence, true)
   const max = new VoiceGate()
   for (let i = 0; i < 599; i++) assert.equal(max.update(frame).full, false)
   assert.equal(max.update(frame).full, true)
+  assert.equal(max.hasDictation, false)
+  const quietRoom = new VoiceGate()
+  for (let i = 0; i < 600; i++) quietRoom.update(new Int16Array(800).fill(i === 150 ? 1600 : 100))
+  assert.equal(quietRoom.hasDictation, false)
+  assert.equal(quietRoom.hasSpeech, false)
   const text = 'Hello. ' + 'ciao mondo! '.repeat(500) + '🧪'.repeat(250)
   const parts = speechChunks(text)
   assert.ok(parts.every((s) => Array.from(s).length <= 220 && !s.includes('\ufffd')))
   assert.equal(parts.join('').replace(/\s/g, ''), text.replace(/\s/g, ''))
   assert.throws(() => speechChunks('a'.repeat(16001)))
   assert.throws(() => speechChunks('\0'))
+  const reader = 'kokoro:fixture'
+  for (const symbols of ['👍', '…', '★ + ──', '👩‍🔬', '!', '🇮🇹']) {
+    assert.equal(hasSpeechText(symbols), false)
+    assert.throws(() => speechChunks(symbols, reader), /non contiene testo da leggere/)
+    assert.deepEqual(speechChunks(symbols, 'windows'), [symbols])
+  }
+  for (const phrase of ['0', 'È', '事', '١٢', '🧪 H₂O.', 'Ctrl+K', 'A-01', 'C++', 'x += 2', 'OK 👍']) {
+    assert.equal(hasSpeechText(phrase), true)
+    assert.deepEqual(speechChunks(phrase, reader), [phrase])
+  }
+  const symbols = '…'.repeat(220), lead = 'A'.repeat(220)
+  assert.deepEqual(speechChunks(symbols + lead + symbols + 'Fine.' + symbols, reader),
+    [lead, 'Fine.' + '…'.repeat(215)])
+  const ending = 'Read this complete sentence before the trailing symbols. It should reach the end.'
+  assert.deepEqual(speechChunks(ending + ' ' + symbols, reader), [ending])
+  assert.throws(() => speechChunks('a\0' + symbols, reader), /più breve/)
+  assert.throws(() => speechChunks('…'.repeat(16001), reader), /più breve/)
   const raw = new Uint8Array(100000).map((_, i) => i & 255)
   assert.deepEqual(binary(encode(raw)), raw)
   assert.throws(() => pcmFromWave(encode(raw)))
+  const speechWave = (hz) => {
+    const source = Buffer.alloc(44 + hz * 2)
+    source.write('RIFF', 0)
+    source.writeUInt32LE(source.length - 8, 4)
+    source.write('WAVEfmt ', 8)
+    source.writeUInt32LE(16, 16)
+    source.writeUInt16LE(1, 20)
+    source.writeUInt16LE(1, 22)
+    source.writeUInt32LE(hz, 24)
+    source.writeUInt32LE(hz * 2, 28)
+    source.writeUInt16LE(2, 32)
+    source.writeUInt16LE(16, 34)
+    source.write('data', 36)
+    source.writeUInt32LE(source.length - 44, 40)
+    for (let p = 44; p < source.length; p += 2) source.writeInt16LE(-1277, p)
+    return source
+  }
+  for (const rate of [16000, 24000]) {
+    const wav = speechWave(rate)
+    const converted = Buffer.from(pcmFromWave(wav.toString('base64')))
+    assert.equal(converted.length, 32000)
+    assert.equal(converted.readInt16LE(0), -1277)
+    assert.equal(converted.readInt16LE(31998), -1277)
+    wav.writeUInt16LE(2, 22)
+    assert.throws(() => pcmFromWave(wav.toString('base64')))
+  }
+  assert.throws(() => pcmFromWave(speechWave(44100).toString('base64')))
   let worklet
   class MockProcessor {
     frames = []
@@ -139,4 +219,5 @@ async function native() {
   console.log('Local voice consent, synthetic Whisper route, denied device and revocation passed')
 }
 units()
+await voiceReading()
 if (!process.argv.includes('--unit')) await native()

@@ -1,11 +1,13 @@
 import { labeledModels } from '../model-library/labels'
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {ArrowDown, ArrowRight, ArrowUp, Check, Eye, History, Layers3, Play, Plus, Square, Trash2} from 'lucide-react'
 import {api, change, confirmAction, fail, getProject, go, notify, refresh, route, snapshot, useStateData} from '../client'
 import {ConfigBar} from '../controls'
 import DailySummary from './DailySummary'
 import {useSetupSource} from '../continuity'
 import {continuity, planCard, recoverPlan} from '../continuity/session'
+import {coordinatedPlan} from '../launch/open'
+import {protectPlan} from '../launch/coordination'
 import {language, localTitle, regional, tr} from '../i18n'
 import type {State} from '../types'
 import {Button, Dialog, PageHead, Select} from '../ui'
@@ -116,14 +118,16 @@ function ReviewDialog({s,review,close,start}:{
 }
 
 function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
-  const recovered = recoverPlan(continuity.offered(route.get(),s.project),s.project,s.notes)
+  const page = route.use()
+  const recovered = recoverPlan(continuity.offered(page,s.project),s.project,s.notes)
+  const [coordinated, setCoordinated] = useState(()=>recovered ? undefined : coordinatedPlan(s))
   const [unresolved, setUnresolved] = useState(recovered?.missingNote ?? false)
   const [resumed, setResumed] = useState(!!recovered)
-  const [draft, setDraft] = useState<Plan>(()=>recovered?.plan ?? ({
+  const [draft, setDraft] = useState<Plan>(()=>recovered?.plan ?? coordinated ?? ({
     project:s.project,goal:initialGoal,saveNote:false,steps:template(0,tr),
     note:initialNote(s,route.get().view==='automations' ? route.get().target : undefined)
   }))
-  const [custom, markCustom] = useState(recovered?.custom ?? false)
+  const [custom, markCustom] = useState(recovered?.custom ?? !!coordinated)
   const [stamp, mark] = useState<Stamp|undefined>(recovered?.stamp)
   const [baseline, remember] = useState(()=>recovered?.baseline ?? signature({goal:'',steps:template(0,tr)}))
   const dirty = signature(draft)!==baseline
@@ -134,6 +138,10 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
   const busy = fileBusy || inspecting || choosing
   const [failure, setFailure] = useState('')
   const [review, setReview] = useState<Authorization>()
+  const protectedPlan = dirty || busy || unresolved || !!review || !!draft.note || draft.saveNote
+  useLayoutEffect(()=>{
+    if (protectedPlan) return protectPlan(page)
+  }, [page, protectedPlan])
   const [linked] = useState(()=>historyLink(s,route.get().view==='automations' ? route.get().target : undefined))
   const [requested, viewRun] = useState<string | undefined>(linked?.run)
   const [request, track] = useState<Request>()
@@ -212,6 +220,7 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
 
   function loaded(source?:Stamp,next?:Plan) {
     if (!here()) return
+    setCoordinated(undefined)
     const plan = next ?? (source ? draft : {project:s.project,goal:'',note:null,saveNote:false,steps:template(0,tr)})
     setReview(undefined)
     setFailure('')
@@ -226,6 +235,7 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
   }
   function edit(update:Partial<Plan>) {
     if (lock.current || fileBusy) return
+    setCoordinated(undefined)
     setFailure('')
     rememberPrevious(undefined)
     advance(n=>n+1)
@@ -322,6 +332,7 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
     const {input,preview:{ticket,digest}} = review
     const run = await api<{id:string}>('routine.start',{...input,ticket,digest,consent:true})
     if (here()) {
+      setCoordinated(undefined)
       setReview(undefined)
       viewRun(run.id)
       if (review.suggesting) track({id:run.id,project:input.project,goal:input.goal,edition})
@@ -362,6 +373,7 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
           </div>
           {resumed
             ? <p role="status">{tr('Piano ripristinato. Scegli di nuovo se salvare il risultato come nota.')}</p>
+            : coordinated ? <p role="status" data-coordinated-plan="">{tr('Bozza del coordinatore. Rivedi i passaggi e il modello prima di confermare. Nessun lavoro avviato.')}</p>
             : <p>{tr('Decidi cosa ottenere. Gli agenti lavorano in sequenza dopo la tua conferma.')}</p>}
           <Button className="small rt-skip" onClick={showSummary}>
             {tr('Esecuzione locale')}<ArrowDown size={16}/>
@@ -493,11 +505,12 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
 
 export default function Routines({initialGoal=''}:{initialGoal?:string}) {
   const s = useStateData()
-  // The Home handoff belongs to the project that opened the page. A new
-  // project never receives the previous draft, note or one-use permission.
-  const [origin, setOrigin] = useState(()=>({project:s.project,goal:initialGoal}))
+  // A restored library may have the same project and chat identifiers.
+  // Changing the GGUF inside this editor still keeps the editable draft.
+  const owner = JSON.stringify([s.profile.id, !!s.personalProfile, !!s.restored, s.project, s.chat])
+  const [origin, setOrigin] = useState(()=>({owner,goal:initialGoal}))
   useEffect(()=>{
-    if (s.project!==origin.project) setOrigin({project:s.project,goal:''})
-  },[s.project,origin.project])
-  return <Builder key={s.project} s={s} initialGoal={origin.project===s.project ? origin.goal : ''}/>
+    if (owner!==origin.owner) setOrigin({owner,goal:''})
+  },[owner,origin.owner])
+  return <Builder key={owner} s={s} initialGoal={origin.owner===owner ? origin.goal : ''}/>
 }

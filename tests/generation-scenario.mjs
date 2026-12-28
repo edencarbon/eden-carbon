@@ -1,5 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { generationBridge } from './generation-bridge.mjs'
+import { generationTabs } from './generation-tabs.mjs'
+import { prepareWeightKit, weightKitCached } from './weightkit-cached.mjs'
 
 // --generation exercises the real Studio controls with the isolated in-page
 // service. The PNGs are drawn in memory. Even the save response is simulated.
@@ -161,10 +163,13 @@ export async function generationScenario(page, expect, problems, capture) {
 
   await expect(goal).toBeVisible()
   await page.evaluate(generationBridge, prompts)
+  await prepareWeightKit(page, expect)
   await button(goal.locator('.goal-modes'), 'Immagine').click()
   await goal.getByLabel('Obiettivo o richiesta', {exact: true}).fill(prompts['sd15.1'])
   await button(goal, 'Genera immagine').click()
+  await generationTabs(page, expect, 'draft')
   await generate('sd15.1')
+  await generationTabs(page, expect, 'preview')
   await expect(slider).toHaveCount(0)
   await expect(button(output, 'Aggiungi come livello')).toBeEnabled()
   await capture(page, 'generation-image-fixture')
@@ -172,8 +177,23 @@ export async function generationScenario(page, expect, problems, capture) {
 
   await button(editor.locator('.gen-switch'), 'Video').click()
   await prompt.fill(prompts['wan21.1'])
+  await weightKitCached(page, expect, capture)
+  // Return with the real setup coordinator still waiting for its synthetic
+  // installer. The previous Components view will not get its callback.
+  const install = button(editor, 'Installa FFmpeg')
+  const progress = page.locator('[data-setup-progress="ffmpeg"]')
+  await install.click()
+  await fixture('ffmpeg')
+  await page.locator('[data-setup-action="ffmpeg"]').click()
+  await expect.poll(async () => (await fixture()).installing).toBe(true)
+  await button(page, 'Torna al video').click()
+  await expect(prompt).toHaveValue(prompts['wan21.1'])
+  await expect(progress).toBeVisible()
+  await expect(install).toHaveCount(0)
   await generate('wan21.1')
-  await expect(button(output, 'Salva WebM')).toBeDisabled()
+  const webm = button(output, 'Salva WebM')
+  await expect(webm).toBeDisabled()
+  await expect(button(output, 'Salva e monta')).toHaveCount(0)
   await expect(button(output, 'Fotogrammi ZIP')).toBeEnabled()
 
   // A slow manual seek may move the slider but must not label frame 1 as 17.
@@ -185,6 +205,23 @@ export async function generationScenario(page, expect, problems, capture) {
   await expect(output.getByRole('status')).toHaveText('Preparazione anteprima')
   await expect(play).toBeDisabled()
   await fixture('release')
+  await frame(16)
+
+  // Activation must affect this preview in place, even at frame 17.
+  const catalogReads = () => page.evaluate(() => window.__isolatedReport().calls
+    .filter(call => call.method === 'generation.catalog').length)
+  const catalogs = await catalogReads()
+  await fixture('finish-tool')
+  await expect(progress).toHaveCount(0)
+  await expect(webm).toBeEnabled()
+  await expect(button(output, 'Salva e monta')).toBeEnabled()
+  await expect(button(output, 'Fotogrammi ZIP')).toBeEnabled()
+  await expect(prompt).toHaveValue(prompts['wan21.1'])
+  await frame(16)
+  assert.equal(await catalogReads(), catalogs)
+  await fixture('save')
+  await webm.click()
+  await expect(editor).toContainText('Copia salvata sul PC.')
   await frame(16)
 
   // Restart, then pause before the requested frame arrives. The stale reply
@@ -221,17 +258,18 @@ export async function generationScenario(page, expect, problems, capture) {
   await expect(button(editor,'Avvia da EDEN')).toBeVisible()
   await expect(prompt).toHaveValue(prompts['wan21.1'])
 
+  await generationTabs(page, expect, 'exit')
   const final = await fixture()
   assert.deepEqual(final.portable,['pick','discard','pick','start','stop'])
   assert.equal(final.child,false)
   const report = await page.evaluate(() => window.__isolatedReport())
   assert.deepEqual(final.inspections, ['sd15.1', 'wan21.1'])
   assert.deepEqual(final.runs, final.inspections)
-  assert.deepEqual(final.saves, ['png', 'zip'])
+  assert.deepEqual(final.saves, ['png', 'webm', 'zip'])
   assert.deepEqual(final.closed, ['ticket', 'result', 'ticket', 'result'])
   assert.deepEqual(final.frames, [0, 0, 16, 0, ...Array.from({length: 17}, (_, i) => i)])
   assert.equal(report.api, true)
   assert.ok(!report.calls.some(c => /^(chat|draft|download|weightkit|connection|comfypack|media)\b/.test(c.method)))
   assert.deepEqual([...final.faults, ...report.faults, ...problems], [])
-  console.log('PASS isolated image and video generation, delayed seeks, pause, replay, PNG and ZIP save contracts')
+  console.log('PASS isolated image and video generation, FFmpeg return, delayed seeks, pause, replay, PNG, WebM and ZIP save contracts')
 }

@@ -30,11 +30,22 @@ export function shortcutsBridge({origin}) {
     items:packages.map((code,i)=>({code,component:'package',id:String(i+1).repeat(64),bytes:1000,
       file:code+'.zip',name:code,repo:'fixture',revision:'v1',source:'https://example.invalid/'+code,
       url:'https://example.invalid/license',license:'test'}))}
+  const runtime=['basalt','python','numpy','psutil','pyyaml','pillow','jinja2','markupsafe',
+    'colorama','pypdf','regex','tqdm','basalt-cuda','basalt-ffmpeg']
+  const pins=runtime.map((code,i)=>({...inventory.items[0],code,name:code,file:code+'.zip',
+    component:code==='basalt-cuda'?'cuda':'package',id:(5000+i).toString(16).padStart(64,'0')}))
+  const weight={id:'b'.repeat(64),name:'Fixture model',bytes:4096,origin:'hf',external:true,
+    file:'fixture.basalt',container:'Basalt',format:'Basalt',repo:'fixture/example',revision:'c'.repeat(40),
+    license:'test',url:'https://example.invalid/license'}
+  let interruptBasalt=false,priorConnection
   const idle={phase:'idle',models:false,routes:false,agent:false,probe:false}
   const noca={host:{file:true,wsl:true,pending:false,compute:true,hypervisor:true,ready:true},
     image:'a'.repeat(12),version:'fixture',registered:false,session:false,owned:false,record:{},live:idle}
   const basalt={connected:true,port:8082,model:'fixture/shared:1',borrow:false}
-  let stopPermitted=false,running=[3],installed=true,permittedStart=false
+  let gatewayPermitted=false,stopPermitted=false,running=[],installed=true,permittedStart=false
+  let failStatus=false
+  let delayImage=false,finishImage,minimized=false,hidden=false
+  const resizeListeners=()=>[...events].filter(([handler,event])=>event==='tauri://resize'&&callbacks.has(handler))
   state.projects.push({...state.projects[0],id:other,name:f.other})
   let counter=0
   function refresh() {
@@ -45,11 +56,29 @@ export function shortcutsBridge({origin}) {
   }
 
   const drafts=[],preferences=[],previews=[]
-  let hold=false,release
+  let hold=false,release,allowTools=false,allowModel=false
   function command(name){
     if(name==='link')state.connection={id:id(1012),active:true,engine:'Anthropic',authenticated:true,
       cloud:true,model:'fixture-dialogue',host:'api.anthropic.com',port:0,latency:1,tested:now,pending:false}
     else if(name==='rotate')state.connection.id=id(1013)
+    else if(name==='rotate-choice'){
+      state.connection.id=id(1013)
+      state.connection.model='replacement-service'
+    }
+    else if(name==='picker'){
+      state.models=[model]
+      state.assets=[{id:id(1014),kind:'text',name:'Brief'}]
+    }
+    else if(name==='choose-gguf'){
+      check(state.connection?.active&&state.models[0]?.id===model.id&&!allowModel,'unexpected model selection')
+      allowModel=true
+      return
+    }
+    else if(name==='hide-picker'){
+      check(!state.connection&&!allowModel,'model change not approved')
+      state.models=[]
+      state.assets=[]
+    }
     else if(name==='wsl-missing'||name==='wsl-ready'){
       const ready=name==='wsl-ready'
       noca.host={...noca.host,ready,wsl:ready}
@@ -59,8 +88,36 @@ export function shortcutsBridge({origin}) {
       return
     }
     else if(name==='missing-image'){
+      check(!delayImage&&!finishImage&&!permittedStart,'prior setup still pending')
       installed=false
       running=[]
+      return
+    }
+    else if(name==='hold-desktop-3'){
+      check(!installed&&!running.length&&!permittedStart&&!delayImage&&!finishImage,'unexpected deferred setup')
+      delayImage=true
+      return
+    }
+    else if(name==='minimize-desktop'||name==='restore-desktop'){
+      check(!!finishImage&&minimized!==(name==='minimize-desktop'),'unexpected window change')
+      minimized=name==='minimize-desktop'
+      for(const [handler,event] of resizeListeners()){
+        callbacks.get(handler)?.({event,id:handler,payload:{width:innerWidth,height:innerHeight}})
+      }
+      return
+    }
+    else if(name==='hide-desktop'||name==='show-desktop'){
+      check(!!finishImage&&hidden!==(name==='hide-desktop'),'unexpected visibility change')
+      hidden=name==='hide-desktop'
+      if(hidden)Object.defineProperty(document,'hidden',{value:true,configurable:true})
+      else Reflect.deleteProperty(document,'hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      return
+    }
+    else if(name==='finish-desktop-image'){
+      check(!!finishImage&&!minimized&&!document.hidden&&!permittedStart,'expected restored window')
+      finishImage()
+      finishImage=undefined
       return
     }
     else if(name==='approve-desktop-3'){
@@ -68,6 +125,11 @@ export function shortcutsBridge({origin}) {
       permittedStart=true
       return
     }
+    else if(name==='history')state.messages=['Earlier message','Earlier reply'].map((text,seq)=>({
+      id:id(1015+seq),seq,text,role:seq?'assistant':'user',status:'done',meta:{},created:now+seq
+    }))
+    else if(name==='clear-history')state.messages=[]
+    else if(name==='tools'){allowTools=true;return}
     else if(name==='other-chat'){
       state.chat=id(1004)
       state.chats=[thread,{...thread,id:state.chat,title:'Second chat',draft:'Other chat draft',refs:[]}]
@@ -77,15 +139,61 @@ export function shortcutsBridge({origin}) {
       state.chats=[thread]
     }
     else if(/^locale-(it|en|de|es|fr)$/.test(name))state.profile.locale=name.slice(7)
+    else if(name==='status-failed'||name==='status-ready'){
+      check(noca.owned,'expected active NOCA test session')
+      failStatus=name==='status-failed'
+      return
+    }
+    else if(name==='hide-plan'||name==='restore-plan'){
+      check(noca.owned&&!failStatus,'expected a reachable NOCA test session')
+      noca.live.models=name==='restore-plan'
+      return
+    }
     else if(name==='noca-idle'){
       noca.registered=true
       noca.record={gateway:now}
     }
+    else if(name==='interrupt-basalt'){
+      check(!interruptBasalt&&!priorConnection&&!state.managedInstalled&&!inventory.groups.basalt,'unexpected runtime setup')
+      inventory.groups.basalt=runtime
+      inventory.items.push(...pins)
+      interruptBasalt=true
+      return
+    }
+    else if(name==='fixture-engine'){
+      check(!interruptBasalt&&!priorConnection&&state.connection?.cloud&&!state.transfers.length,'expected interrupted runtime')
+      // Simulate a fresh snapshot after setup, without installing anything.
+      priorConnection=state.connection
+      state.connection=null
+      state.managedInstalled=true
+      state.personalCount=1
+    }
+    else if(name==='fixture-weight'){
+      check(priorConnection&&state.managedInstalled&&!state.transfers.length,'expected empty model library')
+      state.transfers=[{id:weight.id,meta:weight,state:'done',done:weight.bytes,size:weight.bytes,updated:now}]
+    }
+    else if(name==='restore-service'){
+      check(priorConnection&&state.managedInstalled&&state.transfers[0]?.id===weight.id,'unexpected service restore')
+      state.connection=priorConnection
+      priorConnection=undefined
+      delete state.managedInstalled
+      delete state.personalCount
+      state.transfers=[]
+      delete inventory.groups.basalt
+      inventory.items=inventory.items.filter(p=>packages.includes(p.code))
+    }
     else if(name==='noca-open'){
-      check(noca.registered&&!noca.owned,'incorrect NOCA transition')
+      check(noca.registered&&!noca.owned&&!gatewayPermitted&&!stopPermitted,'incorrect NOCA transition')
       noca.owned=noca.session=true
+      running=[3]
       noca.record={gateway:now,port:8090,planning:basalt.model,general:basalt.model,models:now,routes:now}
       noca.live={...idle,phase:'open',models:true,routes:true,basalt}
+    }
+    else if(name==='authorize-start'){
+      check(!gatewayPermitted&&!stopPermitted&&noca.registered&&noca.record.gateway&&
+        !noca.owned&&!noca.session&&!running.length,'invalid NOCA start authorization')
+      gatewayPermitted=true
+      return
     }
     else if(name==='authorize-stop'){
       check(noca.owned&&!stopPermitted,'NOCA stop was already permitted')
@@ -110,17 +218,53 @@ export function shortcutsBridge({origin}) {
     if(method==='remote.signal')return {running:false,expires:null,pending:0}
     check(a.project===state.project && a.chat===state.chat,'unscoped call')
     check(!JSON.stringify(a).includes('argument-must-stay-local'),'command arguments left the composer')
+    if(method==='download.start'){
+      check(interruptBasalt&&exact(a,'project chat id consent')&&a.id===pins[0].id&&a.consent===true,
+        'runtime download must have a fresh explicit click')
+      interruptBasalt=false
+      throw Error('Simulated download interruption')
+    }
+    if(method==='managed.status'){
+      check(priorConnection&&state.managedInstalled&&exact(a,'project chat'),'unexpected managed status')
+      return {installed:true,state:'idle',ready:false,attached:false,choices:state.transfers.length?
+        [{id:weight.id,name:weight.name,bytes:weight.bytes}]:[]}
+    }
+    if(method==='model.use'){
+      check(allowModel&&state.connection?.engine==='Anthropic'&&state.connection.id===id(1013)&&
+        exact(a,'project chat id')&&a.id===model.id,'unreviewed model change')
+      allowModel=false
+      state.connection=null
+      state.settings.model=model.id
+      return null
+    }
+    if(method==='extension.list'){
+      check(allowTools&&exact(a,'project chat kind activeOnly')&&a.kind==='skill'&&a.activeOnly===true,'unexpected skill lookup')
+      allowTools=false
+      return []
+    }
     if(method==='component.status'||method==='noca.status'){
       check(exact(a,'project chat'),'unexpected NOCA status payload')
+      if(method==='noca.status'&&failStatus)throw Error('Temporary mock failure')
       return method==='component.status'?inventory:noca
     }
     if(method==='noca.screens.status'){
+      if(!noca.owned&&!noca.host.ready){
+        check(exact(a,'project chat'),'unexpected unavailable desktop status payload')
+        return {available:false,installed:false,running:[],busy:false}
+      }
       check(noca.owned&&exact(a,'project chat'),'unexpected Linux desktop status payload')
       return {available:true,installed,running,busy:false}
     }
     if(method==='noca.screens.prepare'){
-      check(permittedStart&&noca.owned&&!installed&&!running.length&&a.consent===true&&
+      check((permittedStart||delayImage)&&noca.owned&&!installed&&!running.length&&a.consent===true&&
         exact(a,'project chat consent'),'unrequested shared image')
+      if(delayImage){
+        delayImage=false
+        return new Promise(resolve=>{finishImage=()=>{
+          installed=true
+          resolve({available:true,installed,running,busy:false})
+        }})
+      }
       installed=true
       return {available:true,installed,running,busy:false}
     }
@@ -131,10 +275,21 @@ export function shortcutsBridge({origin}) {
       running=[3]
       return {available:true,installed,running,busy:false}
     }
+    if(method==='noca.start'){
+      check(gatewayPermitted&&exact(a,'project chat consent')&&a.project===project&&a.chat===chat&&a.consent===true&&
+        !state.paused&&!state.stopped&&!state.profile.offline&&noca.host.ready&&!noca.host.pending&&
+        noca.registered&&noca.record.gateway&&!noca.owned&&!noca.session&&noca.live.phase==='idle'&&
+        !running.length,'unconfirmed NOCA start')
+      gatewayPermitted=false
+      noca.owned=noca.session=true
+      noca.live={...idle,phase:'open'}
+      return noca.record
+    }
     if(method==='noca.stop'){
       check(stopPermitted&&noca.owned&&a.consent===true&&exact(a,'project chat consent'),'unconfirmed NOCA stop')
       stopPermitted=false
       noca.owned=noca.session=false
+      running=[]
       noca.live=idle
       noca.record={gateway:now}
       return {forced:false}
@@ -203,6 +358,7 @@ export function shortcutsBridge({origin}) {
         case 'plugin:event|listen':events.set(payload.handler,payload.event);return payload.handler
         case 'plugin:event|unlisten':events.delete(payload.eventId);return null
         case 'plugin:webview|set_webview_zoom':return null
+        case 'plugin:window|is_minimized':return minimized
         case 'plugin:window|is_maximized':
         case 'plugin:window|is_fullscreen':return false
         case 'plugin:window|inner_size':return {width:innerWidth,height:innerHeight}
@@ -214,5 +370,6 @@ export function shortcutsBridge({origin}) {
   }
 
   Object.defineProperty(window,'__shortcutsCommand',{value:command})
-  Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,calls,drafts,preferences,previews,offline:state.profile.offline,pending:!!release,saved:thread.draft})})
+  Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,calls,drafts,preferences,previews,offline:state.profile.offline,pending:!!release,saved:thread.draft,
+    imagePending:!!finishImage,resizeListeners:resizeListeners().length,running})})
 }

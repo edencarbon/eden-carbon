@@ -5,6 +5,14 @@ import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { strict as assert } from 'node:assert'
 import { isolatedBridge } from './isolated-bridge.mjs'
+import { assistantToolsBridge, assistantToolsFixture } from './assistant-tools-bridge.mjs'
+import { assistantToolsScenario } from './assistant-tools-scenario.mjs'
+import {welcomeHelp,profileHelp} from './help-focus.mjs'
+import { reviewCoordinatorDraft } from './draft-review.mjs'
+import { coordinatorRunScenario } from './coordinator-run.mjs'
+import { coordinatorRunBridge } from './coordinator-run-bridge.mjs'
+import { coordinatorScenario } from './coordinator-scenario.mjs'
+import { lightLaunchScenario } from './light-launch-scenario.mjs'
 import { contextBridge } from './context-bridge.mjs'
 import { contextScenario, fixture } from './context-scenario.mjs'
 import { notesScenario } from './notes-scenario.mjs'
@@ -50,6 +58,10 @@ import { shortcutsBridge } from './shortcuts-bridge.mjs'
 import { shortcutsScenario } from './shortcuts-scenario.mjs'
 import { engineguideBridge } from './engineguide-bridge.mjs'
 import { voiceBridge } from './voice-bridge.mjs'
+import { chatVoiceBridge } from './chat-voice-bridge.mjs'
+import { chatVoiceScenario } from './chat-voice-scenario.mjs'
+import { voiceKitBridge } from './voice-kit-bridge.mjs'
+import { voiceKitScenario } from './voice-kit-scenario.mjs'
 import { voiceScenario } from './voice-scenario.mjs'
 import { phoneBridge, phoneOrigin } from './phone-bridge.mjs'
 import { phoneScenario } from './phone-scenario.mjs'
@@ -153,6 +165,7 @@ async function welcome(page,expect,problems) {
   await expect(choices).toHaveCount(5)
   await expect(panel.locator('.languagegrid [lang=en]')).toHaveAttribute('aria-pressed','true')
   await expect(panel.locator('.languagegrid button svg:first-child')).toHaveCount(5)
+  await welcomeHelp(page,expect)
   await checkFit(page,expect,1200,820,true)
   await capture(page,'language')
   await panel.locator('.languagegrid [lang=it]').click()
@@ -200,6 +213,7 @@ async function welcome(page,expect,problems) {
   await page.keyboard.press('Escape')
   await expect(more).toBeFocused()
   await expect(more).toHaveAttribute('aria-expanded','false')
+  await profileHelp(page,expect)
   await page.locator('.topbar .mode-switch').getByRole('button',{name:'Avanzata',exact:true}).click()
   await expect(page.locator('.shell')).toHaveAttribute('data-mode','hard')
   await expect(primary).toHaveCount(9)
@@ -548,6 +562,7 @@ async function scenario(page,expect,problems) {
   const titles = {skills:'Skill',plugins:'Plugin',mcp:'MCP'}
   for (const [tab,title] of Object.entries(titles)) {
     const panel = await jobs(words.agentTitle)
+    if(tab==='skills')await reviewCoordinatorDraft(page,panel.locator('[data-toolbridge="agent"]'))
     await panel.locator('[data-toolbridge="agent"]').click()
     const review = page.getByRole('dialog',{name:'Apri come bozza',exact:true})
     await button(review,title).click()
@@ -608,7 +623,8 @@ async function scenario(page,expect,problems) {
 
 async function main() {
   const generationScenario = async (...args) => (await import('./generation-scenario.mjs')).generationScenario(...args)
-  const cases={'--generation':generationScenario,'--connection-guide':connectionGuideScenario,'--screens':screensScenario,'--library-view':libraryViewScenario,'--recall':recallScenario,'--history-view':historyViewScenario,'--voice':voiceScenario,'--phone':phoneScenario,'--mcpguide':mcpguideScenario,'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--chat-layout':chatLayoutScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--noca-screens':nocaScreensScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
+  const cases={'--coordinator-run':coordinatorRunScenario,'--coordinator':coordinatorScenario,'--light-launch':lightLaunchScenario,'--generation':generationScenario,'--connection-guide':connectionGuideScenario,'--screens':screensScenario,'--library-view':libraryViewScenario,'--recall':recallScenario,'--history-view':historyViewScenario,'--voice':voiceScenario,'--voice-kit':voiceKitScenario,'--chat-voice':chatVoiceScenario,'--phone':phoneScenario,'--mcpguide':mcpguideScenario,'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--chat-layout':chatLayoutScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--noca-screens':nocaScreensScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
+  cases['--assistant-tools']=assistantToolsScenario
   const suites=Object.keys(cases)
   const switches=process.argv.slice(2).filter(arg=>suites.includes(arg))
   if(switches.length>1)throw Error('Use one explicit scenario per process.')
@@ -651,12 +667,16 @@ async function main() {
     page.on('download',download=>{problems.push('Download');void download.cancel().catch(()=>{})})
     page.on('filechooser',()=>problems.push('File chooser'))
     if(run===phoneScenario)await phoneBridge(page,problems)
+    else if(run===assistantToolsScenario)await page.addInitScript(assistantToolsBridge,{origin,fixture:assistantToolsFixture})
     else if(run===voiceScenario)await page.addInitScript(voiceBridge,{origin})
+    else if(run===chatVoiceScenario)await page.addInitScript(chatVoiceBridge,{origin})
+    else if(run===voiceKitScenario)await page.addInitScript(voiceKitBridge,{origin})
     else if(run===mcpguideScenario)await page.addInitScript(mcpguideBridge,{origin})
     else if(run===contextScenario)await page.addInitScript(contextBridge,{origin,fixture})
     else if(run===desktopScenario || run===visionScenario)await page.addInitScript(desktopBridge,{origin})
     else if(run===flowScenario)await page.addInitScript(flowBridge,{origin})
     else if(run===recoveryScenario)await page.addInitScript(recoveryBridge,{origin})
+    else if(run===coordinatorRunScenario)await page.addInitScript(coordinatorRunBridge,{origin})
     else if(run===parallelteamScenario)await page.addInitScript(parallelteamBridge,{origin})
     else if(run===connectionGuideScenario)await page.addInitScript(connectionGuideBridge,{origin})
     else if(run===screensScenario)await page.addInitScript(screensBridge,{origin})
@@ -679,7 +699,7 @@ async function main() {
     else if(run===cloudScenario)await page.addInitScript(cloudBridge,{origin,fixture:cloudFixture})
     else if(run===pressureScenario)await page.addInitScript(pressureBridge,{origin})
     else await page.addInitScript(isolatedBridge,{origin,pins,ids,words,
-      firstRun:run===welcome||run===graphiteScenario,notesTest:run===notesScenario,secondaryTest:run===secondaryScenario,dailyTest:run===dailyScenario})
+      coordinatorTest:run===coordinatorScenario,firstRun:run===welcome||run===graphiteScenario,notesTest:run===notesScenario,secondaryTest:run===secondaryScenario,dailyTest:run===dailyScenario,lightLaunch:run===lightLaunchScenario})
     try {
       await page.goto(pageOrigin + '/', {waitUntil:'domcontentloaded',timeout:8500})
       await run(page,expect.configure({timeout:5000}),problems,capture)

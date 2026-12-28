@@ -30,8 +30,8 @@ export function nocaScreensBridge({origin}) {
   const desktops={available:true,installed:false,running:[],busy:false}
   const inputs=[],frames=[],permits=[],pictures=new Map(),controls=new Map(),released=[]
   let counter=0,serial=300,reading=false,starting=false,hold='',release,failSlot=0,full=false
-  let busyNext=false,busySeen=false
-  function command({allow=[],stall='',unblock=false,fail=0,locale,theme,busyPoll=false}) {
+  let busyNext=false,busySeen=false,detector=false,visionChecks=0
+  function command({allow=[],stall='',unblock=false,fail=0,locale,theme,busyPoll=false,room,vision}) {
     if(busyPoll){busyNext=true;return}
     if(unblock){
       check(!!release,'unexpected release')
@@ -39,7 +39,25 @@ export function nocaScreensBridge({origin}) {
       release=undefined
       return
     }
-    if(locale||theme){
+    if(room){
+      check(['open','closed'].includes(room)&&!desktops.running.length&&!tickets.size&&!controls.size&&
+        !permits.length&&!hold&&!release&&!starting&&!reading,'unsafe test reset')
+      const active=room==='open'
+      status.live.phase=active?'open':'idle'
+      status.session=status.owned=desktops.available=active
+      desktops.installed=false
+      return
+    }
+    if(vision){
+      check(!detector&&!tickets.size&&!controls.size&&!desktops.running.length&&!permits.length,'unexpected detector')
+      detector=true
+      // Receipt metadata only. The runtime below is deliberately missing.
+      const meta={id:'cd605c0633d50be46dba060a763840a065b00bcf9d7ab47e8753e91428109357',
+        repo:'hjc4869/OmniParser-v2.0-ONNX',file:'icon_detect/model.onnx',origin:'hf',container:'ONNX',
+        format:'ONNX',external:true,name:'Detector',revision:'a'.repeat(40),license:'other',bytes:116430055}
+      state.transfers=[{id:meta.id,meta,state:'done',size:meta.bytes,done:meta.bytes,reason:'',updated:now,historyEntry:null}]
+    }
+    if(locale||theme||vision){
       if(locale)state.profile.locale=locale
       if(theme)state.profile.theme=theme
       for(const [handler,event] of events)if(event==='carbon'){
@@ -91,12 +109,30 @@ export function nocaScreensBridge({origin}) {
       }
       return method==='noca.status'?status:method==='component.status'?inventory:desktops
     }
+    if(method==='noca.start'){
+      check(exact(a,'project chat consent')&&a.consent===true&&status.registered&&!status.owned&&
+        !status.session&&!desktops.available&&!desktops.running.length,'unexpected gateway start')
+      consume(method)
+      status.session=status.owned=desktops.available=true
+      status.live.phase='open'
+      return status.record
+    }
+    if(method==='desktop.inventory'||method==='vision.inventory'){
+      check(detector&&exact(a,'project chat')&&!tickets.size&&!controls.size,'unexpected vision probe')
+      if(method==='desktop.inventory')return {edge:4096,pixels:8388608,languages:['en-US']}
+      visionChecks++
+      return {engines:['qwen','omni'].map(id=>({id,ready:false,edge:160,pixels:12800}))}
+    }
     check(method.startsWith('noca.screens.'),'unexpected API '+method)
     const action=method.slice('noca.screens.'.length)
     if(action==='prepare'||action==='stopAll'){
       check(exact(a,'project chat consent')&&a.consent===true&&!tickets.size,'missing confirmation or stale view')
       consume(action)
-      if(action==='prepare')desktops.installed=true
+      if(action==='prepare'){
+        check(desktops.available&&!desktops.installed&&!desktops.running.length,'duplicate desktop setup')
+        await wait(action)
+        desktops.installed=true
+      }
       else desktops.running=[]
       return desktops
     }
@@ -214,7 +250,7 @@ export function nocaScreensBridge({origin}) {
   }
   Object.defineProperty(window,'__nocaScreensCommand',{value:command})
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
-    faults,changes,permits,running:desktops.running,inputs,frames,viewing:[...tickets.values()],
+    faults,changes,permits,visionChecks,running:desktops.running,inputs,frames,viewing:[...tickets.values()],
     held:!!release,reading,starting,released,busySeen,controls:[...controls.values()].map(g=>g.n),
     subscriptions:[...events.values()].filter(e=>e==='tauri://resize').length,
   })})

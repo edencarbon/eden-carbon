@@ -2,6 +2,11 @@
 .pkg-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; justify-content: space-between }
 .pkg-toolbar .tabs { min-width: 0; flex-wrap: wrap }
 .pkg-toolbar .searchbox { width: min(100%,24rem); min-width: 0 }
+.local-package-checks { list-style: none; padding: 0; margin: .25rem 0 }
+.local-package-checks > li { padding: .8rem 0; gap: .75rem; border-top: 1px solid var(--line) }
+.local-package-checks .grow { min-width: 0; flex: 1 1 13rem; overflow-wrap: anywhere }
+.local-package-checks small { display: block; color: var(--dim); margin-top: .2rem }
+.local-package-checks .button { max-width: 100%; white-space: normal }
 .pkg-shortcuts { grid-template-columns: repeat(auto-fit,minmax(min(18rem,100%),1fr)); gap: .85rem }
 .pkg-shortcuts > .button.cpk-shortcut { grid-column: auto }
 .pkg-shortcuts > .button[aria-pressed=true] { border-color: var(--dim); background: var(--tile) }

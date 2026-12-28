@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import { acceptChoice, confirmedFields, pendingSwitch } from './model-memory/chatSession'
+import { useVoiceUpdate } from './voice/useVoiceUpdate'
+import { VoiceCheckHint, VoiceSetup } from './voice/VoiceSetup'
+import { canUseSpeech, reviewedSpeech } from './setup/voice-recheck'
+import { speechText } from './voice/speechText'
+import { openVoiceModelRoute, voiceModelRoute } from './voice/modelRoute'
 import {
   AudioLines,
   Check,
   Clock3,
-  Download,
   Mic,
   MicOff,
   RefreshCw,
@@ -18,22 +23,25 @@ import {
   action,
   activeChat,
   api,
-  change,
   chunks,
+  dialogOpening,
   modal,
   open,
   current,
   getChat,
-  getModel,
   go,
   inProgress,
+  refresh,
   route,
+  snapshot,
+  stopping,
   useStateData,
 } from './client'
 import { Button, PageHead, Select } from './ui'
 import { language, languages, localTitle, tr } from './i18n'
 import type { State } from './types'
 import { Session, type Measurements } from './voice/session'
+import { callTarget, selectSpeech, type Turn } from './voice/call'
 import { DeviceControls, ResponseTime, useVoiceDevices } from './voice/Devices'
 import { type Grant, type Inventory, type Meter, type Stage } from './voice/signal'
 import './voice.css'
@@ -55,13 +63,8 @@ const emptyMeter: Meter = { ms: 0, level: 0 }
 // Only EDEN's own local Basalt instance may receive a reviewed transcript.
 // A manual connector can use the same engine name or loopback address.
 function voiceTarget(s: State) {
-  const c = s.connection
-  if (!c?.active) {
-    const local = getModel(s)
-    return local && { name: local.name, id: local.id, binding: '' }
-  }
-  if (c.managed === true && !c.cloud && !c.pending && c.engine === 'Basalt' && c.id && c.model)
-    return { name: 'Basalt · ' + c.model, id: c.model, binding: c.id }
+  const target = callTarget(s)
+  return target && { name: target.label, id: target.model, binding: target.connection || '' }
 }
 
 function VoiceWorkspace({ s }: { s: State }) {
@@ -69,13 +72,15 @@ function VoiceWorkspace({ s }: { s: State }) {
   const [inventory, inventorySet] = useState<Inventory>()
   const [error, warn] = useState(''),
     [loading, wait] = useState(false)
-  const [reader, selectReader] = useState(''),
-    [recognizer, selectRecognizer] = useState('')
+  const [readerChoice, selectReader] = useState(''),
+    [engineChoice, selectRecognizer] = useState('')
   const [lang, localize] = useState(language)
   const [rate, setRate] = useState(0),
     [volume, setVolume] = useState(85)
   const [starting, setStarting] = useState(false)
   const pendingGrant = useRef(false)
+  const pendingPreview = useRef<(() => boolean) | undefined>(undefined)
+  const inventoryRequest = useRef(0)
   const review = useRef({})
   const [read, enableRead] = useState(false),
     [listen, enableListen] = useState(false)
@@ -89,28 +94,57 @@ function VoiceWorkspace({ s }: { s: State }) {
     [caption, subtitle] = useState('')
   const [timing, timings] = useState<Measurements>({})
   const [draft, write] = useState('')
+  const draftField = useRef<HTMLTextAreaElement>(null)
   const [diagnosis, report] = useState<{ text: string; source: string }>()
-  const [response, answer] = useState<{ id: string; message: string }>()
+  const [response, answer] = useState<Turn>()
   const [queued, setQueued] = useState(false)
-  const jobRef = useRef(''),
+  const [recovering, setRecovering] = useState(false)
+  const jobRef = useRef<Turn | undefined>(undefined),
     revision = useRef(0),
     alive = useRef(true)
-  const hold = useRef(false)
+  type HoldTrigger = `pointer:${number}` | `key:${string}`
+  const hold = useRef<HoldTrigger | null>(null)
+  const heading = useRef<HTMLElement>(null)
+  const readFrom = useRef<HTMLButtonElement | null>(null)
   const partial = chunks.use()
-  const job = s.jobs.find((j) => j.id === response?.id)
+  const job = response && s.jobs.find((j) => j.id === response.id && j.kind === 'chat' && j.spec.message === response.message)
+  const visible = !!job
   const active = !!job && inProgress(job)
-  const generated = s.messages.find((m) => m.id === response?.message)
+  const generated = job && s.messages.find((m) => m.id === response?.message && m.role === 'assistant')
   const text = job && active ? partial[job.id] || '' : generated?.text || ''
   const busy = stage !== 'ready'
   const voices = inventory?.engines.filter((x) => x.mode === 'voice') || []
   const recognizers = inventory?.engines.filter((x) => x.mode === 'dictation') || []
+  // An installed Windows engine is not a request to change language. Use
+  // recommendations until the user picks a specific reader or recognizer.
+  const availableSpeech = inventory && selectSpeech(inventory, lang, engineChoice)
+  const reader = voices.find((e) => e.id === readerChoice)?.id || availableSpeech?.reader || ''
+  const recognizer = recognizers.find((e) => e.id === engineChoice)?.id || availableSpeech?.recognizer || ''
   const selected = recognizers.find((r) => r.id === recognizer)
   const options = { reader, recognizer, language: lang, rate, input: devices.input, output: devices.output, volume }
+  const authorized = !!session
+  const configureVoice = !authorized && availableSpeech && (!availableSpeech.reader || !availableSpeech.recognizer)
+  useVoiceUpdate(s, !starting && !authorized && !busy, () => { void load() })
+  function changeLanguage(id: string) {
+    const code = languages.find(([key]) => key === id)?.[0]
+    if (!code || !inventory || code === lang) return
+    localize(code)
+    if (!voices.some((e) => e.lang === code && e.id === readerChoice)) selectReader('')
+    if (engineChoice !== 'whisper') selectRecognizer('')
+    const next = selectSpeech(inventory, code)
+    if (!next.reader) enableRead(false)
+    if (!next.recognizer) enableListen(false)
+  }
+  function changeRecognizer(id: string) {
+    changeLanguage(recognizers.find((e) => e.id === id)?.lang || lang)
+    selectRecognizer(id)
+  }
   const micReady = !!navigator.mediaDevices?.getUserMedia && !!window.AudioWorkletNode
   const voice = voices.find((x) => x.id === reader)
   const matchingLocale =
     voice?.lang === (selected?.lang || lang) && languages.some(([code]) => code === voice.lang)
   const target = voiceTarget(s)
+  const nextModel = !target && !authorized ? voiceModelRoute(s) : undefined
   const sendAllowed =
     !!session?.valid &&
     !s.stopped &&
@@ -119,45 +153,72 @@ function VoiceWorkspace({ s }: { s: State }) {
     !activeChat(s) &&
     !getChat(s).draft &&
     !getChat(s).refs.length
-  const authorized = !!session
   const title = localTitle(getChat(s).title)
   const model = target?.name
   const receiving = stage === 'listening' || stage === 'asking'
-  const jobBusy = active || queued
+  const jobBusy = active || queued || recovering
   const status = starting ? 'Autorizzazione in corso' : jobBusy && !busy ? 'Risposta locale in corso' : phases[stage]
   const toRead = (session?.rights.output ?? read) && !!reader
   const canListen = (session?.rights.input ?? listen) && !!recognizer
   async function load() {
+    if (pendingGrant.current || owner.current) return
+    const serial = ++inventoryRequest.current
+    const valid = () => alive.current && inventoryRequest.current === serial
     wait(true)
     warn('')
     try {
-      const next = await api<Inventory>('voice.inventory', { project })
-      if (!alive.current) return
+      const next = reviewedSpeech(s.profile.id, await api<Inventory>('voice.inventory', { project, chat }))
+      if (!valid()) return
       inventorySet(next)
-      const voiceList = next.engines.filter((e) => e.mode === 'voice')
-      const first = voiceList.find((e) => e.lang === lang) || voiceList[0]
-      const stt = next.engines.find((e) => e.mode === 'dictation' && e.lang === lang)
-      selectReader(first?.id || '')
-      selectRecognizer(
-        stt?.id || (next.whisper ? 'whisper' : next.engines.find((e) => e.mode === 'dictation')?.id || ''),
-      )
+      const preferred = selectSpeech(next, lang, engineChoice)
+      if (!preferred.reader && !next.engines.some((e) => e.mode === 'voice' && e.id === readerChoice))
+        enableRead(false)
+      if (!preferred.recognizer && !next.engines.some((e) => e.mode === 'dictation' && e.id === engineChoice))
+        enableListen(false)
     } catch (e) {
-      if (alive.current) warn(message(e))
+      if (valid()) {
+        inventorySet(undefined)
+        selectReader('')
+        selectRecognizer('')
+        enableListen(false)
+        enableRead(false)
+        warn(message(e))
+      }
     } finally {
-      if (alive.current) wait(false)
+      if (valid()) wait(false)
     }
   }
+  function cancelTurn(turn: Turn, detached = false) {
+    const known = snapshot.get()?.jobs.find((j) => j.id === turn.id)
+    if (known && (!inProgress(known) || known.kind !== 'chat' || known.spec.message !== turn.message)) return
+    // The receipt can precede the very first snapshot of this job. Always
+    // cancel in its original chat, never the chat that happens to be open.
+    const args = { id: turn.id, project, chat, action: 'cancel' }
+    if (detached) {
+      // The old job may already have finished. Do not surface its errors to
+      // a replacement session or project. Refresh even if it won that race.
+      void api('job.action', args).catch(() => {}).then(refresh).catch(() => {})
+    } else void action('job.action', args)
+  }
   function cancelJob() {
-    const id = jobRef.current
-    jobRef.current = ''
-    if (id && current().jobs.some((j) => j.id === id && inProgress(j)))
-      void action('job.action', { id, project, action: 'cancel' })
+    const turn = jobRef.current
+    if (!turn) return
+    jobRef.current = undefined
+    setRecovering(false)
+    answer(undefined)
+    cancelTurn(turn, !owner.current)
+  }
+  function discardPreview() {
+    if (!pendingPreview.current) return
+    pendingPreview.current = undefined
+    setQueued(false)
   }
   function cancel() {
     if (pendingGrant.current) return revoke()
     ++revision.current
+    pendingPreview.current = undefined
     timings({})
-    hold.current = false
+    hold.current = null
     owner.current?.stop()
     cancelJob()
     setQueued(false)
@@ -165,13 +226,15 @@ function VoiceWorkspace({ s }: { s: State }) {
   function revoke() {
     ++revision.current
     pendingGrant.current = false
+    pendingPreview.current = undefined
+    readFrom.current = null
     setStarting(false)
     // The global confirmation contains the full review text. Do not leave it
     // behind when hiding the window, expiring the session or changing projects.
     const dialogs = modal.get()
     const keep = dialogs.filter((entry) => entry.name !== 'confirm' || entry.data?.voiceRef !== review.current)
     if (keep.length !== dialogs.length) modal.set(keep)
-    hold.current = false
+    hold.current = null
     owner.current?.revoke()
     owner.current = undefined
     cancelJob()
@@ -191,11 +254,13 @@ function VoiceWorkspace({ s }: { s: State }) {
   // Route and project can change before React unmounts a suspended view.
   function inScope() {
     const now = current()
-    return alive.current && !document.hidden && route.get().view === 'voice' &&
-      now?.project === project && now.chat === chat && !now.stopped && !now.paused
+    return alive.current && !document.hidden && !stopping.get() && route.get().view === 'voice' &&
+      now?.profile.id === s.profile.id && now.project === project && now.chat === chat && !now.stopped && !now.paused
   }
   async function begin() {
-    if ((!toRead && !canListen) || !inScope() || pendingGrant.current || owner.current) return
+    if ((!toRead && !canListen) || !inScope() || !document.hasFocus() || modal.get().length ||
+      !inventory || loading || pendingGrant.current || owner.current ||
+      !canUseSpeech(s.profile.id, canListen ? recognizer : '', toRead ? reader : '')) return
     const token = ++revision.current
     const requestedAt = performance.now()
     const rights = { input: canListen, output: toRead }
@@ -203,18 +268,21 @@ function VoiceWorkspace({ s }: { s: State }) {
     pendingGrant.current = true
     setStarting(true)
     try {
-      const result = await api<Grant>('voice.begin', { project, consent: true, ...rights })
-      if (token !== revision.current || !inScope() || performance.now() - requestedAt >= result.seconds * 1000) {
-        void api('voice.revoke', { project, session: result.session }).catch(() => {})
+      const result = await api<Grant>('voice.begin', { project, chat, consent: true, ...rights })
+      if (token !== revision.current || !inScope() || !document.hasFocus() || performance.now() - requestedAt >= result.seconds * 1000) {
+        void api('voice.revoke', { project, chat, session: result.session }).catch(() => {})
         return
       }
       const room = new Session(project, result, rights, {
         inScope,
-        status: setStage,
+        status: (stage) => {
+          if (stage === 'ready') hold.current = null
+          setStage(stage)
+        },
         level,
         caption: subtitle,
         timing: (key, value) => timings((prev) => ({ ...prev, [key]: value })),
-      }, requestedAt)
+      }, requestedAt, chat)
       owner.current = room
       opened(room)
       remaining(Math.ceil(room.remainingMs / 1000))
@@ -237,22 +305,57 @@ function VoiceWorkspace({ s }: { s: State }) {
       if (e.key === 'Escape' && !document.querySelector('dialog[open]')) cancel()
     }
     const blur = () => {
+      if (pendingGrant.current) return revoke()
+      // The result contains the full transcript. It must not open over
+      // another task, even if the user returns before the response arrives.
+      discardPreview()
+      // Another app can take focus while this window is still visible on a
+      // second display. Retire queued speech as well as an audible phrase.
+      // Keep the draft and the session, but require a new click to play.
+      if (owner.current?.device?.kind === 'output') {
+        readFrom.current = null
+        void owner.current.stop()
+        return
+      }
       if (hold.current || owner.current?.device?.kind === 'input') {
-        hold.current = false
+        hold.current = null
         owner.current?.stop()
         warn(tr('Dettatura interrotta. Torna nella finestra e riavviala quando vuoi.'))
       }
     }
+    const unsubscribe = route.subscribe(() => {
+      discardPreview()
+      if (route.get().view !== 'voice' && (pendingGrant.current || owner.current)) revoke()
+    })
+    const unsubscribeStop = stopping.subscribe(() => {
+      if (stopping.get() && (pendingGrant.current || owner.current)) revoke()
+    })
+    const unsubscribeScope = snapshot.subscribe(() => {
+      if ((pendingGrant.current || owner.current) && !inScope()) return revoke()
+      if (pendingPreview.current && !pendingPreview.current()) discardPreview()
+    })
+    const unsubscribeModal = modal.subscribe(() => {
+      // The command palette and Help can cover an active microphone without
+      // blurring the application window. Require a fresh click to record.
+      if (modal.get().length) blur()
+    })
     document.addEventListener('visibilitychange', hidden)
     window.addEventListener('pagehide', revoke)
     window.addEventListener('keydown', keyboard)
     window.addEventListener('blur', blur)
+    window.addEventListener(dialogOpening, blur)
     return () => {
       alive.current = false
+      inventoryRequest.current++
+      unsubscribe()
+      unsubscribeStop()
+      unsubscribeScope()
+      unsubscribeModal()
       document.removeEventListener('visibilitychange', hidden)
       window.removeEventListener('pagehide', revoke)
       window.removeEventListener('keydown', keyboard)
       window.removeEventListener('blur', blur)
+      window.removeEventListener(dialogOpening, blur)
       revoke()
     }
   }, [])
@@ -277,8 +380,38 @@ function VoiceWorkspace({ s }: { s: State }) {
     if (stage === 'listening') void devices.refresh()
   }, [stage, devices.refresh])
   useEffect(() => {
-    if (job && !active && job.id === jobRef.current) jobRef.current = ''
-  }, [job, active])
+    if (!response || jobRef.current !== response) return
+    if (visible) {
+      setRecovering(false)
+      if (!active) {
+        jobRef.current = undefined
+        return
+      }
+    }
+    // A snapshot may fail or be superseded, including the final notification.
+    // Retry only local reads while we still own this exact receipt.
+    let closed = false, retry: number | undefined
+    const tracking = () => !closed && jobRef.current === response && owner.current === session && session?.valid && inScope()
+    const recheck = async () => {
+      if (!tracking()) return
+      try { await refresh() } catch { /* The original submission was already accepted. */ }
+      if (tracking()) retry = window.setTimeout(recheck, visible ? 2200 : 800)
+    }
+    const deadline = !visible ? window.setTimeout(() => {
+      if (!tracking()) return
+      closed = true
+      window.clearTimeout(retry)
+      setRecovering(false)
+      warn(tr('Risposta interrotta. Controlla la chat.'))
+    }, 10000) : undefined
+    if (visible) retry = window.setTimeout(recheck, 2200)
+    else void recheck()
+    return () => {
+      closed = true
+      window.clearTimeout(retry)
+      window.clearTimeout(deadline)
+    }
+  }, [response, visible, active, session])
   function handle(task: Promise<void> | undefined) {
     warn('')
     timings({})
@@ -288,44 +421,72 @@ function VoiceWorkspace({ s }: { s: State }) {
       if (alive.current && epoch === revision.current) warn(message(e))
     })
   }
-  function record(held = false) {
-    if (!session?.valid || !canListen || !micReady || !devices.inputReady || session.busy || jobBusy || document.hidden) return
-    hold.current = held
+  // A read button is disabled for the duration of playback. Keep its stop
+  // action and return point accessible, including after a headset disconnect.
+  function readAloud(button: HTMLButtonElement, value: string) {
+    if (!session?.valid || !document.hasFocus() || !devices.outputReady || session.busy || jobBusy) return
+    readFrom.current = button
+    handle(session.read(options, value))
+  }
+  useEffect(() => {
+    const trigger = readFrom.current
+    if (!trigger) return
+    if (!busy) readFrom.current = null
+    if (document.hidden || !document.hasFocus() || document.querySelector('dialog[open]')) return
+    if (document.activeElement !== document.body && document.activeElement !== trigger) return
+    if (busy) heading.current?.querySelector<HTMLButtonElement>('[data-voice-stop]')?.focus({ preventScroll: true })
+    else if (trigger.isConnected && !trigger.disabled) trigger.focus({ preventScroll: true })
+    else document.getElementById('voice-draft')?.focus({ preventScroll: true })
+  }, [busy])
+  function record(trigger: HoldTrigger | null = null) {
+    if (!session?.valid || owner.current !== session || !document.hasFocus() || modal.get().length || !canListen || !micReady ||
+      !devices.inputReady || hold.current || session.busy || jobBusy || document.hidden) return
+    hold.current = trigger
     handle(
-      session.record(options, held ? false : autoEnd, (text) =>
-        write((prev) => (prev.trim() ? prev.trim() + '\n' : '') + text),
-      ),
+      session.record(options, trigger ? false : autoEnd, (text) => {
+        const next = draft + (draft && !draft.endsWith('\n') ? '\n' : '') + text
+        if (next.length > 16000) return warn(tr('La frase non entra nella bozza. Prova con un testo più breve.'))
+        write((prev) => prev === draft ? next : prev)
+      }),
     )
   }
-  function releaseHold() {
-    if (!hold.current) return
-    hold.current = false
+  function releaseHold(trigger: HoldTrigger, discard = false) {
+    // A second pointer or a different key cannot finish another press.
+    // Clear ownership before the browser delivers lostpointercapture.
+    if (trigger !== hold.current) return
+    if (discard) return cancel()
+    hold.current = null
     owner.current?.finish()
   }
   async function send() {
-    if (!draft.trim() || !sendAllowed || !session?.valid || !target || busy || jobBusy) return
+    const reviewHere = () => document.hasFocus() && !document.hidden &&
+      !modal.get().length && !document.querySelector('dialog[open]')
+    if (!draft.trim() || !sendAllowed || !session?.valid || !target || busy || jobBusy ||
+      pendingPreview.current || !reviewHere()) return
     const prompt = draft.trim()
     const generation = revision.current
     const { id, binding } = target
+    const reviewed = binding ? undefined : pendingSwitch(s)
     const request = { project, chat, text: prompt, refs: [] }
-    function checkTarget() {
+    function sameDestination() {
+      if (!inScope()) return false
       const now = current()
       const latest = voiceTarget(now)
-      if (
-        !inScope() ||
-        owner.current !== session ||
-        !session?.valid ||
-        generation !== revision.current ||
-        latest?.id !== id ||
-        latest?.binding !== binding ||
-        activeChat(now) ||
-        getChat(now).draft ||
-        getChat(now).refs.length
-      ) throw Error('Le impostazioni della chat sono cambiate. Verifica e conferma di nuovo.')
+      const row = now.chats.find((entry) => entry.id === chat)
+      return owner.current === session && !!session?.valid && generation === revision.current &&
+        now.profile.locale === s.profile.locale && latest?.id === id && latest?.binding === binding &&
+        (!!binding || pendingSwitch(now) === reviewed && now.previousManaged?.ticket === s.previousManaged?.ticket) &&
+        !activeChat(now) && !!row && !row.draft && !row.refs.length
+    }
+    function checkTarget() {
+      if (!document.hasFocus() || !sameDestination())
+        throw Error('Le impostazioni della chat sono cambiate. Verifica e conferma di nuovo.')
     }
     checkTarget()
     let approval: {connection:string; history:false; digest:string; consent:true} | undefined
     if (binding) {
+      const currentPreview = () => reviewHere() && sameDestination()
+      pendingPreview.current = currentPreview
       setQueued(true)
       try {
         // Native preview only. A transcript never expands to prior messages,
@@ -333,15 +494,18 @@ function VoiceWorkspace({ s }: { s: State }) {
         const preview = await api<{text:string;digest:string}>('connection.preview', {
           ...request, connection: binding, history: false,
         })
-        if (generation !== revision.current || owner.current !== session) return
-        checkTarget()
+        if (pendingPreview.current !== currentPreview || !currentPreview()) return
         if (preview.text !== prompt || !/^[a-f0-9]{64}$/.test(preview.digest))
           throw Error('Le impostazioni della chat sono cambiate. Verifica e conferma di nuovo.')
         approval = { connection: binding, history: false, digest: preview.digest, consent: true }
+      } catch (error) {
+        if (pendingPreview.current !== currentPreview || !currentPreview()) return
+        throw error
       } finally {
-        if (generation === revision.current) setQueued(false)
+        if (pendingPreview.current === currentPreview) discardPreview()
       }
     }
+    let submitted = false
     open('confirm', {
       voiceRef: review.current,
       title: tr('Inviare alla chat locale?'),
@@ -353,23 +517,32 @@ function VoiceWorkspace({ s }: { s: State }) {
         prompt,
       ok: tr('Invia alla chat locale'),
       onAccept: async () => {
+        if (submitted) return
         checkTarget()
+        submitted = true
         setQueued(true)
+        let sent: Turn
         try {
-          const sent = await change<{ id: string; message: string }>('chat.send', {
-            ...request, ...approval,
+          // A receipt commits the send. A later state read must never reopen
+          // the confirmation or invite the user to submit the same text twice.
+          sent = await api<Turn>('chat.send', {
+            ...request, ...approval, ...confirmedFields(reviewed, id),
           })
-          if (owner.current !== session || !session.valid || generation !== revision.current) {
-            if (current().jobs.some((j) => j.id === sent.id && inProgress(j)))
-              void action('job.action', { project, id: sent.id, action: 'cancel' })
-            return
-          }
-          jobRef.current = sent.id
-          answer(sent)
-          write('')
+        } catch (error) {
+          submitted = false
+          throw error
         } finally {
           if (generation === revision.current) setQueued(false)
         }
+        if (owner.current !== session || !session.valid || generation !== revision.current || !inScope()) {
+          cancelTurn(sent, true)
+          return
+        }
+        jobRef.current = sent
+        setRecovering(true)
+        answer(sent)
+        write('')
+        if (reviewed) acceptChoice(current(), reviewed, id)
       },
     })
   }
@@ -377,7 +550,7 @@ function VoiceWorkspace({ s }: { s: State }) {
     <>
       <PageHead title={tr('Voce locale')}>
         {authorized || starting ? (
-          <Button onClick={revoke}>
+          <Button onClick={revoke} data-voice-stop={starting ? '' : undefined} aria-keyshortcuts={starting ? 'Escape' : undefined}>
             <X size={17} />
             {tr('Revoca sessione')}
           </Button>
@@ -389,6 +562,7 @@ function VoiceWorkspace({ s }: { s: State }) {
         )}
       </PageHead>
       <section className="voice-desk">
+        {!authorized && inventory && <VoiceCheckHint disabled={loading || starting}/>}
         {error && (
           <div className="voice-alert" role="alert">
             {error}
@@ -404,13 +578,13 @@ function VoiceWorkspace({ s }: { s: State }) {
         )}
         <div className="voice-layout">
           <article className="voice-main">
-            <header className="voice-heading">
-              <div className="voice-title" role="status" data-active={stage === 'listening'}>
+            <header ref={heading} className="voice-heading">
+              <div className="voice-title" role="status" aria-atomic="true" data-active={stage === 'listening'}>
                 {stage === 'listening' ? <Mic size={22} /> : <MicOff size={22} />}
                 <strong>{tr(status)}</strong>
               </div>
               {authorized ? (
-                <div className="voice-clock">
+                <div className="voice-clock" role="timer" aria-live="off" aria-label={tr('Tempo rimasto · {time}', { time: clock(seconds) })}>
                   <Clock3 size={15} />
                   {clock(seconds)}
                 </div>
@@ -418,7 +592,7 @@ function VoiceWorkspace({ s }: { s: State }) {
                 <small>{tr('Sessione non attiva')}</small>
               )}
               {authorized && (busy || jobBusy) && (
-                <Button className="small" onClick={cancel}>
+                <Button className="small" data-voice-stop="" aria-keyshortcuts="Escape" onClick={cancel}>
                   <Square size={15} />
                   {tr('Ferma tutto')}
                 </Button>
@@ -461,12 +635,25 @@ function VoiceWorkspace({ s }: { s: State }) {
                     </span>
                   </label>
                 </div>
+                {nextModel && <div className="voice-block" data-voice-model="">
+                  <small id="voice-model-info" data-voice-route-hint="">
+                    {tr(nextModel.hint || 'Per inviare una trascrizione scegli prima un modello locale. Puoi provare la voce anche senza modello.')}
+                  </small>
+                  <div className="voice-row">
+                    <Button className="small" disabled={loading || starting} aria-describedby="voice-model-info"
+                      data-voice-route={nextModel.to} onClick={() => openVoiceModelRoute(nextModel.to)}>
+                      {tr(nextModel.label)}
+                    </Button>
+                    {nextModel.to === 'memory' && s.managedInstalled && <Button className="small" disabled={loading || starting}
+                      data-voice-managed="" onClick={() => go('connections', 'managed')}>{tr('Gestisci Basalt')}</Button>}
+                  </div>
+                </div>}
                 <Button primary disabled={(!toRead && !canListen) || s.stopped || s.paused || loading || starting} onClick={begin}>
                   <ShieldCheck size={18} />
                   {tr('Autorizza sessione')}
                 </Button>
                 <small>
-                  {tr('La sessione termina se lasci o nascondi questa schermata. EDEN non salva l’audio.')}
+                  {tr('Se lasci o nascondi questa schermata, la sessione termina e il testo non inviato si cancella. EDEN non salva l’audio.')}
                 </small>
                 {inventory && !recognizer && !reader && (
                   <Button onClick={() => go('chat')}>{tr('Apri chat')}</Button>
@@ -481,43 +668,42 @@ function VoiceWorkspace({ s }: { s: State }) {
                     <div className="voice-row">
                       <Button
                         primary
-                        disabled={!micReady || (!receiving && (!devices.inputReady || busy || jobBusy))}
-                        onClick={() => (receiving ? session.finish() : record())}
+                        disabled={!micReady || !!hold.current || (!receiving && (!devices.inputReady || busy || jobBusy))}
+                        onKeyDown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault() }}
+                        onClick={() => (stage === 'asking' ? cancel() : receiving ? session.finish() : record())}
                       >
                         {receiving ? <Square size={16} /> : <Mic size={17} />}
-                        {tr(receiving ? 'Termina e trascrivi' : 'Avvia dettatura')}
+                        {tr(stage === 'asking' ? 'Annulla richiesta' : receiving ? 'Termina e trascrivi' : 'Avvia dettatura')}
                       </Button>
                       <button
                         type="button"
                         className="button voice-hold"
                         disabled={!micReady || ((busy || !devices.inputReady) && !hold.current) || jobBusy}
                         onPointerDown={(e) => {
-                          if (e.button !== 0 || !e.isPrimary) return
+                          if (e.button !== 0 || !e.isPrimary || hold.current || session.busy) return
                           e.currentTarget.setPointerCapture(e.pointerId)
-                          record(true)
+                          record(`pointer:${e.pointerId}`)
                         }}
-                        onPointerUp={releaseHold}
-                        onPointerCancel={() => {
-                          if (hold.current) cancel()
-                        }}
-                        onLostPointerCapture={releaseHold}
+                        onPointerUp={(e) => releaseHold(`pointer:${e.pointerId}`)}
+                        onPointerCancel={(e) => releaseHold(`pointer:${e.pointerId}`, true)}
+                        onLostPointerCapture={(e) => releaseHold(`pointer:${e.pointerId}`, true)}
                         onKeyDown={(e) => {
-                          if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+                          if (e.key === ' ' || e.key === 'Enter') {
                             e.preventDefault()
-                            record(true)
+                            if (!e.repeat && !e.nativeEvent.isComposing) record(`key:${e.code || e.key}`)
                           }
                         }}
                         onKeyUp={(e) => {
                           if (e.key === ' ' || e.key === 'Enter') {
                             e.preventDefault()
-                            releaseHold()
+                            releaseHold(`key:${e.code || e.key}`)
                           }
                         }}
                         onBlur={() => {
                           if (hold.current) cancel()
                         }}
                       >
-                        {tr('Tieni premuto per parlare')}
+                        {tr(hold.current && stage === 'listening' ? 'Rilascia per trascrivere' : 'Tieni premuto per parlare')}
                       </button>
                     </div>
                     <div className="voice-level">
@@ -534,6 +720,13 @@ function VoiceWorkspace({ s }: { s: State }) {
                 <div className="voice-compose">
                   <div className="voice-row">
                     <label htmlFor="voice-draft">{tr('Testo da rivedere')}</label>
+                    <Button className="small plain" data-voice-select-text="" aria-controls="voice-draft"
+                      disabled={!draft || busy || jobBusy} onClick={() => {
+                        const field = draftField.current
+                        if (!field || !session?.valid || owner.current !== session || document.hidden) return
+                        field.focus()
+                        field.select()
+                      }}>{tr('Seleziona testo')}</Button>
                     <Button
                       className="icon plain"
                       disabled={!draft || busy || jobBusy}
@@ -543,8 +736,13 @@ function VoiceWorkspace({ s }: { s: State }) {
                       <Trash2 size={16} />
                     </Button>
                   </div>
+                  <small id="voice-draft-note" data-voice-volatile="">
+                    {tr('Il testo si cancella quando esci, nascondi la finestra o termini la sessione. Per conservarne una copia, selezionalo e premi Ctrl+C.')}
+                  </small>
                   <textarea
+                    ref={draftField}
                     id="voice-draft"
+                    aria-describedby="voice-draft-note"
                     spellCheck={false}
                     autoCorrect="off"
                     autoComplete="off"
@@ -559,7 +757,7 @@ function VoiceWorkspace({ s }: { s: State }) {
                     {toRead && (
                       <Button
                         disabled={!draft.trim() || busy || jobBusy || !devices.outputReady}
-                        onClick={() => handle(session.read(options, draft))}
+                        onClick={(event) => readAloud(event.currentTarget, draft)}
                       >
                         <Volume2 size={17} />
                         {tr('Leggi testo')}
@@ -578,7 +776,7 @@ function VoiceWorkspace({ s }: { s: State }) {
                     {s.connection?.active && !target
                       ? tr('Disconnetti il servizio collegato per usare la chat locale.')
                       : !model
-                        ? tr('Scegli un modello locale per inviare il testo.')
+                        ? tr('Per scegliere il modello locale, torna alla configurazione con Revoca sessione.')
                         : getChat(s).draft || getChat(s).refs.length
                           ? tr('Completa prima la bozza esistente nella chat.')
                           : s.paused
@@ -592,12 +790,12 @@ function VoiceWorkspace({ s }: { s: State }) {
                     <p>
                       {text ||
                         job?.result?.error ||
-                        (active ? tr('Risposta locale in corso') : tr('Nessuna risposta disponibile'))}
+                        (active || recovering ? tr('Risposta locale in corso') : tr('Nessuna risposta disponibile'))}
                     </p>
                     {toRead && (
                       <Button
                         disabled={!text.trim() || busy || jobBusy || !devices.outputReady}
-                        onClick={() => handle(session.read(options, text))}
+                        onClick={(event) => readAloud(event.currentTarget, speechText(text, lang))}
                       >
                         <Volume2 size={17} />
                         {tr('Leggi risposta')}
@@ -616,23 +814,36 @@ function VoiceWorkspace({ s }: { s: State }) {
           </article>
           <aside className="voice-options">
             <h2>{tr('Dispositivi e lingua')}</h2>
-            {(!authorized || canListen) && (
+            {(!authorized || session?.rights.input) && (
               <>
                 {inventory && (
                   <div className="voice-block">
                     <h3>{tr('Dettatura offline')}</h3>
+                    <label>
+                      {tr('Lingua della dettatura')}
+                      <Select
+                        label={tr('Lingua della dettatura')}
+                        disabled={busy || jobBusy || loading || starting}
+                        value={lang}
+                        items={languages.map(([k, n]) => [k, n])}
+                        onChange={changeLanguage}
+                      />
+                    </label>
                     {recognizers.length || inventory.whisper ? (
                       <Select
                         label={tr('Motore di dettatura')}
-                        disabled={busy || jobBusy}
+                        disabled={busy || jobBusy || loading || starting}
                         value={recognizer}
-                        onChange={selectRecognizer}
+                        onChange={changeRecognizer}
                         items={[
+                          ...(!recognizer ? [['', tr('Scegli un motore in un’altra lingua')] as [string, string]] : []),
                           ...(inventory.whisper
                             ? [['whisper', 'Whisper Tiny · CPU'] as [string, string]]
                             : []),
                           ...recognizers.map(
-                            (e) => [e.id, 'Windows · ' + locale(e.lang) + ' · ' + e.name] as [string, string],
+                            (e) => [e.id, e.id.startsWith('whisper-turbo:') ?
+                              e.name + ' · ' + locale(e.lang) :
+                              'Windows · ' + locale(e.lang) + ' · ' + e.name] as [string, string],
                           ),
                         ]}
                       />
@@ -640,24 +851,6 @@ function VoiceWorkspace({ s }: { s: State }) {
                       <p>
                         {tr('Nessun riconoscitore compatibile. Puoi scrivere e usare la lettura locale.')}
                       </p>
-                    )}
-                    {recognizer === 'whisper' && (
-                      <label>
-                        {tr('Lingua della dettatura')}
-                        <Select
-                          label={tr('Lingua della dettatura')}
-                          disabled={busy || jobBusy}
-                          value={lang}
-                          items={languages.map(([k, n]) => [k, n])}
-                          onChange={(v) => localize(v as typeof lang)}
-                        />
-                      </label>
-                    )}
-                    {!inventory.whisper && !authorized && (
-                      <Button className="small" onClick={() => go('components', 'whisper')}>
-                        <Download size={16} />
-                        {tr('Configura Whisper')}
-                      </Button>
                     )}
                     {authorized && canListen && (
                       <>
@@ -676,19 +869,22 @@ function VoiceWorkspace({ s }: { s: State }) {
                 )}
               </>
             )}
-            {(!authorized || toRead) && (
+            {(!authorized || session?.rights.output) && (
               <div className="voice-block">
-                <h3>{tr('Lettura di Windows')}</h3>
+                <h3>{tr('Voce di lettura')}</h3>
                 {voices.length ? (
                   <Select
                     label={tr('Voce di lettura')}
                     value={reader}
-                    disabled={busy}
+                    disabled={busy || jobBusy || loading || starting}
                     onChange={selectReader}
-                    items={voices.map((v) => [v.id, v.name + ' · ' + locale(v.lang)])}
+                    items={[
+                      ...(!reader ? [['', tr('Scegli una voce in un’altra lingua')] as [string, string]] : []),
+                      ...voices.map((v): [string, string] => [v.id, v.name + ' · ' + locale(v.lang)]),
+                    ]}
                   />
                 ) : (
-                  <p>{tr('Nessuna voce locale. Aggiungi una voce dalle impostazioni vocali di Windows.')}</p>
+                  <p>{tr('Configura la trascrizione o la voce per la lingua scelta in Componenti.')}</p>
                 )}
                 {authorized && reader && (
                   <>
@@ -720,6 +916,8 @@ function VoiceWorkspace({ s }: { s: State }) {
                 )}
               </div>
             )}
+            {configureVoice && <VoiceSetup language={lang} inputMissing={!availableSpeech.recognizer} whisperRepair={inventory?.whisperRepair}
+              readerMissing={!availableSpeech.reader} disabled={loading || starting}/>}
             {authorized && ((canListen && toRead) || timing.input != null || timing.output != null) && (
               <div className="voice-block">
                 {canListen && toRead && (
@@ -730,7 +928,7 @@ function VoiceWorkspace({ s }: { s: State }) {
                       onClick={() => {
                         handle(
                           session.diagnose(
-                            { ...options, language: (selected?.lang || lang) as typeof lang },
+                            options,
                             report,
                           ),
                         )
@@ -770,5 +968,5 @@ function VoiceWorkspace({ s }: { s: State }) {
 }
 export default function Voice() {
   const s = useStateData()
-  return <VoiceWorkspace key={s.project + '/' + s.chat} s={s} />
+  return <VoiceWorkspace key={[s.profile.id, s.project, s.chat].join('/')} s={s} />
 }

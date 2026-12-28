@@ -37,7 +37,7 @@ export function nocachecksBridge({origin}) {
     record:{...receipt,...manual},live:{phase:'open',models:true,routes:true,agent:false,probe:false}}
   let counter=0,serial=300,permit='',review,pending,failedTicket
   const allowed=['preview','stale','run','hold','link','own','wrong-borrow','incomplete','missing','connect','connect-own','stop',
-    'plan-review','plan-invalid','plan-hold','plan-cut','plan-ok','resume-local']
+    'plan-review','plan-invalid','plan-hold','plan-cut','plan-ok','resume-local','windows-features','windows-install']
   function refresh(){
     check(events.size>0,'missing refresh listener')
     for(const [handler,event] of events)if(event==='carbon'){
@@ -68,7 +68,16 @@ export function nocachecksBridge({origin}) {
         status.record={gateway:now}
         status.live={phase:'open',models:false,routes:false,agent:false,probe:false}
         break
+      case 'features-visible':
+        check(!status.owned&&!host.file&&!host.wsl&&!host.ready,'unexpected Windows change')
+        host.file=true
+        return
+      case 'restart-required':
+        check(!status.owned&&host.file&&!host.wsl&&!host.ready,'unexpected WSL installation')
+        host.pending=true
+        return
       case 'no-wsl':case 'standard':case 'restored':case 'dedicated':case 'isolated':
+        host.pending=false
         check(!status.owned&&!review&&!pending&&!permit&&!failedTicket,'lost prior session')
         state.profile.id=id({isolated:104,standard:106,restored:107,'no-wsl':108,dedicated:109}[name])
         state.personalProfile=name==='isolated'||name==='restored'||name==='no-wsl'
@@ -111,6 +120,15 @@ export function nocachecksBridge({origin}) {
       check(exact(a,'project chat'),'unexpected status fields')
       if(method==='managed.status')check(state.managedInstalled,'read unavailable Windows status')
       return method==='noca.status'?status:method==='component.status'?inventory:windows
+    }
+    if(method==='noca.windows'){
+      check(!status.owned&&!state.paused&&!host.pending&&!host.ready&&!host.wsl,
+        'unexpected Windows feature request')
+      check(a.consent===true&&exact(a,'project chat consent feature'),'unexpected Windows arguments')
+      if(a.feature==='features'&&!host.file)consume('windows-features')
+      else if(a.feature==='wsl'&&host.file)consume('windows-install')
+      else reject('unreviewed system change')
+      return {requested:true}
     }
     if(method==='noca.agent'){
       check(status.owned&&status.session&&!status.live.agent&&!status.live.desktops&&

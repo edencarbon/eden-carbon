@@ -4,7 +4,8 @@ import { go, useStateData } from '../../client'
 import { tr } from '../../i18n'
 import { Button, Dialog } from '../../ui'
 import { SetupAction } from '../../setup/SetupAction'
-import { isSlot, slots, type Scope } from './protocol'
+import { useLaunch } from './useLaunch'
+import { isSlot, slots, valid, type Scope } from './protocol'
 import { useDesktops, type Job } from './useDesktops'
 import { Console } from './Console'
 import './style.css'
@@ -63,19 +64,26 @@ function Review({desk,job}:{desk:Desk; job:Job}) {
 function Deck({scope,active,selected,blocked}:Props & {scope:Scope;blocked?:'paused'|'offline'}) {
   const setup=scope.location==='components'
   const desk=useDesktops(scope,!setup&&active&&!blocked)
+  const [slot,choose]=useState(selected)
+  const [image,include]=useState(false)
+  const launch=useLaunch(slot,()=>scope.location==='noca'&&valid(scope))
+  const pending=launch.pending?.profile===scope.profile
   const {status,work,loading,locked,problem}=desk
   const unavailable=!active||status&&!status.available
   const running=status?.running??[]
   const ready=!blocked&&!unavailable&&status?.installed
-  const openNoca=setup||!active||!status||status.busy?
-    <Button data-virtual="setup-noca" onClick={()=>go('noca')}>{tr('Configurazione NOCA')}<ArrowRight size={16}/></Button>:
-    <SetupAction code="noca" onComplete={()=>desk.refresh()}/>
+  const startHere=!setup&&active&&status&&!status.busy&&(!status.available||!status.installed)
+  const prepare=<div className="nvs-toolbar">
+    <p>{download()}</p>
+    <Button primary data-virtual="prepare" disabled={locked} onClick={()=>desk.request('prepare')}>
+      <Download size={17}/>{tr('Prepara i desktop')}</Button>
+  </div>
   return <section className={'nvs'+(setup?' nvs-setup':'')} data-virtual={setup?'setup':'deck'}>
     <div className="nvs-toolbar">
       <h2><Monitor size={21}/>{tr('Desktop Linux temporanei')}</h2>
       {ready&&<span className="nvs-count">{tr('{n} di 8 attivi',{n:running.length})}</span>}
       {ready&&!setup&&<span className="nvs-count nvs-manual">{tr('Controllo manuale · Nessun agente collegato')}</span>}
-      {!blocked&&active&&(!setup||status)&&<Button label={tr('Aggiorna')} className="icon"
+      {!blocked&&active&&!pending&&(!setup||status)&&<Button label={tr('Aggiorna')} className="icon"
         data-virtual="refresh" disabled={loading||!!work} onClick={()=>desk.refresh()}><RefreshCw size={17}/></Button>}
     </div>
     {ready&&!setup?<details className="nvs-info">
@@ -87,18 +95,35 @@ function Deck({scope,active,selected,blocked}:Props & {scope:Scope;blocked?:'pau
       <p>{tr('Per avviare NOCA, disattiva Solo locale in Impostazioni.')}</p>
       <Button onClick={()=>go('settings','network')}>{tr('Impostazioni')}<ArrowRight size={16}/></Button>
     </div>:blocked==='paused'?<p>{tr('Riprendi EDEN prima di usare i desktop Linux.')}</p>:
-      unavailable?<div className="nvs-toolbar"><p>{tr('Avvia la sessione WSL di NOCA per accedere ai desktop.')}</p>{openNoca}</div>:
+      !setup&&pending?<p role="status">{tr('Operazione in corso')}</p>:
+      startHere?<div className="nvs-first">
+        <label className="nvs-target">
+          <span>{tr('Desktop da avviare dopo la preparazione')}</span>
+          <select data-virtual="target" disabled={locked} value={slot??''}
+            onChange={event=>{const n=Number(event.currentTarget.value);choose(isSlot(n)?n:undefined)}}>
+            <option value="">{tr('Nessun avvio')}</option>
+            {slots.map(n=><option key={n} value={n}>{tr('Desktop Linux {n}',{n})}</option>)}
+          </select>
+        </label>
+        {slot?<SetupAction key={'launch-'+slot} code="noca" options={{desktops:true,agent:false,launch:slot}}
+          onBegin={launch.authorize} mayLaunch={launch.mayLaunch} disabled={locked} onComplete={()=>desk.refresh()}/>:
+        unavailable?<><label className="nvs-image">
+          <input type="checkbox" data-virtual="include" checked={image} disabled={locked}
+            onChange={event=>include(event.currentTarget.checked)}/>
+          <span>{tr('Prepara i desktop Linux')}<small>{download()}</small></span>
+        </label>
+          <SetupAction code="noca" options={{desktops:image,agent:false}} disabled={locked} onComplete={()=>desk.refresh()}/>
+        </>:prepare}
+      </div>:
+      unavailable?<div className="nvs-toolbar"><p>{tr('Avvia la sessione WSL di NOCA per accedere ai desktop.')}</p>
+        <Button data-virtual="setup-noca" onClick={()=>go('noca')}>{tr('Configurazione NOCA')}<ArrowRight size={16}/></Button></div>:
       !status?<>{setup&&<Button data-virtual="check" disabled={locked} onClick={()=>desk.refresh()}>{tr('Verifica disponibilità')}</Button>}</>:
-      !status.installed?<div className="nvs-toolbar">
-        <p>{download()}</p>
-        <Button primary data-virtual="prepare" disabled={locked} onClick={()=>desk.request('prepare')}>
-          <Download size={17}/>{tr('Prepara i desktop')}</Button>
-      </div>:null}
+      !status.installed?prepare:null}
     {problem&&<p role="alert">{tr(problem)}</p>}
     {locked&&<p role="status">{loading?tr('Verifica in corso'):work?.action==='start'?
       tr('Avvio del desktop {n}…',{n:work.slots[0]}):work?.action==='prepare'?
       tr('Preparazione dei desktop in corso…'):tr('Operazione in corso')}</p>}
-    {ready&&!setup&&<Wall desk={desk} selected={selected} running={running}/>}
+    {ready&&!setup&&!pending&&<Wall desk={desk} selected={slot} running={running}/>}
     {desk.review&&<Review desk={desk} job={desk.review}/>}
   </section>
 }
@@ -115,9 +140,17 @@ function Wall({desk,running,selected}:{desk:Desk; running:number[]; selected?:nu
     desk.warn('Anteprima interrotta. Aggiorna lo stato dei desktop e riprova.')
   }
   useLayoutEffect(()=>{
-    if(previous.current)root.current?.querySelector<HTMLElement>(
-      detail?'[data-virtual="back"]':'[data-slot="'+previous.current+'"] [data-virtual="view"]'
-    )?.focus({preventScroll:true})
+    const slot=previous.current
+    if(!slot||document.hidden||document.querySelector('dialog[open]'))return
+    const tile=root.current?.querySelector<HTMLElement>('article[data-slot="'+slot+'"]')
+    const target=detail?root.current?.querySelector<HTMLElement>('[data-virtual="back"]'):
+      tile?.querySelector<HTMLElement>('[data-virtual="view"]:enabled,[data-virtual="start"]:enabled')??tile
+    if(!target)return
+    target.focus({preventScroll:true})
+    const rect=target.getBoundingClientRect()
+    const header=document.querySelector('.topbar')?.getBoundingClientRect().bottom??0
+    if(rect.top<Math.max(0,header)||rect.bottom>window.innerHeight)
+      target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})
   },[detail])
   function view(n:number) {
     previous.current=n
@@ -164,7 +197,8 @@ function Wall({desk,running,selected}:{desk:Desk; running:number[]; selected?:nu
       <div className="nvs-tiles">
         {slots.map(n=>{
           const live=running.includes(n),image=feed.images[n]
-          return <article className="nvs-tile" key={n} data-slot={n} data-running={live}>
+          return <article className="nvs-tile" key={n} data-slot={n} data-running={live}
+            tabIndex={-1} aria-label={tr('Desktop Linux {n}',{n})}>
             <header><h3>{tr('Desktop Linux {n}',{n})}</h3>
               <span>{tr(live?'In esecuzione':'Disattivato')}</span></header>
             <button type="button" className="nvs-tile-screen" disabled={locked||!live} tabIndex={-1}

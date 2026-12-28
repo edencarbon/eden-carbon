@@ -2,6 +2,7 @@ import type {Note, View} from '../types'
 import type {Plan, Step} from '../routines/plan'
 import type {Stamp} from '../routines/saved'
 import type {Catalog, Draft, RecipeId} from '../studio/generation/recipe'
+import type {Session} from '../studio/generation/session'
 
 export type Page = {view:View; target?:string}
 type NoteRef = Pick<Note,'id'|'rev'|'excluded'|'archived'>
@@ -11,7 +12,7 @@ type Routine = {
 }
 type Media = {
   kind:'image'|'video'; project:string; port:string; selected:RecipeId; version:string
-  entries:{recipe:RecipeId; revision:string; fields:Draft}[]
+  entries:{recipe:RecipeId; revision:string; fields:Draft; initialSeed?:string}[]
 }
 export type Card = Routine | Media
 
@@ -39,21 +40,36 @@ export function recoverPlan(card:Card|undefined, project:string, notes:NoteRef[]
 function fields({prompt,negative,width,height,frames,cfg,steps,seed}:Draft):Draft {
   return {prompt,negative,width,height,frames,cfg,steps,seed}
 }
-export function mediaCard(project:string, catalog:Catalog, selected:number, forms:Draft[], port:string):Media {
+export function mediaCard(project:string, catalog:Catalog, selected:number, forms:Draft[], port:string,
+  initial?:Draft[]):Media {
   const item = catalog.recipes[selected]
   return {
     kind:item.fps ? 'video' : 'image',project,selected:item.recipe,port,version:catalog.version,
-    entries:catalog.recipes.map(({recipe,revision},i)=>({recipe,revision,fields:fields(forms[i])})),
+    entries:catalog.recipes.map(({recipe,revision},i)=>({
+      recipe,revision,fields:fields(forms[i]),initialSeed:initial?.[i]?.seed,
+    })),
   }
 }
 export function recoverMedia(card:Card|undefined, project:string, catalog:Catalog) {
   if (!project || !card || card.project!==project || card.kind==='routine') return
   const selected = catalog.recipes.findIndex(item=>item.recipe===card.selected && !!item.fps===(card.kind==='video'))
   if (selected<0 || catalog.version!==card.version) return
-  const forms = catalog.recipes.map(item=>card.entries.find(entry=>
-    entry.recipe===item.recipe && entry.revision===item.revision)?.fields)
-  if (!forms[selected]) return
-  return {selected,port:card.port,forms:forms.map(form=>form && fields(form))}
+  const entries = catalog.recipes.map(item=>card.entries.find(entry=>
+    entry.recipe===item.recipe && entry.revision===item.revision))
+  if (!entries[selected]) return
+  return {selected,port:card.port,forms:entries.map(entry=>entry && fields(entry.fields)),
+    seeds:entries.map(entry=>entry?.initialSeed)}
+}
+
+// Inspect only on a manual tab change. The two formats have independent
+// drafts, and a random seed is part of the baseline until the user edits it.
+export type StudioExit = 'draft'|'preview'|'inspect'|'run'|'save'
+export function generationExit(state:ReturnType<Session['get']>, initial:Draft[], forms:Draft[],
+  port:string):StudioExit|undefined {
+  if (state.job) return state.job.method
+  if (state.result) return 'preview'
+  if (port!=='8188' || initial.length!==forms.length || forms.some((form,i)=>
+    (Object.keys(fields(form)) as (keyof Draft)[]).some(key=>initial[i][key]!==form[key]))) return 'draft'
 }
 
 export function homeOf(card:Card):Page {
@@ -68,7 +84,7 @@ function setup(kind:Card['kind'], view:View) {
   return view==='downloads' || view===(kind==='routine' ? 'hub' : 'components')
 }
 
-type Source = {page:Page; project:string; kind:Card['kind']; capture:()=>Card|null}
+type Source = {page:Page; project:string; kind:Card['kind']; capture:()=>Card|null; studioExit?:()=>StudioExit|undefined}
 type Visit = 'normal'|'park'|'busy'|'discard'
 
 // One short trip to setup. The return is bound to the exact route object and
@@ -90,6 +106,10 @@ export function createContinuity() {
       return ()=>{listeners.delete(fn)}
     },
     current:()=>pending,
+    beforeStudioTab(project:string, from:Page) {
+      if (!project || from.view!=='studio' || !owner || owner.page!==from || owner.project!==project || owner.kind==='routine') return
+      return owner.studioExit?.()
+    },
     bind(source:Source) {
       owner = source
       if (source.page===returning && source.project===pending?.project) drop()

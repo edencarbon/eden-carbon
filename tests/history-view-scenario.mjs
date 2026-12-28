@@ -17,6 +17,10 @@ export async function historyViewScenario(page,expect,problems,capture) {
   const gguf = row(history,'Local GGUF')
   const remove = button(gguf,'Remove from history')
   const search = history.getByRole('textbox',{name:'Search downloads'})
+  const type = history.getByRole('combobox',{name:'Download category'})
+  const status = history.getByRole('combobox',{name:'Download status'})
+  const waiting = history.locator('[data-history-wait]')
+  const readHistory = button(history,'Refresh history')
   const actions=[]
   async function check(ids,finished=false,recovered=false) {
     await expect.poll(async()=>(await report()).actions).toEqual(actions)
@@ -42,7 +46,7 @@ export async function historyViewScenario(page,expect,problems,capture) {
       await document.fonts.ready
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
       return [document.documentElement,root,...root.querySelectorAll(
-        '.download-list,.download-actions,.download-row,.download-network,.download-filters,.download-name,.download-main,.download-empty-actions',
+        '.download-list,.download-actions,.download-row,.download-network,.download-filters,.download-name,.download-main,.download-empty-actions,[data-history-wait]',
       )].filter(el=>el.clientWidth>0 && el.scrollWidth>el.clientWidth+1).map(el=>el.className || el.tagName)
     })
     assert.deepEqual(errors,[],'Horizontal overflow at '+width+'px in '+errors.join(', '))
@@ -76,6 +80,8 @@ export async function historyViewScenario(page,expect,problems,capture) {
   await expect(history.locator('.transfer')).toHaveCount(5)
   await expect(history.locator('[data-download-profile]')).toHaveCount(0)
   await expect(row(history,'Basalt file').locator('[data-connect-engine]')).toHaveCount(1)
+  await expect(remove).toHaveText('Remove from history')
+  await expect(row(history,'Basalt file').locator('[data-download-forget]')).toHaveText('Remove from history')
   await expect(button(gguf,'Show file')).toBeVisible()
   await expect(graph).toBeVisible()
   await check([11,12,13,14,15])
@@ -105,11 +111,78 @@ export async function historyViewScenario(page,expect,problems,capture) {
   await expect(history.locator('.transfer')).toHaveCount(2)
   await expect(row(history,'Live transfer')).toContainText('The connection timed out.')
   await expect(clear).toBeDisabled()
+  await page.locator('.toast button').first().click()
+  await expect(waiting).toContainText('Pending entries · 1')
+  await expect(clear).toHaveAttribute('aria-describedby','download-history-wait')
+  await expect(row(history,'Live transfer').locator('[data-download-forget]')).toBeDisabled()
+  await expect(readHistory).toBeEnabled()
+  assert.deepEqual((await report()).historyReads,[])
+  // An in-flight refresh must not reset a newer selection or steal focus.
+  // A pending receipt outside the visible results must not block a valid row.
+  await command('history-held')
+  await readHistory.click()
+  await expect(readHistory).toBeDisabled()
+  await expect(waiting).toContainText('Refreshing history')
+  await search.fill('Unfinished')
+  await expect(waiting).toHaveCount(0)
+  await expect(clear).toBeEnabled()
+  await command('history-release')
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  await expect(search).toHaveValue('Unfinished')
+  await expect(search).toBeFocused()
+  await expect(waiting).toHaveCount(0)
+  await clear.click()
+  await expect(modal).toContainText('Unfinished transfer')
+  await button(modal,'Back').click()
+  await expect(modal).toHaveCount(0)
+  await search.fill('Live transfer')
+  await type.selectOption('GGUF')
+  await expect(clear).toBeDisabled()
+  await expect(readHistory).toBeEnabled()
+  await fit(390)
+  async function sameFilters(){
+    await expect(search).toHaveValue('Live transfer')
+    await expect(type).toHaveValue('GGUF')
+    await expect(status).toHaveValue('error')
+    await expect(modal).toHaveCount(0)
+    await check([11,12,13,14,15])
+  }
+  await command('history-failed')
+  await readHistory.click()
+  await expect(waiting.getByRole('alert')).toContainText('Could not refresh the history')
+  await expect(clear).toBeDisabled()
+  await sameFilters()
+  await command('history-pending')
+  await readHistory.click()
+  await expect(waiting).toContainText('still awaiting confirmation')
+  await expect(clear).toBeDisabled()
+  await sameFilters()
+  await command('history-confirmed')
+  await readHistory.click()
+  await expect(waiting).toHaveCount(0)
+  await expect(clear).toBeEnabled()
+  await expect(row(history,'Live transfer').locator('[data-download-forget]')).toBeEnabled()
+  await sameFilters()
+  const reviewed=await report()
+  assert.deepEqual(reviewed.historyReads,['history-held','history-failed','history-pending','history-confirmed'])
+  assert.equal(reviewed.receiptRead,'')
+  assert.equal(reviewed.reading,false)
+  assert.deepEqual(reviewed.checks,[])
+  // A retry moves the last entry into the queue. Do not retain the old
+  // deletion target, reset the user's filters or reveal other results.
+  await command('only-active')
+  await expect(history.locator('.transfer')).toHaveCount(0)
+  await expect(clear).toHaveCount(0)
+  await expect(waiting).toHaveCount(0)
+  await expect(row(queue,'Live transfer')).toBeVisible()
+  await sameFilters()
+  await command('original')
+  await expect(history).toContainText('No entries match your filters.')
+  await expect(clear).toBeDisabled()
+  await sameFilters()
   await button(history,'Clear filters').click()
-  await command('refresh')
   await expect(footerStatus).toContainText('Downloads to review · 1')
   await expect(row(queue,'Live transfer')).toBeVisible()
-  await page.locator('.toast button').first().click()
   await check([11,12,13,14,15])
   await captureStart(1600,'history-view-full')
   assert.ok(await history.evaluate(section=>{
@@ -134,7 +207,7 @@ export async function historyViewScenario(page,expect,problems,capture) {
   await expect(button(failed,'Cancel download')).toHaveCount(0)
   await expect(button(failed,'Remove from history')).toHaveCount(0)
   await expect(discard).toHaveText('Delete partial file')
-  await expect(hide).toHaveText('Hide')
+  await expect(hide).toHaveText('Hide from history')
   await command('offline')
   await expect(button(cancelled,'Retry')).toBeDisabled()
   await expect(button(cancelled,'Check local copy')).toHaveCount(0)
@@ -158,17 +231,19 @@ export async function historyViewScenario(page,expect,problems,capture) {
   await button(modal,'Back').click()
   await expect(modal).toHaveCount(0)
   await check([11,12,13,14,15])
-  for (const [locale,name,discardLabel,hideLabel] of [
-    ['it','Verifica copia locale','Elimina file parziale','Nascondi'],
-    ['de','Lokale Kopie prüfen','Teildatei löschen','Ausblenden'],
-    ['es','Verificar copia local','Eliminar archivo parcial','Ocultar'],
-    ['fr','Vérifier la copie locale','Supprimer le fichier partiel','Masquer'],
-    ['en','Check local copy','Delete partial file','Hide'],
+  for (const [locale,name,discardLabel,hideLabel,removeLabel] of [
+    ['it','Verifica copia locale','Elimina file parziale','Nascondi dalla cronologia','Rimuovi dalla cronologia'],
+    ['de','Lokale Kopie prüfen','Teildatei löschen','Im Verlauf ausblenden','Aus Verlauf entfernen'],
+    ['es','Verificar copia local','Eliminar archivo parcial','Ocultar del historial','Quitar del historial'],
+    ['fr','Vérifier la copie locale','Supprimer le fichier partiel','Masquer de l’historique','Retirer de l’historique'],
+    ['en','Check local copy','Delete partial file','Hide from history','Remove from history'],
   ]) {
     await command(locale)
     await expect(button(paused,name)).toBeEnabled()
     await expect(button(failed,discardLabel)).toHaveText(discardLabel)
     await expect(failed.locator('[data-download-forget]')).toHaveText(hideLabel)
+    await expect(gguf.locator('[data-download-forget]')).toHaveText(removeLabel)
+    await expect(cancelled.locator('[data-download-forget]')).toHaveText(removeLabel)
     await fit(390)
     const overlap = await failed.locator('.download-actions button').evaluateAll(elements=>{
       const boxes=elements.map(e=>e.getBoundingClientRect())
@@ -212,8 +287,6 @@ export async function historyViewScenario(page,expect,problems,capture) {
   await expect(clear).toBeDisabled()
   await search.fill('BATCH/')
   await expect(history.locator('.transfer')).toHaveCount(2)
-  const type = history.getByRole('combobox',{name:'Download category'})
-  const status = history.getByRole('combobox',{name:'Download status'})
   await type.selectOption('Pacchetti')
   await expect(history.locator('.transfer')).toHaveCount(1)
   await expect(row(history,'Basalt file')).toBeVisible()
@@ -302,6 +375,23 @@ export async function historyViewScenario(page,expect,problems,capture) {
   await expect(footerStatus).toHaveText('Open downloads')
   await check([],true,true)
 
+  // An interruption after publication leaves a paused vendor package. Its
+  // offline review is bound to the displayed profile and receipt, not a URL.
+  await command('package-only')
+  const archive = row(queue,'Whisper archive')
+  await expect(button(archive,'Check local copy')).toBeEnabled()
+  await expect(button(archive,'Resume')).toHaveCount(0)
+  await command('online')
+  await expect(button(archive,'Check local copy')).toHaveCount(0)
+  await expect(button(archive,'Resume')).toBeEnabled()
+  await command('offline')
+  await expect(button(archive,'Check local copy')).toBeEnabled()
+  await command('check-package')
+  await button(archive,'Check local copy').click()
+  await expect(archive).toHaveCount(0)
+  await expect(row(history,'Whisper archive')).toBeVisible()
+  await check([],true,true)
+
   // Neither empty-history link should land in recommendations when another
   // profile owns all the models. Never open or inspect that other profile.
   const profile = history.locator('[data-download-profile]')
@@ -360,7 +450,7 @@ export async function historyViewScenario(page,expect,problems,capture) {
   await expect(button(detail,'Use in chat')).toBeVisible()
   const final = await report()
   assert.deepEqual([...final.faults,...problems],[])
-  assert.deepEqual(final.checks,['check-incomplete','check-final','profiles.list','model.inventory','model.recover'])
+  assert.deepEqual(final.checks,['check-incomplete','check-final','check-package','profiles.list','model.inventory','model.recover'])
   assert.deepEqual(final.entries,[])
   assert.deepEqual(final.models,['Local GGUF','Paused transfer','Final copy after cancel'])
   assert.equal(final.partial,4096)

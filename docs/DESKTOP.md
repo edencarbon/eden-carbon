@@ -1,17 +1,29 @@
 # Desktop assistant
 
-Desktop assistant works with one image at a time on your Windows PC. Windows can read text without a language model. Optional local models can answer questions about the image or locate controls. All three tools work independently of NOCA.
+[Schermi in italiano](#schermi-in-italiano) · [Ripristinare un file di visione](#ripristinare-un-file-di-visione)
+
+Use **Screens** to arrange Windows apps or preview a monitor. **Desktop assistant** can read text, answer a question or find controls in one image. Both work locally with NOCA turned off.
 
 ## Screens
 
-Enter `/screens` in **Chat** or open **Home → Screens**. You can also choose **Screens** on the NVIDIA NOCA page or go through **Agents → Live View** or the desktop assistant. The map shows Windows monitor positions and sizes. It starts without sharing any pixels.
+Enter `/noca pc`, `/noca windows` or `/screens` in **Chat**, or choose **NVIDIA NOCA → This PC**. The map shows monitor positions and sizes without capturing images. Select **Primary** or another display. **Move EDEN here** moves only EDEN after confirmation. Exit full screen first.
 
-For a [temporary Linux desktop](NOCA-CONTROLS.md#use-a-temporary-linux-desktop), choose **NOCA virtual screens** or enter `/noca screens`. The control button there sends input only to the selected Linux desktop. The Windows preview below never forwards your clicks or keystrokes to an app.
+For one of the eight [temporary Linux desktops](NOCA-CONTROLS.md#use-a-temporary-linux-desktop), enter `/noca screens` instead. Mouse and keyboard control there applies only to the selected Linux desktop.
 
-1. Select a display on the map or in the list. **Move EDEN here** moves only the Carbon window after you confirm. Exit full screen first.
-2. To switch apps, choose **Show windows**. Confirm that EDEN may show the eligible app names on that monitor for one minute. Click a name to bring that window forward and interact with it in Windows. Minimized, elevated and some protected or system windows are excluded. Refresh if an app moves. No keystrokes or clicks go to another application through the preview.
-3. To view a screen or window, select **Choose what to show** and choose the source in the system picker. The picker makes the final selection independently of the display map. Hide sensitive data first. Use the zoom buttons or double-click and drag. Press **Esc** to stop. If Windows is still asking for a source, dismiss its picker too. **Switch to an app…** stops the preview and returns you to the map. Choose the app’s monitor and confirm **Show windows** before selecting the app.
-4. To examine one image, choose an action under **Use a still frame** below the preview. The video stops immediately. The editor shows the full frame, even if you zoomed in. Drag over an area and choose **Crop** to keep it or **Redact permanently** to cover it on the working copy.
+### Arrange Windows apps
+
+1. On the selected monitor choose **Arrange windows → Show available apps**. EDEN lists app names for one minute or one request. It reads no document titles or images for this step.
+2. Select **Place two windows side by side**, then **Snap left** beside the first app. Check the app and display in the Windows prompt and select **Allow once**.
+3. Within a minute, select **Choose the second window** or **Done** to keep just the first move. For the second app, approve a fresh list, select **Snap right** and confirm again. If no other app is available, open one on the same display and select **Refresh**.
+
+For a single window, choose **Maximize** or open **All actions** and select an app. To switch apps directly, choose **Show windows** on the map, select a name and confirm in Windows.
+
+Windows gives you up to 15 seconds per action, less if the list expires sooner. Press **Esc** to cancel a pending request. If the result is unclear, check the window before retrying. **Recent window actions** shows only the time, action and result of up to 16 attempts held in memory.
+EDEN skips some windows, including password managers, terminals and apps running as administrator. If several windows share the same app name, try leaving just one visible on this monitor. Only supported actions appear.
+
+### Preview a monitor or window
+1. Hide sensitive data and select **Choose what to show**. Pick a source in Windows even if you selected a display on the map. Double-click to zoom and drag to explore. **Esc** stops the preview. Dismiss the Windows picker separately if still open. **Switch to an app…** stops the video and returns to the map.
+2. To examine one image, choose an action under **Use a still frame** below the preview. The video stops immediately. The editor shows the full frame, even if you zoomed in. Drag over an area and choose **Crop** to keep it or **Redact permanently** to cover it on the working copy.
 
 | Action | What to do in the editor |
 |---|---|
@@ -19,7 +31,7 @@ For a [temporary Linux desktop](NOCA-CONTROLS.md#use-a-temporary-linux-desktop),
 | **Ask a question** | Enter a question for Qwen3-VL, such as “What does this warning mean?” You can also leave the field blank for a description. |
 | **Find buttons** | OmniParser looks for icons and controls. Select an item in the results to highlight it in the image. This leaves the actual app untouched. |
 
-For Qwen3-VL or OmniParser, check the permission box and select **Review analysis**. Check exactly what the model will see, then choose **Analyse once**. If the tool is unavailable, check the [required files](#restore-a-removed-vision-file). EDEN waits for you to choose how to proceed.
+For Qwen3-VL or OmniParser, tick the permission box and select **Review analysis**. Check what the model will see, then choose **Analyse once**. For first setup, see [local vision](VOICE-AND-VISION.md#analyse-one-image). You can also [restore a removed file](#restore-a-removed-vision-file).
 
 Choose **Discard and return to Screens** to clear the frame and reopen the map. The preview stays off until you choose another source.
 
@@ -29,9 +41,23 @@ The Windows picker depends on [WebView2 screen capture support](https://learn.mi
 
 ### Schermi in italiano
 
-In **Chat** scrivi `/schermi` oppure apri **Home → Schermi**. La mappa mostra la posizione dei monitor Windows senza acquisire immagini. Per spostare EDEN seleziona un altro monitor e conferma **Sposta EDEN qui**. Per usare un’app scegli il suo monitor e conferma **Mostra finestre**. Hai un minuto per selezionare un nome e portare la finestra in primo piano.
+In **Chat** digita `/noca pc`, `/noca windows` o `/schermi`, oppure scegli **NVIDIA NOCA → Questo PC**. La mappa mostra la posizione dei monitor Windows senza acquisire immagini. Scegli **Principale** o un altro schermo. Per spostare solo EDEN esci dallo schermo intero e conferma **Sposta EDEN qui**.
 
-Per un [desktop Linux temporaneo](NOCA-CONTROLS.md#usa-un-desktop-linux-temporaneo) scegli **Schermi virtuali NOCA** o digita `/noca schermi`. Lì puoi attivare mouse e tastiera per il solo desktop Linux selezionato. L’anteprima di Windows descritta qui sotto non inoltra clic o tasti alle app.
+Per uno degli otto [desktop Linux temporanei](NOCA-CONTROLS.md#usa-un-desktop-linux-temporaneo) digita `/noca schermi`. Lì puoi attivare mouse e tastiera per il solo desktop Linux selezionato.
+
+#### Organizza le app di Windows
+
+1. Sul monitor scelto premi **Organizza finestre → Mostra app disponibili**. L’elenco mostra i nomi delle app per un minuto o una sola richiesta. Questo passaggio non legge titoli di documenti o immagini.
+2. Premi **Affianca due finestre**, poi **Affianca a sinistra** accanto alla prima app. Controlla app e schermo nella finestra di Windows e premi **Consenti una volta**.
+3. Entro un minuto premi **Scegli la seconda finestra** oppure **Fine** per mantenere solo il primo spostamento. Per la seconda app autorizza un nuovo elenco, premi **Affianca a destra** e conferma di nuovo. Se non ci sono altre app disponibili, aprine una sullo stesso monitor e premi **Aggiorna**.
+
+Per una sola finestra premi **Massimizza** oppure seleziona un’app in **Tutte le azioni**. Per passare direttamente a un’app scegli **Mostra finestre** sulla mappa, seleziona un nome e conferma in Windows.
+
+Hai fino a 15 secondi per confermare ogni azione, meno se l’elenco scade prima. Premi **Esc** per annullare una richiesta in sospeso. Se l’esito è incerto, controlla la finestra prima di riprovare. **Azioni recenti sulle finestre** mostra solo ora, azione ed esito degli ultimi 16 tentativi conservati in memoria.
+
+EDEN esclude alcune finestre, tra cui gestori di password, terminali e app aperte come amministratore. Se più finestre hanno lo stesso nome, prova a lasciarne visibile una sola sul monitor. Compaiono solo le azioni disponibili.
+
+#### Anteprima di un monitor o di una finestra
 
 Per vedere l’anteprima, nascondi i dati privati e premi **Scegli cosa mostrare**. Seleziona il monitor o la finestra in Windows anche se hai già scelto un monitor sulla mappa. Il video resta sul PC, senza audio. NOCA e gli altri agenti non ricevono accesso al desktop. Fai doppio clic per ingrandire e trascina per esplorare i dettagli. **Passa a un’app…** ferma il video e riapre la mappa.
 
@@ -43,7 +69,7 @@ Per esaminare una sola immagine scegli un’azione sotto **Usa un fotogramma**. 
 | **Fai una domanda** | Scrivi una domanda per Qwen3-VL, per esempio «Cosa significa questo avviso?». Lascia il campo vuoto per ottenere una descrizione. |
 | **Trova pulsanti** | OmniParser cerca icone e comandi. Seleziona un risultato per evidenziarlo nell’immagine. L’app originale resta invariata. |
 
-Per Qwen3-VL e OmniParser spunta la casella e premi **Rivedi analisi**. Controlla cosa vedrà il modello e premi **Analizza una volta**. Se lo strumento non è disponibile, controlla i [file necessari](#ripristinare-un-file-di-visione).
+Per Qwen3-VL e OmniParser spunta la casella e premi **Rivedi analisi**. Controlla cosa vedrà il modello e premi **Analizza una volta**. Per la prima configurazione vedi [Visione locale](VOICE-AND-VISION.it.md#analizza-una-sola-immagine). Puoi anche [ripristinare un file rimosso](#ripristinare-un-file-di-visione).
 
 Per scartare il fotogramma premi **Cancella e torna a Schermi**. La mappa si riapre con l’anteprima spenta. Se l’analisi è già in corso, premi **Interrompi e cancella**.
 
@@ -51,21 +77,21 @@ Con **Alt+Tab** l’anteprima può restare attiva. **Interrompi** o **Esc** la f
 
 ## Restore a removed vision file
 
-Open **More → Desktop assistant → Local vision**. If your current profile still has the download record, **Restore** can retrieve the Qwen3-VL projector (mmproj) or the OmniParser V2 detector (ONNX) even after you clear the visible download history. You can check for both without opening an image. **Local only** in **Settings → Connections** blocks downloads.
+Open **Components → Local vision → Check local files**. Choose **Restore in Local vision** for a missing Qwen3-VL image file (`mmproj`) or OmniParser V2 detector (ONNX). You can also enter `/vision`. EDEN can use a download record in the active profile even after you clear the visible history. **Local only** in **Settings → Connections** blocks downloads.
 
 1. Select **Restore** for one missing file. Check its source, revision, size and license. A license marked `other` requires reading the publisher’s terms. Check the consent box and choose **Download again** for that file.
 2. Track the transfer in **Downloads**. Once it finishes, return to **Local vision** and choose **Check vision components**. The download does not start an analysis or send your image or chat.
 
-Qwen needs `Qwen3VL-4B-Instruct-Q4_K_M.gguf` from the same revision. If the projector option is missing, check **My models** for the base file. OmniParser also needs the verified OmniVision-2 runtime in your profile. The detector download includes only the ONNX file.
+If the Qwen image file is missing, first check **Model Hub → Installed** for `Qwen3VL-4B-Instruct-Q4_K_M.gguf` from the same revision. If both files are missing, download the base model first. OmniParser requires **OmniVision-2** in **Components** as well as the ONNX file.
 
 ### Ripristinare un file di visione
 
-Apri **Altro → Assistente desktop → Visione locale**. Se il profilo attivo conserva i dati del download, puoi recuperare il proiettore Qwen3-VL (mmproj) o il rilevatore OmniParser V2 (ONNX) anche dopo aver svuotato la cronologia. Non serve aprire un’immagine. **Solo locale** in **Impostazioni → Connessioni** blocca i download.
+Apri **Componenti → Visione locale → Controlla i file locali**. Scegli **Ripristina in Visione locale** per il file immagini di Qwen3-VL (`mmproj`) o il rilevatore OmniParser V2 (ONNX). Puoi anche digitare `/visione`. EDEN può usare i dati del download nel profilo attivo anche dopo la pulizia della cronologia. **Solo locale** in **Impostazioni → Connessioni** blocca i download.
 
 1. Premi **Ripristina** accanto al file mancante. Controlla origine, revisione, dimensione e licenza. Se leggi `other`, consulta le condizioni dell’autore. Spunta la casella e premi **Scarica di nuovo** per autorizzare quel singolo file.
 2. Segui il trasferimento in **Download**. Al termine torna in **Visione locale** e premi **Verifica i componenti di visione**. Il download non avvia l’analisi e non invia immagini o chat.
 
-Per Qwen serve `Qwen3VL-4B-Instruct-Q4_K_M.gguf` della stessa revisione. Se manca il pulsante per il proiettore, controlla il modello di base in **I miei modelli**. Per OmniParser serve anche il runtime OmniVision-2 verificato nel profilo. Il download del rilevatore include solo il file ONNX.
+Se manca il file immagini di Qwen, cerca prima `Qwen3VL-4B-Instruct-Q4_K_M.gguf` della stessa revisione in **Model Hub → Installati**. Se mancano entrambi i file, scarica prima il modello di base. Per OmniParser serve anche **OmniVision-2** in **Componenti**, oltre al file ONNX.
 
 ## Read a screenshot
 

@@ -3,7 +3,7 @@ import {WindowButtons} from './WindowButtons'
 import {useState,useRef,useEffect,useId} from 'react'
 import type {ButtonHTMLAttributes,ReactNode,FormEvent} from 'react'
 import {X,LoaderCircle,ChevronDown,Check,Search} from 'lucide-react'
-import {close,fail,open,toast} from './client'
+import {close,dialogOpening,fail,open,toast} from './client'
 export function Mark({size=28}:{size?:number}){return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round"><path d="M1.8 8 14 2l12.2 6L14 14zM1.8 14 14 20l12.2-6M1.8 20 14 26l12.2-6"/></svg>}
 type Btn=Omit<ButtonHTMLAttributes<HTMLButtonElement>,'onClick'> & {onClick?:(e:React.MouseEvent<HTMLButtonElement>)=>unknown;primary?:boolean;hint?:string;label?:string}
 export function Button({onClick,children,primary,className='',hint,label,disabled,...props}:Btn){
@@ -30,6 +30,7 @@ export function Empty({icon:Icon,title,children,action}:{icon:React.ElementType;
 // from a verification dialog). Only the top modal owns the window buttons.
 const modalStack = new Set<HTMLDialogElement>()
 function presentDialog(d:HTMLDialogElement){
+ window.dispatchEvent(new Event(dialogOpening))
  d.showModal()
  Array.from(modalStack).at(-1)?.removeAttribute('data-front')
  modalStack.add(d)
@@ -42,14 +43,15 @@ function presentDialog(d:HTMLDialogElement){
   d.close()
  }
 }
-export function Dialog({title,children,wide=false,footer,onClose=close,submit}:{title:string;children:ReactNode;wide?:boolean;footer?:ReactNode;onClose?:()=>void;submit?:(e:FormEvent)=>unknown}){
+export function Dialog({title,children,wide=false,footer,onClose=close,submit,newNoticesOnly=false}:{title:string;children:ReactNode;wide?:boolean;newNoticesOnly?:boolean;footer?:ReactNode;onClose?:()=>void;submit?:(e:FormEvent)=>unknown}){
  const ref=useRef<HTMLDialogElement>(null),id=useId(),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const prior=useRef(newNoticesOnly?toast.get():null)
  useEffect(()=>presentDialog(ref.current!),[])
  async function send(e:FormEvent){e.preventDefault();if(!submit||busy)return;setBusy(true);setError('');try{await submit(e)}catch(e){setError(String(e instanceof Error?e.message:e))}finally{setBusy(false)}}
  return <dialog ref={ref} className={wide?'wide':''} aria-labelledby={id} onCancel={e=>{e.preventDefault();if(!busy)onClose()}} onClick={e=>{if(e.target===ref.current && !busy)onClose()}}>
  <form onSubmit={send}><header><h2 id={id}>{title}</h2><Button label={tr("Chiudi")} className="icon" disabled={busy} onClick={onClose}><X/></Button></header>
  <div className="dialogbody">{children}{error&&<div role="alert" className="callout">{tr(error)}</div>}</div>
- <Toast/>
+ <Toast skip={prior.current}/>
  {footer&&<footer>{busy?<LoaderCircle className="spin"/>:null}<fieldset disabled={busy}>{footer}</fieldset></footer>}
  </form><WindowButtons floating/></dialog>
 }
@@ -60,4 +62,4 @@ export function Select({value,onChange,items,label,disabled}:{value:string;onCha
 }
 export function Tabs({items,value,onChange}:{items:string[];value:string;onChange:(s:string)=>unknown}){return <div className="tabs">{items.map(i=><Button key={i} className={value===i?'selected':''} aria-pressed={i===value} onClick={()=>onChange(i)}>{tr(i)}</Button>)}</div>}
 export function SearchBox({value,onChange,placeholder=tr('Cerca…'),autoFocus=false}:{value:string;onChange:(s:string)=>void;placeholder?:string;autoFocus?:boolean}){return <div className="searchbox"><Search size={20}/><input aria-label={placeholder} placeholder={placeholder} value={value} onChange={e=>onChange(e.target.value)} data-focus={autoFocus||undefined}/>{value&&<Button className="icon" label={tr("Pulisci ricerca")} onClick={()=>onChange('')}><X size={17}/></Button>}</div>}
-export function Toast(){const v=toast.use();return v?<div className="toast" role={v.error?'alert':'status'}>{!v.error&&<Check size={18}/>}<span>{v.text}</span><Button label={tr("Chiudi avviso")} className="icon" onClick={()=>toast.set(null)}><X size={17}/></Button></div>:null}
+export function Toast({skip}:{skip?:ReturnType<typeof toast.get>}={}){const v=toast.use();return v&&v!==skip?<div className="toast" role={v.error?'alert':'status'}>{!v.error&&<Check size={18}/>}<span>{v.text}</span><Button label={tr("Chiudi avviso")} className="icon" onClick={()=>toast.set(null)}><X size={17}/></Button></div>:null}

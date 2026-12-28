@@ -22,6 +22,7 @@ Var LayoutCode
 Var PriorPayload
 Var BackupSlot
 Var InstalledVersion
+Var SuggestedDir
 InstallDir "$LOCALAPPDATA\Programs\${NAME}"
 InstallDirRegKey HKCU "${UNKEY}" "InstallLocation"
 Icon "..\src-tauri\icons\icon.ico"
@@ -39,6 +40,7 @@ ShowUninstDetails show
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "..\LICENSE"
 !insertmacro MUI_PAGE_COMPONENTS
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE OfferSeparateDirectory
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom Review
 !insertmacro MUI_PAGE_INSTFILES
@@ -53,6 +55,12 @@ LangString Welcome ${LANG_ITALIAN} "Versione di prova non firmata per Windows x6
 LangString Welcome ${LANG_ENGLISH} "Unsigned test build for Windows x64. Install or repair EDEN Carbon and the local llama.cpp engine (MIT).$\r$\n$\r$\nMicrosoft Edge WebView2 and Microsoft Visual C++ x64 are required. If missing, allow a download from Microsoft and review their terms. Only prerequisites may need administrator privileges.$\r$\n$\r$\nCurrent user only. No weights included. Close EDEN Carbon first. Chats, notes and models are kept."
 LangString Desk ${LANG_ITALIAN} "Collegamento sul desktop"
 LangString Desk ${LANG_ENGLISH} "Desktop shortcut"
+LangString Light ${LANG_ENGLISH} "Light start shortcut in Start (after first launch)"
+LangString Light ${LANG_ITALIAN} "Avvio leggero in Start (dopo il primo avvio)"
+LangString LightInfo ${LANG_ENGLISH} "Open your default profile without loading a model or polling the GPU."
+LangString LightInfo ${LANG_ITALIAN} "Apri il profilo predefinito senza caricare modelli o monitorare la GPU."
+LangString LightKept ${LANG_ENGLISH} "The optional light shortcut could not be added. Existing shortcuts were kept."
+LangString LightKept ${LANG_ITALIAN} "Impossibile aggiungere il collegamento leggero. I collegamenti esistenti sono stati conservati."
 LangString Required ${LANG_ITALIAN} "App, motore e collegamento Start"
 LangString Required ${LANG_ENGLISH} "Application, runtime and Start shortcut"
 LangString Web ${LANG_ITALIAN} "WebView2 è necessario. Scaricare da Microsoft il programma di installazione (2 MB) e avviarlo? Scaricherà il runtime da Internet."
@@ -63,6 +71,10 @@ LangString Failed ${LANG_ITALIAN} "Installazione sospesa. Se manca un prerequisi
 LangString Failed ${LANG_ENGLISH} "Setup stopped. For missing or changed packages install the official Microsoft prerequisite from the guide and retry."
 LangString Locked ${LANG_ITALIAN} "Chiudi EDEN Carbon e riprova. Usa una cartella vuota oppure il percorso di installazione esistente. Verifica spazio e permessi."
 LangString Locked ${LANG_ENGLISH} "Close EDEN Carbon and retry. Choose an empty folder or the existing installation path. Check disk space and permissions."
+LangString OfferSeparate ${LANG_ENGLISH} "Setup cannot verify the backup folders in $INSTDIR against this version. All existing files will stay in place.$\r$\n$\r$\nUse this free folder instead?$\r$\n$SuggestedDir$\r$\n$\r$\nChoose No to select another empty folder."
+LangString OfferSeparate ${LANG_ITALIAN} "Questa versione non può verificare le cartelle di backup in $INSTDIR. Tutti i file presenti resteranno al loro posto.$\r$\n$\r$\nVuoi usare questa cartella libera?$\r$\n$SuggestedDir$\r$\n$\r$\nScegli No per selezionare un’altra cartella vuota."
+LangString PickSeparate ${LANG_ENGLISH} "Setup cannot verify the backup folders in $INSTDIR against this version. Choose another empty folder to keep all existing files in place."
+LangString PickSeparate ${LANG_ITALIAN} "Questa versione non può verificare le cartelle di backup in $INSTDIR. Scegli un’altra cartella vuota per conservare i file presenti."
 LangString Interrupted ${LANG_ENGLISH} "Setup cannot safely finish in $INSTDIR.$\r$\n$\r$\nClose EDEN. Leave eden-install.ini and Uninstall.exe in place. Never launch pending files. If these are local folders without links, back up the entire installation. Move an existing app.pending outside this folder and retry with the same installer. Only if app is verified intact, keep app.new and app.old outside this folder as backups before retrying. If app is missing, paths contain links or you are unsure, keep everything and ask for help."
 LangString Interrupted ${LANG_ITALIAN} "Impossibile completare in sicurezza l'installazione in $INSTDIR.$\r$\n$\r$\nChiudi EDEN. Lascia al loro posto eden-install.ini e Uninstall.exe. Non avviare file in sospeso. Se le cartelle sono locali e senza collegamenti, copia l'intera installazione per sicurezza. Sposta l'eventuale app.pending fuori da questa cartella e riprova con lo stesso installer. Solo se hai verificato che app è integra, conserva app.new e app.old altrove prima di riprovare. Se app manca, ci sono collegamenti o hai dubbi, conserva tutto e chiedi assistenza."
 LangString Recovered ${LANG_ENGLISH} "The verified app is back in $INSTDIR\app. Any second verified copy is preserved in app.pending. Setup stopped without launching the app. Run this same installer again to finish."
@@ -112,6 +124,33 @@ FunctionEnd
   IfErrors ${failure}
   StrCmp $R5 1 ${failure}
 !macroend
+; Interactive fresh installation only. A refusal returns to the directory
+; page. The next page shows the chosen destination before setup proceeds.
+; Never redirect a registered install or a silent invocation.
+Function OfferSeparateDirectory
+  IfSilent done
+  ReadRegStr $0 HKCU "${UNKEY}" "InstallLocation"
+  StrCmp $0 "" 0 done
+  !insertmacro ExtractCheck done
+  !insertmacro CheckFiles suggest done
+  StrCmp $R5 201 noSlot
+  ${If} $R5 >= 202
+  ${AndIf} $R5 <= 233
+    IntOp $R6 $R5 - 200
+    StrCpy $SuggestedDir "$INSTDIR ($R6)"
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(OfferSeparate)" /SD IDNO IDYES accepted
+    Abort
+  ${EndIf}
+  Goto done
+accepted:
+  StrCpy $INSTDIR "$SuggestedDir"
+  Goto done
+noSlot:
+  MessageBox MB_ICONINFORMATION "$(PickSeparate)" /SD IDOK
+  Abort
+done:
+  ClearErrors
+FunctionEnd
 !macro CheckOwner failure
   ReadRegStr $0 HKCU "${UNKEY}" "InstallLocation"
   StrCmp $0 "$INSTDIR" 0 ${failure}
@@ -387,6 +426,34 @@ Section /o "$(Desk)"
   CreateShortcut "$DESKTOP\${NAME}.lnk" "$INSTDIR\${BIN}"
   WriteIniStr "$INSTDIR\eden-install.ini" "EDEN" "Desktop" "1"
 SectionEnd
+; Optional in the public installer. The isolated lifecycle tests also check
+; the task arguments on a real link, without ever launching the application.
+!ifdef TEST_INSTALLATION
+Section "$(Light)"
+!else
+Section /o "$(Light)"
+!endif
+  StrCpy $3 "$SMPROGRAMS\${NAME} (Light).lnk"
+  IfFileExists "$3" lightKept
+  ClearErrors
+  InitPluginsDir
+  SetOutPath "$INSTDIR"
+  CreateShortcut "$PLUGINSDIR\light.lnk" "$INSTDIR\${BIN}" "--light" "$INSTDIR\${BIN}" 0 SW_SHOWNORMAL "" "$(LightInfo)"
+  IfErrors lightKept
+  ; Publish an optional new link only. Do not overwrite any existing path.
+  StrCpy $4 "$PLUGINSDIR\light.lnk"
+  System::Call 'kernel32::MoveFileExW(w r4, w r3, i 10) i .r2'
+  StrCmp $2 1 0 lightKept
+  ClearErrors
+  GetFileTime "$3" $0 $1
+  IfErrors lightKept
+  WriteRegStr HKCU "${UNKEY}" "LightShortcutTime" "$0-$1"
+  Goto lightDone
+lightKept:
+  DetailPrint "$(LightKept)"
+lightDone:
+  ClearErrors
+SectionEnd
 Section "Uninstall"
   !insertmacro ExtractCheck unsafe
   !insertmacro CheckFiles remove unsafe
@@ -401,6 +468,17 @@ Section "Uninstall"
   !insertmacro DeleteApp "$INSTDIR\app"
   IfErrors unsafe
   Delete "$SMPROGRAMS\${NAME}.lnk"
+  ; Preserve a link the user created or modified after installation.
+  ReadRegStr $2 HKCU "${UNKEY}" "LightShortcutTime"
+  StrCpy $3 "$SMPROGRAMS\${NAME} (Light).lnk"
+  StrCmp $2 "" keepLight
+  ClearErrors
+  GetFileTime "$3" $0 $1
+  IfErrors keepLight
+  StrCmp "$0-$1" $2 0 keepLight
+  Delete "$3"
+keepLight:
+  ClearErrors
   ReadINIStr $0 "$INSTDIR\eden-install.ini" "EDEN" "Desktop"
   ${If} $0 == "1"
     Delete "$DESKTOP\${NAME}.lnk"

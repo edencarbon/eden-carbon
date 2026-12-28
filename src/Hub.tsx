@@ -3,15 +3,18 @@ import {UseModel,useModelChoice,usePreparation} from './continuity'
 import {continuity} from './continuity/session'
 import {agentVisit,useAgentVisit} from './agents-guide/modelVisit'
 import {useEffect,useRef,useState} from 'react'
-import {Box,Plus,Download,Star,ShieldCheck,FolderOpen,FilePlus2} from 'lucide-react'
+import {Box,Plus,Download,Star,FolderOpen,FilePlus2} from 'lucide-react'
 import {api,change,open,go,getModel,route,snapshot,formatBytes,notify,importProgress,close,telemetry,useStateData,favorite,modal,refresh} from './client'
 import {MemoryButton} from './model-memory'
 import {RemoveModelButton} from './model-memory/RemoveModel'
 import {Button,Dialog,PageHead,Row,Tabs,Empty,SearchBox} from './ui'
 import CatalogSearch,{CatalogMemory,destination,memoryLabel} from './Catalog'
 import ModelLibrary from './model-library'
-import {library} from './model-library/logic'
+import {useVerification} from './model-library/useVerification'
+import {resolvedFiles,useInventory} from './model-library/checks'
+import {fileIssue,library} from './model-library/logic'
 import {catalogPreset} from './engineguide/logic'
+import {followBasalt} from './noca/SetupReturn'
 import type {Catalog,Model,Transfer} from './types'
 export type Candidate={ticket:string;name:string;bytes:number;arch:string;context:number;checkExisting?:boolean}
 export async function pickModel(){
@@ -42,6 +45,7 @@ function ImportForm({item}:{item:Candidate}){
        // The native ticket is single-use. Keep the receipt even when the
        // following refresh or service switch fails.
        model=await api<Imported>('model.import',{ticket:item.ticket,consent:true})
+       resolvedFiles(s,[model.id])
        await refresh()
      }
      if(!live()){remember(model);return}
@@ -91,14 +95,17 @@ export default function Hub(){
  const page=route.use(),target=page.target
  const [preset,clearPreset]=useState(()=>catalogPreset(target))
  const s=useStateData()
- const [tab,T]=useState<string>(()=>preset?'Catalogo online':target==='installed'||target?.startsWith('installed:')||
+ const [tab,T]=useState<string>(()=>preset?'Catalogo online':target==='recommended'?'Consigliati':target==='installed'||target?.startsWith('installed:')||
    library(s).length||!target&&s.personalCount&&!s.personalProfile&&!s.restored?'Installati':'Consigliati')
- const [query,Q]=useState(''),[selection,select]=useState(getModel(s)?.id||s.catalog[0]?.id||''),[checked,setChecked]=useState('')
+ const [query,Q]=useState(''),[selection,select]=useState(getModel(s)?.id||s.catalog[0]?.id||'')
  const all=[...s.catalog,...s.models.filter(m=>!s.catalog.some(c=>c.id===m.id))]
  const items=all.filter(x=>(tab==='Consigliati'?'repo'in x:s.favorites?.includes(x.id))&&(x.name+('repo'in x?x.repo+' '+x.license+' '+x.format:x.architecture)).toLowerCase().includes(query.toLowerCase()))
  const chosen=items.find(m=>m.id===selection)||items[0]
  const data=s.catalog.find(c=>c.id===chosen?.id)||s.transfers.find(t=>t.id===chosen?.id)?.meta
  const local=s.models.find(c=>c.id===chosen?.id)
+ const inventory=useInventory(s)
+ const problem=local && fileIssue(inventory,local.id)
+ const verification=useVerification(s,!problem&&(tab==='Consigliati'||tab==='Preferiti')?local:undefined,tab)
  const saved=local&&s.transfers.some(t=>t.id===local.id&&registeredFile(t))
  const transfer=s.transfers.find(t=>t.id===chosen?.id&&['running','checking','paused','queued'].includes(t.state))
  const installed=!s.connection?.active&&getModel(s)?.id===local?.id,hard=s.profile.mode==='advanced'
@@ -109,10 +116,13 @@ export default function Hub(){
    if(target==='installed'||target?.startsWith('installed:')){
      clearPreset(undefined);T('Installati');Q('')
    }
+   if(target==='recommended'){
+     clearPreset(undefined);T('Consigliati');Q('')
+   }
  },[page])
  function showInstalled(id:string){
    const target='installed:'+id
-   go('hub',target)
+   followBasalt('hub',target)
    if(route.get().view==='hub'&&route.get().target===target){
      clearPreset(undefined);T('Installati');Q('')
    }
@@ -131,8 +141,9 @@ export default function Hub(){
  <SearchBox placeholder={tr("Cerca modelli…")} value={query} onChange={Q}/>
  <div className="list">{items.map(m=>{
  const info=s.models.find(x=>x.id===m.id)
+ const issue=info && fileIssue(inventory,m.id)
  return <div key={m.id} className={'modelitem '+(chosen?.id===m.id?'active':'')}>
- <Button className="plain grow" aria-pressed={chosen?.id===m.id} onClick={()=>select(m.id)}><Box size={29}/><span><strong>{m.name}</strong><small>{'repo'in m?m.repo.split('/')[0]+' · GGUF · '+m.format:m.architecture+' · GGUF'} · {formatBytes(m.bytes)}{info?tr("· Installato"):''}</small></span></Button>
+ <Button className="plain grow" aria-pressed={chosen?.id===m.id} onClick={()=>select(m.id)}><Box size={29}/><span><strong>{m.name}</strong><small>{'repo'in m?m.repo.split('/')[0]+' · GGUF · '+m.format:m.architecture+' · GGUF'} · {formatBytes(m.bytes)}{issue?' · '+tr(issue):info?tr("· Installato"):''}</small></span></Button>
  <Button className="icon" label={tr("Preferito")} aria-pressed={!!s.favorites?.includes(m.id)} onClick={()=>favorite(m.id)}><Star fill={s.favorites?.includes(m.id)?'currentColor':'none'}/></Button></div>})}
  {!items.length&&<Empty icon={Box} title={query?tr("Nessun modello corrispondente"):tr("Nessun preferito")} action={<Button onClick={()=>{T('Consigliati');Q('')}}>{tr("Vedi i consigliati")}</Button>}/>}</div>
  <div className="muted push">{tr("I modelli restano sul tuo PC.")}</div>
@@ -147,7 +158,9 @@ export default function Hub(){
  <Row label={tr("Compatibilità")}>{local?.tested?tr("Provata su questo PC"):data?.verified?tr("Testo · CPU verificato"):tr("Da provare")}</Row>
  </div>{hard&&data&&<div className="mono muted">{data.file}</div>}
  <details><summary>{tr('Integrità e revisione')}</summary><p className="mono">SHA-256 · {chosen.id}</p>{data&&<p className="mono">{data.repo} · {data.revision}</p>}</details>
- {local?<><div className="actions wrap">{saved&&<ShowModelFile id={local.id}/>}<Button onClick={async()=>{await api('model.verify',{id:local.id});setChecked(local.id);notify('Integrità confermata')}}><ShieldCheck size={17}/>{checked===local.id?tr("Verificato"):tr("Verifica file")}</Button>
+ {local&&problem?<><p role="status">{tr(problem)}</p>
+   <Button primary data-review-file="" onClick={()=>showInstalled(local.id)}>{tr('Vedi in Installati')}</Button>
+ </>:local?<><div className="actions wrap">{saved&&<ShowModelFile id={local.id}/>}{verification.button}
  {!trip&&<><MemoryButton kind="gguf" modelId={local.id}/><RemoveModelButton model={local}/></>}</div>
  <UseModel id={local.id} current={installed} detail/></>:transfer?<Button primary className="push" onClick={()=>go('downloads')}>{tr("Vedi download")}</Button>:s.profile.offline?<Button className="push" onClick={()=>open('profile')}>{tr("Solo locale attivo · Profilo")}</Button>:<Button primary className="push" onClick={()=>open('download',data)}><Download/>{tr("Scarica modello")}</Button>}
  </aside>:<aside className="panel column detail"><h2>{tr("File locali")}</h2><p className="muted">{tr("Puoi importare un singolo GGUF compatibile. Le voci esterne non verificate non vengono eseguite.")}</p><Button className="push" onClick={pickModel}><FilePlus2/> {tr("Importa GGUF")}</Button></aside>}</div>}</>

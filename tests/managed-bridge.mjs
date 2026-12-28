@@ -9,7 +9,7 @@ export function managedBridge({origin}) {
   const id=i=>i.toString(16).padStart(32,'0')
   const project=id(101),chat=id(102),now=1735689600000
   const thread={id:chat,title:'Synthetic discussion',draft:'',refs:[],created:now,modified:now}
-  const prompt='Summarise the sample table.'
+  const prompt='Show available EDEN tools.'
   const state={
     project,chat,managedInstalled:false,
     profile:{id:id(103),name:'Fixture',greeting:'Bentornato',mode:'simple',locale:'en',timezone:'UTC',
@@ -35,7 +35,33 @@ export function managedBridge({origin}) {
   })
   const status={installed:true,ready:false,state:'idle',context:8192,parallel:1,reasoning:'none',
     kv:'INT8',spec:2,freeMiB:16384,attached:false,selected:first.id,choices:[first,second]}
+  // A fresh document has no remembered chat connection. Only this fixture's
+  // first snapshot can restore the decision left by a previous process.
+  const reopened=history.state?.edenChoiceFixture===true
+  const other='8'.repeat(64)
+  if(reopened){
+    history.replaceState(null,'')
+    const glimmer={...first,name:'Muse-Glimmer-1.5-NVFP4'}
+    state.personalProfile=true
+    state.personalCount=1
+    state.managedInstalled=true
+    state.previousManaged={ticket:id(901),model:glimmer.id}
+    state.settings.model=local.id
+    state.models=[{...local,name:'Qwen3-VL'},{...local,id:other,name:'Second GGUF'}]
+    state.transfers=[weight(glimmer),weight(second)]
+    // A different project's last Basalt default must not replace Glimmer.
+    Object.assign(status,{choices:[second,glimmer],selected:second.id})
+    state.messages=['Existing question','Existing answer'].map((text,seq)=>({
+      id:id(151+seq),seq,text,role:seq?'assistant':'user',status:'done',meta:{},created:now+seq
+    }))
+    const devices=new EventTarget()
+    devices.getUserMedia=devices.enumerateDevices=()=>reject('unexpected microphone request')
+    Object.defineProperty(navigator,'mediaDevices',{value:devices})
+    for(const name of ['Audio','AudioContext','AudioWorkletNode'])
+      Object.defineProperty(window,name,{value:class{constructor(){reject('unexpected audio')}}})
+  }
   let counter=0,revision=1000,reads=0,approval='',hold='',pending=null,occupied=false
+  let removalBlock=null
   function refresh(){
     check(events.size>0,'missing refresh listener')
     for(const [handler,event] of events)if(event==='carbon'){
@@ -56,10 +82,40 @@ export function managedBridge({origin}) {
       return
     }
     switch(name){
+      case 'remove-bound-preset':
+        check(!state.objects.length&&state.models[0]?.id===local.id,'unexpected preset setup')
+        state.objects=[{kind:'preset',id:id(519),name:'Work',rev:2,modified:now,data:{...state.settings,model:local.id,preset:'Work'}}]
+        removalBlock='preset'
+        break
+      case 'remove-busy-other':case 'remove-busy-job':case 'remove-busy-drive':case 'remove-busy-agent':case 'remove-busy-flow':
+      case 'remove-busy-preset':case 'remove-busy-transfer':case 'remove-busy-malformed':case 'remove-busy-clear':
+        removalBlock=name==='remove-busy-clear'?null:name.slice('remove-busy-'.length)
+        break
+      case 'generating-gguf':case 'generating-basalt':
+        check(system.engine&&status.live&&state.connection?.managed,'missing resident models')
+        state.jobs=[{id:id(301),kind:'chat',status:name==='generating-gguf'?'running':'paused',
+          created:now, modified:now, title:'Example generation',priority:3,attempt:1,
+          spec:{settings:{...state.settings},connection:name==='generating-gguf'?undefined:state.connection.id},result:{}}]
+        break
+      case 'generation-complete':state.jobs=[];break
       case 'restored':state.restored=true;break
       case 'standard':state.restored=false;break
+      case 'recoverable':
+        check(!state.models.length&&!state.connection&&!state.transfers.length,'unexpected recoverable file')
+        state.transfers=[{id:local.id,state:'done',done:local.bytes,size:local.bytes,updated:now,reason:'',
+          meta:{id:local.id,name:'Qwen3-VL sample',file:'sample-vision.gguf',container:'GGUF',bytes:local.bytes,
+            origin:'hf',external:false,repo:'sample/vision',revision:'a'.repeat(40),license:'Fixture',format:'Q4',blocked:''}}]
+        break
+      case 'elsewhere':state.transfers=[];state.personalCount=1;break
+      case 'managed-occupied':
+      case 'managed-freed':
+        check(reopened&&!state.previousManaged&&!state.connection,'unexpected managed lifetime')
+        state.managedBusy=name==='managed-occupied'
+        status.state=state.managedBusy?'starting':'idle'
+        break
       case 'available-local':
         check(!state.managedInstalled&&!state.settings.model&&!state.connection,'unexpected local model setup')
+        delete state.personalCount
         state.models=[local]
         break
       case 'previous-gguf':
@@ -67,11 +123,27 @@ export function managedBridge({origin}) {
         state.models=[local]
         state.settings.model=local.id
         break
-      case 'clear-local':state.models=[];state.settings.model='';break
+      case 'clear-local':state.models=[];state.settings.model='';state.messages=[];break
+      case 'gguf-already-live':
+        check(status.state==='idle'&&!status.live&&!state.connection&&!system.engine&&
+          !state.models.length&&!state.settings.model,'expected an empty GGUF slot and idle Basalt')
+        state.models=[local,{...local,id:other,name:'Selected spare GGUF'}]
+        state.settings.model=other
+        system.engine={model:local.id,generation:id(++revision),backend:'CPU',pid:88,threads:2,context:4096,idle:0}
+        break
       case 'resident-local':
         check(status.ready&&state.connection?.managed&&!system.engine,'expected just the managed process')
         state.models=[local]
+        state.settings.model=local.id
         system.engine={model:local.id,generation:id(++revision),backend:'CPU',pid:89,threads:2,context:4096,idle:0}
+        break
+      case 'fallback':
+        check(!state.connection&&!status.ready&&!state.models.length,'unexpected fallback transition')
+        state.models=[local]
+        state.settings.model=local.id
+        state.messages=['Existing question','Existing answer'].map((text,seq)=>({
+          id:id(151+seq),seq,text,role:seq?'assistant':'user',status:'done',meta:{},created:now+seq
+        }))
         break
       case 'busy-basalt':
         check(status.live&&state.connection?.managed&&!occupied,'missing managed process')
@@ -170,11 +242,78 @@ export function managedBridge({origin}) {
       ++reads
       return delay('status',status.installed?status:{installed:false,ready:false,state:'absent'})
     }
+    if(method==='model.removalCheck'){
+      check(exact(a,base+' profile id installed bytes')&&a.profile===state.profile.id&&
+        a.id===local.id&&a.bytes===local.bytes&&a.installed===local.installed,'unexpected registration review')
+      return {blocked:removalBlock}
+    }
     check(approval===method,'unexpected IPC '+method)
     approval=''
     changes.push(method)
+    if(reopened){
+      const previous=state.previousManaged
+      check(previous?.model===first.id&&!state.connection&&!status.ready&&!system.engine&&
+        state.personalProfile&&state.profile.offline&&!state.paused&&!state.stopped,'wrong service choice scope')
+      if(method==='voice.inventory'){
+        check(exact(a,base)&&!thread.draft&&state.settings.model===local.id,'unexpected voice review')
+        return {whisper:true,engines:[
+          {id:'windows',name:'Windows',lang:'en',mode:'voice'},
+          {id:'whisper-turbo:en',name:'Whisper Turbo',lang:'en',mode:'dictation',recommended:true},
+        ]}
+      }
+      if(method==='model.use'){
+        check(exact(a,base+' id')&&a.id===other&&state.settings.model===local.id,'unexpected GGUF selection')
+        state.settings.model=a.id
+        approval='chat.acceptLocal'
+        return null
+      }
+      if(method==='chat.acceptLocal'){
+        check(exact(a,base+' model ticket')&&a.ticket===previous.ticket&&(a.model===other||a.model===local.id)&&
+          state.settings.model===a.model,'no explicit local selection to accept')
+      }else if(method==='chat.send'){
+        check(a.confirmedManagedTicket===previous.ticket&&a.model===state.settings.model&&a.model===local.id,
+          'submission was not confirmed for this ticket and GGUF')
+        if(a.regenerate===true){
+          check(exact(a,base+' regenerate confirmedManagedTicket model')&&!thread.draft,'unexpected regeneration')
+        }else{
+          check(exact(a,base+' text refs confirmedManagedTicket model edenTools')&&a.edenTools===true&&a.text===thread.draft&&a.text===prompt&&
+            Array.isArray(a.refs)&&!a.refs.length,'unexpected confirmed draft')
+          thread.draft=''
+        }
+      }else reject('unexpected operation after reopening')
+      delete state.previousManaged
+      return null
+    }
+    if(method==='preferences'){
+      check(exact(a,base+' key value')&&a.key==='recent'&&a.value.length===1&&a.value[0]==='libera',
+        'unexpected local command')
+      return null
+    }
+    if(method==='options'){
+      const link=state.connection
+      check(exact(a,base+' value connection')&&link?.managed&&link.active&&!link.pending&&
+        link.id===a.connection&&a.value.model===local.id&&state.settings.model===local.id&&
+        state.settings.context===4096&&state.settings.limit===512&&
+        link.residentContext===32768&&[16384,32768].includes(a.value.context)&&
+        [512,1024].includes(a.value.limit)&&a.value.limit+128<=a.value.context,
+        'unexpected service request limits or changed GGUF')
+      link.requestLimits={context:a.value.context,limit:a.value.limit}
+      return {}
+    }
+    if(method==='model.unpinPreset'){
+      const preset=state.objects[0]
+      check(exact(a,base+' profile id installed bytes consent preset rev')&&a.consent===true&&
+        a.preset===preset.id&&a.rev===preset.rev&&a.id===local.id&&a.profile===state.profile.id&&
+        a.bytes===local.bytes&&a.installed===local.installed&&removalBlock==='preset'&&preset.data.model===a.id,
+        'not the approved model or preset')
+      delete preset.data.model
+      preset.rev+=1
+      removalBlock=null
+      return null
+    }
     if(method==='model.remove'){
-      check(exact(a,base+' id consent')&&a.consent===true&&a.id===local.id&&!system.engine&&
+      check(exact(a,base+' profile id installed bytes consent')&&a.consent===true&&a.id===local.id&&!system.engine&&
+        !removalBlock&&a.profile===state.profile.id&&a.bytes===local.bytes&&a.installed===local.installed&&
         state.models.length===1&&state.models[0].id===a.id,'unreviewed model deletion')
       state.models=[]
       return null
@@ -183,6 +322,13 @@ export function managedBridge({origin}) {
       check(exact(a,base+' model generation')&&system.engine&&a.model===system.engine.model&&
         a.generation===system.engine.generation,'wrong GGUF process')
       system.engine=null
+      return null
+    }
+    if(method==='chat.send'){
+      check(exact(a,base+' text refs edenTools')&&a.edenTools===true&&!state.connection&&!status.ready&&!system.engine&&
+        state.settings.model===local.id&&state.models[0]?.id===local.id&&a.text===thread.draft&&a.text===prompt&&
+        Array.isArray(a.refs)&&!a.refs.length&&!state.paused&&!state.stopped,'unexpected fallback submission')
+      thread.draft=''
       return null
     }
     if(method==='managed.unload'){
@@ -244,10 +390,11 @@ export function managedBridge({origin}) {
       return null
     }
     if(method==='connection.preview'){
-      check(exact(a,base+' text refs connection history') && state.connection?.managed &&
+      check(exact(a,base+' text refs connection history edenTools') && a.edenTools===true && state.connection?.managed &&
         a.connection===state.connection.id && a.text===thread.draft && a.text===prompt &&
         Array.isArray(a.refs) && !a.refs.length && a.history===false,'unreviewed text')
-      return {text:a.text,bytes:a.text.length,digest:'f'.repeat(64)}
+      const text='Approved tool guide fixture.\n\nUser message:\n'+a.text
+      return {text,bytes:text.length,digest:'f'.repeat(64),edenTools:true}
     }
     reject('unknown method')
   }
@@ -282,7 +429,9 @@ export function managedBridge({origin}) {
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
     faults,changes,approval,reads,pending:pending?.kind,offline:state.profile.offline,
     active:state.connection?.active===true,managed:state.connection?.managed===true,
+    localContext:state.settings.context,localLimit:state.settings.limit,requestLimits:state.connection?.requestLimits||null,
     state:status.state,hasDraft:thread.draft===prompt,autoStart:status.autoStart,
     ggufLoaded:!!system.engine,modelCount:state.models.length,packageCount:state.transfers.length,
+    ...(reopened?{choicePending:!!state.previousManaged,selectedLocal:state.settings.model}:{}),
   })})
 }

@@ -1,12 +1,14 @@
 # NVIDIA NOCA on Windows
 
-**Experimental · Windows x64** · [Chat commands and Linux desktops](NOCA-CONTROLS.md) · [Guida in italiano](NOCA-CONTROLS.md#comandi-e-schermi-noca)
+**Experimental · Windows x64** · [Chat commands and screens](NOCA-CONTROLS.md) · [Guida in italiano](NOCA-CONTROLS.md#comandi-e-schermi-noca)
 
 EDEN runs [NVIDIA-Labs Open Computer Agent (NOCA)](https://github.com/NVIDIA/NOCA/releases/tag/v0.0.2) services in a dedicated Linux environment. With a Basalt model managed by EDEN, you can review a goal and request a written plan. You decide which steps to carry out. NOCA cannot see or control the desktop.
 
 **For a written plan or a Linux desktop, skip Download agent.** That separate download of several gigabytes is for the optional sandbox connection test. The three model tests are also optional and use synthetic inputs.
 
-You can skip NOCA for [one agent](AGENTS-GUIDE.md), [several roles sharing a model](local-assistant.md#compare-answers-from-several-roles), [automations](AUTOMATIONS.md) or a [screen preview](DESKTOP.md#screens).
+**Working on your Windows PC?** Skip Linux setup. Open **This PC** or type `/noca pc` to [arrange windows or preview a monitor](DESKTOP.md#screens). You select the apps and confirm each change in Windows. **Local vision** opens the [image tools in Components](VOICE-AND-VISION.md#analyse-one-image). Neither shortcut gives the agent access to Windows.
+
+You can also use [one agent](AGENTS-GUIDE.md), [several roles sharing a model](local-assistant.md#compare-answers-from-several-roles) or [automations](AUTOMATIONS.md) without NOCA.
 
 Enter `/noca status` in **Chat** to check the session without starting it. Enter `/noca help` to choose an example and edit it in the chat box. For the full page, enter `/noca` or open **Agents → Profiles → NVIDIA NOCA**. Follow **Next step**. If the environment is already installed, you can go straight to [Basalt for NOCA](#basalt-for-noca-on-windows) or [a temporary desktop](NOCA-CONTROLS.md#use-a-temporary-linux-desktop).
 
@@ -20,13 +22,19 @@ Setup requires internet access. **Local only** allows package imports but blocks
 4. **Set up Linux.** Choose **Download and set up NOCA** or **Set up NOCA** if the files are ready. EDEN checks sizes and SHA-256 hashes, creates its own Ubuntu distribution in WSL2 and starts OpenShell 0.1.4. In **Chat**, `/noca setup` offers the base installation.
 5. **Choose what to do next.** To use Linux desktops or [test a separate Linux service](#models-in-linux), leave the manual session open. For a written plan, finish any temporary desktop work and select **Manage NOCA → Stop NOCA**. This keeps the installed environment. Complete the [managed Basalt installation](local-assistant.md#install-basalt) for this profile. The ZIP alone or an external server cannot enable planning.
 
+### Docker Desktop reports a WSL integration error
+
+If the warning names an `EDEN-NOCA-…` distribution, you can choose **Skip EDEN-NOCA-… WSL distro** for that distribution alone. NOCA uses its own Docker Engine inside WSL. This warning concerns Docker Desktop integration. Check **NOCA session** in EDEN for the actual session status.
+
+If the warning returns, open [Docker Desktop settings](https://docs.docker.com/desktop/settings-and-maintenance/settings/#resources) and go to **Resources → WSL Integration**. Turn off integration only for the exact `EDEN-NOCA-…` name in the warning. If that distribution is the WSL default, also check the option for integrating the default distribution. You can leave the other distributions and the WSL default unchanged. You do not need to send diagnostics.
+
 ## Temporary desktops
 
 Enter `/noca screens` or choose **Components → NVIDIA NOCA → Optional virtual desktops → Check availability**. The first setup needs a separate download for the shared desktop image. Follow [Start, view and control a Linux desktop](NOCA-CONTROLS.md#use-a-temporary-linux-desktop).
 
 After setup, `/noca screens 3` selects desktop 3. For a single desktop, `/noca screens 3 start` and `/noca screens 3 stop` open confirmation cards in Chat. Review the number before confirming. These commands do not start a preview or grant keyboard and mouse control.
 
-EDEN runs up to eight temporary Linux desktops alongside NOCA. Each uses a Docker container sharing the WSL kernel. The desktops have no network connection or Windows drive mounts. You choose when to view a desktop and when to control it. The model and agents receive no desktop access. For your physical PC monitors, use `/screens` and the [Windows screen controls](DESKTOP.md#screens).
+EDEN runs up to eight temporary Linux desktops alongside NOCA. Each uses a Docker container sharing the WSL kernel. The desktops have no network connection or Windows drive mounts. You choose when to view a desktop and when to control it. The model and agents receive no desktop access.
 
 **Temporary files are lost** when you stop a desktop, stop NOCA, change projects or close EDEN. Hiding previews only stops viewing.
 
@@ -98,7 +106,7 @@ Only the outcomes of these examples are retained in session memory. A rejected r
 
 ## Stop, restart and data
 
-Enter `/noca stop` and choose **Stop NOCA**. This closes the temporary desktops, suspends the sandbox, stops the router and gateway, and ends EDEN’s WSL session. Confirm **NOCA session** reads **Stopped**. **Pause all** leaves NOCA running. **Stop all**, enabling **Local only** and closing EDEN also request shutdown. If **Shutdown unconfirmed** appears, use **Stop NOCA** again and refresh the status. If the warning persists, avoid creating another instance.
+In Chat, enter “Stop NOCA” or `/noca stop` and choose **Yes, stop**. Choose **No** to leave the session running. This closes the temporary desktops, suspends the sandbox, stops the router and gateway, and ends EDEN’s WSL session. Confirm **NOCA session** reads **Stopped**. **Pause all** leaves NOCA running. **Stop all**, enabling **Local only** and closing EDEN also request shutdown. If **Shutdown unconfirmed** appears, use **Stop NOCA** again and refresh the status. If the warning persists, avoid creating another instance.
 
 To restart manual routes, choose **Start NOCA**, then **Save and start router** and **Check model IDs**. For managed Basalt, review the connection again. Resume the agent separately only if you want to test the sandbox connection.
 

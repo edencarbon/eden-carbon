@@ -1,7 +1,8 @@
 import {tr,regional} from './i18n'
 import {useEffect,useState} from 'react'
 import {ArrowRight,Check,ChartNoAxesCombined,Cpu,Download,Gpu,Import,RefreshCw,SlidersHorizontal,Square,Trash2} from 'lucide-react'
-import {api,change,chunks,confirmAction,date,exportText,formatBytes,getModel,go,inProgress,kilo,notify,route,setSettings,statusLabel,telemetry,useStateData} from './client'
+import {api,change,chunks,confirmAction,current,date,exportText,formatBytes,getModel,go,inProgress,kilo,notify,open,route,setSettings,statusLabel,telemetry,useStateData} from './client'
+import {changedTarget,settingsTarget,targetReady} from './serviceLimits'
 import {Button,Empty,PageHead,Row,Tabs} from './ui'
 import {ConfigBar} from './controls'
 import type {Benchmark,DeviceList,Job} from './types'
@@ -41,6 +42,7 @@ function Results({result}:{result:Benchmark}){
 
 function Comparison({data,job}:{data:ReviewedList;job?:Job}){
  const s=useStateData(),model=getModel(s),[skip,exclude]=useState<string[]>([]),live=chunks.use()
+ const service=s.connection?.active?s.connection:null
  const ids=data.items.filter(x=>!skip.includes(x.id)).map(x=>x.id)
  const working=job&&inProgress(job)
  const threads=telemetry.use().at(-1)?.threadProfiles?.[s.profile.energy]
@@ -62,7 +64,15 @@ function Comparison({data,job}:{data:ReviewedList;job?:Job}){
  {working&&<div role="status">{live[job.id]?.trim().split('\n').at(-1)||tr("In attesa del motore")}</div>}
  {job.result?.error&&<p>{tr(job.result.error)}</p>}<Button className="plain" onClick={()=>go('agents',job.id)}>{tr("Vedi attività")} <ArrowRight size={17}/></Button></article>}
  </section>
- <aside className="panel column"><h2>{tr("Dispositivi")}</h2><p className="muted">{model?.name||tr("Seleziona un GGUF per la prova")} · {tr('Contesto · {size}',{size:kilo(s.settings.context)})}</p>
+ <aside className="panel column"><h2>{tr("Dispositivi")}</h2>
+ {service?<><div id="bench-gguf" style={{minWidth:0,overflowWrap:'anywhere'}}>
+   <strong><bdi>{model?.name||tr('Seleziona un GGUF per la prova')}</bdi></strong>
+   <div><small>{tr('Contesto GGUF')} · {kilo(s.settings.context)} · {tr('Limite risposta')} · {tr('{count} token',{count:num(s.settings.limit)})}</small></div>
+   {!service.requestLimits&&<small className="muted">{tr('La chat parte da questi limiti. Puoi personalizzarli in Chat.')}</small>}
+ </div>
+ <Button className="small" aria-describedby="bench-gguf" disabled={service.pending||!service.id}
+   onClick={()=>open('settings',settingsTarget(s,true))}><SlidersHorizontal size={16} aria-hidden/>{tr('Parametri GGUF')}</Button></>
+ :<p className="muted">{model?.name||tr("Seleziona un GGUF per la prova")} · {tr('Contesto · {size}',{size:kilo(s.settings.context)})}</p>}
  {data.items.map(d=><label className="devicecheck" key={d.id}><input type="checkbox" checked={!skip.includes(d.id)} disabled={working} onChange={()=>exclude(ids.includes(d.id)?[...skip,d.id]:skip.filter(i=>i!==d.id))}/><span><strong>{d.id}</strong><small>{d.id==='CPU'&&d.name==='Processore'?tr(d.name):d.name}</small></span></label>)}
  {data.items.length<2&&<p>{tr("Al momento puoi misurare soltanto la CPU. Verifica moduli e driver per aggiungere una GPU.")}</p>}
  {model?<Button primary disabled={!canStart} onClick={start}><ChartNoAxesCombined size={19}/>{working?tr("Prova in corso"):tr("Misura prestazioni")}</Button>:<Button primary onClick={()=>go('hub')}>{tr("Scegli modello")}</Button>}
@@ -93,7 +103,17 @@ function Modules({data,reload,inventory}:{data:CudaInventory;reload:()=>Promise<
    return {x,t,problem:packageProblem(x,t,data.packageIssues)}
  })
  const total=data.packages.reduce((n,x)=>n+x.bytes,0)
- const remove=()=>confirmAction(tr("Rimuovere CUDA?"),tr("Verranno rimosse solo le librerie verificate di EDEN. Gli archivi originali rimarranno intatti. Per i progetti che usano CUDA scegli un altro dispositivo."),tr("Rimuovi"),async()=>{await change('cuda.remove',{consent:true});if(s.settings.backend?.startsWith('CUDA'))await setSettings({backend:'auto'});await reload()})
+ function remove(){
+  const target=settingsTarget(s,true),backend=s.settings.backend
+  const unchanged=()=>targetReady(current(),target)&&current().settings.backend===backend
+  return confirmAction(tr("Rimuovere CUDA?"),tr("Verranno rimosse solo le librerie verificate di EDEN. Gli archivi originali rimarranno intatti. Per i progetti che usano CUDA scegli un altro dispositivo."),tr("Rimuovi"),async()=>{
+   if(!unchanged())throw Error(changedTarget)
+   await change('cuda.remove',{consent:true})
+   try {
+    if(backend?.startsWith('CUDA')&&unchanged())await setSettings({backend:'auto'},target)
+   } finally {await reload()}
+  })
+ }
  function add(){
   confirmAction(tr("Attiva CUDA 13.5"),tr("Conferma di aver letto le licenze indicate. Servono entrambi gli archivi x64 di llama.cpp b13665 e circa 800 MB per le librerie. EDEN verifica gli hash e installa le librerie nella sua cartella dati. I driver restano invariati."),tr("Seleziona i due ZIP"),async()=>{
    if(await change<boolean>('cuda.import',{consent:true})){notify('Modulo CUDA installato');await reload()}
@@ -222,6 +242,7 @@ export default function Engines(){
   return ()=>{stale=true}
  },[key])
  return <><PageHead title={tr("Motori e GPU")}><Button onClick={reload} disabled={busy}><RefreshCw size={17} className={busy?'spin':''}/>{tr("Rileva")}</Button><Button primary onClick={()=>go('chat')}>{tr("Apri chat")} <ArrowRight size={18}/></Button></PageHead>
- <ConfigBar/><Tabs items={tabs} value={target} onChange={v=>v==='Moduli'?go('components','cuda'):go('bench',v)}/>
+ {(target!=='Confronto'||!s.connection?.active)&&<ConfigBar/>}
+ <Tabs items={tabs} value={target} onChange={v=>v==='Moduli'?go('components','cuda'):go('bench',v)}/>
  {error?<Empty icon={Cpu} title={tr("Rilevamento interrotto")} action={<Button onClick={reload}>{tr("Riprova")}</Button>}>{tr(error)}</Empty>:!data?<p role="status">{tr("Rilevamento dei dispositivi locali…")}</p>:target==='Confronto'?<><Comparison data={data} job={job}/><BenchHistory data={data} key={[s.project,s.settings.model,s.settings.context,s.profile.energy].join('/')}/></>:target==='Misure servizi'?<ServiceTests data={data} key={JSON.stringify([s.project,s.connection?.id])}/>:target==='Servizi locali'?<Adapters key={s.project}/>:<Devices data={data} reload={reload}/>}</>
 }

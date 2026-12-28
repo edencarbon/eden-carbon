@@ -2,6 +2,38 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {byteLength,matchesAnswer,matchesPlan,validGoal} from '../src/noca/plan.ts'
+import {basaltStep,setupOwner} from '../src/noca/setupSteps.ts'
+
+test('a NOCA draft only follows review and managed Basalt model routes within its owner',()=>{
+  const owner={profile:{id:'local'},project:'p',chat:'c'}
+  for(const delta of [{profile:{id:'other'}},{project:'q'},{chat:'d'},{portable:true},{personalProfile:true},{restored:true}]){
+    assert.notEqual(setupOwner(owner),setupOwner({...owner,...delta}))
+  }
+  const setup={view:'components',target:'basalt'},review={view:'components',target:'review:basalt'}
+  const panel={view:'connections',target:'managed'},search={view:'hub',target:'Basalt'},library={view:'hub',target:'installed'}
+  const id='b'.repeat(64),selected={view:'connections',target:'managed:'+id},found={view:'hub',target:'installed:'+id}
+  const file={id,done:50,size:50,state:'done',meta:{id,bytes:50,origin:'hf',container:'Basalt',file:'one.basalt',external:true}}
+  for(const from of [setup,review]){
+    assert.equal(basaltStep(from,review,[]),true)
+    assert.equal(basaltStep(from,panel,[]),true)
+    for(const to of [search,library,selected,{view:'components',target:'review:torch-cpu'}])
+      assert.equal(basaltStep(from,to,[file]),false)
+  }
+  for(const to of [library,search])assert.equal(basaltStep(panel,to,[]),true)
+  for(const to of [{view:'hub'},{view:'hub',target:'Strata'},{view:'downloads'},{view:'connections',target:'api'},found])
+    assert.equal(basaltStep(panel,to,[file]),false)
+  for(const from of [search,library,found]){
+    assert.equal(basaltStep(from,selected,[file]),true)
+    assert.equal(basaltStep(from,found,[file]),true)
+    for(const files of [[],[{...file,done:49}],[{...file,state:'removed'}],
+      [{...file,meta:{...file.meta,container:'Strata',file:'one.strata'}}]]){
+      assert.equal(basaltStep(from,selected,files),false)
+      assert.equal(basaltStep(from,found,files),false)
+    }
+    for(const target of ['Basalt','api','managed','managed:bad','managed:'+'a'.repeat(64)])
+      assert.equal(basaltStep(from,{view:'connections',target},[file]),false)
+  }
+})
 
 const clock=1744000000000
 const link={connected:true,port:8082,model:'fixture/only:1',borrow:true}

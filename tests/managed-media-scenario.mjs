@@ -144,8 +144,18 @@ export async function managedMediaScenario(page,expect,problems,capture){
     await click('ask','defer')
     await expect(stage('running')).toBeVisible()
     if(exit==='close')await media('close').click()
-    else if(exit==='leave')await page.keyboard.press('Control+,')
-    else await command(exit)
+    else if(exit==='leave'){
+      // Global shortcuts cannot replace a component-owned dialog. Dismiss
+      // explicitly, then leave while the original answer is still in flight.
+      await page.keyboard.press('Control+,')
+      await page.keyboard.press('Control+k')
+      await expect(stage('running')).toBeVisible()
+      await expect(page.locator('dialog[open]')).toHaveCount(1)
+      await check(true)
+      await page.keyboard.press('Escape')
+      await noDialog()
+      await page.keyboard.press('Control+,')
+    }else await command(exit)
     changes.push('cancel')
     await noDialog()
     await check()

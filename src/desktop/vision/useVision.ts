@@ -26,6 +26,7 @@ type Work = {
   preview?: Preview
   review?: Review
   session?: string
+  draft?: string
   until?: number
   timeout?: number
   submitted?: boolean
@@ -69,6 +70,7 @@ export function useVision({ project, chat, image, selecting, busy, frame, show, 
     owner.current = undefined
     work.stop.abort()
     end(work)
+    revoke(work.draft)
     release(work.preview)
   }
   function reset(reason = '') {
@@ -182,9 +184,15 @@ export function useVision({ project, chat, image, selecting, busy, frame, show, 
       })
       preview.rgb = new Uint8Array(0)
       const reply = await request
+      const token = (reply as {draftToken?: unknown} | null)?.draftToken
+      if (validSession(token) && token !== session) {
+        if (!active(work)) return revoke(token)
+        work.draft = token
+      }
       if (!active(work)) return
       if (Date.now() >= work.until) return reset(expired)
       const data = readAnalysis(reply, review)
+      if (data.draft && data.draft.token !== work.draft) throw Error(invalidResult)
       end(work)
       result(data)
       show({ ...frame, phase: 'result' })

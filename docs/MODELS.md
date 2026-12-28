@@ -1,6 +1,6 @@
 # Local models
 
-Open **Model Hub → Installed**. The list belongs to the active EDEN profile. A project picks a model from that list. Clearing download history leaves the files and their registrations in place.
+Open **Model Hub → Installed** in the profile that owns your files. **Library entries** counts rows, including support files such as a vision projector. With fewer results, `2 / 5` means two visible entries out of five. **Selected** marks the current choice. **In memory** means EDEN has loaded it.
 
 1. Check the profile name. If the download belongs to a different profile, choose **Switch profile** and open that profile in a separate window. Restored backups keep their own profile and hide this action.
 2. Search by model name, file, format, repository or quantization. For example, enter `Glimmer NVFP4`. Select a result to see its action and file details.
@@ -18,7 +18,7 @@ Open **Model Hub → Installed**. The list belongs to the active EDEN profile. A
 
 **Already cancelled?** Cancelling removes the partial file. Clearing history removes only the list entry. If the final model had already been saved before the interruption, use **Installed → Check local files → Verify and recover**. EDEN only restores the registration after a full content check. The cleared history stays empty.
 
-**Check local files** checks availability and file size. For Whisper Tiny, E5 and Studio it covers the copies managed by EDEN. It leaves external ComfyUI folders alone. **File not checked** means a transfer was busy or its registration could not be validated. Run the check again after downloads finish. Use **Verify file** for a full integrity check on a chat model.
+**Check local files** checks availability and file size. For Whisper Tiny, Whisper Turbo, Kokoro, E5 and Studio it covers the copies managed by EDEN. It leaves external ComfyUI folders alone. **File not checked** means a transfer was busy or its registration could not be validated. Run the check again after downloads finish. Use **Verify file** for a full integrity check on a chat model.
 
 If a GGUF uses the **second model folder**, reconnect its drive and check again. If you cannot reconnect it, choose **Storage → Switch back to originals…**. After you confirm, EDEN checks the originals for the whole group before switching. If a check fails, the second folder stays active. Models added after the move still use the original folder. For a missing file there, select **Select original GGUF**.
 
@@ -30,12 +30,36 @@ If a GGUF uses the **second model folder**, reconnect its drive and check again.
 | Strata | In **Components → Strata**, choose **Verify and show installer** after downloading. Open the EXE in Windows. Load a model and start the server in Strata, then choose **Connect Strata** in EDEN and enter the port and model ID. |
 | Qwen3-VL and its matching projector | Choose **Describe the image** to open Local vision. Both files need the supported revision. |
 | OmniParser V2 | The ONNX detector needs the OmniVision-2 CPU runtime. If it is missing, choose **Open OmniVision-2 in Components** to [set it up](DOWNLOADS.md#after-setup). Return to the model and choose **Detect icons and indicators** to review an image in Local vision. |
-| Whisper Tiny | Open **Local voice** to use dictation. |
+| Whisper Tiny or Whisper Turbo | Use **Chat → Dictate**. Both models need the shared Whisper engine. [Check voice setup](VOICE-AND-VISION.md#set-up-voice) if a file is missing. |
+| Kokoro 82M | Choose **Read reply** under a saved answer. Reading requires the audio runtime and a voice for the selected language. For calls, add speech recognition in the same language. |
 | Multilingual E5 | Open **Components** to manage note memory. E5 uses the GGUF format for note retrieval. |
 | Studio image and video weights | Choose **Generate** to manage the recipe and check any exported copies in your selected ComfyUI folder. |
 | Auxiliary file, split GGUF or another package | Check the file details. A separate application or the remaining files may be required. |
 
 Installed files are separate from running services. Opening the list, checking local files and recovering a registration do not start a model, take screenshots or contact a provider.
+
+## Free memory or delete a file
+
+**Switch from managed Basalt to GGUF.** In **Chat**, open **Loaded models** or send `/unload` by itself. Choose **Free VRAM** next to Basalt. **Disconnect chat** alone leaves Basalt running. Wait for any jobs to finish and disconnect NOCA if prompted. Your files, chats and startup preferences stay in place.
+
+Choose a GGUF with **Use in chat**. **Open chat** only opens the conversation. If EDEN asks before the first message, check the model name before choosing **Confirm send**.
+
+To load the selected GGUF before sending, open **System → Local processes**. Use **Check memory again** if prompted. Once the previous model is unloaded, choose **Load model** or **Load GGUF**.
+
+To switch back, choose **Return to Basalt** when available or open **Connections → Basalt on this PC**. Unload the GGUF if prompted, then choose **Start and connect Basalt**.
+
+**Delete a copy from disk.** In **Model Hub → Installed**, select the file and choose **Delete from PC**. If it is loaded, use **Free VRAM** or **Free RAM** in the dialog. For a chat GGUF, follow the action EDEN shows.
+
+| Action | What to do |
+|---|---|
+| **Jobs** or **Downloads** | Finish or cancel the task using the file. Wait for any active transfer to finish. |
+| **Storage** | For a second model folder, choose **Switch back to originals… → Verify and use originals**. This checks the whole group and keeps the secondary copies on disk. |
+| **Agents** | Edit the agent, choose **Use project model** or a different GGUF, then **Save agent**. |
+| **Node studio** | Select the **Model** node, choose **Inherit from project** or a different GGUF and wait for **Saved**. |
+| **Unlink from …** | For a preset named Study, choose **Unlink from Study → Disconnect**. Repeat for each affected preset. The active preset stays selected. Each keeps its settings and uses the project’s model. The file stays on disk. |
+| **Spaces** | Another project uses the file. Check **Archive** and **Trash** too. If the entire space is missing, check **Deleted spaces**. Restore the project if needed, open it and review the same file there. |
+
+Choose **Retry** or reopen the file to check again. Review the name and size before confirming **Delete from PC**. This removes the EDEN copy. Imported originals and chats stay on your PC. [Clearing download history](DOWNLOADS.md) keeps the files.
 
 ## Set up Basalt in EDEN
 
@@ -43,19 +67,19 @@ This Windows x64 build targets **NVIDIA Blackwell with Compute Capability 12.0**
 
 1. Open **Components → Basalt → Managed by EDEN**. Review the 14 packages in **Details**. Choose **Download and set up** once. If you have the files already, use **Import folder** and **Verify and install**.
 2. EDEN automatically checks the packages and the complete file inventory. The installation includes a separate Python interpreter, libraries, CUDA and FFmpeg DLLs for this profile. It leaves drivers unchanged and launches no model. Use **Verify** to recheck the installation later.
-3. Choose **Manage Basalt** to open **Connections → Basalt**. Select a compatible model downloaded separately. If the list is empty, choose **Find Basalt models**. Check the memory estimate and select **Start and connect Basalt**.
+3. Choose **Manage Basalt** to open **Connections → Basalt**. Select a compatible model. If the list is empty, check the profile in **Model Hub → Installed** first. Use **Find Basalt models** if you need a download and online access is enabled. Check the memory estimate and select **Start and connect Basalt**.
 
 The managed engine supports [local agents](AGENTS-GUIDE.md) and [NOCA planning](NOCA.md). [External servers](CONNECTIONS.md#set-up-a-local-service) connect to chat separately.
 
 ## Missing a personal profile after an update?
 
-Open the updated app once using that profile’s personal shortcut. This registers it in the profile switcher. A regular launch can start Basalt if you previously enabled automatic startup for that profile.
+Open the updated app once using that profile’s personal shortcut. This registers it in the profile switcher. A regular launch can start Basalt if automatic startup is enabled for the project that opens in that profile. [Light start](CHAT-AND-PROFILES.md#open-eden-without-starting-a-model) skips automatic model loading.
 
 You can also close the missing profile and choose **Profile → Switch profile → Find existing profiles → Find and register**. This optional check looks only in EDEN’s local `Profili` folder. It checks each eligible profile identifier and adds a small `.eden-personal` file to each recognized folder. It leaves databases, chat content and models untouched. Open profiles, restored copies, links and databases with pending changes are skipped. The switcher opens a separate window without starting a model.
 
 # Modelli locali
 
-Apri **Model Hub → Installati**. La lista appartiene al profilo EDEN attivo. Ogni progetto sceglie un modello dalla lista. Cancellare la cronologia dei download conserva sia i file sia le registrazioni.
+Apri **Model Hub → Installati** nel profilo che contiene i file. **Voci in libreria** conta le righe, compresi i file di supporto come il proiettore per la visione. Se restringi la ricerca, `2 / 5` indica due voci visibili su cinque. **Selezionato** indica la scelta corrente. **In memoria** indica che EDEN ha caricato il modello.
 
 1. Controlla il nome del profilo. Se hai scaricato il modello con un altro profilo, scegli **Cambia profilo** e aprilo in una finestra separata. Le copie ripristinate da un backup mantengono il proprio profilo e nascondono questo comando.
 2. Cerca per nome, file, formato, repository o quantizzazione. Puoi provare `Glimmer NVFP4`. Seleziona un risultato per vedere come usarlo.
@@ -73,7 +97,7 @@ Apri **Model Hub → Installati**. La lista appartiene al profilo EDEN attivo. O
 
 **Hai già annullato?** L’annullamento elimina il file parziale. Cancellare la cronologia rimuove solo la voce dall’elenco. Se il modello finale era già sul disco prima dell’interruzione, usa **Installati → Controlla i file locali → Verifica e recupera**. EDEN ripristina la registrazione dopo il controllo completo del contenuto. La cronologia già cancellata resta vuota.
 
-**Controlla i file locali** verifica la disponibilità e le dimensioni. Per Whisper Tiny, E5 e Studio controlla le copie gestite da EDEN. Le cartelle esterne di ComfyUI restano escluse. **File non controllato** indica un trasferimento occupato o una registrazione che EDEN non riesce a convalidare. Riprova dopo i download. Per un controllo d’integrità completo di un modello di chat usa **Verifica file**.
+**Controlla i file locali** verifica la disponibilità e le dimensioni. Per Whisper Tiny, Whisper Turbo, Kokoro, E5 e Studio controlla le copie gestite da EDEN. Le cartelle esterne di ComfyUI restano escluse. **File non controllato** indica un trasferimento occupato o una registrazione che EDEN non riesce a convalidare. Riprova dopo i download. Per un controllo d’integrità completo di un modello di chat usa **Verifica file**.
 
 Se un GGUF usa la **seconda cartella dei modelli**, ricollega il disco e ripeti il controllo. Se il disco resta indisponibile, scegli **Archiviazione → Torna agli originali…**. Dopo la conferma EDEN verifica tutti gli originali del gruppo prima di cambiare cartella. Se la verifica fallisce, resta attiva la seconda cartella. I modelli aggiunti dopo lo spostamento usano ancora la cartella originale. Se lì manca un file, scegli **Seleziona il GGUF originale**.
 
@@ -85,12 +109,36 @@ Se un GGUF usa la **seconda cartella dei modelli**, ricollega il disco e ripeti 
 | Strata | Dopo il download scegli **Componenti → Strata → Verifica e mostra installer**. Apri il file EXE in Windows. Carica un modello e avvia il server in Strata, poi premi **Collega Strata** in EDEN e inserisci la porta e l’ID del modello. |
 | Qwen3-VL con il proiettore corrispondente | Premi **Descrivi l’immagine** per aprire Visione locale. Servono entrambi i file della revisione supportata. |
 | OmniParser V2 | Il rilevatore ONNX richiede il motore CPU OmniVision-2. Se manca, scegli **Apri OmniVision-2 in Componenti** per [configurarlo](DOWNLOADS.md#dopo-la-configurazione). Torna al modello e scegli **Rileva icone e indicatori** per controllare un’immagine in Visione locale. |
-| Whisper Tiny | Apri **Voce locale** per usare la dettatura. |
+| Whisper Tiny o Whisper Turbo | Usa **Chat → Detta**. Entrambi i modelli richiedono il motore Whisper condiviso. Se manca un file, [controlla la configurazione della voce](VOICE-AND-VISION.it.md#configura-la-voce). |
+| Kokoro 82M | Premi **Leggi risposta** sotto una risposta salvata. Servono il motore audio e una voce per la lingua scelta. Per le chiamate aggiungi il riconoscimento vocale nella stessa lingua. |
 | Multilingual E5 | Apri **Componenti** per gestire la memoria delle note. E5 usa il formato GGUF per cercare nelle note. |
 | Pesi per immagini e video di Studio | Apri **Genera** per gestire la ricetta e controllare le copie esportate nella cartella ComfyUI che hai scelto. |
 | File ausiliario, GGUF suddiviso o altro pacchetto | Consulta i dettagli del file. Può servire un altro programma o il resto del pacchetto. |
 
 I modelli installati e i servizi in esecuzione sono distinti. Consultare la lista, controllare i file e recuperare una registrazione non avvia modelli, non cattura lo schermo e non contatta fornitori.
+
+## Liberare memoria o eliminare un file
+
+**Passare da Basalt gestito a GGUF.** In **Chat** apri **Modelli in memoria** o invia solo `/libera`. Premi **Libera VRAM** accanto a Basalt. Con il solo comando **Scollega chat**, Basalt rimane in esecuzione. Attendi la fine dei lavori e scollega NOCA se richiesto. Conservi i file, le chat e le preferenze di avvio.
+
+Scegli un GGUF con **Usa nella chat**. **Apri chat** apre solo la conversazione. Se EDEN chiede conferma al primo messaggio, controlla il nome del modello prima di premere **Conferma invio**.
+
+Per caricare il GGUF selezionato prima di inviare, apri **Sistema → Processi locali**. Se richiesto, premi **Ricontrolla la memoria**. Liberata la memoria del modello precedente, scegli **Carica modello** o **Carica GGUF**.
+
+Per tornare indietro, premi **Torna a Basalt** quando disponibile oppure apri **Connessioni → Basalt sul PC**. Se richiesto, libera la memoria del GGUF, poi premi **Avvia e collega Basalt**.
+
+**Eliminare una copia dal disco.** In **Model Hub → Installati** seleziona il file e premi **Elimina dal PC**. Se è caricato, nella finestra premi **Libera VRAM** o **Libera RAM**. Per un GGUF di chat segui l’azione proposta da EDEN.
+
+| Azione | Come procedere |
+|---|---|
+| **Lavori** o **Download** | Completa o annulla il lavoro che usa il file. Attendi la fine di eventuali trasferimenti attivi. |
+| **Archiviazione** | Se usi una seconda cartella, scegli **Torna agli originali… → Verifica e torna agli originali**. EDEN controlla tutto il gruppo e conserva le copie sul secondo disco. |
+| **Agenti** | Modifica l’agente, scegli **Eredita dal progetto** o un altro GGUF e premi **Salva agente**. |
+| **Studio nodi** | Seleziona il nodo **Modello**, scegli **Dal progetto** o un altro GGUF e attendi **Salvato**. |
+| **Scollega da …** | Per un preset chiamato Studio premi **Scollega da Studio → Scollega**. Ripeti per ogni preset indicato. Il preset attivo resta selezionato. Ciascuno conserva i parametri e userà il modello del progetto. Il file rimane sul disco. |
+| **Spazi** | Il file serve a un altro progetto. Controlla anche **Archivio** e **Cestino**. Se manca tutto lo spazio, apri **Cestino spazi**. Se serve, ripristina il progetto, aprilo e ricontrolla lo stesso file. |
+
+Premi **Riprova** o riapri la scheda del file. Verifica nome e dimensioni prima di confermare **Elimina dal PC**. EDEN elimina la propria copia. Gli originali importati e le chat restano sul PC. [Svuotare la cronologia dei download](DOWNLOADS.md#download-in-italiano) conserva i file.
 
 ## Configurare Basalt in EDEN
 
@@ -98,12 +146,12 @@ Questa versione per Windows x64 richiede una **GPU NVIDIA Blackwell con Compute 
 
 1. Apri **Componenti → Basalt → Gestito da EDEN**. Controlla i 14 pacchetti in **Dettagli**. Premi una volta **Scarica e configura**. Se hai già i file, scegli **Importa cartella** e **Verifica e installa**.
 2. EDEN controlla automaticamente i pacchetti e l’inventario completo dei file. L’installazione include un interprete Python separato, le librerie e le DLL CUDA e FFmpeg per questo profilo. Lascia invariati i driver e non avvia modelli. Puoi ripetere il controllo con **Verifica**.
-3. Premi **Gestisci Basalt** per aprire **Connessioni → Basalt**. Seleziona un modello compatibile scaricato separatamente. Se la lista è vuota, scegli **Cerca modelli Basalt**. Controlla la stima della memoria e premi **Avvia e collega Basalt**.
+3. Premi **Gestisci Basalt** per aprire **Connessioni → Basalt**. Seleziona un modello compatibile. Se la lista è vuota, controlla prima il profilo in **Model Hub → Installati**. Se ti serve un download e l’accesso online è attivo, scegli **Cerca modelli Basalt**. Controlla la stima della memoria e premi **Avvia e collega Basalt**.
 
 Con il motore gestito puoi usare gli [agenti locali](AGENTS-GUIDE.md#il-tuo-primo-agente-locale) e i [piani di NOCA](NOCA.md). I [server esterni](CONNECTIONS.md#set-up-a-local-service) si collegano separatamente alla chat.
 
 ## Manca un profilo personale dopo l’aggiornamento?
 
-Apri una volta la nuova versione dal collegamento personale del profilo. EDEN lo registra nel selettore. L’avvio normale può caricare Basalt se avevi abilitato l’avvio automatico per quel profilo.
+Apri una volta la nuova versione dal collegamento personale del profilo. EDEN lo registra nel selettore. L’avvio normale può caricare Basalt se avevi abilitato l’avvio automatico per il progetto che si apre in quel profilo. L’[avvio leggero](CHAT-AND-PROFILES.it.md#apri-eden-senza-avviare-un-modello) evita il caricamento automatico dei modelli.
 
 In alternativa, chiudi il profilo che manca e scegli **Profilo → Cambia profilo → Cerca profili esistenti → Cerca e registra**. Questo controllo facoltativo si limita alla cartella locale `Profili` di EDEN. Verifica gli identificativi e aggiunge un piccolo file `.eden-personal` a ogni cartella riconosciuta. Lascia intatti database, chat e modelli. Salta profili aperti, copie ripristinate, collegamenti e archivi con modifiche in sospeso. Dal selettore puoi aprire una finestra separata senza caricare un modello.

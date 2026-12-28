@@ -154,17 +154,26 @@ impl Session {
 }
 
 #[derive(Default)]
-pub(crate) struct Workspace(Mutex<Option<Session>>);
+pub(crate) struct Workspace {
+    image: Mutex<Option<Session>>,
+    pub(super) draft: super::draft::Review,
+    pub(super) setup: super::setup::Reviews,
+}
 
 impl Workspace {
     pub(crate) fn revoke_all(&self) {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).take();
+        self.setup.revoke();
+        let mut slot = self.image.lock().unwrap_or_else(|e| e.into_inner());
+        slot.take();
+        self.draft.clear();
     }
 
     // Only the DB -> session order is allowed. No worker holds the session
     // lock during a file read, inference, child wait, or a call to the DB.
     pub(crate) fn select_chat(&self, p: &str, ch: &str) {
-        let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        self.setup.revoke();
+        let mut slot = self.image.lock().unwrap_or_else(|e| e.into_inner());
+        self.draft.select_chat(p, ch);
         if slot
             .as_ref()
             .is_some_and(|s| s.project == p && s.chat != ch)
@@ -174,7 +183,8 @@ impl Workspace {
     }
 
     pub(super) fn revoke(&self, p: &str, ch: &str, token: &str) {
-        let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut slot = self.image.lock().unwrap_or_else(|e| e.into_inner());
+        self.draft.revoke(p, ch, token);
         if slot.as_ref().is_some_and(|s| s.matches(p, ch, token)) {
             slot.take();
         }
@@ -187,7 +197,7 @@ impl Workspace {
         approval: Approval,
         blocked: impl FnOnce() -> bool,
     ) -> Result<Grant> {
-        let mut slot = self.0.lock().map_err(|_| anyhow::anyhow!(FAILED))?;
+        let mut slot = self.image.lock().map_err(|_| anyhow::anyhow!(FAILED))?;
         ensure!(!blocked(), FAILED);
         ensure!(
             !slot
@@ -195,6 +205,7 @@ impl Workspace {
                 .is_some_and(|s| s.phase == Phase::Running && !s.grant.cancelled()),
             BUSY
         );
+        self.draft.clear();
         let grant = Grant {
             token: new_id(),
             approval,
@@ -212,7 +223,7 @@ impl Workspace {
     }
 
     pub(super) fn publish(&self, grant: &Grant, blocked: impl FnOnce() -> bool) -> Result<Value> {
-        let mut slot = self.0.lock().map_err(|_| anyhow::anyhow!(FAILED))?;
+        let mut slot = self.image.lock().map_err(|_| anyhow::anyhow!(FAILED))?;
         let current = slot
             .as_mut()
             .filter(|s| s.allows(grant, Phase::Preparing))
@@ -225,7 +236,7 @@ impl Workspace {
     }
 
     pub(super) fn claim(&self, p: &str, ch: &str, token: &str) -> Result<Grant> {
-        let mut slot = self.0.lock().map_err(|_| anyhow::anyhow!(FAILED))?;
+        let mut slot = self.image.lock().map_err(|_| anyhow::anyhow!(FAILED))?;
         let current = slot
             .as_mut()
             .filter(|s| s.matches(p, ch, token) && s.phase == Phase::Ready && !s.grant.cancelled())
@@ -234,14 +245,35 @@ impl Workspace {
         Ok(current.grant.clone())
     }
 
+    #[cfg(test)]
     pub(super) fn complete(&self, grant: &Grant, blocked: impl FnOnce() -> bool) -> Result<()> {
-        let mut slot = self.0.lock().map_err(|_| anyhow::anyhow!(FAILED))?;
-        ensure!(
-            slot.as_ref()
-                .is_some_and(|s| s.allows(grant, Phase::Running))
-                && !blocked(),
-            FAILED
-        );
+        self.complete_output(grant, &mut json!({}), blocked)
+    }
+
+    pub(super) fn complete_output(
+        &self,
+        grant: &Grant,
+        reply: &mut Value,
+        blocked: impl FnOnce() -> bool,
+    ) -> Result<()> {
+        let preview = super::draft::preview(&grant.approval, reply);
+        let mut slot = self.image.lock().map_err(|_| anyhow::anyhow!(FAILED))?;
+        let current = slot
+            .as_ref()
+            .filter(|s| s.allows(grant, Phase::Running) && !blocked())
+            .context(FAILED)?;
+        // Publish the independent, text-only approval before releasing the
+        // image slot. A newer analysis can never inherit an older result.
+        if let Some(text) = preview {
+            let token = self.draft.issue(
+                &current.project,
+                &current.chat,
+                &grant.approval.language,
+                &text,
+            )?;
+            reply["draftToken"] = token.into();
+            reply["draftText"] = text.into();
+        }
         slot.take();
         Ok(())
     }

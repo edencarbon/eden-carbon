@@ -13,9 +13,10 @@ $version = (Get-Content -Raw (Join-Path $root 'package.json') | ConvertFrom-Json
 $setup = Join-Path $base "EDEN-Carbon-Setup-$version-x64.exe"
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$name"
 $link = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"
+$lightLink = Join-Path ([Environment]::GetFolderPath('Programs')) "$name (Light).lnk"
 $regular = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\EDEN Carbon'
 $original = Get-ItemPropertyValue -Path $regular -Name InstallLocation -ErrorAction SilentlyContinue
-if ((Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $link)) { throw 'Existing lifecycle test found. Check ownership before retrying.' }
+if ((Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $link) -or (Test-Path -LiteralPath $lightLink)) { throw 'Existing lifecycle test found. Check ownership before retrying.' }
 if (Test-Path -LiteralPath Env:EDEN_QA_INSTALL_BREAK) { throw 'Pre-existing fault injection setting' }
 $payload = (Get-Content -LiteralPath (Join-Path $base 'payload.json') -Raw | ConvertFrom-Json).PSObject.Properties
 $id=[Guid]::NewGuid().ToString('N')
@@ -68,7 +69,13 @@ function Test-PayloadTree([string]$Tree) {
 
 function Test-CheckedPayload {
     if ((Get-ItemPropertyValue -LiteralPath $key -Name InstallLocation) -ne $target -or !(Test-Path -LiteralPath $marker)) { throw 'Incorrect QA registration' }
-    if ((New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath -ne $exe) { throw 'Incorrect QA shortcut' }
+    $shell = New-Object -ComObject WScript.Shell
+    $normal = $shell.CreateShortcut($link)
+    if ($normal.TargetPath -ne $exe -or $normal.Arguments) { throw 'Incorrect QA shortcut' }
+    $light = $shell.CreateShortcut($lightLink)
+    if ($light.TargetPath -ne $exe -or $light.Arguments -cne '--light') { throw 'Incorrect light launch shortcut' }
+    $stamp = Get-ItemPropertyValue -LiteralPath $key -Name LightShortcutTime
+    if ($stamp -notmatch '^-?\d+--?\d+$') { throw 'Missing light shortcut registration' }
     Test-PayloadTree 'app'
     foreach ($sub in 'app.new','app.old') {
         if (Test-Path -LiteralPath (Join-Path $target $sub)) {throw "Unexpected staged folder $sub"}
@@ -134,6 +141,7 @@ function Invoke-VerifiedUninstall {
     $resolved=(Get-Item -LiteralPath $target).FullName
     if ($resolved -ne $target -or !$resolved.StartsWith($base+'\') -or !$resolved.EndsWith('\'+$name)) {throw 'Outside QA path'}
     Invoke-VerifiedSetup (Join-Path $target 'Uninstall.exe') '/S' 0
+    if (Test-Path -LiteralPath $lightLink) {throw 'QA light shortcut was not removed'}
     if ((Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $link) -or (Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $marker)) {throw 'QA uninstall incomplete'}
     if ((Get-Content -LiteralPath $doc) -ne $id) {throw 'Lost synthetic user data'}
 }
@@ -197,6 +205,40 @@ $target = Join-Path (Join-Path $test 'Again') $name
 $exe = Join-Path $target 'app\EDEN Carbon.exe'
 $marker = Join-Path $target 'eden-install.ini'
 Invoke-VerifiedSetup $setup "/S /D=$target" 0
+Test-CheckedPayload
+# Keep an exact copy of only the validated QA payload. Never copy a tree
+# recursively, use the regular installation or launch anything in the copy.
+$savedTree = 'app.previous-0'
+$savedRoot = Join-Path $target $savedTree
+Assert-SyntheticPath $target
+New-Item -ItemType Directory -Path $savedRoot | Out-Null
+foreach ($entry in $payload) {
+    $src = Join-Path (Join-Path $target 'app') $entry.Name
+    Assert-SyntheticPath $src
+    $dst = Join-Path $savedRoot $entry.Name
+    $folder = Split-Path -Parent $dst
+    [IO.Directory]::CreateDirectory($folder) | Out-Null
+    Assert-SyntheticPath $folder
+    [IO.File]::Copy($src, $dst, $false)
+}
+Test-PayloadTree $savedTree
 Invoke-VerifiedUninstall
+Test-PayloadTree $savedTree
+Invoke-VerifiedSetup $setup "/S /D=$target" 0
+Test-PayloadTree $savedTree
+Invoke-VerifiedUninstall
+Test-PayloadTree $savedTree
+# A single unknown file removes eligibility for same-directory reuse.
+# Silent setup must refuse with 53, never take the interactive alternative.
+$extra = Join-Path $savedRoot 'qa-proof.txt'
+New-Item -ItemType File -Path $extra -Value $id | Out-Null
+Invoke-VerifiedSetup $setup "/S /D=$target" 53
+Test-PayloadTree $savedTree
+Assert-SyntheticPath $extra
+if ((Get-Content -LiteralPath $extra -Raw) -ne $id -or
+    (Test-Path -LiteralPath "$target (2)") -or (Test-Path -LiteralPath $key) -or
+    (Test-Path -LiteralPath $marker) -or (Test-Path -LiteralPath (Join-Path $target 'app'))) {
+    throw 'Silent setup altered an unverified backup or selected a different directory'
+}
 if ((Get-ItemPropertyValue -LiteralPath $regular -Name InstallLocation -ErrorAction SilentlyContinue) -ne $original) {throw 'Regular installation path changed'}
-Write-Output 'Reinstall and second removal verified. Regular registration unchanged.'
+Write-Output 'Same-path reinstall preserved the checked backup. Silent fallback refused. Regular registration unchanged.'

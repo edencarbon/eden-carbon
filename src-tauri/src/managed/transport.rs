@@ -14,13 +14,25 @@ use std::time::Duration;
 use tokio::{net::TcpStream, time::timeout};
 
 pub(crate) async fn post(model: &LocalModel, body: &Value) -> Result<Response> {
-    send(model, "/v1/chat/completions", Some(body)).await
+    post_checked(model, body, || Ok(())).await
+}
+pub(crate) async fn post_checked(
+    model: &LocalModel,
+    body: &Value,
+    admit: impl FnOnce() -> Result<()>,
+) -> Result<Response> {
+    send(model, "/v1/chat/completions", Some(body), admit).await
 }
 pub(crate) async fn models(model: &LocalModel) -> Result<Response> {
-    send(model, "/v1/models", None).await
+    send(model, "/v1/models", None, || Ok(())).await
 }
 
-async fn send(model: &LocalModel, path: &'static str, body: Option<&Value>) -> Result<Response> {
+async fn send(
+    model: &LocalModel,
+    path: &'static str,
+    body: Option<&Value>,
+    admit: impl FnOnce() -> Result<()>,
+) -> Result<Response> {
     let address = std::net::SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, model.port);
     let stream = timeout(Duration::from_secs(2), TcpStream::connect(address))
         .await??
@@ -45,6 +57,9 @@ async fn send(model: &LocalModel, path: &'static str, body: Option<&Value>) -> R
                 .transpose()?
                 .unwrap_or_default(),
         ))?;
+    // Permission may have been withdrawn during loopback verification or
+    // handshake. The request, including its body, is still private here.
+    admit()?;
     let response = client.send_request(request).await?;
     Ok(Response::from(response.map(Body::wrap)))
 }
@@ -66,7 +81,7 @@ async fn json(mut res: Response) -> Result<Value> {
 }
 
 pub(super) async fn ready(model: &LocalModel) -> Result<bool> {
-    let state = send(model, "/health", None).await?;
+    let state = send(model, "/health", None, || Ok(())).await?;
     if state.status().as_u16() == 503 {
         return Ok(false);
     }

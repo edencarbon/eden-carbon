@@ -91,6 +91,7 @@ fn session_with_key(a: &Value, raw: &str) -> Result<ConnectionInfo> {
     .context("Formato chiave non valido")?;
     secret.set_sensitive(true);
     Ok(ConnectionInfo {
+        request_limits: None,
         managed: None,
         id: new_id(),
         engine: provider.to_owned(),
@@ -343,9 +344,18 @@ pub(super) fn activate(info: &mut ConnectionInfo, a: &Value) -> Result<()> {
     if !info.active || info.model != model {
         info.model = model.to_owned();
         info.id = new_id();
+        info.request_limits = None;
     }
     Ok(())
 }
+fn message_finish(reason: &str) -> &'static str {
+    match reason {
+        "max_tokens" => "length",
+        "end_turn" | "stop_sequence" => "stop",
+        _ => "other",
+    }
+}
+
 // Use only provider text content. Never render tool calls, thinking or other event data.
 pub(super) fn parse_event(v: &Value, out: &mut Stream) -> Result<Option<String>> {
     let kind = string(v, "type");
@@ -388,12 +398,7 @@ pub(super) fn parse_event(v: &Value, out: &mut Stream) -> Result<Option<String>>
                 out.usage[key] = update[key].clone();
             }
         }
-        out.finish = match string(&v["delta"], "stop_reason") {
-            "max_tokens" => "length",
-            "end_turn" | "stop_sequence" => "stop",
-            _ => "other",
-        }
-        .into();
+        out.finish = message_finish(string(&v["delta"], "stop_reason")).into();
     } else if kind == "message_stop" {
         out.finished = true
     } else if matches!(
@@ -403,10 +408,10 @@ pub(super) fn parse_event(v: &Value, out: &mut Stream) -> Result<Option<String>>
         text = v["delta"].as_str().map(str::to_owned);
     } else if matches!(kind, "response.completed" | "response.incomplete") {
         out.finished = true;
-        out.finish = if kind == "response.incomplete" {
-            "length"
-        } else {
-            "stop"
+        out.finish = match (kind, string(&v["response"], "status")) {
+            ("response.incomplete", _) | (_, "incomplete") => "length",
+            ("response.completed", "" | "completed") => "stop",
+            _ => "other",
         }
         .into();
         out.usage = usage(&v["response"]["usage"]);
@@ -414,12 +419,7 @@ pub(super) fn parse_event(v: &Value, out: &mut Stream) -> Result<Option<String>>
         text = Some(blocks(&v["content"], "text"));
         out.usage = usage(&v["usage"]);
         out.finished = true;
-        out.finish = if v["stop_reason"] == "max_tokens" {
-            "length"
-        } else {
-            "stop"
-        }
-        .into();
+        out.finish = message_finish(string(v, "stop_reason")).into();
     } else if v["object"] == "response" && v["output"].is_array() {
         let mut body = String::new();
         for row in v["output"].as_array().unwrap() {
@@ -430,10 +430,10 @@ pub(super) fn parse_event(v: &Value, out: &mut Stream) -> Result<Option<String>>
         text = Some(body);
         out.usage = usage(&v["usage"]);
         out.finished = true;
-        out.finish = if v["status"] == "incomplete" {
-            "length"
-        } else {
-            "stop"
+        out.finish = match string(v, "status") {
+            "incomplete" => "length",
+            "completed" => "stop",
+            _ => "other",
         }
         .into();
     }
@@ -534,6 +534,45 @@ mod tests {
         );
         for code in [301, 302, 307, 400, 401, 403, 404, 429, 502] {
             assert!(status(code).is_err())
+        }
+        Ok(())
+    }
+    #[test]
+    fn only_confirmed_provider_turns_normalize_to_stop() -> Result<()> {
+        for (reason, expected) in [
+            ("end_turn", "stop"),
+            ("stop_sequence", "stop"),
+            ("max_tokens", "length"),
+            ("tool_use", "other"),
+            ("refusal", "other"),
+            ("pause_turn", "other"),
+            ("", "other"),
+        ] {
+            let mut out = Stream::default();
+            let mut body = json!({"type":"message","content":[]});
+            if !reason.is_empty() {
+                body["stop_reason"] = json!(reason);
+            }
+            parse_event(&body, &mut out)?;
+            assert_eq!(out.finish, expected);
+            let mut stream = Stream::default();
+            parse_event(
+                &json!({"type":"message_delta","delta":{"stop_reason":reason}}),
+                &mut stream,
+            )?;
+            assert_eq!(stream.finish, expected);
+        }
+        for (status, expected) in [
+            ("completed", "stop"),
+            ("incomplete", "length"),
+            ("failed", "other"),
+        ] {
+            let mut stream = Stream::default();
+            parse_event(
+                &json!({"type":"response.completed","response":{"status":status}}),
+                &mut stream,
+            )?;
+            assert_eq!(stream.finish, expected);
         }
         Ok(())
     }

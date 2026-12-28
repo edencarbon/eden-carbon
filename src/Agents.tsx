@@ -2,11 +2,12 @@ import { labeledModels } from './model-library/labels'
 import { AgentDraft, FlowDraft } from './toolbridge'
 import {tr,localTitle} from './i18n'
 import {useEffect,useState} from 'react'
-import {Boxes,Plus,Clock3,Pause,Play,Square,Folder,ChevronDown,Search} from 'lucide-react'
+import {Waypoints,Boxes,Plus,Clock3,Pause,Play,Square,Folder,ChevronDown,Search} from 'lucide-react'
 import {Button,PageHead,Row,Select,Dialog,Tabs,Empty,SearchBox} from './ui'
 import {getProject,api,change,go,open,close,statusLabel,route,chunks,useStateData,date,time,inProgress,exportText,selectChat} from './client'
 import {RichText} from './Chat'
 import LiveView from './liveview'
+import {isVoiceTurn} from './liveview/jobs'
 import TeamBoard from './delegation/TeamBoard'
 import ParallelTeam from './parallel'
 import {Guide,TeamModel} from './agents-guide/Guide'
@@ -35,14 +36,15 @@ export function JobPanel({job}:{job:Job}){
  const output=chunks.use()[job.id]||job.result?.text||s.messages.find(m=>m.id===job.spec.message)?.text
  useEffect(()=>{let stale=false;api<typeof events>('job.events',{id:job.id}).then(r=>{if(!stale)E(r)}).catch(()=>{});return ()=>{stale=true}},[job.id,job.status])
  const act=(action:string)=>change('job.action',{id:job.id,action})
- const ready=job.kind!=='routine'&&!job.spec.connection&&['draft','paused','error','interrupted'].includes(job.status)
+ const repeatable=job.kind!=='routine'&&!job.spec.connection&&!isVoiceTurn(job)
+ const ready=repeatable&&['draft','paused','error','interrupted'].includes(job.status)
  const report=()=>['# '+job.title,tr('Progetto')+' · '+localTitle(getProject(s).name),tr('Agente')+' · '+jobAgent(job)+' · '+date(job.created),'## '+tr('Obiettivo'),job.spec.prompt||job.title,'## '+tr('Risultato'),output,'## '+tr('Riferimenti'),...(job.spec.refs||[]).map(r=>'- [['+r.name+']]'),'## '+tr('Registro'),...events.map(e=>'- '+time(e.at)+' · '+tr(e.info))].join('\n\n')
  return <aside className="panel column detail"><div className="inline spread"><h2>{jobAgent(job)}</h2><small>{statusLabel(job.status)}</small></div>
  <strong>{job.title}</strong><small>{tr('Priorità {priority} · Tentativo {attempt} di 3',{priority:job.priority,attempt:job.attempt})}</small>
  <div className="actions wrap">
  {ready&&<Button primary onClick={()=>act('start')} disabled={s.stopped||job.attempt>=3} hint={job.attempt>=3?tr("Limite tentativi raggiunto"):s.stopped?tr("Riabilita le richieste"):tr("Riparte dalla richiesta salvata")}><Play size={16}/>{job.status==='draft'?tr("Avvia"):job.status==='error'?tr("Riprova"):tr("Riprendi")}</Button>}
  {job.kind==='routine'&&<Button onClick={()=>go('automations','job:'+job.id)}>{tr('Automazioni')}</Button>}
- {job.kind!=='routine'&&!job.spec.connection&&['running','queued'].includes(job.status)&&<Button onClick={()=>act('pause')}><Pause size={15}/>{tr("Pausa")}</Button>}
+ {repeatable&&['running','queued'].includes(job.status)&&<Button onClick={()=>act('pause')}><Pause size={15}/>{tr("Pausa")}</Button>}
  {(inProgress(job)||job.status==='draft')&&<Button onClick={()=>act('cancel')}><Square size={15}/>{tr('Interrompi')}</Button>}
  </div>
  {job.kind==='servicebench'&&<Button onClick={()=>go('bench','Misure servizi')}>{tr("Misure servizi")}</Button>}
@@ -82,6 +84,9 @@ export default function Agents(){
   </Button>
   return <>
     <PageHead title={tr('Agenti')}>
+      <Button data-coordinator disabled={busy} aria-haspopup="dialog" onClick={()=>open('coordinator')}>
+        <Waypoints size={17}/>{tr('Coordina')}
+      </Button>
       {tab==='Profili'?projectPicker:
         <Button primary disabled={busy} onClick={()=>open('delegate',{engine:taskEngine})}><Plus size={17}/>{tr('Nuovo lavoro')}</Button>}
     </PageHead>

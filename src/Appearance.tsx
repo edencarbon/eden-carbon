@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState} from 'react'
-import {Moon,Sun,Monitor,Gem,Check,ArrowRight,ArrowLeft,HardDrive,Plug,Download,FolderOpen,ShieldCheck} from 'lucide-react'
+import {Moon,Sun,Monitor,Gem,Check,ArrowRight,ArrowLeft,HardDrive,Mic,Plug,Download,FolderOpen,ShieldCheck} from 'lucide-react'
 import {api,change,current,fail,go,telemetry,useStateData} from './client'
 import {Button,Dialog,Select} from './ui'
 import {languages,tr,language} from './i18n'
@@ -71,8 +71,13 @@ export function useAppearance(p:Profile) {
 }
 export function Energy({profile,set}:{profile:Profile;set:(v:Partial<Profile>)=>unknown}){
  const cpu=telemetry.use().at(-1)?.threadProfiles
+ const used=cpu?.[profile.energy]??(profile.energy==='fast'?cpu?.performance:undefined)
+ const total=cpu?.available??cpu?.fast??cpu?.performance
  return <div className="energypick"><label>{tr('Profilo energetico')}<Select label={tr('Profilo energetico')} items={[['eco',tr('Eco')],['balanced',tr('Bilanciato')],['fast',tr('Prestazioni')]]} value={profile.energy} onChange={energy=>set({energy})}/></label>
- {cpu&&<div className="threadcount"><small>{tr('Thread CPU per la prossima richiesta')}</small><strong>{tr('{used} su {total} disponibili',{used:cpu[profile.energy]||cpu.balanced,total:cpu.available})}</strong></div>}
+ {used!==undefined&&Number.isSafeInteger(used)&&used>0&&<div className="threadcount">
+  <small>{tr('Thread CPU per la prossima richiesta')}</small>
+  <strong>{total!==undefined&&Number.isSafeInteger(total)&&total>=used?tr('{used} su {total} disponibili',{used,total}):used}</strong>
+ </div>}
  <small>{tr('I thread sono le unità di lavoro della CPU. Il profilo si adatta al PC e lascia invariate le impostazioni di Windows.')}</small></div>
 }
 export function Intro(){
@@ -102,7 +107,8 @@ export function Intro(){
  <p className="muted">{tr('Scrivi cosa vuoi ottenere. Scegli se preparare un piano, aprire una chat o generare immagini e video.')}</p>
  <Button primary onClick={()=>finish('home','goal')}>{tr('Descrivi il tuo obiettivo')}<ArrowRight size={17}/></Button></div></div>
  <div className="startchoice"><HardDrive size={25}/><div className="list"><h3>{tr('Locale sul PC')}</h3><p className="muted">{tr('Scarica un modello dal catalogo o scegli un file GGUF. Poi potrai chattare anche senza Internet.')}</p>
- <div className="actions wrap"><Button onClick={()=>finish('hub')}><Download size={18}/>{tr('Scegli modello')}</Button><Button onClick={async()=>{await finish('hub');await pickModel()}}><FolderOpen size={18}/>{tr('Importa GGUF')}</Button></div></div></div>
+ <div className="actions wrap"><Button onClick={()=>finish('hub')}><Download size={18}/>{tr('Scegli modello')}</Button><Button onClick={async()=>{await finish('hub');await pickModel()}}><FolderOpen size={18}/>{tr('Importa GGUF')}</Button>
+ <Button data-voice-intro="" onClick={()=>finish('components','voice')}><Mic size={18}/>{tr('Dettatura e lettura')}</Button></div></div></div>
  <div className="startchoice"><Plug size={25}/><div className="list"><h3>{tr('Con una chiave API')}</h3><p className="muted">{tr('Collega un servizio e scegli il modello. Prima di ogni invio vedrai i dati che usciranno dal PC.')}</p><Button onClick={()=>finish('connections','api')}>{tr('Collega API')}<ArrowRight size={17}/></Button></div></div>
  <small className="inline"><ShieldCheck size={17}/>{tr('Nessun download automatico')} · {tr('Dati e cronologia su questo PC')}</small>
  </>}

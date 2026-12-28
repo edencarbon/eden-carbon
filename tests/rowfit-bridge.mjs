@@ -57,6 +57,7 @@ export function rowfitBridge({origin,layout}) {
       allowed:false,destructive:false,description:'Synthetic entry',mirrors:[],
       inputSchema:{type:'object',properties:{},additionalProperties:false}})),
   }]}
+  let holdZoom=false,releaseZoom
   if(layout){
     Object.assign(state.profile,layout.profile)
     state.spaces[0].name='Ricerca e AI'
@@ -67,10 +68,26 @@ export function rowfitBridge({origin,layout}) {
     state.messages=layout.messages
     state.usage=382
     window.__layoutVariant=(name)=>{
-      const variant=layout.variants[name]
-      check(variant && Object.hasOwn(layout.variants,name),'invalid variant')
-      Object.assign(state.profile,variant)
+      if(name==='other-profile'||name==='other-project'||name==='original-scope'){
+        // Identical titles and chat IDs make stale filter state observable.
+        state.profile.id=id(name==='other-profile'?1011:1010)
+        state.project=name==='other-project'?projects[1].id:project
+      }else{
+        const variant=layout.variants[name]
+        check(variant && Object.hasOwn(layout.variants,name),'invalid variant')
+        Object.assign(state.profile,variant)
+      }
       for(const [handler,event] of events)if(event==='carbon')callbacks.get(handler)?.({event,id:handler,payload:{kind:'refresh'}})
+    }
+    window.__layoutHoldZoom=next=>{
+      if(next){
+        check(!holdZoom&&!releaseZoom,'duplicate zoom hold')
+        holdZoom=true
+      }else{
+        check(!!releaseZoom,'expected one pending zoom write')
+        releaseZoom()
+        releaseZoom=undefined
+      }
     }
   }
   function call(method,a) {
@@ -92,6 +109,12 @@ export function rowfitBridge({origin,layout}) {
     }
     if(layout && method==='profile'){
       check(a.project===project&&a.chat===state.chat&&a.value?.id===state.profile.id,'invalid preference')
+      check(!releaseZoom,'profile save overtook pending zoom')
+      if(holdZoom){
+        check(a.value.zoom!==state.profile.zoom,'expected a zoom change')
+        holdZoom=false
+        return new Promise(resolve=>{releaseZoom=()=>{state.profile=a.value;resolve(null)}})
+      }
       state.profile=a.value
       return null
     }
@@ -165,5 +188,6 @@ export function rowfitBridge({origin,layout}) {
     },
   }
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,calls,navigation,selected,
-    favorites:state.favorites,activeModel:state.settings.model})})
+    favorites:state.favorites,activeModel:state.settings.model,
+    layout:layout?{name:state.profile.name,zoom:state.profile.zoom,panel:state.profile.chatPanel,pending:!!releaseZoom}:undefined})})
 }

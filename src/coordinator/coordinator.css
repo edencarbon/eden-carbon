@@ -1,0 +1,98 @@
+.coordinator {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.coordinator :is(.coord-project, .coord-route, .coord-starters) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem .65rem;
+}
+.coord-project {
+  color: var(--dim);
+  font-size: .94rem;
+}
+.coord-project bdi { min-width: 0; color: var(--ink); }
+.coord-project > span {
+  margin-inline-start: auto;
+  font-size: .86rem;
+  color: var(--dim);
+  border: 1px solid var(--line);
+  padding: .2rem .55rem;
+  border-radius: .45rem;
+}
+.coordinator label {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .42rem;
+  min-width: 0;
+}
+.coordinator textarea {
+  width: 100%;
+  min-height: 5rem;
+  padding: .8rem 1rem;
+  line-height: 1.48;
+  resize: vertical;
+  max-height: 28dvh;
+}
+.coordinator > .coord-starters { margin-block-start: -.5rem; }
+.coord-conflict { display:grid; gap:.68rem; padding:.86rem; border:1px solid var(--over); border-radius:.72rem; }
+.coord-conflict p { max-height:5rem; overflow:auto; margin:0; }
+.coordinator label.coord-leave { display:flex; align-items:start; gap:.65rem; line-height:1.45; }
+.coordinator label.coord-leave input { flex:none; margin-top:.15rem; }
+.coord-starters .button { white-space: normal; }
+.coord-select :is(.select, select) { width: 100%; min-width: 0; }
+.coord-select select { text-overflow: ellipsis; }
+.coord-summary {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  padding: .95rem 1.05rem;
+  display: grid;
+  gap: .7rem;
+  line-height: 1.45;
+}
+.coord-route > bdi {
+  max-width: 100%;
+  min-width: 0;
+  font-size: .9rem;
+  color: var(--dim);
+  margin-inline-start: auto;
+}
+.coord-summary :is(ol,p) { margin: 0; }
+.coord-summary p { font-size: .96rem; }
+.coord-warning { font-weight: 570; }
+.coord-plan { list-style: none; padding: 0; }
+.coord-plan li {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: 1.65rem minmax(6rem, 26%) 1fr;
+  gap: .35rem .7rem;
+  padding-block: .66rem;
+  border-top: 1px solid var(--line);
+}
+.coord-plan li strong { font-size: .96rem; font-weight: 550; }
+.coord-plan li span:first-child {
+  text-align: center;
+  width: 1.65rem;
+  line-height: 1.65rem;
+  font-size: .9rem;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--hover);
+}
+.coord-plan li span:last-child { color: var(--dim); font-size: .94rem; }
+.coord-plan li:last-child { padding-bottom: 0; }
+dialog:has(.coordinator) footer fieldset { justify-content: space-between; flex-wrap: wrap; width: 100%; min-width: 0; }
+dialog:has(.coordinator) footer button { white-space: normal; min-width: 0; }
+@media (max-width: 38rem) {
+  .coord-plan li { grid-template-columns: 1.65rem 1fr; }
+  .coord-plan li span:last-child { grid-column: 2; }
+  .coord-route > bdi { flex-basis: 100%; }
+  .coord-summary { padding: .75rem; }
+  dialog:has(.coordinator) :is(.dialogbody, footer, header) { padding: .9rem 1rem; }
+  dialog:has(.coordinator) footer button { flex-grow: 1; }
+}

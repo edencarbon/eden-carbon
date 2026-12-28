@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 mod recovery;
+pub(crate) mod service_choice;
 
 // Only an exact presentation-only change can skip revoking in-flight work.
 // In particular, omitted fields and new or unknown keys are other changes.
@@ -242,6 +243,7 @@ impl Service {
         let mut result = json!({
             "personalProfile":setting(&c,"setupOwner").as_str().is_some_and(|id|self.root.parent().and_then(Path::file_name).is_some_and(|name|name==id)),
             "startupFallback":self.startup_fallback.load(std::sync::atomic::Ordering::SeqCst),
+            "lightLaunch":self.light_launch,
             "personalCount":self.personal_count.load(std::sync::atomic::Ordering::SeqCst),
             "managedInstalled":self.managed_installed(),
             "managedBusy":self.managed.busy(),
@@ -267,6 +269,7 @@ impl Service {
         result["usageEstimated"] = json!(estimated);
         let context = crate::context::snapshot(&c, &p, &ch, &result)?;
         result["contextSummary"] = context;
+        self.add_managed_choice(&c, &p, &mut result)?;
         Ok(result)
     }
 
@@ -479,6 +482,21 @@ impl Service {
                 }
             }
             "options" => {
+                // A voice turn rechecks the approved settings at worker admission
+                // and before inference. Serialize both save paths with enqueue.
+                ensure!(
+                    !tx.has_row(
+                        "SELECT 1 FROM jobs WHERE project=? AND kind='chat'
+                         AND status IN ('queued','starting','running')
+                         AND CASE WHEN json_valid(spec) THEN json_type(spec,'$.voiceCall')='true'
+                                  ELSE 0 END",
+                        [p],
+                    )?,
+                    "Attendi la risposta vocale o termina la chiamata prima di modificare i parametri."
+                );
+                if a.get("connection").is_some() {
+                    return self.save_service_options(tx, p, a);
+                }
                 let v = &a["value"];
                 validate_options(v)?;
                 let m = string(v, "model");
@@ -616,26 +634,39 @@ impl Service {
             }
             _ => bail!("Operazione non disponibile"),
         }
+        // Retire the actual grant at the transition. A quick switch back to
+        // the same chat cannot bring an earlier recognition or worker back.
+        let selected_chat = match method {
+            "chat.new" => Some(string(&out, "id")),
+            "chat.select" => Some(id(a, "chat")?),
+            _ => None,
+        };
+        let pending = if switching {
+            self.voice.revoke_call()
+        } else {
+            selected_chat.and_then(|selected| {
+                self.voice
+                    .revoke_call_if(|project, chat| project == p && chat != selected)
+            })
+        };
+        if let Some(turn) = pending {
+            turn.cancel_in(&tx)?;
+        }
         tx.commit()?;
-        match method {
-            "chat.select" | "chat.new" => {
-                let chat = if method == "chat.new" {
-                    string(&out, "id")
-                } else {
-                    string(a, "chat")
-                };
-                self.revoke_virtual_views();
-                self.desktop.select_chat(p, chat);
-                self.vision.select_chat(p, chat);
-                self.parallel.select_chat(p, chat);
-                self.recall.stop();
-                self.managed_media.select_chat(p, chat);
-                self.cancel_managed_start();
-            }
-            "profile" => self.vision.revoke_all(),
-            _ => {}
+        if let Some(chat) = selected_chat {
+            self.revoke_virtual_views();
+            self.desktop.select_chat(p, chat);
+            self.vision.select_chat(p, chat);
+            self.parallel.select_chat(p, chat);
+            self.recall.stop();
+            self.managed_media.select_chat(p, chat);
+            self.cancel_managed_start();
+        } else if method == "profile" {
+            self.desktop.clear_windows();
+            self.vision.revoke_all();
         }
         if switching {
+            self.desktop.clear_windows();
             self.end_tool_sessions();
         }
         if method == "preferences" && a["key"] == "downloadSettings" {

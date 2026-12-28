@@ -4,6 +4,7 @@ import {api,change,go,refresh,useStateData,open,inProgress,current,route} from '
 import {Button,Select,Row} from './ui'
 import {tr} from './i18n'
 import {CredentialActions,useCredentials} from './cloud/Credentials'
+import {chatSettings} from './serviceLimits'
 const providers=[
  {engine:'Anthropic',title:'Anthropic · Claude',host:'api.anthropic.com',list:'/v1/models',path:'/v1/messages'},
  {engine:'OpenAI',title:'OpenAI',host:'api.openai.com',list:'/v1/models',path:'/v1/responses'},
@@ -105,10 +106,10 @@ export default function CloudSetup(){
  <aside className="panel column"><h2>{tr('Prima di inviare')}</h2>
  <p>{tr('Stai parlando con un sistema di IA. Può commettere errori. Non condividere segreti o dati personali.')}</p>
  <div className="rows"><Row label={tr('Servizio')}>{provider.engine}</Row><Row label={tr('Destinazione')}>{destination}</Row>
- <Row label={tr('Elenco modelli')}>GET {provider.list}</Row><Row label={tr('Chat')}>POST {provider.path.replace('{model}',selected||'{'+tr('Modello')+'}')}</Row><Row label={tr('Risposta massima')}>{s.settings.limit} token</Row></div>
+ <Row label={tr('Elenco modelli')}>GET {provider.list}</Row><Row label={tr('Chat')}>POST {provider.path.replace('{model}',selected||'{'+tr('Modello')+'}')}</Row><Row label={tr('Risposta massima')} onClick={same&&info?.cloud?()=>open('settings'):undefined}>{same&&info?.cloud?chatSettings(s).limit:s.settings.limit} token</Row></div>
  {provider.engine==='OpenRouter'&&<p>{tr('OpenRouter inoltra il testo a un fornitore del modello scelto. EDEN disattiva i tentativi su altri fornitori.')}</p>}
  {azure&&<p>{tr('Il controllo verifica l’accesso al catalogo Azure. Il deployment inserito viene provato solo al primo invio confermato.')}</p>}
  <p className="muted">{tr('Controlla testo e allegati in anteprima. I costi e la conservazione dei dati dipendono dal servizio.')}</p>
- <Button onClick={()=>go('settings','chat')}>{tr('Chat e risposte')}</Button>
+ {(!info?.active||same)&&!busy&&!info?.pending&&<Button onClick={()=>go('settings','chat')}>{tr('Chat e risposte')}</Button>}
  </aside></div>
 }

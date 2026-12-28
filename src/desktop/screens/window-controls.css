@@ -1,0 +1,95 @@
+.screen-desk :is(.pc-apps,.pc-app,.pc-activity,.pc-approval) {
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.screen-desk .pc-apps { display:grid; gap:.3rem; margin-top:.5rem }
+.screen-desk .pc-app { border-bottom:1px solid var(--line); padding-block:.2rem }
+.screen-desk .pc-app>.button { width:100%; justify-content:flex-start; text-align:start; padding-inline:.5rem }
+.screen-desk .pc-app bdi { min-width:0; flex:1 }
+.screen-desk :is(.pc-app,.pc-activity) [aria-expanded=true] svg:last-child { transform:rotate(180deg) }
+.screen-desk .pc-app [role=group]:not([hidden]) {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:.45rem;
+  padding:.3rem .5rem .65rem;
+}
+.screen-desk :is(.pc-app,.pc-activity,.pc-approval) .button { max-width:100%; height:auto; white-space:normal }
+.screen-desk .pc-approval {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:.75rem;
+  background:var(--soft);
+  border-radius:.75rem;
+  padding:1rem;
+}
+.screen-desk .pc-approval > div { flex:1 1 11rem; display:grid; gap:.25rem; min-width:0 }
+.screen-desk .pc-activity .button { margin-inline-start:-.3rem }
+.screen-desk .pc-activity ol { list-style:none; margin:0; padding:0; max-height:15rem; overflow-y:auto }
+.screen-desk .pc-activity li {
+  display:grid;
+  grid-template-columns:auto minmax(0,1.3fr) minmax(0,1fr);
+  align-items:center;
+  gap:.4rem .8rem;
+  padding-block:.55rem;
+  border-top:1px solid var(--line);
+}
+.screen-desk .pc-activity time { font-variant-numeric:tabular-nums; color:var(--dim); font-size:.875rem }
+@media (max-width:560px) {
+  .screen-desk .pc-activity li { grid-template-columns:auto minmax(0,1fr) }
+  .screen-desk .pc-activity li small { grid-column:2 }
+  .screen-desk .pc-app [role=group] .button { flex:1 1 9rem }
+}
+
+.screen-desk :is(.pc-layout,.pc-next) {
+  display:flex;
+  align-items:center;
+  gap:.45rem;
+  flex-wrap:wrap;
+  min-width:0;
+}
+.screen-desk .pc-layout { margin-bottom:.3rem }
+.screen-desk :is(.pc-layout,.pc-next) .button {
+  max-width:100%;
+  min-width:0;
+  white-space:normal;
+  height:auto;
+}
+.screen-desk .pc-layout .button { flex:1 1 auto; padding-inline:.7rem }
+.screen-desk .pc-layout [aria-pressed=true] {
+  background:var(--selection-bg);
+  color:var(--selection-fg);
+  box-shadow:inset 0 0 0 1px var(--edge-strong);
+}
+.screen-desk .pc-choice {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-start;
+  align-items:center;
+  min-width:0;
+  min-height:2.9rem;
+  height:auto;
+  padding-inline:.5rem;
+  text-align:start;
+}
+.screen-desk .pc-choice bdi { flex:1 1 8rem; min-width:0 }
+.screen-desk .pc-choice span { display:flex; align-items:center; gap:.45rem; color:var(--dim); min-width:0 }
+.screen-desk .pc-next {
+  padding:1rem;
+  border-radius:.75rem;
+  background:var(--soft);
+}
+.screen-desk .pc-next p {
+  display:flex;
+  align-items:flex-start;
+  flex-basis:100%;
+  gap:.55rem;
+  margin-bottom:.3rem;
+  color:var(--ink);
+  overflow-wrap:anywhere;
+}
+.screen-desk .pc-next p svg { flex:none; margin-top:.15rem }
+@media (forced-colors:active) {
+  .screen-desk .pc-layout [aria-pressed=true] { outline:2px solid Highlight; outline-offset:-3px }
+}

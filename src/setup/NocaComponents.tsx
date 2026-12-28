@@ -1,20 +1,17 @@
 import {useEffect,useState,type ReactNode} from 'react'
 import {ArrowRight,PackageCheck,RefreshCw} from 'lucide-react'
-import {api,confirmAction,current,go,notify,stopping,useStateData} from '../client'
+import {api,go,useStateData} from '../client'
 import {tr} from '../i18n'
 import type {Inventory} from '../package-state'
 import {nocaControls,type NocaStatus} from '../noca-state'
 import {VirtualSetup} from '../noca/screens'
+import {useDesktopReturn} from '../noca/SetupReturn'
 import {Button,Row} from '../ui'
-import {changed,sameScope,stopDesktops} from './plan'
+import {stopDesktops} from './plan'
 import {useSetup} from './service'
 import {SetupAction} from './SetupAction'
 
-const reasons={
- platform:'Attiva Piattaforma macchina virtuale per tutto il PC. Windows chiederà il permesso di amministratore. Riavvia quando vuoi.',
- wsl:'Installa WSL da Microsoft per tutto il PC. La distribuzione Linux verrà creata separatamente.',
- features:'Apri le funzionalità di Windows per controllare i prerequisiti.',
-}
+import {WindowsStep} from '../noca/WindowsStep'
 const yes=(value:boolean)=>tr(value?'Rilevato':'Non rilevato')
 const agentNotice='Scarica da GHCR l’immagine ufficiale NVIDIA. La verifica della firma è obbligatoria. Servono diversi GB e il registro può richiedere accesso.'
 const defaults={desktops:false,agent:false}
@@ -50,8 +47,9 @@ function InitialSetup({state,inventory,disabled}:{state:NocaStatus;inventory:Inv
 }
 export function NocaComponents({inventory,children}:{inventory:Inventory;children:ReactNode}){
  const s=useStateData(),task=useSetup()
+ const selected=useDesktopReturn()
  const [n,set]=useState<NocaStatus>(),[error,warn]=useState(''),[revision,update]=useState(0)
- const [working,work]=useState(false)
+
  const reload=()=>update(v=>v+1)
  const active=!!(task&&!task.finished)
  useEffect(()=>{
@@ -63,26 +61,15 @@ export function NocaComponents({inventory,children}:{inventory:Inventory;childre
  if(!n)return error?<p role="alert">{tr(error)} <Button onClick={reload}>{tr('Riprova')}</Button></p>:
    <p role="status">{tr('Verifica in corso')}</p>
  const h=n.host,c=nocaControls(n,'','',''),needsWindows=h.pending||!h.ready
- const lock=active||working||!!inventory.stage||s.stopped||s.paused||s.profile.offline||c.moving||c.needsStop||!!n.live?.testing
+ const lock=active||!!inventory.stage||s.stopped||s.paused||s.profile.offline||c.moving||c.needsStop||!!n.live?.testing
  const scope={profile:s.profile.id,project:s.project,chat:s.chat}
- const windows=(feature:keyof typeof reasons)=>confirmAction(tr('Prerequisiti Windows'),tr(reasons[feature]),tr('Continua'),async()=>{
-  if(lock||c.managed||h.pending||h.ready)return
-  work(true)
-  try{
-   const next=await api<NocaStatus>('noca.status')
-   const now=current()
-   if(!sameScope(now,scope)||stopping.get()||now.paused||now.stopped||now.profile.offline||
-     next.live?.basalt||next.owned||JSON.stringify(next.host)!==JSON.stringify(h))throw Error(changed)
-   await api('noca.windows',{feature,consent:true})
-   notify('Richiesta inviata a Windows')
-  }finally{work(false);reload()}
- })
+
  const properties={state:n,inventory,disabled:lock}
  const choiceKey=JSON.stringify([scope,n.image,n.version,n.record.gateway,n.registered,s.paused,s.stopped,s.profile.offline])
  return <section className={'setup-noca'+(!c.ready?' setup-initial':'')} data-noca-components="">
   <div className="panel column">
    <div className="inline spread wrap"><h2>NVIDIA NOCA</h2>
-    <Button label={tr('Verifica Windows')} className="icon" disabled={active||working} onClick={reload}><RefreshCw size={17}/></Button>
+    <Button label={tr('Verifica Windows')} className="icon" disabled={active} onClick={reload}><RefreshCw size={17}/></Button>
    </div>
    <p>{tr('NOCA usa Linux in WSL2. La chat locale e gli agenti EDEN funzionano anche senza NOCA.')}</p>
    {needsWindows?<section data-step="host" className="column">
@@ -92,18 +79,12 @@ export function NocaComponents({inventory,children}:{inventory:Inventory;childre
      <Row label={tr('Piattaforma macchina virtuale')}>{h.pending&&!h.compute?tr('Riavvio in attesa'):yes(h.compute)}</Row>
      <Row label={tr('Hypervisor Windows')}>{yes(h.hypervisor)}</Row>
     </div>
-    {h.pending?<p role="status" data-pending="true">{tr('Windows ha un riavvio in sospeso. Salva il lavoro, riavvia quando vuoi e riapri questa pagina. I file scaricati verranno conservati.')}</p>:
-     <div className="inline wrap">
-      {!h.compute&&<Button disabled={lock} onClick={()=>windows('platform')}>{tr('Abilita virtualizzazione')}</Button>}
-      {!h.wsl&&h.file&&<Button disabled={lock} onClick={()=>windows('wsl')}>{tr('Installa WSL')}</Button>}
-      <Button disabled={lock} onClick={()=>windows('features')}>{tr('Funzionalità Windows')}</Button>
-      {!h.hypervisor&&<small>{tr('Verifica che la virtualizzazione sia attiva nel firmware del PC.')}</small>}
-     </div>}
+    <WindowsStep state={n} disabled={lock} refresh={reload}/>
    </section>:<div className="inline wrap" data-step="setup">
     {c.needsStop||c.moving?<p role="status">{tr(c.moving?'Operazione in corso':'Ferma la sessione NOCA prima di riavviare.')}</p>:
      c.ready?<><SetupAction code="noca" {...properties}/>
-      <Button data-virtual="open" disabled={lock} onClick={()=>go('noca','screens')}>
-       {tr('Apri desktop Linux')}<ArrowRight size={16}/>
+      <Button data-virtual="open" disabled={lock} onClick={()=>selected?selected.open():go('noca','screens')}>
+       {selected?tr('Desktop Linux {n}',{n:selected.slot}):tr('Apri desktop Linux')}<ArrowRight size={16}/>
       </Button>
      </>:<InitialSetup key={choiceKey} {...properties}/>}
    </div>}

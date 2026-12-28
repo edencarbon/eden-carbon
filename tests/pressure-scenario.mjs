@@ -105,6 +105,12 @@ export async function pressureScenario(page,expect,problems,capture){
   await expect(processes).not.toContainText('Contesto per richiesta')
   await expect(page.locator('.meter')).toContainText('Anthropic')
   await fit(520,700)
+  // An old sample with a PID but no launch identity cannot authorize release.
+  await sample('unconfirmed','service')
+  await expect(processes.locator('[data-engine-switch="check"]')).toBeVisible()
+  await expect(processes).toContainText('GGUF selezionato')
+  await expect(processes).not.toContainText('GGUF caricato')
+  await expect(processes.locator('[data-model-release="gguf"]')).toHaveCount(0)
   // A GGUF may remain resident independently of the active online chat.
   await sample('resident','service')
   await expect(processes).toContainText('GGUF caricato')

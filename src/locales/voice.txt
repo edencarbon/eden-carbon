@@ -1,3 +1,5 @@
+Verifica il pacchetto voce in Componenti|Check the voice pack in Components|Comprueba el paquete de voz en Componentes|Vérifiez le pack vocal dans Composants|Prüfe das Sprachpaket unter Komponenten
+Memoria insufficiente per la voce|Not enough memory for speech|Memoria insuficiente para la voz|Mémoire insuffisante pour la voix|Zu wenig Speicher für die Sprachausgabe
 Voce locale|Local voice|Voz local|Voix locale|Lokale Sprache
 Aggiorna voci|Refresh voices|Actualizar voces|Actualiser les voix|Stimmen aktualisieren
 Revoca sessione|Revoke session|Revocar sesión|Révoquer la session|Sitzung widerrufen

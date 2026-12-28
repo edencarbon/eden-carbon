@@ -33,7 +33,8 @@ export function screensBridge({origin}){
   const system={gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:200e9,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,fast:2,available:2},at:now,engine:null,engineAvailable:false,adapters:[]}
   let permit=null,picker='',pending=null,lease=null,serial=500,counter=0,active=null,halt=null,reopening=false
-  let deferred=null,visionCheck=''
+  let deferred=null,visionCheck='',windowReview=null,switchReply=null
+  const windowRecords=[]
   let minimized=false,allowMinimize=false,minimizes=0,minimizeReads=0
   const sessions=new Set()
   const alive=()=>tracks.filter(track=>track.readyState==='live').length
@@ -138,11 +139,40 @@ export function screensBridge({origin}){
   }
   function command(input){
     if(typeof input==='object'){
-      check(['place','list','focus'].includes(input.action)&&[1,2].includes(input.display)&&!permit,'bad explicit permission')
+      check(['place','list','focus','window','audit'].includes(input.action)&&[1,2].includes(input.display)&&!permit,'bad explicit permission')
       permit=input
       return
     }
     switch(input){
+      case 'pc-switch-resolve':
+        check(!!switchReply&&!lease&&!windowReview&&!alive(),'expected a direct switch without native review')
+        switchReply(null)
+        switchReply=null
+        return
+      case 'pc-list-blur':
+        check(lease?.organize&&!document.hidden&&!minimized&&!windowReview&&!alive()&&!pending,
+          'expected a managed list and a visible main window')
+        lease=null // Native focus loss has already invalidated the list.
+        window.dispatchEvent(new Event('blur'))
+        return
+      case 'pc-blur':
+        check(!!windowReview&&!minimized&&!alive(),'expected a simulated system confirmation')
+        window.dispatchEvent(new Event('blur'))
+        return
+      case 'pc-command':
+        check(!permit&&!lease&&!pending&&!alive()&&!windowReview,'unexpected shortcut')
+        permit={action:'restore-draft'}
+        return
+      case 'pc-minimize':
+        check(!!windowReview&&!minimized&&!pending&&!alive(),'unexpected app action minimize')
+        minimized=true
+        return
+      case 'pc-resolve':
+      case 'pc-applied-before-cancel':
+        check(windowReview?.revoked&&!lease,'late reply without prior revocation')
+        windowReview.finish(input==='pc-resolve'?'revoked':'applied')
+        windowReview=null
+        return
       case 'blur-only':
         check(!minimized&&(pending||alive()),'unexpected blur')
         window.dispatchEvent(new Event('blur'))
@@ -280,6 +310,13 @@ export function screensBridge({origin}){
     }
     const fields=extra=>check(exact(a,'project chat'+(extra?' '+extra:''))&&a.project===project&&a.chat===state.chat,
       'unexpected fields or scope in '+method)
+    if(method==='draft'){
+      fields('text refs')
+      check(permit?.action==='restore-draft'&&a.chat===chat&&a.text===draft&&
+        Array.isArray(a.refs)&&!a.refs.length,'only the prior synthetic chat draft can be restored')
+      permit=null
+      return null
+    }
     if(method==='preferences'){
       fields('key value')
       check(reopening&&a.key==='recent'&&Array.isArray(a.value)&&a.value.length===1&&a.value[0]==='schermi',
@@ -292,6 +329,7 @@ export function screensBridge({origin}){
       check(exact(a,'project chat session')&&a.project===project&&sessions.has(a.session)&&!released.includes(a.session),
         'invalid window-list release')
       released.push(a.session)
+      if(windowReview?.session===a.session)windowReview.revoked=true
       if(lease?.session===a.session)lease=null
       return null
     }
@@ -320,9 +358,18 @@ export function screensBridge({origin}){
       }
       return displays
     }
-    const action=method.match(/^desktop\.screens\.(place|list|focus)$/)?.[1]
+    if(method==='desktop.screens.audit'){
+      fields()
+      check(permit?.action==='audit'&&!lease&&!windowReview&&!pending&&!alive(),'unexpected audit')
+      permit=null
+      grants.push('audit')
+      return windowRecords.slice(0,16)
+    }
+    const action=method.match(/^desktop\.screens\.(place|list|focus|window)$/)?.[1]
     check(action&&permit?.action===action,'unapproved IPC '+method)
-    fields(action==='focus'?'display session target consent':'display consent')
+    fields(action==='window'?'display session target action consent':
+      action==='focus'?'display session target consent':
+      action==='list'&&permit.organize?'display consent manage':'display consent')
     const display=displays.find(d=>d.number===permit.display)
     check(display?.id===a.display&&a.consent===true,'wrong display or missing consent')
     const approval=permit
@@ -335,16 +382,54 @@ export function screensBridge({origin}){
       return null
     }
     if(action==='list'){
-      const windows=[{key:id(++serial),name:'Sample Notes'},{key:id(++serial),name:'Workshop Tasks'}]
+      check(!windowReview&&!pending&&!alive(),'cannot list during another review or capture')
+      check(approval.organize?a.manage===true:!('manage' in a),'unexpected request for window controls')
+      const windows=[
+        {key:id(++serial),name:'Sample Notes',actions:['focus','maximize','left','right']},
+        {key:id(++serial),name:'Workshop Tasks',actions:['focus','restore']},
+      ]
+      // The first window also supports right, but must be excluded from a
+      // second step even though all target keys have changed since step one.
+      if(approval.pair){
+        check(approval.organize,'layout requested from the basic app switcher')
+        windows[1].actions.push('right')
+      }
+      if(approval.organize)windows.push({key:id(++serial),name:'Unavailable app',actions:[]})
+      else windows.forEach(w=>{delete w.actions})
+      if(approval.excludedOnly){
+        check(approval.organize&&!approval.pair,'unexpected filtered review')
+        for(const entry of windows){entry.name='Ambiguous app';entry.actions=[]}
+      }
       const session=id(++serial)
       sessions.add(session)
-      lease={session,windows,display:display.id,chat:a.chat}
+      lease={session,windows,display:display.id,chat:a.chat,organize:!!approval.organize}
+      if(approval.blurBeforeReply)command('pc-list-blur')
       return {session,windows}
     }
     check(lease&&lease.session===a.session&&lease.display===a.display&&lease.chat===a.chat&&
       lease.windows.some(w=>w.key===a.target&&w.name===approval.name),'wrong application, stale session or unapproved target')
+    check(lease.organize===(action==='window'),'permission unexpectedly crossed app modes')
+    if(action==='window'){
+      check(!windowReview&&!pending&&!alive()&&a.action===approval.verb&&
+        lease.windows.find(w=>w.key===a.target).actions.includes(a.action),'wrong or unavailable window action')
+      const result=status=>{
+        windowRecords.unshift({at:now+windowRecords.length,action:a.action,status})
+        return {action:a.action,status}
+      }
+      if(approval.status==='hold'){
+        return new Promise(resolve=>{
+          windowReview={session:a.session,revoked:false,finish:status=>resolve(result(status))}
+        })
+      }
+      lease=null
+      return result(approval.status)
+    }
     if(approval.refuse)throw Error('Focus denied')
     lease=null
+    if(approval.status==='hold'){
+      check(!switchReply&&!windowReview,'one direct switch at a time')
+      return new Promise(resolve=>{switchReply=resolve})
+    }
     return null
   }
   window.isTauri=true
@@ -390,6 +475,7 @@ export function screensBridge({origin}){
     armed:navigator.mediaDevices===media&&media.getDisplayMedia===fakePicker,
     minimized,minimizes,minimizeReads,resizeObservers:resizeListeners().length,
     faults,calls,grants,choices,live:alive(),created:tracks.length,pending:!!pending,
+    pcWaiting:!!windowReview,pcRevoked:!!windowReview?.revoked,pcEvents:windowRecords.length,
     leased:!!lease,releaseCount:released.length,awaiting:permit?.action||picker||(reopening?'reopen':''),
     moveReady:moveListeners().length>0,layouts,recent:state.recent,delayed:typeof deferred==='function',
     display:displays.find(d=>d.current)?.number,offline:state.profile.offline,

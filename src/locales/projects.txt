@@ -1,7 +1,7 @@
 Spazi e progetti|Spaces and projects|Espacios y proyectos|Espaces et projets|Bereiche und Projekte
 Modalità interfaccia|Interface mode|Modo de interfaz|Mode d’interface|Oberflächenmodus
-Azioni essenziali, parametri raccolti e accesso rapido alla biblioteca.|Essential actions, collapsed controls and quick library access.|Acciones básicas, ajustes plegados y acceso rápido a la biblioteca.|Actions essentielles, réglages repliés et accès rapide à la bibliothèque.|Wichtige Aktionen, eingeklappte Einstellungen und schneller Zugriff auf die Bibliothek.
-Tutti i parametri a vista, agenti e strumenti di sistema nella barra principale.|Expanded controls, with agents and system tools in the main bar.|Ajustes desplegados, agentes y herramientas del sistema en la barra principal.|Réglages dépliés, agents et outils système dans la barre principale.|Ausgeklappte Einstellungen, Agenten und Systemtools in der Hauptleiste.
+In chat i parametri sono raccolti. Apri Altro per trovare le altre sezioni.|Chat settings are grouped together. Open More to find other sections.|Los ajustes del chat están agrupados. Abre Más para ver otras secciones.|Les réglages du chat sont regroupés. Ouvrez Plus pour trouver les autres sections.|Die Chat-Einstellungen sind gruppiert. Unter Mehr findest du weitere Bereiche.
+Se c’è spazio, la chat mostra più parametri. Trovi Sistema in Altro.|When space allows, Chat shows more settings. Find System under More.|Si hay espacio, el chat muestra más ajustes. Encontrarás Sistema en Más.|Si l’espace le permet, le chat affiche plus de réglages. Système se trouve dans Plus.|Bei genügend Platz zeigt der Chat weitere Einstellungen. Unter Mehr findest du System.
 Archivio|Archive|Archivo|Archives|Archiv
 Cestino|Trash|Papelera|Corbeille|Papierkorb
 Cestino progetti|Project trash|Papelera de proyectos|Corbeille des projets|Projektpapierkorb

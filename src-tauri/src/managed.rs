@@ -62,7 +62,7 @@ use std::{
     sync::{Arc, Mutex, atomic::Ordering::SeqCst},
     time::Duration,
 };
-pub(crate) use transport::{models, post};
+pub(crate) use transport::{models, post, post_checked};
 
 const RESERVE: u64 = 4096;
 const BUSY: &str = "Un motore è già in uso o in avvio";
@@ -150,6 +150,17 @@ impl Workspace {
     pub(crate) fn busy(&self) -> bool {
         let slot = self.inner.lock().unwrap();
         slot.live.is_some() || slot.pending.is_some() || slot.stopping
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_pending_voice_start(&self) {
+        let plan = Plan {
+            id: "a".repeat(64),
+            parallel: 1,
+            context: 8192,
+            reasoning: "none".into(),
+        };
+        self.inner.lock().unwrap().pending = Some((new_id(), plan));
     }
 }
 

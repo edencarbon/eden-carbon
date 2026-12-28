@@ -5,8 +5,41 @@ import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { areaOf, adjust, dimensions, fitted, readHeader } from '../src/desktop/pixels.ts'
 import { windowTrack } from '../src/desktop/window.ts'
+import { actionList, actionResult, activityList, windowActions } from '../src/desktop/screens/operations.ts'
+
+function windowControlUnits() {
+  const session = 'a'.repeat(32), first = {key:'b'.repeat(32), name:'Sample', actions:['focus','left']}
+  const excluded = {key:'c'.repeat(32), name:'Excluded', actions:[]}
+  const review = {session, windows:[first, excluded]}
+  assert.deepEqual(actionList(review), {session, organize:true, windows:[first]})
+  for (const app of [
+    {...first, actions:['left','left']}, {...first, actions:['close']}, {...first, actions:undefined},
+    {...first, path:'not-allowed'}, {...first, name:'a/b'}, {...first, name:'é'.repeat(41)},
+    {...first, key:'A'.repeat(32)}, {...first, name:'hidden\u0000'},
+  ]) assert.throws(() => actionList({session, windows:[app]}))
+  assert.throws(() => actionList({...review, title:'not-allowed'}))
+  assert.throws(() => actionList({...review, windows:[first, first]}))
+  assert.throws(() => actionList({...review, session:'unknown'}))
+  for (const action of windowActions) {
+    for (const status of ['applied','cancelled','expired','revoked','unconfirmed']) {
+      const row = {action,status}
+      assert.deepEqual(actionResult(row, action), row)
+      assert.throws(() => actionResult({...row,session}, action))
+      assert.throws(() => actionResult({...row,status:'maybe'}, action))
+    }
+  }
+  assert.throws(() => actionResult({action:'right',status:'applied'}, 'left'))
+  assert.throws(() => actionResult(null, 'focus'))
+  const row = {at:100, action:'restore', status:'applied'}
+  assert.deepEqual(activityList([row]), [row])
+  assert.equal(activityList(Array(16).fill(row)).length,16)
+  for (const bad of [[{...row,name:'private'}],[{...row,at:0.5}],[{...row,at:-1}],
+    [{...row,action:'other'}],[{...row,status:'ok'}],[row,{...row,at:101}], Array(17).fill(row)])
+    assert.throws(() => activityList(bad))
+}
 
 export function units() {
+  windowControlUnits()
   const source = dimensions(800, 320)
   const bounds = { edge: 4096, pixels: 8388608 }
   for (const sample of [

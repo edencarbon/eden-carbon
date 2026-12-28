@@ -1,0 +1,10 @@
+Già in EDEN, da copiare · {count}|Ready to copy from EDEN · {count}|Listos para copiar desde EDEN · {count}|Prêts à copier depuis EDEN · {count}|Bereit zum Kopieren aus EDEN · {count}
+File da scaricare · {count}|Files to download · {count}|Archivos por descargar · {count}|Fichiers à télécharger · {count}|Herunterzuladende Dateien · {count}
+Da controllare in Download · {count}|Check in Downloads · {count}|Revisar en Descargas · {count}|À vérifier dans Téléchargements · {count}|Unter Downloads prüfen · {count}
+Passa a Copia in ComfyUI|Switch to “Copy to ComfyUI”|Ir a «Copiar en ComfyUI»|Passer à « Copier dans ComfyUI »|Zu „In ComfyUI kopieren“ wechseln
+Passa a Scarica in EDEN|Switch to “Download to EDEN”|Ir a «Descargar en EDEN»|Passer à « Télécharger dans EDEN »|Zu „In EDEN herunterladen“ wechseln
+Seleziona i file da copiare|Select files to copy|Seleccionar archivos para copiar|Sélectionner les fichiers à copier|Zu kopierende Dateien auswählen
+Seleziona i file da scaricare|Select files to download|Seleccionar archivos para descargar|Sélectionner les fichiers à télécharger|Herunterzuladende Dateien auswählen
+Mostra i file verificati|Show verified files|Mostrar archivos verificados|Afficher les fichiers vérifiés|Geprüfte Dateien anzeigen
+Nascondi i file verificati|Hide verified files|Ocultar archivos verificados|Masquer les fichiers vérifiés|Geprüfte Dateien ausblenden
+Torna a Genera|Back to Generate|Volver a Generar|Revenir à Générer|Zurück zu Generieren

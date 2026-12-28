@@ -1,6 +1,8 @@
 import {busyStates,changed,completed,desktopSession,expired,interrupted,invalid,nocaMethod,optionSpace,pending,planSetup,requireSetup,reviewScope,
  type SetupFile,type SetupInput,type SetupMethod,type SetupPlan} from './plan.ts'
 
+import {voiceKit,voiceVerified} from './voice-kit.ts'
+
 export type Phase='review'|'download'|'install'|'verify'|'desktops'|'agent'|'launch'
 export type Work={phase:Phase;ready:number;total:number;remaining:number;doing?:string}
 export type SetupDriver={
@@ -8,7 +10,7 @@ export type SetupDriver={
  now:()=>number
  read:(poll:boolean)=>Promise<SetupInput>
  enqueue:(id:string)=>Promise<{id:string}>
- install:(method:Exclude<SetupMethod,'files'|'noca.desktop'>|'noca.screens.prepare')=>Promise<unknown>
+ install:(method:Exclude<SetupMethod,'files'|'noca.desktop'>|'noca.screens.prepare'|'component.verify')=>Promise<unknown>
  startDesktop:(slot:number)=>Promise<unknown>
  desktopStatus:()=>Promise<unknown>
  delay:()=>Promise<void>
@@ -90,7 +92,15 @@ export async function runSetup(plan:SetupPlan,driver:SetupDriver){
  // native operation. A changed host must not turn a start into a repair.
  await inspect(false)
  check()
- if(plan.method==='files')return
+ if(plan.method==='files'){
+  if(plan.code===voiceKit){
+   show('verify')
+   check()
+   requireSetup(await driver.install('component.verify')===voiceVerified,invalid)
+   await inspect(false)
+  }
+  return
+ }
  show('install')
  check()
  const result=plan.method==='noca.desktop'?plan.existing:await driver.install(plan.method)

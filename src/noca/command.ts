@@ -3,10 +3,11 @@ import { validGoal } from './plan.ts'
 type MainAction = 'status'|'setup'|'start'|'stop'|'plan'
 export type NocaAction = MainAction|'desk-start'|'desk-stop'
 export type NocaControl = {action:NocaAction; goal:string}
-type Verb = MainAction|'screens'|'help'
+type Verb = MainAction|'screens'|'pc'|'help'
 export type NocaCommand =
   | {kind:'open'}
   | {kind:'help'}
+  | {kind:'pc'}
   | {kind:'screens'; number?:number}
   | {kind:'control'; control:NocaControl}
   | {kind:'invalid'; issue:string}
@@ -18,6 +19,7 @@ const aliases:Record<Verb,string[]> = {
   stop:['ferma','stop','detener','arrêter','arreter','stoppen'],
   plan:['piano','plan','planen'],
   screens:['schermi','schermo','screens','screen','pantallas','pantalla','écrans','ecrans','bildschirme'],
+  pc:['pc','windows','computer','equipo','ordinateur','rechner'],
   help:['aiuto','help','guida','ayuda','aide','hilfe','?'],
 }
 const verbs = Object.keys(aliases) as Verb[]
@@ -58,6 +60,8 @@ export function nocaCommand(text:string):NocaCommand|undefined {
     return {kind:'control',control:{action:verb,goal}}
   }
   if (!verb || arg) return invalid()
+  // Navigation only. The command cannot select an app or carry an action.
+  if (verb==='pc') return {kind:'pc'}
   return verb==='help' ? {kind:'help'} : {kind:'control',control:{action:verb,goal:''}}
 }
 

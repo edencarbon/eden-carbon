@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ArrowRight, Box, Clapperboard, Image, MessageSquare, Network, Plug, Sparkles } from 'lucide-react'
-import { current, getModel, go, newChat, route, useStateData } from '../client'
+import { ArrowRight, Box, Clapperboard, Image, MessageSquare, Network, Plug, Sparkles, Waypoints } from 'lucide-react'
+import { current, getModel, go, newChat, open, route, useStateData } from '../client'
 import { tr } from '../i18n'
 import { runCommand, serviceAction } from '../registry'
 import { beforeShortcut } from '../triggers'
@@ -62,7 +62,7 @@ export function Goal({ compact = false }: { compact?: boolean }) {
       const owner = current()
       if (route.get() !== page || owner?.project !== s.project ||
         owner.chat !== s.chat || owner.profile.id !== s.profile.id) return
-      const restore = service.command.example ? priorText.current : ''
+      const restore = service.noca || service.command.example ? priorText.current : ''
       priorText.current = ''
       setText(restore)
       if (!restore) setChoice(undefined)
@@ -100,6 +100,11 @@ export function Goal({ compact = false }: { compact?: boolean }) {
             onClick={() => select(kind)}><Icon size={17}/>{tr(modes[kind].name)}</Button>
         })}
       </div>
+      <Button className="small goal-coordinate" data-coordinator aria-haspopup="dialog"
+        disabled={busy || !!service && (service.command.id!=='coordina'||service.extra)}
+        onClick={()=>service ? next() : open('coordinator',text.trim()?{goal:text}:undefined)}>
+        <Waypoints size={16}/>{tr('Coordina')}
+      </Button>
     </div>
     <div className="goal-field">
       <textarea ref={ref} rows={compact ? 1 : 2} maxLength={20000} value={text} readOnly={busy}

@@ -218,7 +218,7 @@ test('Only an acknowledged export may report success or open an editor', async t
   }
   assert.deepEqual(sent('media.close').map(x => x.ticket), ['rejected', 'unexpected'])
   await save(true)
-  assert.equal(session.get().notice, 'WebM salvato. Apri il file da Video e audio per montarlo.')
+  assert.equal(session.get().notice, 'WebM salvato. Apri il file in «Modifica video e audio» per montarlo.')
   await save(false)
   assert.equal(session.get().notice, 'Copia salvata sul PC.')
   assert.deepEqual(opened, [])

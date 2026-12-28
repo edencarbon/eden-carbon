@@ -1115,10 +1115,13 @@ mod tests {
         let id = &result["id"];
         assert_eq!(result["bytes"], 4096);
         assert_eq!(check_store(&*app.conn()?)?, 2);
-        assert!(
-            app.dispatch("model.remove", &json!({"id":mid,"consent":true}))
-                .is_err()
+        let mut review = crate::models::removal::fixture(&*app.conn()?, mid)?;
+        assert_eq!(
+            app.dispatch("model.removalCheck", &review)?["blocked"],
+            "drive"
         );
+        review["consent"] = json!(true);
+        assert!(app.dispatch("model.remove", &review).is_err());
         assert_eq!(file_hash(&primary)?, mid);
         drop(app);
         let app = isolated(d.path())?;

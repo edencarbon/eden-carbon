@@ -1,4 +1,5 @@
 import type {Transfer} from './types'
+import {fileTitle} from './model-library/component-files.ts'
 
 const finished = new Set(['done', 'cancelled', 'error', 'removed'])
 
@@ -70,11 +71,18 @@ export function filterDownloads(items: Transfer[], query: string, type: string, 
     const m = t.meta
     const kind = m.component ? 'Componenti' : m.external ? 'Pacchetti' : 'GGUF'
     return (!type || type === kind) && (!state || state === t.state)
-      && (!needle || [m.name, m.file, m.repo, m.container, m.format, m.revision, kind]
+      && (!needle || [fileTitle(m), m.file, m.repo, m.container, m.format, m.revision, kind]
         .some(field => field?.toLowerCase().includes(needle)))
   })
 }
 
+// A progress event has the file ID, but only the snapshot identifies this
+// particular attempt. Never round an unsafe ID or reuse a queued receipt.
+export function hasHistoryEntry(t: Transfer): t is Transfer & {historyEntry: number} {
+  const entry = t.historyEntry
+  return finished.has(t.state) && typeof entry==='number' && Number.isSafeInteger(entry) && entry>0
+}
+
 export function historySelection(items: Transfer[]) {
-  return items.flatMap(t => t.historyEntry && finished.has(t.state) ? [t.historyEntry] : [])
+  return items.filter(hasHistoryEntry).map(t=>t.historyEntry)
 }

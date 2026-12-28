@@ -4,7 +4,7 @@ import {change, chunks, getProject, go, open, refresh, snapshot, statusLabel, us
 import {localTitle, regional, tr} from '../i18n'
 import type {Job, State} from '../types'
 import {Button, Empty, SearchBox} from '../ui'
-import {actions, bench, excerpt, group, groups, linked, matches, move, ordered, sameTarget} from './jobs'
+import {actions, bench, excerpt, group, groups, isVoiceTurn, linked, matches, move, ordered, sameTarget} from './jobs'
 import type {Group, JobAction} from './jobs'
 import Journal from './Journal'
 import './live.css'
@@ -27,8 +27,9 @@ function Controls({job,s}:{job:Job; s:State}) {
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const allowed = actions(job,s.stopped)
-  const last = job.attempt >= 3 && !linked(job)
-  const blocked = !linked(job) && ['draft','paused','interrupted','error'].includes(job.status)
+  const repeatable = !linked(job) && !isVoiceTurn(job)
+  const last = job.attempt >= 3 && repeatable
+  const blocked = repeatable && ['draft','paused','interrupted','error'].includes(job.status)
   async function act(action:JobAction) {
     if (lock.current) return
     const state = snapshot.get()

@@ -10,6 +10,10 @@ export interface Inventory {
   groups:Record<string,string[]>
   stage:string
   installed:Record<string,{result?:string;at?:number;name?:string;version?:string;hash?:string}>
+  whisperRepair?:Issue
+  voiceIssue?:'script'|'path'|'python'|'archive'|'blocked'
+  visionIssue?:'script'|'damaged'|'blocked'
+  cancelledPackageChecks?:Record<string,number>
   packageIssues?:PackageIssues
   cuda?:CudaInventory
 }
@@ -44,7 +48,7 @@ export function packageProblem(pin:Catalog,t?:Transfer,issues?:PackageIssues):Is
 export function packageState(inv:Inventory,code:string,transfers:Transfer[],mode:'group'|'archive'='group'){
   // An external server needs just the published ZIP. Its receipt must not
   // imply that the managed runtime or any shared dependency is installed.
-  const group=mode==='archive'&&code==='basalt' ? [code] : inv.groups[code]
+  const group=mode==='archive'&&(code==='basalt'||code==='whisper') ? [code] : inv.groups[code]
   if(!group?.length)return
   const files=[]
   for(const key of group){

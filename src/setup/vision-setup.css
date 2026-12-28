@@ -1,0 +1,45 @@
+.kit-vision, .kit-review {
+ display: grid;
+ gap: 1rem;
+ min-width: 0;
+ overflow-wrap: anywhere;
+}
+.kit-vision h2, .kit-vision p { margin: 0 }
+.kit-vision > header h2 { margin-bottom: .35rem }
+.kit-vision small, .kit-review small { line-height: 1.5 }
+.kit-profile {
+ gap: .75rem 1rem;
+ padding-block: .85rem;
+ border-block: 1px solid var(--line);
+}
+.kit-profile-info { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere }
+.kit-profile > .kit-profile-info { flex: 1 1 20rem }
+.kit-profile .pkg-actions { min-width: 0; max-width: 100% }
+.kit-choices {
+ display: grid;
+ grid-template-columns: repeat(auto-fit, minmax(min(25rem, 100%), 1fr));
+ gap: var(--gap);
+}
+.kit-files { margin: 0; padding: 0; list-style: none }
+.kit-files li {
+ display: flex;
+ align-items: baseline;
+ justify-content: space-between;
+ gap: .3rem .8rem;
+ flex-wrap: wrap;
+ border-top: 1px solid var(--line);
+ padding: .8rem 0;
+ font-variant-numeric: tabular-nums;
+}
+.kit-files small { display: inline-flex; gap: .35rem; align-items: center }
+.kit-vision .button { min-width: 0; max-width: 100%; height: auto; white-space: normal }
+.kit-review code, .kit-review details { display: block; min-width: 0; white-space: normal; overflow-wrap: anywhere }
+.kit-review summary { cursor: pointer }
+.kit-review .kv { flex-wrap: wrap; gap: .5rem; white-space: normal }
+.kit-review .check { display: flex; align-items: flex-start; line-height: 1.45; gap: .6rem }
+.kit-review .check input { flex-shrink: 0; margin-top: .2rem }
+.kit-vision dialog footer fieldset { min-width: 0; max-width: 100%; flex-wrap: wrap }
+@media (max-width: 34rem) {
+ .kit-vision .pkg-actions .button, .kit-profile .pkg-actions { width: 100% }
+ .kit-vision dialog footer fieldset { width: 100% }
+}

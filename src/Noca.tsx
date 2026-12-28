@@ -1,3 +1,4 @@
+import {WindowsStep} from './noca/WindowsStep'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {ArrowLeft,Check,Monitor,RefreshCw,ShieldCheck,Square} from 'lucide-react'
 import {api,confirmAction,date,fail,go,notify,route,useStateData} from './client'
@@ -14,12 +15,28 @@ import {Planning} from './noca/Planning'
 import {Overview,OverviewLinks} from './noca/Overview'
 import {VirtualScreens} from './noca/screens'
 import {SetupAction} from './setup/SetupAction'
+
+// Static help only. The warning belongs to Docker Desktop. Never infer
+// a distribution name or a change to the live NOCA session from it.
+function DockerDesktopHelp(){
+ return <details className="noca-log" data-noca="docker-help">
+  <summary>{tr('Docker Desktop segnala un errore WSL?')}</summary>
+  <div className="column">
+   <p>{tr('Se l’avviso indica EDEN-NOCA-…, puoi scegliere «{skip}» solo per quella distribuzione.',{skip:'Skip EDEN-NOCA-… WSL distro'})}</p>
+   <p>{tr('Se ricompare, apri {path} in Docker Desktop. Disattiva solo l’integrazione della distribuzione «EDEN-NOCA-…» indicata.',{path:'Settings → Resources → WSL Integration'})}
+    {' '}{tr('Se WSL la usa come distribuzione predefinita, controlla anche la casella di integrazione automatica.')}</p>
+   <p>{tr('L’avviso riguarda l’integrazione WSL. NOCA usa il proprio Docker Engine. Per lo stato consulta «{session}» in EDEN. Non occorre inviare dati diagnostici o modificare altri sistemi.',{session:tr('Sessione NOCA')})}</p>
+  </div>
+ </details>
+}
+
 export default function Noca(){
  const {target}=route.use()
  const match=/^screens(?::([1-8]))?$/.exec(target||'')
  if(match)return <>
    <PageHead title={tr('Schermi virtuali NOCA')}>
      <Button onClick={()=>go('noca')}><ArrowLeft size={17}/>NVIDIA NOCA</Button>
+     <Button data-noca-pc="" onClick={()=>go('desktop','screens')}><Monitor size={17} aria-hidden/>{tr('Questo PC')}</Button>
      <Button onClick={()=>go('components','noca')}>{tr('Componenti')}</Button>
    </PageHead>
    <VirtualScreens selected={match[1]?Number(match[1]):undefined} active/>
@@ -58,7 +75,7 @@ function Station(){
        status.load().catch(fail)
        const result=await op
        if(action==='stop'&&result?.forced)notify('Sospensione NOCA non confermata.',true)
-       else notify(action==='windows'?'Richiesta inviata a Windows':'Operazione completata')
+       else notify('Operazione completata')
     }catch(e){error(String(e));fail(e)}finally{run(false);await load().catch(fail);await status.load().catch(fail)}
  }
  const connect=async(offer:BasaltOffer)=>{
@@ -77,11 +94,10 @@ function Station(){
  }
  const confirm=(action:string,title:string,details:string,params:Record<string,unknown>={})=>confirmAction(tr(title),tr(details),tr('Continua'),()=>{void start(action,params)})
  const complete=inv&&packageState(inv,'noca',s.transfers)?.complete
- const messages={platform:'Attiva Piattaforma macchina virtuale per tutto il PC. Windows chiederà il permesso di amministratore. Riavvia quando vuoi.',wsl:'Installa WSL da Microsoft per tutto il PC. La distribuzione Linux verrà creata separatamente.',features:'Apri le funzionalità di Windows per controllare i prerequisiti.'}
- const windows=(feature:keyof typeof messages)=>confirm('windows','Prerequisiti Windows',messages[feature],{feature})
+
  const refresh=async()=>{error('');await load();await status.load();await managed.read()}
  const heading=<PageHead title="NVIDIA NOCA"><Button data-noca="virtual" disabled={inference||connecting} onClick={()=>go('noca','screens')}><Monitor size={17}/>{tr('Schermi virtuali NOCA')} · 8</Button><Button onClick={()=>go('components','noca')}>{tr('Componenti')}</Button><Button label={tr('Aggiorna')} className="icon" onClick={refresh}><RefreshCw size={17}/></Button></PageHead>
- if(!state)return <>{heading}<p role={stale?'alert':'status'}>{tr(stale||'Verifica in corso')}</p><OverviewLinks/></>
+ if(!state)return <>{heading}<p role={stale?'alert':'status'}>{tr(stale||'Verifica in corso')}</p><OverviewLinks/><DockerDesktopHelp/></>
  const {host:h,record:r}=state,lock=busy||connecting||inference||!!inv?.stage,offline=s.profile.offline||s.stopped
  const c=nocaControls(state,port,planning,general)
  const {params,validPort,ready}=c
@@ -111,6 +127,7 @@ function Station(){
  <Overview state={state} controls={c} service={managed} complete={!!complete} stale={!!stale}
   busy={busy||!!inv?.stage} connecting={connecting} inference={inference} uncertain={uncertain} session={session}
   stop={stop} refresh={refresh} mayBorrow={mayBorrow} setup={<SetupAction state={state} inventory={inv} code="noca" disabled={block||s.paused} onComplete={refresh}/>}/>
+ <DockerDesktopHelp/>
  <div className="noca-grid">
  <div>
  {c.bridge&&c.linked&&c.canTestModels&&!stale&&!offline&&<Planning
@@ -128,11 +145,7 @@ function Station(){
  <p className="muted">{tr('NOCA usa Linux in WSL2. La chat locale e gli agenti EDEN funzionano anche senza NOCA.')}</p>
  <div className="rows"><Row label="WSL">{yes(h.wsl)}</Row><Row label={tr('Piattaforma macchina virtuale')}>{h.pending&&!h.compute?tr('Riavvio in attesa'):yes(h.compute)}</Row>
  <Row label={tr('Hypervisor Windows')}>{yes(h.hypervisor)}</Row><Row label="Ubuntu · EDEN">{tr(state.registered?'Registrata':s.managedInstalled?'Assente nel profilo':'Da installare')}</Row></div>
- {h.pending?<div className="noca-warning" data-pending="true">{tr('Windows ha un riavvio in sospeso. Salva il lavoro, riavvia quando vuoi e riapri questa pagina. I file scaricati verranno conservati.')}</div>:!h.ready&&<div className="inline wrap">
- {!h.compute&&<Button disabled={lock||offline} onClick={()=>windows('platform')}>{tr('Abilita virtualizzazione')}</Button>}
- {!h.wsl&&h.file&&<Button disabled={lock||offline} onClick={()=>windows('wsl')}>{tr('Installa WSL')}</Button>}
- <Button disabled={lock||offline} onClick={()=>windows('features')}>{tr('Funzionalità Windows')}</Button>
- {!h.hypervisor&&<small>{tr('Verifica che la virtualizzazione sia attiva nel firmware del PC.')}</small>}</div>}
+ <WindowsStep state={state} disabled={lock||offline||!!stale||c.moving||c.needsStop} refresh={()=>{void load()}}/>
  </section>
  <section className="panel column" data-step="setup" tabIndex={-1}>
    <h2>{tr('Ambiente dedicato')}</h2>

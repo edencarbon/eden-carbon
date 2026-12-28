@@ -7,7 +7,9 @@ pub(crate) mod device;
 mod history;
 mod managed;
 mod reply;
+mod request_limits;
 pub(crate) use history::completed_turns;
+pub(crate) use request_limits::chat_options;
 #[cfg(test)]
 mod tests;
 mod usage;
@@ -28,6 +30,7 @@ const PROBE: &str = "Reply with the single word OK.";
 const CAP: usize = 4 * 1024 * 1024;
 #[derive(Clone)]
 pub struct ConnectionInfo {
+    request_limits: Option<[u64; 2]>,
     managed: Option<managed::Binding>,
     id: String,
     engine: String,
@@ -42,6 +45,18 @@ pub struct ConnectionInfo {
     models: Vec<String>,
 }
 impl ConnectionInfo {
+    // A provider whose models were merely listed does not own this chat.
+    pub(crate) fn allows_local(&self) -> bool {
+        !self.active && !self.pending && self.managed.is_none()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_local_probe(pending: bool) -> Result<Self> {
+        let mut info =
+            Self::new(&json!({"engine":"Ollama", "port":11434, "model":"offline-fixture"}))?;
+        info.pending = pending;
+        Ok(info)
+    }
     fn new(a: &Value) -> Result<Self> {
         let engine = required(a, "engine", 30)?;
         ensure!(
@@ -74,6 +89,7 @@ impl ConnectionInfo {
             Some(secret)
         };
         Ok(Self {
+            request_limits: None,
             managed: None,
             id: new_id(),
             engine: engine.into(),
@@ -97,6 +113,7 @@ impl ConnectionInfo {
     fn describe(&self) -> Value {
         json!({"cloud":self.port==0,"host":self.origin(),"resource":self.resource,"models":self.models,"engine":self.engine,"port":self.port,"model":self.model,"id":self.id,"active":self.active,
         "latency":self.latency,"tested":self.tested,"pending":self.pending,"authenticated":self.auth.is_some() || self.managed.is_some(),
+        "requestLimits":self.request_limits.map(|[context,limit]|json!({"context":context,"limit":limit})),
         "managed":self.managed.is_some(),"residentContext":self.managed.as_ref().map(|b|b.context)})
     }
     fn url(&self) -> Result<String> {
@@ -132,7 +149,30 @@ struct Stream {
     first: Option<u64>,
     finished: bool,
     finish: String,
+    turn: crate::runtime::TurnEnd,
 }
+
+// Inspect only structured refusal markers. A normal message may discuss
+// refusals, so never search the text or the serialized response for a word.
+fn refusal_event(event: &Value) -> bool {
+    let refused = |v: &Value| v["type"] == "refusal";
+    let contains = |row: &Value| {
+        row["content"]
+            .as_array()
+            .is_some_and(|parts| parts.iter().any(refused))
+    };
+    string(event, "type").starts_with("response.refusal.")
+        || refused(&event["part"])
+        || refused(&event["content_block"])
+        || contains(event)
+        || contains(&event["item"])
+        || [event, &event["response"]].iter().any(|body| {
+            body["output"]
+                .as_array()
+                .is_some_and(|rows| rows.iter().any(contains))
+        })
+}
+
 impl Stream {
     fn accept(
         &mut self,
@@ -178,8 +218,9 @@ impl Stream {
         let content = api_text
             .as_deref()
             .or_else(|| choice["delta"]["content"].as_str())
-            .or_else(|| choice["message"]["content"].as_str());
-        if let Some(text) = content.filter(|s| !s.is_empty()) {
+            .or_else(|| choice["message"]["content"].as_str())
+            .filter(|s| !s.is_empty());
+        if let Some(text) = content {
             self.first
                 .get_or_insert_with(|| started.elapsed().as_millis() as u64);
             self.text.push_str(text);
@@ -193,6 +234,12 @@ impl Stream {
             }
             .into();
         }
+        self.turn.observe(
+            &item["choices"][0],
+            &self.finish,
+            content.is_some(),
+            refusal_event(&item),
+        );
         Ok(())
     }
 }
@@ -267,6 +314,7 @@ impl Service {
                     &json!({"limit":24,"budget":4096,"context":1024,"temperature":0}),
                     0,
                     &AtomicU8::new(0),
+                    false,
                     |_, _| Ok(()),
                 );
                 let mut slots = self.connections.lock().unwrap();
@@ -332,10 +380,17 @@ impl Service {
                     );
                     body = include_history(&c, id(a, "chat")?, i64::MAX, &body)?;
                 }
-                let opts = crate::store::options(&c, p);
-                let reserve = preflight(&c, id(a, "chat")?, &info, &body, &opts)?;
+                let opts = chat_options(&c, p, &info);
+                let (tools, reserve) = chat_preflight(
+                    &c,
+                    id(a, "chat")?,
+                    &info,
+                    &mut body,
+                    &opts,
+                    crate::jobs::eden_tools::enabled(a, &opts),
+                )?;
                 Ok(
-                    json!({"text":body,"digest":digest(&body,&opts),"bytes":body.len(),"reserve":reserve}),
+                    json!({"text":body,"digest":digest(&body,&opts),"bytes":body.len(),"reserve":reserve,"edenTools":tools}),
                 )
             }
             _ => bail!("Operazione non disponibile"),
@@ -379,7 +434,16 @@ impl Service {
             );
             info.model = model.to_owned();
         }
-        self.send_to_service(p, &info, text, &spec["settings"], previous, flag, delta)
+        self.send_to_service(
+            p,
+            &info,
+            text,
+            &spec["settings"],
+            previous,
+            flag,
+            spec["voiceCall"] == true,
+            delta,
+        )
     }
     #[allow(clippy::too_many_arguments)]
     fn send_to_service(
@@ -390,8 +454,20 @@ impl Service {
         settings: &Value,
         previous: u64,
         flag: &AtomicU8,
+        voice_call: bool,
         mut delta: impl FnMut(&str, &str) -> Result<()>,
     ) -> Result<Generation> {
+        // A voice turn must never fall through to a user-supplied loopback
+        // service or a cloud endpoint, even if an adapter changes later.
+        ensure!(
+            !voice_call
+                || info.managed.is_some()
+                    && info.engine == "Basalt"
+                    && info.port != 0
+                    && info.active
+                    && !info.pending,
+            "Autorizza una nuova sessione vocale"
+        );
         let permitted = || {
             self.allowed_for(info)
                 && flag.load(SeqCst) == 0
@@ -430,9 +506,27 @@ impl Service {
                     "Sessione Basalt cambiata"
                 );
                 return tokio::time::timeout(Duration::from_secs(600), async {
-                    let res = crate::managed::post(&model, &request)
-                        .await
-                        .context("Basalt non risponde")?;
+                    let res = crate::managed::post_checked(&model, &request, || {
+                        let turn = if voice_call {
+                            Some(self.authorize_voice_inference(
+                                p,
+                                flag,
+                                Some((&info.id, &model)),
+                                text,
+                                settings,
+                            )?)
+                        } else {
+                            None
+                        };
+                        ensure!(permitted(), "Connessione interrotta");
+                        if let Some(turn) = turn {
+                            // The connection lock also spends the start budget.
+                            turn.before_send()?;
+                        }
+                        Ok(())
+                    })
+                    .await
+                    .context("Basalt non risponde")?;
                     output
                         .read_reply(res, info, began, &permitted, &mut delta)
                         .await
@@ -521,6 +615,29 @@ pub fn reference_prompt(prompt: &str, refs: &[Value]) -> String {
         json!(full)
     )
 }
+// Preview and enqueue must make the same choice before hashing the contents.
+// Both variants share one usage snapshot, including estimated debits. A
+// declined guide must never mask rejection of the original request.
+pub(crate) fn chat_preflight(
+    db: &rusqlite::Connection,
+    chat: &str,
+    link: &Value,
+    text: &mut String,
+    settings: &Value,
+    requested: bool,
+) -> Result<(bool, u64)> {
+    if !requested {
+        return preflight(db, chat, link, text, settings).map(|n| (false, n));
+    }
+    let (previous, _) = chat_usage(db, chat)?;
+    let guided = crate::jobs::eden_tools::link_prompt(text);
+    if let Ok(n) = checks::quote(link, &guided, settings, previous) {
+        *text = guided;
+        return Ok((true, n));
+    }
+    checks::quote(link, text, settings, previous).map(|n| (false, n))
+}
+
 pub fn digest(text: &str, opts: &Value) -> String {
     hash(
         json!([

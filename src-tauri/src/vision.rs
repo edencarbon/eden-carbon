@@ -1,5 +1,6 @@
-//! One reviewed, flattened RGB8 still. No file names, capture devices, chat
-//! history, network destinations or action instructions enter this interface.
+//! Analysis accepts one reviewed, flattened RGB8 still. No file names,
+//! capture devices, chat history, URLs or action instructions enter it.
+//! Separate setup commands deal only with pinned data and one-use reviews.
 use crate::{
     Service,
     runtime::memory::{HEADROOM, has_room},
@@ -13,9 +14,11 @@ use std::sync::atomic::Ordering::SeqCst;
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
+mod draft;
 mod omni;
 pub(crate) use omni::{DIGEST as DETECTOR_ID, check_detector_receipt};
 mod session;
+mod setup;
 #[cfg(test)]
 mod tests;
 
@@ -135,7 +138,16 @@ impl Service {
         self.closing.load(SeqCst) || self.paused.load(SeqCst) || self.emergency.load(SeqCst)
     }
 
-    pub(crate) fn vision_action(&self, method: &str, a: &Value) -> Result<Value> {
+    pub(crate) fn vision_action(
+        self: &std::sync::Arc<Self>,
+        method: &str,
+        a: &Value,
+    ) -> Result<Value> {
+        // Setup accepts only a reviewed download selection. It shares no
+        // input, execution or approval token with the image-analysis flow.
+        if method == "vision.setupQueue" {
+            return self.queue_vision_setup(a);
+        }
         let p = key(a, "project")?;
         let ch = key(a, "chat")?;
         // Cleanup is intentionally idempotent and available after scope changes.
@@ -146,6 +158,11 @@ impl Service {
         }
         ensure!(!self.vision_blocked(), FAILED);
         match method {
+            "vision.draft" => self.save_vision_draft(p, ch, a),
+            "vision.setupInfo" => {
+                fields(a, &[])?;
+                self.vision_setup_info(p, ch)
+            }
             "vision.inventory" => {
                 fields(a, &[])?;
                 scope(&*self.conn()?, p, ch, None)?;
@@ -238,13 +255,14 @@ impl Service {
                     };
                     drop(rgb);
                     ensure!(!cancelled(), FAILED);
-                    let reply = json!({
+                    let mut reply = json!({
                         "engine":approved.engine.name(), "sha256":approved.digest,
                         "text":text, "items":items, "elapsed":start.elapsed().as_millis() as u64
                     });
                     let db = self.conn()?;
                     scope(&db, p, ch, Some(&approved.language))?;
-                    self.vision.complete(&grant, || self.vision_blocked())?;
+                    self.vision
+                        .complete_output(&grant, &mut reply, || self.vision_blocked())?;
                     Ok(reply)
                 })();
                 self.vision.revoke(p, ch, token);

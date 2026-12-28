@@ -63,6 +63,7 @@ const bundle=await rolldown({
    const local=path.posix.join(base,id.replaceAll('\\','/'))
    if(local==='..'||local.startsWith('../')||path.posix.isAbsolute(local))throw Error('Import outside src: '+id)
    if(local.endsWith('.css'))return '~style.ts'
+   if(local==='voice/pcm-worklet.js?url&no-inline'&&fs.existsSync(path.join(app,'voice/pcm-worklet.js')))return '~worklet-url.ts'
    if(['WindowButtons','ChatTools','Vault','TrafficChart'].includes(local))return '~stub.ts'
    const names=path.posix.extname(local)?[local]:['.ts','.tsx','/index.ts','/index.tsx'].map(ext=>local+ext)
    for(const name of names){
@@ -74,6 +75,7 @@ const bundle=await rolldown({
   load(id){
    if(id==='~entry.ts')return entry
    if(id==='~style.ts')return 'export default {}'
+   if(id==='~worklet-url.ts')return 'export default "pcm-worklet.js"'
    if(id==='~stub.ts')return 'export function WindowButtons(){return null};export function TrafficChart(){return null};export default function Stub(){return null}'
    const name=id.slice(1)
    const source=path.join(app,name)
@@ -163,6 +165,16 @@ for(const lang of ['en','it','fr','de','es']){
  render('EditAgent',{},['Salva agente'])
  render('Delegate',{},['Priorità','Agente','Salva bozza'],['Impostazioni'])
  render('JobPanel',{job},['Registro','Avvia'],['Agenti','Comandi'])
+ for(const status of ['queued','running','paused','interrupted','error']){
+  const turn={...job,kind:'chat',status,spec:{settings:{},voiceCall:true},result:{}}
+  const panel=render('JobPanel',{job:turn})
+  const buttons=[...panel.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)]
+   .map(([,body])=>body.replace(/<[^>]*>/g,'').trim())
+  for(const key of ['Pausa','Avvia','Riprendi','Riprova']){
+   assert.ok(!buttons.includes(v.tr(key)),lang+' voice turn '+status+' exposed '+key)
+  }
+  if(['queued','running','paused'].includes(status))assert.ok(buttons.includes(v.tr('Interrompi')))
+ }
  render('Home',{},['Azioni rapide','Automatizza','Immagine','Video','Prepara il piano'])
  v.snapshot.set({...s,profile:{...s.profile,mode:'simple'},models:[]})
  render('Home',{},['Azioni rapide','Automatizza','Immagine','Video','Collega API','Importa GGUF'])

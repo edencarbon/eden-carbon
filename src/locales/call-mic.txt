@@ -1,0 +1,7 @@
+Spegni microfono|Mute microphone|Silenciar micrófono|Couper le micro|Mikrofon stummschalten
+Riattiva microfono|Unmute microphone|Reactivar micrófono|Réactiver le micro|Mikrofon aktivieren
+Disattivazione microfono…|Muting microphone…|Silenciando micrófono…|Coupure du micro…|Mikrofon wird stummgeschaltet…
+Spegni il microfono e scarta la frase in corso|Mute the microphone and discard the current phrase|Silenciar el micrófono y descartar la frase actual|Couper le micro et ignorer la phrase en cours|Mikrofon stummschalten und aktuellen Satz verwerfen
+Mantieni spento il microfono dopo la risposta|Keep the microphone off after the reply|Mantener el micrófono apagado después de la respuesta|Garder le micro coupé après la réponse|Mikrofon nach der Antwort ausgeschaltet lassen
+Il microfono resterà spento.|The microphone will stay off.|El micrófono seguirá apagado.|Le micro restera coupé.|Das Mikrofon bleibt ausgeschaltet.
+Interrompi risposta|Stop speaking|Detener lectura|Arrêter la lecture|Vorlesen beenden

@@ -168,7 +168,7 @@ export class Session {
           return
         }
         this.update({ notice: edit && !clip
-          ? 'WebM salvato. Apri il file da Video e audio per montarlo.'
+          ? 'WebM salvato. Apri il file in «Modifica video e audio» per montarlo.'
           : 'Copia salvata sul PC.' })
         if (clip) open(clip)
       })

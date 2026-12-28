@@ -1,7 +1,7 @@
 // Synthetic transfer records only. No IPC, local files, network or model loads.
 import {strict as assert} from 'node:assert'
 import test from 'node:test'
-import {downloadLists, downloadStatus, filterDownloads, historySelection, transferHint} from '../src/DownloadsHistory.ts'
+import {downloadLists, downloadStatus, filterDownloads, hasHistoryEntry, historySelection, transferHint} from '../src/DownloadsHistory.ts'
 
 const row = (id, state, historyEntry, meta = {}) => ({
   id, state, historyEntry, updated:1, size:100, done:0, reason:'',
@@ -99,4 +99,30 @@ test('a terminal progress event has no removable entry until confirmed by a fres
   assert.deepEqual(historySelection(history),[])
   const stale = {...t, state:'running', historyEntry:5}
   assert.deepEqual(historySelection([stale]),[])
+})
+
+test('only visible, uniquely addressable attempts are removable after a filter change or resume',()=>{
+  const completed=row('complete','done',15)
+  const pending=row('waiting','error',undefined)
+  const hidden=row('hidden','error',null)
+  const listed=()=>downloadLists([completed,pending,hidden],[]).history
+  const selection=query=>filterDownloads(listed(),query,'GGUF','')
+  assert.equal(selection('').length,2)
+  assert.equal(selection('').every(hasHistoryEntry),false)
+  assert.deepEqual(historySelection(selection('complete')),[15])
+  assert.equal(selection('complete').every(hasHistoryEntry),true)
+  assert.deepEqual(historySelection(selection('waiting')),[])
+  for(const entry of [0,-1,1.5,NaN,Number.MAX_SAFE_INTEGER+1,'23']){
+    assert.equal(hasHistoryEntry({...pending,historyEntry:entry}),false)
+  }
+  pending.historyEntry=23
+  const reviewed=historySelection(selection('waiting'))
+  assert.deepEqual(reviewed,[23])
+  pending.state='queued'
+  assert.equal(hasHistoryEntry(pending),false)
+  assert.deepEqual(selection('waiting'),[])
+  pending.state='done'
+  pending.historyEntry=24
+  assert.deepEqual(historySelection(selection('waiting')),[24])
+  assert.deepEqual(reviewed,[23])
 })

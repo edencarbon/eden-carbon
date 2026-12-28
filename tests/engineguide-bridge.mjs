@@ -23,6 +23,10 @@ export function engineguideBridge({origin,fixture:f}) {
   const inventory={items,groups:{basalt:bundle.map(m=>m.code),strata:['strata']},stage:'',installed:{}}
   const optional=['ubuntu','noca','cosign','ffmpeg'].map((code,i)=>({...pin(code,'f','ZIP'),
     id:(3000+i).toString(16).padStart(64,'0'),file:code+'.zip'}))
+  const torch=['python','filelock','typing-extensions','setuptools','sympy','networkx',
+    'jinja2','fsspec','mpmath','markupsafe','torch-cpu'].map((code,i)=>support.find(p=>p.code===code)||
+      {...pin(code,'f','WHL'),id:(5000+i).toString(16).padStart(64,'0'),file:code+'.whl'})
+  const neededTorch=[torch[1],torch.at(-1)]
   const visionFiles=['omnivision','flatbuffers','protobuf','packaging'].map((code,i)=>({...pin(code,'f','WHL'),
     id:(4000+i).toString(16).padStart(64,'0'),file:code+'.whl',revision:i?'fixture':'1.32.0'}))
   const vision=[visionFiles[0],support[0],support[1],...visionFiles.slice(1)]
@@ -78,6 +82,27 @@ export function engineguideBridge({origin,fixture:f}) {
       return
     }
     switch(name){
+      case 'torch-fixture':
+        check(!permit&&!inventory.groups['torch-cpu'],'unexpected group initialization')
+        inventory.groups['torch-cpu']=torch.map(p=>p.code)
+        for(const pin of torch){
+          if(!inventory.items.includes(pin))inventory.items.push(pin)
+          delete inventory.packageIssues[pin.id]
+          if(!neededTorch.includes(pin)&&!state.transfers.some(t=>t.id===pin.id))state.transfers.push(transfer(pin))
+        }
+        break
+      case 'allow-torch':case 'allow-torch-retry':
+        check(!permit&&!expectedFiles.length,'unconsumed group approval')
+        permit=name
+        expectedFiles=name==='allow-torch'?[...neededTorch]:neededTorch.slice(1)
+        return
+      case 'show-torch':
+        check(permit==='pause-first','unexpected partial group')
+        break
+      case 'allow-torch-file':
+        check(!permit,'unused file approval')
+        permit=name
+        return
       case 'optional-components':
         check(!permit&&!inventory.groups.noca,'unexpected component initialization')
         system.diskFree=90e9
@@ -280,6 +305,46 @@ export function engineguideBridge({origin,fixture:f}) {
       permit=before?'prepare':prepare?'verify-desktops':'verify-agent'
       changes.push(method)
       return {available:true,installed:!before,busy:false,running:[]}
+    }
+    if(method==='download.start'&&['allow-torch','allow-torch-retry'].includes(permit)){
+      const file=expectedFiles.shift(),retry=permit==='allow-torch-retry'
+      const old=state.transfers.find(t=>t.id===a.id)
+      check(file&&file.id===a.id&&exact(a,'project chat id consent')&&a.consent===true&&!state.profile.offline&&
+        !state.paused&&!state.stopped&&(retry?old?.state==='paused'&&old.done===2:!old),
+        'unexpected group file or replay of an old approval')
+      if(retry)Object.assign(old,transfer(file),{updated:now+8})
+      else state.transfers.push(transfer(file,'queued'))
+      if(!expectedFiles.length){
+        changes.push(permit)
+        permit=retry?'install-torch':'pause-first'
+      }
+      return {id:file.id}
+    }
+    if(method==='download.pause'&&['pause-first','pause-rest'].includes(permit)){
+      const first=permit==='pause-first'
+      const t=state.transfers.find(row=>row.id===a.id)
+      check(t?.state==='queued'&&a.id===neededTorch[first?0:1].id&&exact(a,'project chat id'),
+        'a pause may affect only the two queued files')
+      t.state='paused';t.updated=now+1
+      changes.push(permit)
+      permit=first?'pause-rest':''
+      return null
+    }
+    if(method==='download.resume'&&permit==='allow-torch-file'){
+      const t=state.transfers.find(row=>row.id===a.id)
+      check(t?.state==='paused'&&a.id===neededTorch[0].id&&exact(a,'project chat id consent')&&a.consent===true,
+        'only the requested file may resume')
+      Object.assign(t,transfer(neededTorch[0]),{updated:now+5,historyEntry:91})
+      changes.push(permit);permit=''
+      return {id:t.id}
+    }
+    if(method==='component.install'&&a.code==='torch-cpu'){
+      check(permit==='install-torch'&&exact(a,'project chat code consent')&&a.consent===true&&
+        !state.stopped&&!state.paused&&torch.every(p=>state.transfers.some(t=>t.id===p.id&&t.state==='done')),
+        'automatic group install without repeat consent or a missing dependency')
+      inventory.installed['torch-cpu']={result:'PyTorch test',hash:'7'.repeat(64),at:now+9}
+      changes.push(permit);permit=''
+      return inventory.installed['torch-cpu']
     }
     if(method==='download.pause'){
       const t=state.transfers.find(t=>t.id===a.id)

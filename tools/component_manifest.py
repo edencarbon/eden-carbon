@@ -72,6 +72,18 @@ if __name__=="__main__":
         'whisper':'ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b',
         'whisper-tiny':'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21',
         'recall-e5':'0a34067a40f25d3149b36885faa62bee0e5284d0f9edc102acfc00e115d953e8',
+        # Voice assets are reviewed separately, like Whisper Tiny. Never choose a moving revision.
+        'whisper-turbo':'394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2',
+        'voice-kit':'8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb',
+        'kokoro-lexicon':'77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34',
+        'kokoro-if-sara':'409b69248798fcdc2542330c76953d230710f19b057e59cb82fdc3c4cf71265c',
+        'kokoro-im-nicola':'bc578e510d52a96d6940d46f12e96d7b3df00905dbea075113226d100e6e1ab0',
+        'kokoro-af-heart':'d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b',
+        'kokoro-am-michael':'1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1',
+        'kokoro-ef-dora':'f66ec66bd295acb18372e37008533a9a3228483ccd294e7538d5d9294ac9a532',
+        'kokoro-em-alex':'27809e9eafdcbcfff90a3016c697568676531de2a2c39cee29c96c7bd6b83e95',
+        'kokoro-ff-siwis':'a35f5675ad08948e326ae75fd0ea16ba5d0042e4f76b5f3d1df77d0a48c54861',
+        'espeak-ng':'41f1e08ac9deda2efd1ea9de0b81dab9f5ae3c4b24284f76533d0a7b1dd7abd7',
     }
     checked={e["code"]:e for e in json.loads(target.read_text(encoding="utf-8"))}
     for code,digest in separate.items():

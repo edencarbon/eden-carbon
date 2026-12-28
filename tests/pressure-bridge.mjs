@@ -43,7 +43,7 @@ export function pressureBridge({origin}){
         review=true
         return
       case 'local':state.profile.offline=true;state.connection=null;settings.model=model.id;break
-      case 'ok':case 'ram':case 'commit':case 'both':case 'resident':case 'stale':case 'invalid':case 'old-context':
+      case 'ok':case 'ram':case 'commit':case 'both':case 'resident':case 'unconfirmed':case 'stale':case 'invalid':case 'old-context':
         sample=value
         return
       case 'left':leaving=true;return
@@ -90,7 +90,10 @@ export function pressureBridge({origin}){
       model:model.id,context:sample==='old-context'?8192:4096,required:6*GiB,
       state:sample==='resident'?'both':lowRam||lowCommit?sample:'ok',
     }:null
-    const engine=sample==='resident'?{model:model.id,context:4096,backend:'CPU',threads:2,idle:0,pid:1}:null
+    const engine=['resident','unconfirmed'].includes(sample)?{
+      model:model.id,context:4096,backend:'CPU',threads:2,idle:0,pid:1,
+      ...(sample==='resident'?{generation:id(400)}:{})
+    }:null
     return {gpu:null,gpuMonitorSuspended:suspended,gpuMonitor:!suspended&&state.profile.gpuMonitor!==false,
       cpu:1,threads:2,cores:2,total:32*GiB,used:32*GiB-available,available,
       commitAvailable:sample==='invalid'?null:lowCommit?0:15.5*GiB,commitLimit:48*GiB,memoryCheck,

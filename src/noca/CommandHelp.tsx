@@ -43,7 +43,13 @@ export function CommandHelp({close,insert}:Props) {
      {example('desk','Seleziona desktop {n}',desktop)}
      {example('desk-start','Avvia desktop {n}',tr('/noca schermi {n} avvia',{n:slot}))}
     </div>
-    <small>{tr('Sono desktop Linux manuali. Per i monitor del PC usa /schermi.')}</small>
+   </section>
+   <section>
+    <strong>{tr('Questo PC')} · Windows</strong>
+    <div className="noca-example-buttons">
+     {example('pc','Organizza finestre',tr('/noca pc'))}
+     <small>{tr('Apri Schermi per organizzare le finestre di Windows. Nessuna cattura automatica.')} <code>/noca windows</code></small>
+    </div>
    </section>
    <section className="noca-example-buttons">
     {example('plan','Piano NOCA',tr('/noca piano')+' ')}

@@ -1,7 +1,7 @@
 // node --experimental-strip-types tests/liveview.mjs
 // Synthetic snapshots and event rows only. No UI, IPC, saved data or timers.
 import assert from 'node:assert/strict'
-import {actions, bench, elapsed, excerpt, group, linked, matches, move, ordered, phases, sameTarget, timestamp, trial} from '../src/liveview/jobs.ts'
+import {actions, bench, elapsed, excerpt, group, isVoiceTurn, linked, matches, move, ordered, phases, sameTarget, timestamp, trial} from '../src/liveview/jobs.ts'
 
 const job = (id, status, extra={}) => ({
   id, status, kind:'agent', title:id, attempt:1, priority:5, created:1000, modified:2000,
@@ -48,6 +48,25 @@ assert.equal(linked(connected),true)
 assert.deepEqual(actions(connected,false),['cancel'])
 assert.deepEqual(actions({...connected,status:'error'},false),[])
 assert.deepEqual(actions({...connected,status:'interrupted'},false),['cancel'])
+for (const spec of [{voiceCall:true}, {voiceCall:true,connection:'managed'}]) {
+  const turn = job('turn','queued',{kind:'chat',spec})
+  assert.equal(isVoiceTurn(turn),true)
+  assert.equal(linked(turn),!!spec.connection)
+  for (const stopped of [false,true]) {
+    for (const status of ['queued','running','paused','interrupted','draft']) {
+      assert.deepEqual(actions({...turn,status},stopped),['cancel'])
+    }
+    for (const status of ['done','cancelled','error','starting']) {
+      assert.deepEqual(actions({...turn,status},stopped),[])
+    }
+  }
+}
+for (const spec of [{}, {voiceCall:false}]) {
+  const regular = job('chat','running',{kind:'chat',spec})
+  assert.equal(isVoiceTurn(regular),false)
+  assert.deepEqual(actions(regular,false),['pause','cancel'])
+  assert.deepEqual(actions({...regular,status:'interrupted'},false),['start','cancel'])
+}
 assert.deepEqual(actions({...active,kind:'servicebench'},false),['cancel'])
 assert.equal(bench({...active,kind:'benchmark'}),true)
 assert.equal(sameTarget('p',active,'p',{...active}),true)

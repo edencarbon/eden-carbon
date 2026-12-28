@@ -13,7 +13,7 @@ async function enter({ page, size, tab, click, btn }) {
   await size(1600, 1000)
   if (await btn('Salta per ora').isVisible()) await click('Salta per ora')
   await tab('studio')
-  await click('Immagini', page.locator('.studio-views'))
+  await click('Modifica immagini', page.locator('.studio-views'))
   return page.getByTestId('image-studio')
 }
 async function checkExport({ page, click, fileDialog }, root, format) {

@@ -1,9 +1,188 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { installerFor, compareInstaller, canReadInstaller } from '../src/updates/installer.ts'
+import { firstScreen, checkUpdatesOnLaunch, launchUpdate } from '../src/launch/start.ts'
 import { contextHistory, metricHistory, fixedPoints } from '../src/launch/metrics.ts'
 import { commandRoute, draftShortcut, createHandoff, fits, suggested, destinationText, generationPage } from '../src/launch/intent.ts'
 import {serviceShortcut,triggerAt} from '../src/triggers.ts'
+import {canLeaveForCoordination, prepareCoordination, protectPlan} from '../src/launch/coordination.ts'
 import {cardRoute,nocaCommand,nocaSuggestions,offerControl,takeControl} from '../src/noca/command.ts'
+
+function coordinatorState() {
+  return {
+    profile:{id:'local'}, project:'project', chat:'thread',
+    projects:[{id:'project',archived:0}], chats:[{id:'thread'}],
+    settings:{model:'chosen'}, managedInstalled:true, stopped:false, paused:false,
+    connection:{id:'service',engine:'Basalt',model:'fixture',active:true,managed:true,pending:false,cloud:false},
+  }
+}
+
+test('coordinator opens an isolated, editable plan without an attachment or permission',()=>{
+  const s=coordinatorState()
+  const source=structuredClone(s)
+  const goal='  Prepare a short outline.\nKeep the closing line.'
+  const steps=[{agent:'A01',task:'Outline the work.'},{agent:'A05',task:'Review the outline.'}]
+  const expected=structuredClone(steps)
+  const draft=prepareCoordination({view:'chat'},source,s,{kind:'plan',goal,steps})
+  assert.ok(draft)
+  assert.deepEqual(draft.page,{view:'automations'})
+  assert.equal(draft.read({...draft.page},s),undefined)
+  assert.deepEqual(s,source)
+  steps[0].task='Changed after handoff'
+  const first=draft.read(draft.page,s)
+  assert.deepEqual(first,{kind:'plan',plan:{project:s.project,goal,steps:expected,note:null,saveNote:false}})
+  first.plan.steps[0].task='Local edit'
+  assert.deepEqual(draft.read(draft.page,s).plan.steps,expected)
+  const empty={...s,settings:{model:''},connection:undefined}
+  assert.ok(prepareCoordination({view:'home'},empty,empty,{kind:'plan',goal,steps}))
+})
+
+test('coordinator enforces the existing proposal shape and UTF-8 limits',()=>{
+  const s=coordinatorState()
+  const plan=(steps,goal='Outline')=>prepareCoordination({view:'spaces'},s,s,{kind:'plan',goal,steps})
+  const step={agent:'A01',task:'List the dependencies.'}
+  const tasks=Array.from({length:8},(_,i)=>({agent:'A0'+(i%6+1),task:'Review item '+i}))
+  assert.ok(plan([step]))
+  assert.ok(plan(tasks,'é'.repeat(4000)))
+  assert.ok(plan([{...step,task:'é'.repeat(2000)}]))
+  for (const steps of [[],[...tasks,step],[null],new Array(2),[{agent:'A07',task:'Test'}],
+    [{...step,consent:true}],[{...step,task:' '}],[{...step,task:'a\nb'}],[{...step,task:'é'.repeat(2001)}],
+    [{...step,task:'One\u2066two'}],[{...step,task:42}]]) assert.equal(plan(steps),undefined)
+  for(const goal of ['  ','a\u200bb','é'.repeat(4001)]) assert.equal(plan([step],goal),undefined)
+})
+
+test('coordinator declines a stale scope both on departure and on delivery',()=>{
+  const s=coordinatorState()
+  const from={view:'chat'}
+  const requests=[{kind:'team',goal:'Plan'}, {kind:'plan',goal:'Plan',steps:[{agent:'A01',task:'Summarise.'}]}]
+  for (const request of requests) {
+    const offer=prepareCoordination(from,s,s,request)
+    assert.ok(offer)
+    for (const patch of [
+      {profile:{id:'other'}},{personalProfile:true},{restored:true},{project:'other',projects:[{id:'other'}]},
+      {chat:'other',chats:[{id:'other'}]},{projects:[{id:s.project,archived:1}]},{chats:[]},{settings:{model:'other'}},
+      {connection:undefined},{connection:{...s.connection,id:'new'}},{connection:{...s.connection,model:'other'}},
+      {connection:{...s.connection,managed:false}},{connection:{...s.connection,pending:true}},
+      {paused:true},{stopped:true},
+    ]) {
+      const stale={...s,...patch}
+      assert.equal(prepareCoordination(from,s,stale,request),undefined)
+      assert.equal(offer.read(offer.page,stale),undefined)
+    }
+    assert.equal(offer.accepts(null),false)
+    assert.ok(offer.accepts({...s,connection:{...s.connection,latency:80}}))
+  }
+})
+
+test('a managed team can receive a goal outside Home without changing the model',()=>{
+  const s=coordinatorState()
+  const goal='é'.repeat(2000)
+  const request={kind:'team',goal}
+  for (const view of ['chat','home','library','settings','automations','studio']) {
+    const offer=prepareCoordination({view},s,s,request)
+    assert.deepEqual(offer.page,{view:'agents',target:'parallel'})
+    assert.deepEqual(offer.read(offer.page,s),{kind:'team',goal})
+  }
+  for(const bad of [{managed:false},{active:false},{model:''},{id:''},{pending:true},{cloud:true}]) {
+    const manual={...s,connection:{...s.connection,...bad}}
+    assert.equal(prepareCoordination({view:'chat'},manual,manual,request),undefined)
+  }
+  const uninstalled={...s,managedInstalled:false}
+  assert.equal(prepareCoordination({view:'chat'},uninstalled,uninstalled,request),undefined)
+  assert.equal(prepareCoordination({view:'chat'},s,s,{kind:'team',goal:goal+'x'}),undefined)
+})
+
+test('the coordinator leaves protected editors untouched and keeps plain navigation available during a pause',()=>{
+  const s=coordinatorState()
+  const routine={view:'automations'}
+  const plan={kind:'plan',goal:'Review',steps:[{agent:'A01',task:'Prepare.'}]}
+  const team={kind:'team',goal:'Prepare.'}
+  assert.equal(prepareCoordination(routine,s,s,plan),undefined)
+  for(const target of [undefined,'live','jobs','job001']) {
+    assert.ok(prepareCoordination({view:'agents',target},s,s,team))
+  }
+  for(const target of ['team','parallel','parallel:history','parallel:specific']) {
+    assert.equal(prepareCoordination({view:'agents',target},s,s,team),undefined)
+    assert.equal(canLeaveForCoordination({view:'agents',target},s,s),false)
+    assert.equal(prepareCoordination({view:'agents',target},s,s,plan),undefined)
+  }
+  const release=protectPlan(routine)
+  assert.equal(canLeaveForCoordination(routine,s,s),false)
+  assert.equal(prepareCoordination(routine,s,s,team),undefined)
+  release()
+  assert.ok(prepareCoordination(routine,s,s,team))
+  for (const patch of [{paused:true},{stopped:true}]) {
+    const paused={...s,...patch}
+    assert.equal(canLeaveForCoordination({view:'chat'},paused,paused),true)
+    assert.equal(prepareCoordination({view:'chat'},paused,paused,plan),undefined)
+    assert.equal(prepareCoordination({view:'chat'},paused,paused,team),undefined)
+  }
+})
+
+test('A GitHub release receipt is bound to the exact installer name, tag and bytes',async()=>{
+  const text='abc',sha256='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  const name='EDEN-Carbon-Setup-1.2.3-x64.exe', installer={name,size:3,sha256}
+  const record={tag:'v1.2.3',version:'1.2.3',installer}
+  assert.deepEqual(installerFor(record),installer)
+  assert.deepEqual(installerFor({...record,tag:record.version}),installer)
+  for(const entry of [undefined,{},null,{...record,version:'1.2.4'},{...record,tag:'v1.2.4'},
+    {...record,tag:'v1.2.3-alpha'}, {...record,version:'1.2.3/extra'}, {...record,installer:undefined}])
+    assert.equal(installerFor(entry),undefined)
+  for(const bad of [{size:0},{size:3.1},{size:'3'},{size:-12},{size:Infinity},
+    {name:'other.exe'},{name:'../'+name},{name:name+'.txt'},{sha256:sha256+'0'},{sha256:'f'.repeat(63)+'g'}])
+    assert.equal(installerFor({...record,installer:{...installer,...bad}}),undefined)
+  assert.equal(await compareInstaller(new File([text],name),installer),'match')
+  assert.equal(await compareInstaller(new File([text], 'copy (1).EXE'),installer),'match')
+  assert.equal(await compareInstaller(new File(['abd'],name),installer),'mismatch')
+  assert.equal(await compareInstaller(new File([text], name+'.txt'),installer),'extension')
+  const unreadable={name,size:3,arrayBuffer(){throw Error('local file removed')}}
+  assert.equal(await compareInstaller({...unreadable,size:9},installer),'size')
+  assert.equal(await compareInstaller(unreadable,installer),'unreadable')
+  const large={...installer,size:256*1024*1024}
+  assert.equal(canReadInstaller(large),false)
+  assert.equal(canReadInstaller({...installer,size:128*1024*1024}),true)
+  assert.equal(canReadInstaller({...installer,size:128*1024*1024+1}),false)
+  assert.equal(await compareInstaller({...unreadable,size:large.size},large),'unsupported')
+  assert.equal(await compareInstaller(new File([text],name),installer,()=>false),'cancelled')
+  let valid=true
+  const late={name,size:3,arrayBuffer:async()=>{valid=false;return new TextEncoder().encode(text).buffer}}
+  assert.equal(await compareInstaller(late,installer,()=>valid),'cancelled')
+  assert.equal(await compareInstaller({...late,arrayBuffer:async()=>new ArrayBuffer(4)},installer),'size')
+})
+
+test('A failed startup check reads local state once and never retries the network',async()=>{
+  const state={profile:{offline:false},intro:true,stopped:false,update:{auto:true}}
+  const calls=[]
+  const failed=async()=>{calls.push('check');throw Error('offline fixture')}
+  const read=async()=>{calls.push('snapshot')}
+  for(const change of [{lightLaunch:true},{stopped:true},{profile:{offline:true}},{update:{auto:false}}])
+    assert.equal(await launchUpdate({...state,...change},failed,read),'skipped')
+  assert.deepEqual(calls,[])
+  assert.equal(await launchUpdate(state,failed,read),'failed')
+  assert.deepEqual(calls,['check','snapshot'])
+  calls.length=0
+  assert.equal(await launchUpdate(state,async()=>calls.push('check'),read),'complete')
+  assert.deepEqual(calls,['check'])
+})
+
+test('Light start leaves preferences untouched and skips automatic update traffic',()=>{
+  const state=Object.freeze({
+    profile:Object.freeze({start:'arena',offline:false}),intro:true,stopped:false,
+    update:Object.freeze({auto:true}),
+  })
+  assert.equal(firstScreen(state),'arena')
+  assert.equal(checkUpdatesOnLaunch(state),true)
+  const light={...state,lightLaunch:true}
+  for(const start of ['bench','arena','components','chat','settings','home']){
+    const profile={...state.profile,start}
+    assert.equal(firstScreen({...light,profile}),'home')
+    assert.equal(firstScreen({...state,profile}),start)
+  }
+  for(const change of [{lightLaunch:true},{intro:false},{stopped:true},{profile:{offline:true}},{update:{auto:false}}])
+    assert.equal(checkUpdatesOnLaunch({...state,...change}),false)
+  assert.equal(state.profile.start,'arena')
+  assert.equal(state.update.auto,true)
+})
 
 test('NOCA parses only an explicit first command and never reinterprets goal text',()=>{
   assert.deepEqual(nocaCommand(' /NOCA '),{kind:'open'})

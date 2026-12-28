@@ -16,9 +16,12 @@ py -3.13 -B tools/engine.py
 . .\tools\env.ps1
 cargo fetch --manifest-path src-tauri/Cargo.toml --locked --target x86_64-pc-windows-gnu
 npm.cmd run release
+if ($LASTEXITCODE -ne 0) { throw 'Build failed. Keep the previous preview separate.' }
 ```
 
 The build uses the locked dependencies and the current source checkout. It runs TypeScript, Vite, offline UI fixtures, package checks, the normal Rust tests, a production build and the bundled license inventory test. NSIS, supplementary license texts and a Microsoft SDK archive may be retrieved with fixed hashes on first use. The command creates an unsigned test installer without running it.
+
+Until all checks succeed, the new candidate stays under `.local\release-work`. An earlier build of the same version can still be present after an unsuccessful attempt. Successful replacements keep the old files under `.local\previous-builds`. If power is lost between the two directory moves, look there before rebuilding.
 
 The output folder is `release\test-<version>`, using the version in `package.json`. After a successful build, run these commands from the repository root to locate the installer and compare its hash with the matching line in `SHA256SUMS`.
 
@@ -51,18 +54,41 @@ node tests/window.mjs --fresh
 
 After `npm.cmd run build`, `npm.cmd run test:workspace` checks the production UI with synthetic data using a headless installation of Microsoft Edge. Use `node --experimental-strip-types tests/isolated-ui.mjs --headless --chromium` to use a preinstalled Playwright Chromium instead. The test intercepts all page requests, serves the local build in memory, and rejects unexpected host calls. It does not launch the desktop app. These checks complement the separate WebView2 tests.
 
-Run one optional regression scenario per process. For example, use `npm.cmd run test:workspace -- --library-view` with Edge, or append `--library-view` after `--headless --chromium` in the Node command above.
+The 0.5.11 runner has 42 scenarios including the default workspace. Run one optional scenario per process. For example, use `npm.cmd run test:workspace -- --assistant-tools` with Edge, or append `--assistant-tools` after `--headless --chromium` in the Node command above.
 
 | Focus | Flags |
 | --- | --- |
-| First launch, storage and chat continuity | `--first-run`, `--secondary`, `--context`, `--recovery` |
+| First launch, light start, storage and chat continuity | `--first-run`, `--light-launch`, `--secondary`, `--context`, `--recovery` |
 | Models, download history and connections | `--library-view`, `--history-view`, `--connection-guide`, `--managed` |
-| Provider selection, usage and privacy | `--cloud`, `--vault`, `--activity`, `--shortcuts` |
-| Notes, agents and automations | `--notes`, `--librarytags`, `--flow`, `--teamusage`, `--daily`, `--desktop` |
+| Chat actions and model suggestions | `--shortcuts`, `--assistant-tools` |
+| Provider selection, usage and privacy | `--cloud`, `--vault`, `--activity` |
+| Notes, agents and automations | `--coordinator`, `--coordinator-run`, `--notes`, `--librarytags`, `--flow`, `--teamusage`, `--daily`, `--desktop` |
 | Memory and local engines | `--pressure`, `--engineguide`, `--benchguide` |
-| Keyboard navigation and long lists | `--rowfit` |
+| Keyboard navigation, appearance and chat layout | `--rowfit`, `--graphite`, `--chat-layout` |
+| Local speech, calls, setup and image analysis | `--voice`, `--chat-voice`, `--voice-kit`, `--vision` |
+| Windows screens, NOCA and agent teams | `--screens`, `--nocachecks`, `--noca-screens`, `--parallelteam` |
+| Generation, media services and semantic search | `--generation`, `--managed-media`, `--recall` |
+| MCP and phone pairing | `--mcpguide`, `--phone` |
 
 These scenarios use synthetic state and block outbound requests. They cannot validate paid provider accounts or GPU hardware.
+
+Use `--shortcuts` for direct requests and NOCA controls. Use `--assistant-tools` to check that “Show me my models” opens Installed without a model, stale or unknown suggestions have no controls, and accepting or declining a suggestion does not repeat the message. The offline unit tests cover phrases in five languages and the list of 41 allowed tools. For the Coordinator, `--coordinator` covers the draft and handoffs, while `--coordinator-run` covers a reviewed run with simulated results.
+
+The separate Windows speech probes are ignored by default. They require a dedicated offline directory of approved files matching the names and digests in `src-tauri/components.json`. Set `EDEN_TEST_VOICE_ARCHIVES` in the test shell only. The Italian probe uses the seven runtime archives, the Kokoro model, its tokenizer and the Sara voice. The full installation probe needs all 18 files in the voice group. Run one at a time with sufficient memory for CPU inference. Both import into a temporary directory and check in-memory WAV data without opening a microphone or speaker. The smaller probe uses Sara in Italian. The full probe checks seven distinct voices sequentially in Italian, English, Spanish and French.
+
+```powershell
+cargo test --offline --locked --release --manifest-path src-tauri/Cargo.toml --bin eden-carbon --jobs 1 -- components::bundle::voice::tests::kokoro::kokoro_italian_offline_worker --ignored --exact --test-threads=1
+cargo test --offline --locked --release --manifest-path src-tauri/Cargo.toml --bin eden-carbon --jobs 1 -- components::bundle::voice::tests::kokoro::kokoro_full_install_offline_worker --ignored --exact --test-threads=1
+```
+
+To test transcription, set `EDEN_TEST_PACKAGES` to an isolated directory containing the approved CLI archive and the corresponding Tiny or Turbo file. An installed English or Italian Windows voice supplies synthetic audio in memory. The checks run locally without a microphone.
+
+```powershell
+cargo test --offline --locked --release --manifest-path src-tauri/Cargo.toml --bin eden-carbon --jobs 1 -- voice::tests::voice_whisper_synthetic_roundtrip --ignored --exact --test-threads=1
+cargo test --offline --locked --release --manifest-path src-tauri/Cargo.toml --bin eden-carbon --jobs 1 -- voice::tests::voice_turbo_synthetic_roundtrip --ignored --exact --test-threads=1
+```
+
+Confirm the output reports one test for each command. A filtered run with no matching tests provides no evidence.
 
 Use `--first-run` for language choices and responsive sizing, `--context` for chat excerpts, revocation and delayed responses, `--notes` for revision review, drafts and a large graph, or `--secondary` for GGUF copy and return controls. The default suite exercises the main workspace and handoffs to tools.
 
@@ -82,6 +108,10 @@ Run one test per process. Use a fresh PowerShell session in the repository root,
 | --- | --- |
 | Reviewed note-to-report workflow | `routines::service_tests::flow_probe::reviewed_note_to_report_cpu` |
 | Two assignments with a dependency | `routines::service_tests::team_probe::reviewed_team_dependency_cpu` |
+| Reviewed Coordinator plan with three consecutive agents and result recovery | `routines::service_tests::coord_probe::reviewed_coordinator_plan_cpu` |
+| One model suggestion in a fresh English chat, with no tool execution | `routines::service_tests::coord_probe::model_tool_cpu` |
+| Unload a resident model and reload the same GGUF | `routines::service_tests::cpu_probe::release_resident_cpu` |
+| Italian Windows speech, Tiny, one real chat turn and spoken reply | `routines::service_tests::cpu_probe::voice_call::italian_tiny_gguf_turn` |
 | 512-token context overflow, recovery, cancellation and three restarts | `routines::service_tests::continuity::saturated_local_chat_cpu` |
 
 ```powershell
@@ -91,6 +121,12 @@ $env:EDEN_TEST_MODEL = '.local\qwen2.5-0.5b-instruct-q4_k_m.gguf'
 $probe = 'routines::service_tests::flow_probe::reviewed_note_to_report_cpu'
 cargo test --manifest-path src-tauri/Cargo.toml --locked --release --bin eden-carbon $probe -- --exact --ignored --test-threads=1
 ```
+
+For the Coordinator, run `node --experimental-strip-types tests/coordinator-plan.mjs` as well. This reconstructs the reviewed plan from the shared sample. The native test checks the handoff between agents, the one-use approval and the result after reopening the project.
+
+The optional `model_tool_cpu` probe asks a local model whether NOCA is running and checks for a `noca_status` suggestion. It never starts NOCA or checks its actual status. A plain reply or a different suggestion fails this probe. Record the model and outcome separately from the UI checks. A successful turn only covers that prompt and model.
+
+The call test also requires `EDEN_VOICE_CALL_CPU_TEST=1`, a local Italian SAPI voice and `EDEN_TEST_PACKAGES` set to the absolute path of a separate directory containing the approved Whisper CLI and Tiny files. It generates an input phrase in memory, transcribes it, sends a single local turn, synthesizes the reply and revokes permission. No microphone or speaker is opened. Use these variables only in the test shell.
 
 ### Windows app and installer checks
 
@@ -106,13 +142,48 @@ For a model-free pass on a second monitor, leave `EDEN_TEST_MODEL` unset and run
 
 If setup closed during a repair, close EDEN and start the same installer again. When the saved copies match the embedded file list and the registered installation, setup can put the verified copy back in place. It keeps a second verified copy under `app.pending` when one exists. Exit code 59 means recovery succeeded. Run setup again to complete the repair. Exit code 57 means it stopped to preserve files. Keep `app`, `app.old`, `app.new` and any backup folders in place for inspection. Different builds and partial first installations may require manual recovery.
 
-A normal upgrade preserves the previous build in the next available `app.previous-N` folder. A modified installation may need a repair before uninstallation. These backups and user data remain on disk. A temporary QA installer built with `--test-installation` uses its own registration. `tests/setup-cycle.ps1 -TestAllRecovery` adds interruption scenarios to its repair tests.
+A normal upgrade preserves the previous build in the next available `app.previous-N` folder. A modified installation may need a repair before uninstallation. These backups and user data remain on disk. After an uninstall, setup may reuse the same location if it contains only verified backups identical to this package. If it finds recognizable backups from a different build, interactive setup can offer an unused neighboring folder. The original copies remain in place. Silent setup never chooses a different folder on its own.
+
+A temporary QA installer built with `--test-installation` uses its own registration. `tests/setup-cycle.ps1 -TestAllRecovery` adds interruption scenarios to its repair tests.
 
 Tests marked ignored have specific prerequisites. Review each test before opting in. Some require an authorized local model, GPU libraries, approved package fixtures, or access to public metadata. Never point tests at a personal workspace, running model service or real API key. Live API billing, clean Windows, WSL2 and additional GPUs require separate testing.
 
 ## Preview and stable builds
 
-A preview may be attached to a GitHub pre-release after manual review of its source, licenses, payload, installation and SHA-256. Keep binaries out of the source tree. Label every unsigned package clearly and publish the exact filename and SHA-256 in the release notes and in `SHA256SUMS.txt`. See [how to check a download](FAQ.md#where-is-the-windows-installer).
+Review the source, dependencies, licenses, payload, installation and checksum before creating a preview. Mark it as a GitHub pre-release and state clearly that the Windows x64 installer is **unsigned**. A new build needs a higher version number to trigger an update notice on PCs running the previous build.
+
+### Prepare a public preview
+
+Build from a clean Git checkout. After a successful build, check the candidate against that same checkout before copying files. The local check compares the version, commit, signature status and hashes. If the tag exists locally it must point to that commit. The check creates no tag and contacts no service. Stop if the build failed, even when retrying the same commit.
+
+```powershell
+py -3.13 -B tools/check_preview.py --tag v0.5.11
+if ($LASTEXITCODE -ne 0) { throw 'Preview check failed. Stop before copying the installer.' }
+```
+
+1. Match the tag to the version in the project manifests. For `v0.5.11` the two public assets are `EDEN-Carbon-Setup-0.5.11-x64.exe` and `SHA256SUMS.txt`. Keep them outside the source tree and use a separate folder for this review.
+2. Copy the reviewed EXE into that folder. From the local `SHA256SUMS`, copy **only the line for this installer** into a plain ASCII file named `SHA256SUMS.txt`. Use the 64 lowercase hexadecimal characters, two spaces and the exact public filename. Omit all paths, other build entries and the checksum file’s own hash.
+3. Put the same installer name and SHA-256 in the release notes. The public file is created separately from the local build inventory. Keep binaries and build reports out of source commits.
+
+### Verify the two public files
+
+In PowerShell, open the folder containing the two files. Change only the example installer name for another version. This check reads both files and rejects extra lines, paths or an incorrect digest. It neither runs the EXE nor publishes anything.
+
+```powershell
+$installerName = 'EDEN-Carbon-Setup-0.5.11-x64.exe'
+$sumsName = 'SHA256SUMS.txt'
+$installerHash = (Get-FileHash -LiteralPath $installerName -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+$lines = @(Get-Content -LiteralPath $sumsName -Encoding ASCII -ErrorAction Stop)
+if ($lines.Count -ne 1 -or $lines[0] -cne "$installerHash  $installerName") {
+    throw 'Check the public installer name and SHA-256 entry.'
+}
+$sumsHash = (Get-FileHash -LiteralPath $sumsName -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+[pscustomobject]@{ InstallerSHA256 = $installerHash; ChecksumFileSHA256 = $sumsHash } | Format-List
+```
+
+After an approved upload, compare each result with the `sha256:` digest of the corresponding asset in the [GitHub release metadata](https://api.github.com/repos/edencarbon/eden-carbon/releases). Require exactly one uploaded copy of each public file with the expected size. Repeat the check on fresh copies from the [release page](https://github.com/edencarbon/eden-carbon/releases) over HTTPS. Stop on any discrepancy.
+
+**Settings → Updates** reads metadata for up to 30 releases from GitHub over HTTPS. A stable release or preview needs both assets with valid digests to appear as a downloadable installer. A newer release without the pair may appear under **Release notes only**. EDEN uses the installer’s API digest for local comparison. Maintainers must still check the contents of `SHA256SUMS.txt`. For files over **128 MiB** or without Web Crypto, use the [manual file check](FAQ.md#check-a-file-manually). A checksum does not authenticate the publisher.
 
 ### Before a stable release
 
@@ -121,3 +192,18 @@ Review dependency and data-flow changes, external terms, the notice inventory an
 ## Guida rapida in italiano
 
 Usa un PC Windows x64 e una cartella scrivibile. Installa Git, Python 3.13 con launcher, Node.js e i prerequisiti Microsoft. Leggi i comandi del primo blocco e avviali dalla radice. Scaricano strumenti e dipendenze in cartelle locali. Il risultato è un setup di prova senza firma, senza pesi e senza pubblicazione. Non distribuire questa build come versione stabile. I test facoltativi usano profili isolati. Evita dati personali, modelli non autorizzati e chiavi API reali.
+
+La versione 0.5.11 include 42 scenari di interfaccia contando anche quello predefinito. Dopo la compilazione del frontend esegui uno scenario per processo. Per esempio, `npm.cmd run test:workspace -- --assistant-tools` verifica le proposte simulate. Usa `--shortcuts` per i comandi diretti, `--coordinator` per preparare il piano e `--coordinator-run` per simularne l’esecuzione. Le [prove facoltative su CPU](#optional-native-cpu-tests) caricano un modello reale. La prova `model_tool_cpu` verifica se il modello suggerisce di controllare lo stato di NOCA senza avviarlo o interrogarlo.
+
+### Preparare e controllare un’anteprima pubblica
+
+Compila da una copia Git senza modifiche locali. Interrompi la preparazione se la compilazione fallisce. Potresti trovare ancora la copia precedente, con lo stesso numero di versione. Esegui `py -3.13 -B tools/check_preview.py --tag v0.5.11` dopo la compilazione riuscita. Il controllo verifica revisione, stato della firma e impronte dei file. Se il tag esiste già in locale, deve corrispondere alla revisione corrente. Un esito diverso da zero richiede una verifica prima della pubblicazione.
+
+Prima di preparare un’anteprima controlla sorgenti, dipendenze, licenze, contenuto del pacchetto, installazione e codice SHA-256. Su GitHub usa una pre-release con l’avviso **Setup di anteprima senza firma digitale**. Per avvisare chi ha già installato la versione precedente serve un numero di versione più alto.
+
+1. Controlla che il tag corrisponda ai manifesti del progetto. Per `v0.5.11` prepara in una cartella separata dai sorgenti soltanto `EDEN-Carbon-Setup-0.5.11-x64.exe` e `SHA256SUMS.txt`.
+2. Dal file locale `SHA256SUMS` copia **solo la riga del Setup verificato**. Salvala in `SHA256SUMS.txt` come testo ASCII con 64 caratteri esadecimali minuscoli, due spazi e il nome pubblico esatto dell’EXE. Escludi percorsi, altre voci della build e il codice dello stesso file delle somme. Ripeti il nome del Setup e il suo codice nelle note di rilascio.
+3. Apri PowerShell nella cartella dei due file e usa il [controllo dei file pubblici](#verify-the-two-public-files). Per un’altra versione modifica solo il nome dell’installer. Il comando legge entrambi i file, senza eseguirli o pubblicarli. `InstallerSHA256` identifica l’EXE, `ChecksumFileSHA256` identifica `SHA256SUMS.txt`.
+4. Dopo il caricamento autorizzato, controlla nei [metadati GitHub](https://api.github.com/repos/edencarbon/eden-carbon/releases) che ciascun file compaia una sola volta, con stato `uploaded` e dimensione corretta. Confronta ciascun risultato con il relativo valore `sha256:`. Ripeti il controllo su copie scaricate dalla [pagina della versione](https://github.com/edencarbon/eden-carbon/releases) tramite HTTPS. Fermati se i dati differiscono.
+
+**Impostazioni → Aggiornamenti** legge da GitHub tramite HTTPS i metadati di un massimo di 30 pubblicazioni. Sia le anteprime sia le versioni stabili richiedono entrambi i file con codici validi. Una pubblicazione più recente senza la coppia può comparire in **Solo note di rilascio**. Per il confronto locale EDEN usa il codice dell’EXE fornito dall’API. Chi pubblica deve verificare anche il contenuto di `SHA256SUMS.txt`. Oltre **128 MiB** o senza Web Crypto segui il [controllo manuale](FAQ.md#controllo-manuale). Il codice verifica l’integrità del file senza certificare l’identità dell’autore.

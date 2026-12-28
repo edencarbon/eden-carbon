@@ -1,0 +1,3 @@
+Velocità e volume|Speed and volume|Velocidad y volumen|Vitesse et volume|Tempo und Lautstärke
+Ripristina velocità di lettura|Reset reading speed|Restablecer velocidad de lectura|Réinitialiser la vitesse de lecture|Lesetempo zurücksetzen
+Ripristina volume di lettura|Reset reading volume|Restablecer volumen de lectura|Réinitialiser le volume de lecture|Vorleselautstärke zurücksetzen

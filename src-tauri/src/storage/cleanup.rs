@@ -135,6 +135,7 @@ fn package_uses(item: &Value) -> Result<Vec<&'static str>> {
         ("omnivision", "OmniVision-2"),
         ("strata", "Strata"),
         ("whisper", "Whisper"),
+        ("voice-kit", "CarbonVoice-1"),
         ("recall-e5", "Multilingual E5 Small"),
     ] {
         if components::group(group)?.contains(&code) {
@@ -153,6 +154,11 @@ impl Service {
         updated: i64,
     ) -> Result<()> {
         mark_removed(tx, mid, Some(updated))?;
+        if components::pinned(mid).is_some_and(|p| models::runtime_package(string(&p, "code"))) {
+            // Removing a component asset must not change any chat engine
+            // settings, even if a stale launch grant mentions that ID.
+            return Ok(());
+        }
         tx.execute(
             "DELETE FROM settings
              WHERE (key='managedBasalt' OR key GLOB 'managedAuto:*')
@@ -188,6 +194,11 @@ impl Service {
 
     pub(super) fn cache_entry(&self, mid: &str) -> Result<Option<Value>> {
         let item = if let Some(item) = components::pinned(mid) {
+            // A cleanup review can never authorize removal of live data or
+            // Whisper's CLI. Single-file removal checks the exact receipt.
+            if models::runtime_package(string(&item, "code")) {
+                return Ok(None);
+            }
             item
         } else if let Some(item) = crate::devices::cuda_catalog()
             .as_array()
@@ -299,6 +310,52 @@ impl Service {
 }
 
 #[test]
+fn storage_counts_live_packages_separately_and_preserves_partial_files() -> Result<()> {
+    let mut codes = components::group("voice-kit")?;
+    codes.extend(["whisper-tiny", "recall-e5"]);
+    for code in codes {
+        let pin = components::pin(code)?;
+        let path = Path::new("Componenti/Pacchetti")
+            .join(code)
+            .join(string(pin, "file"));
+        let expected = match code {
+            "whisper" => "runtimes",
+            "espeak-ng" | "omnivision" | "python" | "numpy" | "flatbuffers" | "protobuf"
+            | "packaging" => "packages",
+            _ => "models",
+        };
+        assert_eq!(category(&path), expected, "{code}");
+        assert_eq!(category(&path.with_extension("part")), "partial");
+        assert_eq!(category(&path.with_file_name("other.bin")), "packages");
+    }
+    Ok(())
+}
+
+#[test]
+fn retiring_voice_data_preserves_unrelated_engine_settings() -> Result<()> {
+    let mut db = rusqlite::Connection::open_in_memory()?;
+    db.execute_batch(
+        "CREATE TABLE transfers(id TEXT, state TEXT, done INTEGER, updated INTEGER, reason TEXT);
+         CREATE TABLE settings(key TEXT, value TEXT);",
+    )?;
+    let mid = string(components::pin("voice-kit")?, "id");
+    db.execute("INSERT INTO transfers VALUES(?, 'done', 8, 201, '')", [mid])?;
+    db.execute(
+        "INSERT INTO settings VALUES('managedBasalt', ?)",
+        [json!({"id":mid}).to_string()],
+    )?;
+    let tx = db.transaction()?;
+    Service::retire_model_receipt(&tx, mid, 201)?;
+    tx.commit()?;
+    assert!(db.has_row(
+        "SELECT 1 FROM transfers WHERE state='removed' AND done=0",
+        []
+    )?);
+    assert!(db.has_row("SELECT 1 FROM settings WHERE key='managedBasalt'", [])?);
+    Ok(())
+}
+
+#[test]
 fn cache_labels_cover_shared_dependencies_and_standalone_packages() -> Result<()> {
     let labels = |code: &str| package_uses(components::pin(code)?);
     assert_eq!(
@@ -308,10 +365,14 @@ fn cache_labels_cover_shared_dependencies_and_standalone_packages() -> Result<()
             "PyTorch CPU",
             "PyTorch CUDA",
             "Basalt",
-            "OmniVision-2"
+            "OmniVision-2",
+            "CarbonVoice-1"
         ]
     );
-    assert_eq!(labels("numpy")?, ["Basalt", "OmniVision-2"]);
+    assert_eq!(
+        labels("numpy")?,
+        ["Basalt", "OmniVision-2", "CarbonVoice-1"]
+    );
     assert_eq!(
         labels("typing-extensions")?,
         ["PyTorch CPU", "PyTorch CUDA"]
@@ -321,11 +382,15 @@ fn cache_labels_cover_shared_dependencies_and_standalone_packages() -> Result<()
     assert_eq!(labels("basalt-ffmpeg")?, ["Basalt"]);
     assert_eq!(labels("strata")?, ["Strata"]);
     assert_eq!(labels("recall-e5")?, ["Multilingual E5 Small"]);
-    assert_eq!(labels("whisper")?, ["Whisper"]);
+    assert_eq!(labels("whisper")?, ["Whisper", "CarbonVoice-1"]);
     assert_eq!(labels("whisper-tiny")?, ["Whisper"]);
+    assert_eq!(labels("espeak-ng")?, ["CarbonVoice-1"]);
+    assert_eq!(labels("whisper-turbo")?, ["CarbonVoice-1"]);
+    assert_eq!(labels("voice-kit")?, ["CarbonVoice-1"]);
     for (group, label) in [
         ("basalt", "Basalt"),
         ("omnivision", "OmniVision-2"),
+        ("voice-kit", "CarbonVoice-1"),
         ("noca", "NVIDIA NOCA"),
     ] {
         for code in components::group(group)? {

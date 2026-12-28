@@ -26,7 +26,7 @@ function delayed(){
 
 async function mount(t,state=idle) {
   const calls=[]
-  const context={state,env:{...env},clock:100,preview:move,returnPreview:back,commands:{}}
+  const context={state,env:{...env},clock:100,preview:move,returnPreview:back,commands:{},verified:[]}
   const send=async(method,args)=>{
     calls.push([method,args])
     if (context.commands[method]) return context.commands[method](args)
@@ -36,7 +36,7 @@ async function mount(t,state=idle) {
     if (method==='storage.moveReturnPreview') return context.returnPreview
     throw Error('Unexpected request')
   }
-  const session=new FolderSession(project,profile,()=>context.env,send,()=>context.clock)
+  const session=new FolderSession(project,profile,()=>context.env,send,()=>context.clock,ids=>context.verified.push([...ids]))
   const leave=session.connect()
   t.after(leave)
   await tick()
@@ -201,6 +201,7 @@ test('interrupted return leaves the active group in place and releases an unused
   await session.confirm(session.snapshot().offer,true)
   assert.equal(session.snapshot().status,active)
   assert.equal(session.snapshot().error,stopped)
+  assert.deepEqual(context.verified,[])
   await session.reload()
   assert.equal(session.snapshot().error,undefined)
   await session.prepare()
@@ -221,6 +222,7 @@ test('return needs a new review, the same group and no access to the second volu
     ['storage.moveReturn',{project,ticket:back.ticket,consent:true}],
   ])
   assert.equal(session.snapshot().status,retained)
+  assert.deepEqual(context.verified,[back.ids])
   assert.ok(session.snapshot().notice)
 })
 

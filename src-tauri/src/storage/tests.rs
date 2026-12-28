@@ -76,7 +76,13 @@ fn storage_rejects_unknown_or_modified_packages_and_models() -> Result<()> {
         "INSERT INTO models(id,name,bytes,source,installed) VALUES(?,'test',8,'test',1)",
         [&mid],
     )?;
-    let remove = || s.dispatch("model.remove", &json!({"id":mid,"consent":true}));
+    let review = crate::models::removal::fixture(&*s.conn()?, &mid)?;
+    let delete = |a: &Value| {
+        let mut confirmed = a.clone();
+        confirmed["consent"] = json!(true);
+        s.dispatch("model.remove", &confirmed)
+    };
+    let remove = || delete(&review);
     assert!(remove().is_err());
     assert_eq!(fs::read(&path)?, b"changed!");
     assert_eq!(
@@ -84,6 +90,44 @@ fn storage_rejects_unknown_or_modified_packages_and_models() -> Result<()> {
         mid
     );
     fs::write(&path, b"original")?;
+    for key in ["id", "profile", "project", "chat", "installed", "bytes"] {
+        let mut wrong = review.clone();
+        wrong[key] = Value::Null;
+        assert!(s.dispatch("model.removalCheck", &wrong).is_err());
+        assert!(delete(&wrong).is_err());
+    }
+    assert!(s.dispatch("model.remove", &review).is_err());
+    let p = string(&review, "project");
+    let check = || s.dispatch("model.removalCheck", &review);
+    assert!(check()?["blocked"].is_null());
+    for kind in ["agent", "flow", "preset"] {
+        let object = new_id();
+        s.conn()?.execute("INSERT INTO objects(id,project,kind,name,data,rev,modified) VALUES(?,?,?,'Fixture',?,1,1)",
+            rusqlite::params![object,p,kind,json!({"model":mid}).to_string()])?;
+        assert_eq!(check()?["blocked"], kind);
+        assert!(remove().is_err());
+        s.conn()?
+            .execute("DELETE FROM objects WHERE id=?", [object])?;
+    }
+    // A reference can appear after a clear review but before confirmation.
+    assert!(check()?["blocked"].is_null());
+    let job = crate::jobs::queue(
+        &*s.conn()?,
+        p,
+        None,
+        "agent",
+        "Fixture",
+        &json!({"model":mid}),
+        "paused",
+        1,
+        None,
+    )?;
+    assert_eq!(check()?["blocked"], "job");
+    assert!(remove().is_err());
+    assert_eq!(fs::read(&path)?, b"original");
+    s.conn()?
+        .execute("UPDATE jobs SET status='done' WHERE id=?", [job])?;
+    assert!(check()?["blocked"].is_null());
     remove()?;
     assert!(!path.exists());
     s.close();

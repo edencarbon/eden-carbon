@@ -71,7 +71,11 @@ fn requested_position(arg: &str) -> Option<(i32, i32)> {
     Some((x.parse().ok()?, y.parse().ok()?))
 }
 
-fn place(window: &WebviewWindow, secondary: bool, preferred: Option<(i32, i32)>) -> Result<()> {
+fn positions(
+    window: &WebviewWindow,
+    secondary: bool,
+    preferred: Option<(i32, i32)>,
+) -> Result<Vec<(Bounds, Bounds)>> {
     let Some(primary) = window.primary_monitor()? else {
         bail!("No primary display")
     };
@@ -79,14 +83,13 @@ fn place(window: &WebviewWindow, secondary: bool, preferred: Option<(i32, i32)>)
         !window.is_visible()?,
         "The window must be hidden during positioning"
     );
-    let hwnd = window.hwnd()?.0;
     let main = Bounds {
         x: primary.position().x,
         y: primary.position().y,
         w: i32::try_from(primary.size().width)?,
         h: i32::try_from(primary.size().height)?,
     };
-    let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER;
+    let mut positions = Vec::new();
     for monitor in window.available_monitors()? {
         let pos = monitor.position();
         if (pos == primary.position()) == secondary
@@ -107,6 +110,27 @@ fn place(window: &WebviewWindow, secondary: bool, preferred: Option<(i32, i32)>)
         if secondary && !bounds.separate(main) {
             continue;
         }
+        positions.push((bounds, p));
+    }
+    Ok(positions)
+}
+
+// Reject a missing, mirrored or undersized secondary display before opening
+// the store. The actual show still rechecks the live layout and visible HWND.
+pub(super) fn check_light_display(window: &WebviewWindow, launch: Launch) -> Result<()> {
+    if launch.light && launch.secondary {
+        ensure!(
+            !positions(window, true, None)?.is_empty(),
+            "No suitable secondary display"
+        );
+    }
+    Ok(())
+}
+
+fn place(window: &WebviewWindow, secondary: bool, preferred: Option<(i32, i32)>) -> Result<()> {
+    let hwnd = window.hwnd()?.0;
+    let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER;
+    for (bounds, p) in positions(window, secondary, preferred)? {
         let mut actual = RECT::default();
         // SAFETY: this live WebviewWindow owns hwnd throughout setup. Both calls run
         // synchronously on the window thread and write only to our local RECT.
@@ -155,7 +179,7 @@ pub(super) fn show(window: &WebviewWindow, isolated: bool, launch: Launch) -> Re
     {
         return Ok(());
     }
-    if isolated {
+    if isolated || launch.light {
         match place(window, false, None) {
             Ok(()) => {
                 let _ = window.set_focus();

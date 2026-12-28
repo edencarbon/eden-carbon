@@ -196,13 +196,9 @@ impl Service {
             file = self.local_model(item)?;
             ensure!(identity(file.reader(bytes)?)? == before, INVALID);
         }
-        // Keep the validated file locked through both DB updates. An exit at
-        // either line leaves a verifiable published file for the next resume.
+        // Keep the validated file locked through registration and completion.
         ensure!(!stopped(), STOPPED);
-        if let Some(info) = info {
-            self.register(mid, string(item, "name"), string(item, "repo"), &info)?;
-        }
-        self.transfer_update(item, bytes, "done", "Copia verificata", 0.)?;
+        self.finish_download(item, bytes, "Copia verificata", info)?;
         drop(file);
         Ok(())
     }

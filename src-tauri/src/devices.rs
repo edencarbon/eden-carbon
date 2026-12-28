@@ -29,16 +29,22 @@ fn manifest() -> BTreeMap<String, Value> {
         .flat_map(|x| x["files"].as_object().unwrap().clone())
         .collect()
 }
-fn verify_libs(dir: &Path, info: &BTreeMap<String, Value>) -> Result<()> {
+fn verify_libs(
+    dir: &Path,
+    info: &BTreeMap<String, Value>,
+    running: &dyn Fn() -> bool,
+) -> Result<()> {
     for (name, data) in info {
+        ensure!(running(), "Verifica interrotta");
         let path = dir.join(name);
         checked_file(&path)?;
         ensure!(
-            file_hash(&path)? == data[0],
+            file_hash_while(&path, running)? == data[0],
             "Modulo alterato. Ripara il componente dalle impostazioni."
         );
     }
     for e in fs::read_dir(dir)? {
+        ensure!(running(), "Verifica interrotta");
         let e = e?;
         let name = e.file_name().to_string_lossy().to_string();
         ensure!(
@@ -46,6 +52,7 @@ fn verify_libs(dir: &Path, info: &BTreeMap<String, Value>) -> Result<()> {
             "Contenuto non previsto nel modulo GPU"
         );
     }
+    ensure!(running(), "Verifica interrotta");
     Ok(())
 }
 pub struct Backend {
@@ -172,19 +179,21 @@ impl Service {
             "packageIssues":self.cuda_issues()?
         }))
     }
-    fn device_module(&self, id: &str) -> Result<Backend> {
+    fn device_module(&self, id: &str, running: &dyn Fn() -> bool) -> Result<Backend> {
+        ensure!(running(), "Verifica interrotta");
         let folder = if id.starts_with("Vulkan") {
             let path = directory(&self.engine_dir, "vulkan")?;
             verify_libs(
                 &path,
                 &BTreeMap::from([("ggml-vulkan.dll".into(), json!([VULKAN]))]),
+                running,
             )?;
             Some(path)
         } else if id.starts_with("CUDA") {
             let path = self.cuda_dir()?;
             ensure!(path.is_dir(), "Installa prima il modulo CUDA in Componenti");
             let checked = directory(&self.root, "Componenti/cuda-b13665")?;
-            verify_libs(&checked, &manifest())?;
+            verify_libs(&checked, &manifest(), running)?;
             Some(checked)
         } else {
             ensure!(id == "CPU", "Backend non riconosciuto");
@@ -205,7 +214,7 @@ impl Service {
                 continue;
             }
             match self
-                .device_module(kind)
+                .device_module(kind, &|| true)
                 .and_then(|b| probe_backend(&self.engine_dir, &b))
             {
                 Ok(gpus) if !gpus.is_empty() => list.extend(gpus),
@@ -242,10 +251,10 @@ impl Service {
         )
         .unwrap_or_else(|| "CPU".into())
     }
-    pub fn backend(&self, v: &Value) -> Result<Backend> {
+    pub fn backend(&self, v: &Value, running: &dyn Fn() -> bool) -> Result<Backend> {
         let id = self.resolved_backend(v);
         ensure!(is_local_backend(&id), "Scegli un motore disponibile");
-        self.device_module(&id)
+        self.device_module(&id, running)
     }
     pub(crate) fn benchmark_key(&self, v: &Value) -> String {
         self.benchmark_key_for(v, self.threads())
@@ -313,7 +322,7 @@ impl Service {
                 dst.sync_all()?;
             }
         }
-        verify_libs(staged.path(), &crate::devices::manifest())?;
+        verify_libs(staged.path(), &crate::devices::manifest(), &|| true)?;
         runtime::verify_engine(&self.engine_dir)?;
         let candidate = Backend {
             id: "CUDA".into(),
@@ -409,6 +418,39 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gpu_hash_cancellation_rechecks_contents_and_rejects_unlisted_entries() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join("synthetic.dll");
+        let bytes = b"fixture only";
+        let files = BTreeMap::from([("synthetic.dll".into(), json!([hash(bytes)]))]);
+        fs::write(&file, bytes)?;
+        verify_libs(dir.path(), &files, &|| true)?;
+        fs::write(&file, b"changed")?;
+        let polls = std::cell::Cell::new(0);
+        let cancelled = verify_libs(dir.path(), &files, &|| {
+            polls.set(polls.get() + 1);
+            polls.get() < 3
+        });
+        assert_eq!(cancelled.unwrap_err().to_string(), "Verifica interrotta");
+        assert!(
+            verify_libs(dir.path(), &files, &|| true)
+                .unwrap_err()
+                .to_string()
+                .starts_with("Modulo alterato")
+        );
+        fs::write(&file, bytes)?;
+        fs::write(dir.path().join("unexpected.txt"), b"extra")?;
+        assert_eq!(
+            verify_libs(dir.path(), &files, &|| true)
+                .unwrap_err()
+                .to_string(),
+            "Contenuto non previsto nel modulo GPU"
+        );
+        Ok(())
+    }
+
     #[test]
     fn parsed_devices() {
         let input = "Available devices:\n Vulkan0: GPU (vendor) (1024 MiB, 400 MiB free)\n CUDA1: Test adapter (3234 MiB, 42 MiB free)";

@@ -1,4 +1,5 @@
 import { modelNames } from '../model-library/labels'
+import { resolvedFiles } from '../model-library/checks'
 import {useEffect,useId,useRef,useState,useSyncExternalStore} from 'react'
 import {ArrowRight,Files,FolderOpen,ShieldCheck,Square,Undo2} from 'lucide-react'
 import {api,formatBytes,go,route,snapshot,telemetry,time,useStateData} from '../client'
@@ -22,10 +23,12 @@ export function useFolders(scanning:boolean) {
   busy.current=scanning
   // Storage is keyed by profile and project. Check the live owner as well as
   // the mounted component before accepting a response from the native picker.
+  const scope={profile:{id:s.profile.id},personalProfile:s.personalProfile,restored:s.restored,
+    models:s.models,transfers:s.transfers}
   const [session]=useState(()=>new FolderSession(s.project,s.profile.id,()=>{
     const live=snapshot.get()
     if (live && route.get().view==='storage') return environment(live,busy.current,!!telemetry.get().at(-1)?.engine)
-  },api))
+  },api,Date.now,ids=>resolvedFiles(scope,ids)))
   const screen=useSyncExternalStore(session.subscribe,session.snapshot,session.snapshot)
   useEffect(session.connect,[session])
   useEffect(()=>session.reconcile(),[session,s,screen.offer,scanning,engine])

@@ -1,0 +1,2 @@
+Parametri GGUF|GGUF settings|Ajustes GGUF|Paramètres GGUF|GGUF-Einstellungen
+La chat parte da questi limiti. Puoi personalizzarli in Chat.|These are the default limits for chat. You can adjust them separately in Chat.|Estos son los límites predeterminados del chat. Puedes ajustarlos por separado en Chat.|Ces limites s’appliquent par défaut à la discussion. Vous pouvez les modifier séparément dans Discussion.|Diese Werte sind die Vorgaben für den Chat. Du kannst sie im Chat separat anpassen.

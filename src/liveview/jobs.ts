@@ -41,6 +41,11 @@ export function move(key:string, index:number, count:number) {
 export function linked(job:Job) {
   return typeof job.spec?.connection === 'string' || job.kind === 'servicebench'
 }
+// A local GGUF call also consumes a single permission. A persisted job
+// cannot resume that permission, even if it never reached the worker.
+export function isVoiceTurn(job:Job) {
+  return job.spec?.voiceCall === true
+}
 export function bench(job:Job) {
   return job.kind === 'benchmark' || job.kind === 'servicebench'
 }
@@ -48,7 +53,7 @@ export function bench(job:Job) {
 // The service checks ownership, live status and attempt count again in job.action.
 export function actions(job:Job, stopped:boolean):JobAction[] {
   const out:JobAction[] = []
-  if (job.kind !== 'routine' && !linked(job)) {
+  if (job.kind !== 'routine' && !linked(job) && !isVoiceTurn(job)) {
     if (!stopped && job.attempt < 3 && ['draft','paused','interrupted','error'].includes(job.status)) out.push('start')
     if (!stopped && ['running','queued'].includes(job.status)) out.push('pause')
   }

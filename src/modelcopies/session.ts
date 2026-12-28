@@ -47,12 +47,14 @@ export class FolderSession {
   private readonly current:Current
   private readonly send:Call
   private readonly now:()=>number
-  constructor(project:string,profile:string,current:Current,send:Call,now:()=>number=Date.now) {
+  private readonly verified?: (ids:string[])=>void
+  constructor(project:string,profile:string,current:Current,send:Call,now:()=>number=Date.now,verified?:(ids:string[])=>void) {
     this.project=project
     this.profile=profile
     this.current=current
     this.send=send
     this.now=now
+    this.verified=verified
   }
   snapshot=()=>this.screen
   subscribe=(cb:()=>void)=>{
@@ -200,6 +202,7 @@ export class FolderSession {
       !!record && sameSet(offer.item,record) && (offer.item.action==='move'
         ? record.state==='active' && record.folder===offer.item.folder
         : record.state==='retained' && record.folder===status.record?.folder))
+    if (success && offer.kind==='verify') this.verified?.(offer.item.ids)
     if (!success) this.set({error:unavailable})
     else this.set({notice:offer.kind==='forget' ? 'Riferimento rimosso. I file sono rimasti sul disco.' :
       offer.item.action==='move' ? 'Copie verificate. EDEN ora legge questi modelli dalla seconda cartella.' :

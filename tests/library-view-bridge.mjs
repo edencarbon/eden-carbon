@@ -28,7 +28,17 @@ export function libraryViewBridge({origin}) {
   const visionParts = ['omnivision', 'python', 'numpy', 'flatbuffers', 'protobuf', 'packaging']
   const visionFiles = visionParts.map((code, index) =>
     file(digest(17 + index), code, 'ZIP', code + '.zip', {...component, code}))
-  let visionInstalled = false, visionGaps = false
+  let visionInstalled = false, visionGaps = false, qwenInterrupted = false
+  let audioInstalled = false, audioGap = false
+  let visionIssue, savedTransfers
+  const audioCodes = ['voice-kit','whisper-turbo','kokoro-lexicon','kokoro-if-sara','kokoro-im-nicola',
+    'kokoro-af-heart','kokoro-am-michael','kokoro-ef-dora','kokoro-em-alex','kokoro-ff-siwis']
+  const audio = audioCodes.map((code, index) => file(digest(40 + index),
+    index === 0 ? 'Whisper Turbo + Kokoro 82M' : index === 1 ? 'Whisper Large v3 Turbo' :
+      code === 'kokoro-if-sara' ? 'Kokoro · Sara' : code,
+    index === 0 ? 'ONNX' : index === 1 ? 'GGML' : 'BIN', code + '.bin', {...component, code, bytes: 1024}))
+  const speaker = audio[3]
+  const speechRuntime = file(digest(60), 'Speech', 'ZIP', 'runtime-extra.zip', {...component,code:'espeak-ng'})
   const studio = file(digest(12), 'Studio sample', 'Safetensors', 'sample.safetensors', {weightkit: true})
   const unknown = file(digest(13), 'Old entry', 'Basalt', 'old.basalt')
   const second = file(digest(14), 'Second drive model', 'GGUF', 'second.gguf')
@@ -37,11 +47,12 @@ export function libraryViewBridge({origin}) {
   const twins = ['1111', '2222'].map(part =>
     file('1234abcd' + part + '9'.repeat(52), 'Local model', 'GGUF', 'local-model.gguf'))
   let localRestored = false
-  const qwenRepo = 'Qwen/Qwen3-VL-4B-Instruct-GGUF'
+  const qwenSource = {repo:'Qwen/Qwen3-VL-4B-Instruct-GGUF',
+    revision:'1cd86afb9a95c410a6038ab3b40d8b578c892266', license:'apache-2.0'}
   const qwen = file('66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a',
-    'Qwen3-VL example', 'GGUF', 'Qwen3VL-4B-Instruct-Q4_K_M.gguf', {repo: qwenRepo})
+    'Qwen3-VL example', 'GGUF', 'Qwen3VL-4B-Instruct-Q4_K_M.gguf', {...qwenSource, bytes:2_497_281_664})
   const projection = file('256f3a43bd4205ffef48d6b92715e1e70b5b0e9aef06522584967513a9985331',
-    'Qwen3-VL projection', 'GGUF', 'mmproj-Qwen3VL-4B-Instruct-F16.gguf', {repo: qwenRepo, external: true})
+    'Qwen3-VL projection', 'GGUF', 'mmproj-Qwen3VL-4B-Instruct-F16.gguf', {...qwenSource, external:true, bytes:836_180_256})
   const omni = file('cd605c0633d50be46dba060a763840a065b00bcf9d7ab47e8753e91428109357',
     'Icon detection', 'ONNX', 'icon_detect/model.onnx', {repo: 'hjc4869/OmniParser-v2.0-ONNX'})
   const transfer = meta => ({id: meta.id, meta, state: 'done', done: meta.bytes, size: meta.bytes,
@@ -73,21 +84,50 @@ export function libraryViewBridge({origin}) {
   // Hold the first status until the test opens a model, then simulate an invalid reply.
   let releaseStatus
   const firstStatus = new Promise(resolve => { releaseStatus = resolve })
+  const checks = []
+  let releaseVerification
   let counter = 0, permit = '', inventory = false, profileList = false, discovered = false, vision = 0
-  let startup = 'active', emptyStandard = false
+  let startup = 'active', emptyStandard = false, registeredPersonal = true
   const profileCalls = []
   function registrations() {
-    const profiles = [{key: 'active', current: true, personal: false}, {key: 'fixture', current: false, personal: true}]
+    const profiles = [{key: 'active', current: true, personal: false}]
+    if (registeredPersonal) profiles.push({key: 'fixture', current: false, personal: true})
     if (discovered) profiles.push({key: 'old', current: false, personal: true})
     return profiles.map(row => ({...row, startup: row.key === startup, startupInvalid: !startup}))
+  }
+  function listedProfiles() {
+    // Like native code, update the cached count, never the active UI snapshot.
+    // The test only sees this change after the app reads another snapshot.
+    const rows = registrations()
+    if (!state.personalProfile && !state.restored)
+      state.personalCount = Math.min(2, rows.filter(row => row.personal).length)
+    return rows
   }
   function refresh() {
     for (const [handler, event] of events) if (event === 'carbon')
       callbacks.get(handler)?.({event, id: handler, payload: {kind: 'refresh'}})
   }
   function command(name) {
+    if (['verify-ok','verify-error','verify-hold'].includes(name)) {
+      check(!permit && !releaseVerification, 'overlapping verification permit')
+      permit = name
+      return
+    }
+    if (name === 'verify-finish') {
+      check(!!releaseVerification && !permit, 'no held verification')
+      releaseVerification()
+      releaseVerification = undefined
+      return
+    }
+    if (name === 'verify-reinstalled') {
+      const model = state.models.find(m => m.id === first.id)
+      check(!!model && !permit, 'missing registered GGUF')
+      model.installed++
+      refresh()
+      return
+    }
     if (['profiles.open', 'profiles.startup', 'profiles.discover', 'model.recover', 'model.use', 'model.inventory',
-      'hub.search', 'hub.files', 'download.start', 'restore-bad', 'restore-local', 'restore-download'].includes(name)) {
+      'hub.search', 'hub.files', 'download.start', 'download.remove', 'restore-bad', 'restore-local', 'restore-download'].includes(name)) {
       check(!permit, 'unused permission')
       permit = name
       return
@@ -111,9 +151,39 @@ export function libraryViewBridge({origin}) {
       permit = name
       return
     }
+    else if (name === 'cli-gap') {
+      check(!audioInstalled && !permit && !savedTransfers && state.profile.offline, 'unexpected Turbo fixture')
+      savedTransfers = state.transfers
+      state.transfers = [
+        ...savedTransfers.filter(t => t.id !== runtime.id && t.id !== voice.id),
+        transfer(audio[1]), {...transfer(runtime), state:'removed', done:0, historyEntry:617},
+      ]
+    }
+    else if (name === 'cli-restored') {
+      check(!!savedTransfers && !permit && state.profile.offline, 'unexpected CLI fixture reset')
+      state.transfers = savedTransfers
+      savedTransfers = undefined
+    }
+    else if (name === 'audio-models') {
+      check(!audioInstalled && !permit && state.profile.offline, 'duplicate audio fixture')
+      audioInstalled = true
+      state.transfers.push(...audio.map(transfer))
+      state.transfers.find(t=>t.id===audio[0].id).historyEntry = 615
+    }
+    else if (name === 'audio-gap' || name === 'audio-ready') audioGap = name === 'audio-gap'
+    else if (name === 'audio-replaced') state.transfers.find(t=>t.id===speaker.id).updated++
+    else if (name === 'audio-reset') {
+      state.transfers = state.transfers.filter(t=>!audioCodes.includes(t.meta.code))
+      audioInstalled = audioGap = false
+    }
     else if (name === 'resources') {
       state.models.push(registered(second))
       state.transfers.push(...[runtime, voice, memory, studio, unknown, moved].map(transfer))
+      state.favorites = [lost.id]
+    }
+    else if (name === 'select-unavailable' || name === 'back-to-repaired') {
+      check(!state.connection && !permit && state.models.some(m => m.id === repaired.id), 'unexpected model fixture')
+      state.settings.model = name === 'select-unavailable' ? second.id : repaired.id
     }
     else if (name === 'fail-status') {
       check(!!releaseStatus, 'first Basalt check already completed')
@@ -124,10 +194,44 @@ export function libraryViewBridge({origin}) {
     else if (name === 'external-only') state.managedInstalled = false
     else if (name === 'managed-again') state.managedInstalled = true
     // Simulate a separate installation between visits. No download or installer is allowed here.
+    else if (name === 'runtime-blocked') {
+      check(!visionInstalled && !permit && state.profile.offline, 'unexpected blocked OmniVision fixture')
+      visionIssue = 'blocked'
+      return
+    }
     else if (name === 'runtime-installed') {
       check(!visionInstalled && !permit, 'unexpected OmniVision fixture change')
+      visionIssue = undefined
       visionInstalled = true
       return
+    }
+    else if (name === 'only-qwen' || name === 'paired-qwen') {
+      check(visionInstalled && !visionGaps && !permit && state.profile.offline, 'unexpected Qwen setup transition')
+      state.transfers = state.transfers.filter(row => row.id !== projection.id)
+      if (name === 'paired-qwen') state.transfers.push(transfer(projection))
+    }
+    else if (name === 'interrupted-qwen') {
+      check(visionInstalled && !visionGaps && !permit && state.profile.offline &&
+        state.models.some(m => m.id === qwen.id), 'unexpected Qwen interruption')
+      inventory = false
+      qwenInterrupted = true
+      Object.assign(state.transfers.find(t => t.id === qwen.id),
+        {state:'cancelled',done:0,updated:now+101,historyEntry:null})
+    }
+    else if (name === 'removed-qwen') {
+      check(qwenInterrupted && inventory && !permit && state.profile.offline, 'unexpected Qwen removal fixture')
+      state.models = state.models.filter(m => m.id !== qwen.id)
+      // model.remove keeps this receipt and its timestamp, even after the
+      // user has cleared the visible download history.
+      Object.assign(state.transfers.find(t => t.id === qwen.id), {state:'removed',done:0})
+      qwenInterrupted = false
+    }
+    else if (name === 'restored-qwen') {
+      const base = state.transfers.find(t=>t.id===qwen.id)
+      check(base.state === 'removed' && !state.models.some(m=>m.id===qwen.id) &&
+        !permit && state.profile.offline, 'unexpected Qwen restoration fixture')
+      state.models.push(registered(qwen))
+      Object.assign(base, transfer(qwen), {updated:now+102})
     }
     else if (name === 'vision-gaps' || name === 'vision-receipt-changed' || name === 'vision-restored') {
       check(visionInstalled && !permit && state.profile.offline, 'unexpected vision receipt change')
@@ -157,6 +261,11 @@ export function libraryViewBridge({origin}) {
         downloads: {active: [], waiting: []}})
       state.settings.model = ''
     }
+    else if (['pause-standard','stop-standard','resume-standard'].includes(name)) {
+      check(emptyStandard && !discovered && !permit, 'unexpected pause fixture')
+      state.paused = name === 'pause-standard'
+      state.stopped = name === 'stop-standard'
+    }
     else if (name === 'additional-registration') {
       check(emptyStandard && !discovered && !permit, 'unexpected additional registration')
       // Another window registered a profile after the current snapshot was read.
@@ -167,9 +276,33 @@ export function libraryViewBridge({origin}) {
       check(emptyStandard && !discovered && !permit && !state.models.length, 'unexpected standard library')
       state.transfers = name === 'voice-only' ? [transfer(voice)] : []
     }
-    else if (name === 'two-personal') {
-      check(emptyStandard && discovered && !permit, 'missing second profile')
-      state.personalCount = 2
+    else if (name === 'light-standard') {
+      check(emptyStandard && registeredPersonal && !discovered && !permit && startup === 'active' &&
+        state.profile.offline && !state.models.length && !state.transfers.length, 'unexpected light profile')
+      state.lightLaunch = true
+      state.managedInstalled = false
+    }
+    else if (name === 'remove-registration' || name === 'add-registration') {
+      check(emptyStandard && !discovered && !permit && state.lightLaunch && startup === 'active' &&
+        registeredPersonal === (name === 'remove-registration'), 'unexpected registration transition')
+      registeredPersonal = name === 'add-registration'
+      return
+    }
+    else if (name === 'picker-single') {
+      check(emptyStandard && discovered && !permit && startup === 'active', 'unexpected registration reset')
+      discovered = false
+      state.personalCount = 1
+    }
+    else if (['picker-gguf','picker-strata','picker-busy','picker-none','picker-own','picker-clear','picker-basalt'].includes(name)) {
+      check(emptyStandard && !discovered && !permit, 'unexpected model picker state')
+      state.restored = false
+      state.personalCount = name === 'picker-none' ? 0 : 1
+      state.personalProfile = name === 'picker-own'
+      state.models = name === 'picker-gguf' ? [registered(first)] : []
+      state.transfers = name === 'picker-strata' ? [transfer(strata)] :
+        name === 'picker-busy' ? [{...transfer(voice),state:'queued',done:0}] : []
+      state.managedInstalled = name === 'picker-basalt'
+      state.downloads.waiting = name === 'picker-busy' ? [voice.id] : []
     }
     else if (name === 'invalid-startup') {
       check(emptyStandard && !permit && startup === 'active', 'unexpected startup fallback')
@@ -181,22 +314,42 @@ export function libraryViewBridge({origin}) {
   }
   function call(method, a) {
     if (emptyStandard) {
-      check(['snapshot','system','remote.signal','profiles.list','profiles.open','profiles.startup'].includes(method),
+      // Only a visible, single voice receipt permits a read of package
+      // metadata here. Empty profiles must never start a component probe.
+      const audioReceipt = method === 'component.status' && exact(a) &&
+        state.transfers.length === 1 && state.transfers[0].id === voice.id
+      const emptyEngine = method === 'managed.status' && exact(a) && state.managedInstalled &&
+        !state.models.length && !state.transfers.length
+      check(audioReceipt || emptyEngine || ['snapshot','system','remote.signal','profiles.list','profiles.open','profiles.startup'].includes(method),
         'unexpected operation in empty profile ' + method)
+      if (method === 'profiles.list')
+        check(!document.querySelector('dialog[open] [data-picker-profile]'), 'profile action left model picker open')
       if (method.startsWith('profiles.')) profileCalls.push([method, a.key ?? null])
     }
     if (method === 'snapshot') return state
     if (method === 'system') return {...system, at: Date.now()}
     if (method === 'remote.signal') return {running: false, expires: null, pending: 0}
     check(a.project === project && a.chat === chat, 'wrong project or chat')
+    if (method === 'model.verify') {
+      const mode = permit
+      check(['verify-ok','verify-error','verify-hold'].includes(mode) && exact(a, ['id']) &&
+        a.id === first.id && state.profile.offline && !releaseVerification, 'unexpected verification')
+      permit = ''
+      checks.push(mode)
+      if (mode === 'verify-error') throw Error('File non raggiungibile')
+      const info = {bytes:first.bytes, arch:'sample', context:8192}
+      if (mode === 'verify-hold') return new Promise(resolve => { releaseVerification = () => resolve(info) })
+      return info
+    }
     if (method === 'managed.status') {
       check(state.managedInstalled && exact(a), 'unexpected engine status parameters')
+      if (emptyStandard) return {...status, selected: undefined, choices: []}
       return releaseStatus ? firstStatus : status
     }
     if (method === 'profiles.list') {
       check(exact(a), 'unexpected profile probe')
       profileList = true
-      return registrations()
+      return listedProfiles()
     }
     if (method === 'desktop.inventory') {
       check(exact(a), 'unexpected desktop arguments')
@@ -210,10 +363,14 @@ export function libraryViewBridge({origin}) {
     if (method === 'component.status') {
       check(exact(a), 'unexpected package probe')
       return {
-        items: [runtime, voice, memory, ...visionFiles], stage: '',
-        installed: visionInstalled ? {omnivision: {version: '1.32.0', hash: digest(23)}} : {},
-        groups: {whisper: ['whisper', 'whisper-tiny'], 'recall-e5': ['recall-e5'], omnivision: visionParts},
-        packageIssues: {[voice.id]: {kind: 'missing', updated: now}, [memory.id]: {kind: 'blocked', updated: now}},
+        items: [runtime, voice, memory, ...visionFiles, ...(audioInstalled || savedTransfers ? [...audio,speechRuntime] : [])], stage: '',
+        visionIssue, ...(savedTransfers ? {whisperRepair:'missing'} : {}),
+        installed: {...(visionInstalled ? {omnivision: {version: '1.32.0', hash: digest(23)}} : {}),
+          ...(audioInstalled ? {'voice-kit':{version:audio[0].revision,hash:digest(61)}} : {})},
+        groups: {whisper: ['whisper', 'whisper-tiny'], 'recall-e5': ['recall-e5'], omnivision: visionParts,
+          ...(audioInstalled || savedTransfers ? {'voice-kit':[...audioCodes,'whisper','espeak-ng',...visionParts]} : {})},
+        packageIssues: {[voice.id]: {kind: 'missing', updated: now}, [memory.id]: {kind: 'blocked', updated: now},
+          ...(audioGap ? {[speaker.id]: {kind:'missing',updated:now}} : {})},
       }
     }
     if (method === 'model.restorePackage') {
@@ -259,6 +416,14 @@ export function libraryViewBridge({origin}) {
         a.revision === repaired.revision && a.consent === true, 'unexpected remote file metadata')
       return [repaired, failed, {...strata, file: 'mirror.strata'}].map(item => ({...item, ticket: 'fixture-only'}))
     }
+    if (method === 'download.remove') {
+      const current = state.transfers.find(t => t.id === speaker.id)
+      check(audioInstalled && !audioGap && exact(a, ['id','updated','consent']) && a.consent === true &&
+        a.id === speaker.id && current?.state === 'done' && current.updated === a.updated &&
+        a.updated === now + 2, 'only the approved voice file can be removed')
+      Object.assign(current, {state:'removed',done:0,updated:now+3})
+      return null
+    }
     if (method === 'download.start') {
       check(!state.profile.offline && exact(a, ['id','consent']) && a.id === voice.id && a.consent === true,
         'retry must request only the reviewed missing weight')
@@ -273,7 +438,7 @@ export function libraryViewBridge({origin}) {
         registrations().some(row => row.key === a.key && !row.startup), 'unexpected startup change')
       startup = a.key
       state.startupFallback = false
-      return registrations()
+      return listedProfiles()
     }
     if (method === 'profiles.open') {
       const expected = emptyStandard && state.personalCount === 2 ? 'old' : 'fixture'
@@ -290,6 +455,16 @@ export function libraryViewBridge({origin}) {
     if (method === 'model.inventory') {
       check(exact(a), 'a path or other unexpected inventory arguments were sent')
       inventory = true
+      if (qwenInterrupted) {
+        const row = state.transfers.find(t => t.id === qwen.id)
+        check(row.historyEntry === null && state.profile.offline, 'Qwen recovery changed history or network')
+        if (row.state === 'cancelled')
+          return {missing:[],recoverable:[{id:qwen.id,updated:row.updated,registered:true}]}
+        check(row.state === 'done' && row.done === row.size, 'Qwen receipt still incomplete')
+        qwenInterrupted = false
+        return {missing:[],recoverable:[]}
+      }
+      if (audioInstalled) return {missing:audioGap ? [speaker.id] : [],recoverable:[]}
       if (visionGaps) return {
         missing: [omni.id], recoverable: [],
         restoreVision: [projection, omni].map(({id, file, repo, revision, bytes, license}) =>
@@ -303,6 +478,16 @@ export function libraryViewBridge({origin}) {
         recoverable: state.models.some(m => m.id === repaired.id) ? [] : [{id: repaired.id, updated: now}]}
     }
     if (method === 'model.recover') {
+      if (qwenInterrupted) {
+        const row = state.transfers.find(t => t.id === qwen.id)
+        check(inventory && state.profile.offline && row.state === 'cancelled' && row.historyEntry === null &&
+          exact(a, ['id','updated','consent','registered','profile']) && a.profile === state.profile.id &&
+          a.id === qwen.id && a.updated === row.updated &&
+          a.consent === true && a.registered === true, 'unexpected Qwen verification')
+        Object.assign(row,{state:'done',done:row.size,updated:row.updated+1})
+        permit = 'model.inventory' // re-evaluate the projector after receipt verification
+        return {id:qwen.id}
+      }
       check(inventory && exact(a, ['id','updated','consent']) && a.id === repaired.id &&
         a.updated === now && a.consent === true, 'unexpected model recovery')
       state.models.unshift(registered(repaired))
@@ -347,6 +532,6 @@ export function libraryViewBridge({origin}) {
   }
   Object.defineProperty(window, '__libraryViewCommand', {value: command})
   Object.defineProperty(window, '__isolatedReport', {value: () => structuredClone({
-    faults, changes, permit, vision, selected: state.settings.model, profileList, profileCalls, startup,
+    faults, changes, permit, checks, vision, selected: state.settings.model, profileList, profileCalls, startup,
   })})
 }

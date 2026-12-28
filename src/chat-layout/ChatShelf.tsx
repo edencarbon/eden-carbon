@@ -1,16 +1,67 @@
-import {useLayoutEffect, useRef, useState} from 'react'
+import {useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import {ChevronDown, Folder, MessagesSquare, Search, X} from 'lucide-react'
 import {getProject, getSpace, open, selectChat, useStateData} from '../client'
 import {localTitle, regional, spaceName, tr} from '../i18n'
 import {Button} from '../ui'
 
-// Keep the shortcut list scoped to the current project's existing snapshot.
-// Use History for a full search. The rail never reads another chat's draft.
-export function ChatShelf(){
+type Selection = {
+  start:number
+  end:number
+  direction:'forward'|'backward'|'none'
+  anchor?:HTMLElement
+}
+
+// Only this lightweight wrapper survives a narrow window or expanded chat.
+// ChatView keys it by profile AND project. The query never leaves this view.
+export function ChatShelf({visible}:{visible:boolean}){
+  const [query,filter]=useState('')
+  const selection=useRef<Selection|undefined>(undefined)
+  useLayoutEffect(()=>{
+    const saved=selection.current
+    if(visible||!saved)return
+    const anchor=document.querySelector<HTMLElement>('.chat-heading [data-chat-focus]')
+    if(!anchor||!document.hasFocus()||document.activeElement!==document.body||document.querySelector('dialog[open]')){
+      selection.current=undefined
+      return
+    }
+    // The expand/restore button is safe. Moving into the message editor
+    // would make the next Enter send a chat message instead of filtering.
+    saved.anchor=anchor
+    anchor.focus({preventScroll:true})
+    const cancel=()=>{selection.current=undefined}
+    anchor.addEventListener('blur',cancel)
+    window.addEventListener('blur',cancel)
+    return ()=>{
+      anchor.removeEventListener('blur',cancel)
+      window.removeEventListener('blur',cancel)
+    }
+  },[visible])
+  return visible?<ShelfContents query={query} filter={filter} selection={selection}/>:null
+}
+
+function ShelfContents({query,filter,selection}:{
+  query:string
+  filter:(value:string)=>void
+  selection:RefObject<Selection|undefined>
+}){
   const s = useStateData()
   const list = useRef<HTMLDivElement>(null)
-  const [query, filter] = useState('')
   const search = useRef<HTMLInputElement>(null)
+  useLayoutEffect(()=>{
+    const field=search.current,saved=selection.current
+    selection.current=undefined
+    if(!field)return
+    if(saved&&saved.anchor===document.activeElement&&document.hasFocus()&&!document.querySelector('dialog[open]')){
+      field.focus({preventScroll:true})
+      field.setSelectionRange(saved.start,saved.end,saved.direction)
+    }
+    // Layout cleanup still sees the focused input before React detaches it.
+    return ()=>{
+      if(document.activeElement===field)selection.current={
+        start:field.selectionStart??0,end:field.selectionEnd??0,direction:field.selectionDirection??'none'
+      }
+    }
+  },[selection])
   const project = localTitle(getProject(s).name)
   const space = spaceName(getSpace(s).name)
   const needle = query.trim().toLocaleLowerCase(regional())

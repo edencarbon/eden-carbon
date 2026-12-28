@@ -38,6 +38,73 @@ export async function benchguideScenario(page,expect,problems,capture){
     assert.equal(result.permit,'')
     assert.equal(result.active,active)
     assert.equal(result.backend,backend)
+    return result
+  }
+  async function localComparison(){
+    const summary=page.locator('#bench-gguf')
+    const settings=button('GGUF settings')
+    const model=modal.getByRole('combobox',{name:'Local model',exact:true})
+    const context=modal.getByRole('spinbutton',{name:'Context',exact:true})
+    const limit=modal.getByRole('spinbutton',{name:'Response limit',exact:true})
+    const run=button('Run benchmark')
+    const original=(await check()).session
+    await expect(settings).toHaveAttribute('aria-describedby','bench-gguf')
+    await expect(summary).toContainText('Internal GGUF')
+    await expect(summary).toContainText('GGUF context · 4K')
+    await expect(summary).toContainText('Response limit · 512 tokens')
+    await expect(summary).toContainText('These are the default limits for chat.')
+    await settings.press('Enter')
+    await expect(model).toHaveValue('a'.repeat(64))
+    await expect(modal.locator('[data-service-limits]')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(modal).toHaveCount(0)
+    await simulate('service-limits')
+    await simulate('advanced')
+    await expect(page.locator('.config')).toHaveCount(0)
+    await expect(summary).not.toContainText('These are the default limits for chat.')
+    for(const [language,label] of [['it','Parametri GGUF'],['es','Ajustes GGUF'],['fr','Paramètres GGUF'],
+      ['de','GGUF-Einstellungen'],['en','GGUF settings']]){
+      await simulate(language)
+      await expect(button(label)).toBeVisible()
+    }
+
+    // Both writes must target the local project. The service stays connected
+    // with an explicit context larger than the GGUF supports.
+    for(const [commandName,from,cap,to,next] of [
+      ['allow-gguf-edit',4096,512,8192,48],['allow-gguf-restore',8192,48,4096,512],
+    ]){
+      await settings.click()
+      await expect(model).toHaveValue('a'.repeat(64))
+      await expect(context).toHaveAttribute('max','8192')
+      await expect(context).toHaveValue(String(from))
+      await expect(limit).toHaveValue(String(cap))
+      await context.fill(String(to))
+      await limit.fill(String(next))
+      await command(commandName)
+      await button('Apply',modal).click()
+      changes.push('gguf '+to+'/'+next)
+      await expect(modal).toHaveCount(0)
+      await expect(summary).toContainText('GGUF context · '+(to/1024)+'K')
+      await expect(summary).toContainText('Response limit · '+next+' tokens')
+      const state=await check()
+      assert.equal(state.session,original)
+      assert.deepEqual(state.requestLimits,{context:16384,limit:2048})
+      assert.deepEqual(state.local,{model:'a'.repeat(64),context:to,limit:next})
+      if(next<64){
+        await expect(run).toBeDisabled()
+        await expect(page.getByText('Set the response limit to at least 64 tokens')).toBeVisible()
+      }else await expect(run).toBeEnabled()
+    }
+    // A replacement session also invalidates a local dialog already open.
+    await settings.click()
+    await expect(context).toHaveValue('4096')
+    await simulate('invalid-session')
+    await expect(modal.getByRole('alert')).toContainText('The destination changed or is updating.')
+    await expect(button('Apply',modal)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(modal).toHaveCount(0)
+    await simulate('simple')
+    await check()
   }
   async function stale(accept,commandName) {
     await expect(modal).toBeVisible()
@@ -100,6 +167,7 @@ export async function benchguideScenario(page,expect,problems,capture){
   await expect(cuda).toHaveAttribute('data-recommendation','true')
   await tab('Comparison')
   await expect(page.locator('.devicecheck')).toHaveCount(3)
+  await localComparison()
   await button('Run benchmark').click()
   await expect(modal).toContainText('CUDA0')
   await stale('Start comparison','pause')
@@ -179,6 +247,14 @@ export async function benchguideScenario(page,expect,problems,capture){
   await device('Vulkan0').click()
   changes.push('select Vulkan0')
   await expect(device('Vulkan0')).toHaveAttribute('aria-pressed','true')
+  await check(null,'Vulkan0')
+  // With the service disconnected the normal GGUF controls remain available.
+  await simulate('advanced')
+  await tab('Comparison')
+  await expect(button('GGUF settings')).toHaveCount(0)
+  await expect(page.locator('.config').getByRole('combobox',{name:'Model',exact:true})).toHaveValue('a'.repeat(64))
+  await tab('Engines')
+  await simulate('simple')
   await check(null,'Vulkan0')
   // A hidden receipt must never send an archive owner to an empty history.
   await inventory('archives')

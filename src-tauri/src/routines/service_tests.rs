@@ -7,6 +7,7 @@
 //! routines::service_tests::two_step_local_cpu --exact --ignored --test-threads=1
 //! No GUI, existing inference server, installed models or downloads are needed.
 mod continuity;
+mod coord_probe;
 mod cpu_probe;
 mod cuda_probe;
 mod flow_probe;

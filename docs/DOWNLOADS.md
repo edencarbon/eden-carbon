@@ -22,6 +22,7 @@ When both are selected, EDEN prepares the desktop image first and then checks th
 - **Windows** — Search for **WebView2** or **VCRuntime**. Select **Windows requirements → Check engine**. If a prerequisite is missing, close EDEN and run its installer again. You can also copy the Microsoft links for manual installation.
 - **CUDA** — Open **CUDA · llama.cpp** to check whether the libraries are installed. Select **Detect devices** to test GPU availability and recheck the local archives. This check leaves the download queue unchanged.
 - **Basalt** — **Managed by EDEN** includes the private runtime and shows how much free space you need for the remaining downloads and extraction. After installation, select **Manage Basalt** to choose a model. Choose **ZIP only** for a separate server.
+- **[Voice and calls](VOICE-AND-VISION.md)** · Review the Whisper Turbo and Kokoro files in **Components**. The full set is about 963 MB before extraction. EDEN can reuse verified files. You can also install the lighter Whisper Tiny option and use a Windows voice.
 - **OmniParser** — Search for **OmniVision-2** and select **Download and set up**. EDEN installs the CPU runtime in your current profile. It reuses verified Python and NumPy archives when available. The OmniParser V2 detector is a separate ONNX model. Select [Local vision](DESKTOP.md#restore-a-removed-vision-file) to check the required files or restore a removed detector. Opening the tool leaves screen capture off.
 - **Project memory** — Search for **E5**. With an active note and a compatible chat, **Project memory** opens the semantic index settings. Select **Create local index** when you want to index the project's notes.
 
@@ -37,10 +38,10 @@ If a transfer stops, select **Downloads to review** at the bottom of EDEN or **S
 
 To keep bandwidth available for other apps, open **Limits**. For example, choose one simultaneous download, select **MB/s**, enter **2** and save. This sets a total average cap of about 16 Mbit/s. A value of **0** removes the cap. Pause individual transfers if you need to stop network traffic.
 
-- Choose **Remove** on a row, or **Hide** if a failed download left a partial file. Confirm with **Remove from history** to keep the file and clear the entry.
+- On the row, select **Remove from history**. If a failed download left a partial file, select **Hide from history**. Check the filename in the dialog and select the same action to confirm.
 - Choose **Clear history** to remove all displayed entries. With a search or filter active, use **Clear matching entries**. Clear the filters first to include everything.
 - The confirmation names the file or counts the entries. A newer attempt is never included in an earlier confirmation.
-- These actions keep files, installed models, components and downloads in progress. They do not free disk space. Open **Model Hub → Installed** to manage files.
+- These actions keep files, installed models, components and downloads in progress. To free disk space, select the file in **Model Hub → Installed** and choose **Delete from PC**. [See how to resolve a blocked deletion](MODELS.md#free-memory-or-delete-a-file).
 
 To discard the partial file, choose **Delete partial file** and confirm with **Cancel download**. If you already hid the entry, expand **Unfinished files** below the queue to retry or discard the partial download. Network limits and the speed unit are under **Limits**. Advanced mode also shows network traffic and confirmed writes.
 
@@ -68,6 +69,7 @@ Se selezioni entrambe le opzioni, EDEN prepara prima l’immagine dei desktop e 
 - **Windows** — Cerca **WebView2** o **VCRuntime**. Scegli **Requisiti Windows → Verifica motore**. Se manca un prerequisito, chiudi EDEN e riapri il programma di installazione. Puoi anche copiare i link di Microsoft per l’installazione manuale.
 - **CUDA** — Apri **CUDA · llama.cpp** per vedere se le librerie sono installate. Premi **Rileva** per verificare la disponibilità della GPU e ricontrollare gli archivi locali. La verifica lascia invariata la coda dei download.
 - **Basalt** — **Gestito da EDEN** include il motore nel profilo e indica lo spazio libero necessario per i download rimanenti e l’estrazione. Dopo l’installazione scegli **Gestisci Basalt** per selezionare un modello. Per un server esterno scegli **Solo ZIP**.
+- **[Voce e chiamate](VOICE-AND-VISION.it.md)** · Controlla i file di Whisper Turbo e Kokoro in **Componenti**. Il pacchetto completo pesa circa 963 MB prima dell’estrazione. EDEN può riutilizzare i file verificati. Puoi anche installare Whisper Tiny e usare una voce Windows.
 - **OmniParser** — Cerca **OmniVision-2** e premi **Scarica e configura**. EDEN installa il motore CPU nel profilo attivo e riutilizza gli archivi verificati di Python e NumPy se disponibili. Il rilevatore di OmniParser V2 è un modello ONNX separato. Apri [Visione locale](DESKTOP.md#ripristinare-un-file-di-visione) per controllare i file necessari o recuperare un rilevatore rimosso. L’acquisizione dello schermo resta spenta.
 - **Memoria del progetto** — Cerca **E5**. Con una nota attiva e una chat compatibile, **Memoria del progetto** apre le impostazioni dell’indice semantico. Scegli **Crea indice locale** quando vuoi indicizzare le note del progetto.
 
@@ -83,10 +85,10 @@ Se un trasferimento si interrompe, premi **Download da controllare** in fondo al
 
 Per limitare il traffico mentre giochi, apri **Limiti**, scegli un download alla volta, imposta **MB/s** come unità, digita **2** e salva. Il limite totale medio equivale a circa 16 Mbit/s. Con **0** togli il limite. Se hai diversi trasferimenti già avviati puoi metterli in pausa uno per volta.
 
-- Premi **Rimuovi** sulla riga, oppure **Nascondi** se dopo un errore è rimasto un file parziale. Conferma con **Rimuovi dalla cronologia** per conservare il file e togliere solo la voce.
+- Sulla riga premi **Rimuovi dalla cronologia**. Se dopo un errore è rimasto un file parziale, premi **Nascondi dalla cronologia**. Nella finestra di conferma controlla il nome del file e ripeti la scelta.
 - Usa **Svuota cronologia** per cancellare tutte le voci. Con una ricerca o un filtro attivo, **Rimuovi risultati** agisce solo sulle voci mostrate. Per includerle tutte scegli prima **Azzera filtri**.
 - La conferma riporta il nome del file o il totale delle voci. Un nuovo tentativo resta visibile anche se parte mentre confermi la rimozione.
-- I file restano sul PC e i modelli restano disponibili. La coda e i componenti rimangono invariati. Per liberare spazio gestisci i file in **Model Hub → Installati**.
+- I file restano sul PC e i modelli restano disponibili. La coda e i componenti rimangono invariati. Per liberare spazio seleziona il file in **Model Hub → Installati** e premi **Elimina dal PC**. [Scopri cosa fare se l’eliminazione è bloccata](MODELS.md#liberare-memoria-o-eliminare-un-file).
 
 Per scartare la copia parziale premi **Elimina file parziale** e conferma con **Annulla download**. Se hai già nascosto la voce, apri **File parziali da recuperare** sotto la coda per riprendere il download o scartare la copia. **Limiti** regola le velocità e i download simultanei. La modalità Avanzata mostra anche il grafico di rete e delle scritture confermate.
 

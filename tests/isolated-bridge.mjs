@@ -1,6 +1,6 @@
 // Self-contained function serialized by Playwright, called before the Vite entry point.
 // Derived from tests/localization.mjs. No imports, host IPC, fetches, paths or credentials.
-export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTest=false,secondaryTest=false,dailyTest=false}) {
+export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTest=false,secondaryTest=false,dailyTest=false,lightLaunch=false,coordinatorTest=false}) {
   if (location.origin !== origin || window !== window.top) return
   const faults = [], calls = []
   function reject(method) {
@@ -55,6 +55,77 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
     spaces:[{id:'s',name:'Studio e compiti',icon:'folder',private:0}],
     notes:[],assets:[],messages:[],jobs,downloads:{waiting:[],active:[]},
   }
+  let firstSample, lightBasalt
+  if(lightLaunch){
+    state.lightLaunch=true
+    state.personalProfile=true
+    state.connection=undefined
+    state.profile.start='bench'
+    state.profile.gpuMonitor=true
+    state.update.auto=true
+    state.update.checked=now
+    state.update.available=true
+    state.update.dismissed=true
+    state.update.latest={version:'2.0.0',tag:'v2.0.0',preview:true,notes:'',date:'2024-06-07T08:09:10.000Z',receipt:'preview-2',installer:{
+      name:'EDEN-Carbon-Setup-2.0.0-x64.exe',size:3,
+      sha256:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    }}
+    const originalUpdate=structuredClone(state.update)
+    Object.defineProperty(window,'__releaseFixture',{value:mode=>{
+      const update=structuredClone(originalUpdate)
+      const entry=update.latest
+      if(mode==='same'||mode==='stale'||mode==='older'){
+        update.available=false
+        update.version=mode==='older'?'2.1.0':entry.version
+        update.stale=mode==='stale'
+      }else if(mode==='replacement'){
+        entry.receipt='stable-2'
+        entry.preview=false
+        entry.installer.sha256='b'.repeat(64)
+      }else if(mode==='large'){
+        entry.receipt='large-2'
+        entry.installer.size=128*1024*1024+1
+      }else if(mode==='guide'||mode==='both'){
+        update.guide={version:'3.0.0',tag:'v3.0.0',preview:false,notes:'<b>Fixture guide</b>',
+          date:'2024-12-10T12:00:00.000Z',receipt:'guide-3',installer:null}
+        if(mode==='guide'){
+          update.latest=null
+          update.available=false
+        }
+      }else if(mode==='old'){
+        update.latest=null
+        update.available=false
+        update.needsCheck=true
+      }else if(mode!=='initial')return reject('unknown release fixture')
+      state.update=update
+      const listener=callbacks.get(carbonListener)
+      if(!listener)return reject('missing fixture listener')
+      listener({event:'carbon',id:carbonListener,payload:{kind:'refresh'}})
+    }})
+    system.gpu=null
+    system.gpuMonitor=false
+    system.gpuMonitorSuspended=true
+    // A second isolated boot has a managed model on disk and no selected GGUF.
+    // Opening the session must not act on the saved automatic-start preference.
+    if(sessionStorage.getItem('fixture:light:idle-glimmer')==='1'){
+      sessionStorage.removeItem('fixture:light:idle-glimmer')
+      state.managedInstalled=true
+      state.settings.model=''
+      state.models=[]
+      state.catalog=[]
+      state.jobs=[]
+      const id='a'.repeat(64)
+      lightBasalt={
+        installed:true,ready:false,state:'idle',attached:false,autoStart:true,selected:id,
+        context:8192,parallel:1,reasoning:'none',
+        choices:[{id,name:'Glimmer 1.5',bytes:16e9}],
+      }
+    }
+    // Let the scenario inspect the actual controls before the first sample.
+    firstSample=new Promise(resolve=>{
+      Object.defineProperty(window,'__releaseLightSample',{value:()=>resolve({...system,at:Date.now()})})
+    })
+  }
   const items = ['python','torch-cpu','torch-cu130','ffmpeg','whisper','recall-e5','basalt','strata','noca']
     .map(code => ({...models[0],code,id:'test-' + code,file:code + '.zip',name:'Fixture ' + code,origin:'vendor'}))
   const components = {items,groups:Object.fromEntries(items.map(({code})=>[code,[code]])),stage:'',installed:{}}
@@ -93,7 +164,19 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
   }
   // All "paths", free space, counters and file identifiers below are display
   // fixtures. No picker, clock manipulation, filesystem or host IPC is involved.
-  let carbonListener
+  let carbonListener,releaseDraft
+  if(coordinatorTest)Object.defineProperty(window,'__coordTest',{value:{
+    release(){
+      if(!releaseDraft)reject('draft.pending')
+      releaseDraft()
+      releaseDraft=undefined
+    },
+    switchChat(other){
+      state.chat=other?'alt-chat':ids.chat
+      state.chats[0].id=state.chat
+      callbacks.get(carbonListener)({event:'carbon',id:carbonListener,payload:{kind:'refresh'}})
+    }
+  }})
   function folderFixture() {
     Object.assign(state.profile,{start:'storage',mode:'advanced',offline:true})
     state.connection=null
@@ -301,12 +384,23 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
     if(secondary && !['snapshot','system','remote.signal'].includes(method))reject(method)
     if(dailyTest&&method.startsWith('daily.'))return dailyCall(method,args)
     if(dailyTest&&!['snapshot','system','remote.signal','routine.list'].includes(method))reject(method)
+    if(lightBasalt&&method==='managed.status'){
+      if(args.chat!==state.chat||Object.keys(args).length!==2)reject(method)
+      calls.push({method,project:args.project,chat:args.chat})
+      return lightBasalt
+    }
+    if(lightLaunch&&!['snapshot','system','remote.signal'].includes(method))reject(method)
+    if(coordinatorTest&&JSON.stringify(args).includes('draft-private-marker'))reject('coordinator text left the editor')
     if (args.consent !== undefined) reject('consent')
     calls.push({method,id:args.id,scope:args.scope,kind:args.kind,project:args.project})
     if(notesTest&&method.startsWith('note.'))return fixtureNote(method,args)
     switch (method) {
       case 'snapshot': return state
-      case 'system': return system
+      case 'system': {
+        const sample=firstSample??(lightLaunch?{...system,at:Date.now()}:system)
+        firstSample=undefined
+        return sample
+      }
       case 'remote.signal': return {running:false}
       case 'component.status': return components
       case 'generation.catalog': return {version:pins.version,flags:[],recipes}
@@ -366,7 +460,7 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
     async invoke(command,payload={}) {
       switch (command) {
         case 'plugin:event|listen':
-          if((secondary||dailyTest) && payload.event==='carbon')carbonListener=payload.handler
+          if((secondary||dailyTest||lightLaunch||coordinatorTest) && payload.event==='carbon')carbonListener=payload.handler
           return payload.handler
         case 'plugin:event|unlisten':
         case 'plugin:webview|set_webview_zoom': return null
@@ -375,6 +469,10 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
         case 'plugin:window|inner_size': return {width:innerWidth,height:innerHeight}
         case 'plugin:window|scale_factor': return 1
         case 'call':
+          if(coordinatorTest&&payload.method==='chat.new'){
+            if(releaseDraft)reject('duplicate chat.new')
+            await new Promise(resolve=>{releaseDraft=resolve})
+          }
           if(holdNextProfile && payload.method==='profile'){
             holdNextProfile=false
             await new Promise(resolve=>{releaseProfile=resolve})
@@ -386,8 +484,9 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
   }
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
     faults,calls,model:state.settings.model,api:!!state.connection?.active,mode:state.profile.mode,theme:state.profile.theme,
-    pendingProfile:!!releaseProfile,
+    pendingProfile:!!releaseProfile,pendingDraft:!!releaseDraft,currentChat:state.chat,
     notesTest:notesTest?{pending:!!release,commits}:undefined,
     secondaryTest:secondary?.report(),
+    launch:lightLaunch?{start:state.profile.start,automatic:state.update.auto,gpu:state.profile.gpuMonitor}:undefined,
   })})
 }

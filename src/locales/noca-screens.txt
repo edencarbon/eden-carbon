@@ -2,6 +2,9 @@ Desktop Linux temporanei|Temporary Linux desktops|Escritorios Linux temporales|B
 Desktop Linux {n}|Linux desktop {n}|Escritorio Linux {n}|Bureau Linux {n}|Linux-Desktop {n}
 {n} di 8 attivi|{n} of 8 running|{n} de 8 activos|{n} sur 8 en cours|{n} von 8 aktiv
 Configurazione NOCA|NOCA setup|Configuración de NOCA|Configuration de NOCA|NOCA einrichten
+Desktop da avviare dopo la preparazione|Desktop to start after setup|Escritorio que se iniciará tras la configuración|Bureau à démarrer après la configuration|Desktop nach der Einrichtung starten
+Nessun avvio|Do not start a desktop|No iniciar ningún escritorio|Ne démarrer aucun bureau|Keinen Desktop starten
+Se cambi pagina o riduci la finestra, annulli l’avvio in attesa. La preparazione può continuare.|Leaving this page or minimizing the window cancels the pending start. Setup may continue.|Si cambias de página o minimizas la ventana, se cancela el inicio pendiente. La configuración puede continuar.|Changer de page ou réduire la fenêtre annule le démarrage en attente. La configuration peut se poursuivre.|Wenn du die Seite wechselst oder das Fenster minimierst, wird der geplante Start abgebrochen. Die Einrichtung kann weiterlaufen.
 Apri desktop Linux|Open Linux desktops|Abrir escritorios Linux|Ouvrir les bureaux Linux|Linux-Desktops öffnen
 Verifica disponibilità|Check availability|Comprobar disponibilidad|Vérifier la disponibilité|Verfügbarkeit prüfen
 Prepara i desktop|Set up desktops|Preparar escritorios|Préparer les bureaux|Desktops einrichten

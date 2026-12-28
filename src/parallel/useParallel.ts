@@ -14,12 +14,13 @@ const issue = (err:unknown) => {
 type Pending = {review:Approval,config:Config,projectBudget:number}
 type Options = {
   result?: string
+  browse?: boolean
   // The guided, single-role dialog only needs availability and a review.
   // The dashboard will read the resulting run after explicit confirmation.
   task?: {goal:string, onStarted:(id:string)=>void}
 }
 
-export function useParallel(defaults:Member[], {result, task}:Options={}) {
+export function useParallel(defaults:Member[], {result, browse=false, task}:Options={}) {
   const s=useStateData(), {project,chat}=s
   const scope=useMemo(()=>({project,chat}),[project,chat])
   const [form,setForm]=useState<Form>(()=>({
@@ -31,6 +32,10 @@ export function useParallel(defaults:Member[], {result, task}:Options={}) {
   const [working,setWorking]=useState('')
   const [error,setError]=useState('')
   const [selected,select]=useState<string|undefined>(result)
+  // Only remember where this visit began. The editable form stays in this
+  // instance, and opening any history row still discards the review ticket.
+  const [returnTo,setReturnTo]=useState<'editor'|'draft'>()
+  const edited=useRef(false)
   const [run,setRun]=useState<Run>()
   const [version,refresh]=useState(0)
   const alive=useRef(false),serial=useRef(0),last=useRef<Pending|undefined>(undefined)
@@ -68,7 +73,8 @@ export function useParallel(defaults:Member[], {result, task}:Options={}) {
             !accepts(pending.review,pending.config,value))){
           reset();setError(issue('PT-REVIEW'))
         }
-        setForm(prev=>({
+        // A cleared numeric field is an edit too. Never refill it on a read.
+        if(!edited.current)setForm(prev=>({
           ...prev,
           budget:prev.budget||String(Math.min(value.budget,24000)),
           concurrency:prev.concurrency||(value.ready?String(Math.min(prev.agents.length,value.parallel)):'')
@@ -101,10 +107,14 @@ export function useParallel(defaults:Member[], {result, task}:Options={}) {
 
   function update(next:Form){
     if(working)return
+    if(!task)edited.current=true
     reset();setError('');setForm(next)
   }
   function show(id?:string){
     if(working)return
+    if(!id)setReturnTo(undefined)
+    else if(!task&&!browse&&!selected&&!state?.active&&enabled)
+      setReturnTo(edited.current||form.goal?'draft':'editor')
     reset();setError('');setRun(undefined);select(id);fetchAgain()
   }
   const enabled=!!state?.ready&&!s.paused&&!s.stopped&&!!s.connection?.managed&&!!s.connection.active&&
@@ -147,5 +157,5 @@ export function useParallel(defaults:Member[], {result, task}:Options={}) {
       }
     }finally{if(live())setWorking('')}
   }
-  return {state,form,update,grant:grant?.review,reset,working,enabled,valid:!!config,error,act,show,selected,run,refresh:fetchAgain}
+  return {state,form,update,grant:grant?.review,reset,working,enabled,valid:!!config,error,act,show,selected,run,returnTo,refresh:fetchAgain}
 }

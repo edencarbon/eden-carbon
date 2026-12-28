@@ -12,7 +12,8 @@ export type Review = Scope & Size & {
   sha256: string
 }
 export type Item = Area & { label: string; confidence?: number }
-export type Analysis = { text: string; items: Item[]; elapsed?: number }
+export type DraftOffer = { token: string; text: string; until: number }
+export type Analysis = { text: string; items: Item[]; elapsed?: number; draft?: DraftOffer }
 export const promptLimit = 2000
 export const unavailable = 'Impossibile verificare i componenti di visione.'
 export const invalidResult = 'Risultato visivo non valido. Rivedi l’immagine e riprova.'
@@ -68,5 +69,13 @@ export function readAnalysis(value: unknown, review: Review): Analysis {
       (elapsed !== undefined && (!finite(elapsed) || elapsed < 0)) ||
       (review.engine === 'qwen' && !text.trim()))
     throw Error(invalidResult)
-  return { text, elapsed, items: items.map((item) => box(item, review)) }
+  const analysis: Analysis = { text, elapsed, items: items.map((item) => box(item, review)) }
+  if ('draftToken' in value || 'draftText' in value) {
+    const { draftToken, draftText } = value
+    if (!validSession(draftToken) || typeof draftText !== 'string' || !draftText.trim() ||
+        controls.test(draftText) || byteLength(draftText) > 16000 ||
+        (review.engine === 'omni' && !items.length)) throw Error(invalidResult)
+    analysis.draft = { token: draftToken, text: draftText, until: Date.now() + 120000 }
+  }
+  return analysis
 }

@@ -1,5 +1,7 @@
 import { api } from '../client'
 import { Capture } from './capture'
+import { readPhrases } from './reading'
+import type { CallTarget, Turn } from './call'
 import {
   binary,
   demo,
@@ -22,7 +24,7 @@ type Effects = {
   caption: (text: string) => void
   timing: (key: keyof Measurements, elapsed: number) => void
 }
-type Selection = {
+export type Selection = {
   reader: string
   recognizer: string
   language: Language
@@ -36,6 +38,7 @@ type Player = HTMLAudioElement & { setSinkId?: (value: string) => Promise<void> 
 
 export class Session {
   readonly project: string
+  private readonly chat?: string
   private end: number
   private deadline: number
   readonly rights: Rights
@@ -46,9 +49,11 @@ export class Session {
   private closed = false
   private pending = false
   private recording?: Capture
+  private inputOpened = false
   private route?: { kind: 'input' | 'output'; id: string }
   private silence?: () => void
-  constructor(project: string, grant: Grant, rights: Rights, effects: Effects, requestedAt: number) {
+  constructor(project: string, grant: Grant, rights: Rights, effects: Effects, requestedAt: number, chat?: string) {
+    this.chat = chat
     this.project = project
     this.rights = rights
     this.effects = effects
@@ -70,8 +75,13 @@ export class Session {
   get device() {
     return this.route
   }
+  // Granting microphone access can itself disclose more device names and
+  // fire devicechange. Only tolerate this before receiving the first stream.
+  get awaitingInitialInput() {
+    return !this.inputOpened && this.recording?.awaitingPermission === true
+  }
   private identity() {
-    return { session: this.token, project: this.project }
+    return { session: this.token, project: this.project, ...(this.chat && { chat: this.chat }) }
   }
   private args() {
     return { ...this.identity(), sequence: ++this.sequence, consent: true }
@@ -105,7 +115,9 @@ export class Session {
     this.effects.status('ready')
     this.effects.caption('')
     this.effects.level({ level: 0, ms: 0 })
-    void api('voice.stop', { ...this.identity(), sequence: ++this.sequence }).catch(() => {})
+    // Silence local tracks immediately. A call must wait for the service
+    // to retire the previous synthesis before starting its next recording.
+    return api('voice.stop', { ...this.identity(), sequence: ++this.sequence }).then(() => true, () => false)
   }
   revoke() {
     if (this.closed) return
@@ -115,6 +127,13 @@ export class Session {
   }
   finish() {
     this.recording?.stop()
+  }
+  // A turn consumes the last native transcription once. The UI cannot
+  // substitute arbitrary text, attachments, commands or a different chat.
+  async callTurn(target: CallTarget): Promise<Turn> {
+    if (!this.valid || !this.chat || this.pending || !this.rights.input || !this.rights.output)
+      throw Error('Autorizza una nuova sessione vocale')
+    return api<Turn>('voice.call.send', { ...this.args(), model: target.model, connection: target.connection })
   }
   private async recognize(options: Selection, samples: Uint8Array) {
     const pcm = encode(samples)
@@ -127,7 +146,7 @@ export class Session {
     })
     return result
   }
-  record(options: Selection, autoEnd: boolean, receive: (text: string) => void) {
+  record(options: Selection, autoEnd: boolean, receive: (text: string) => void, requireSpeech = false) {
     if (!this.rights.input || !options.recognizer) return
     return this.run(async (active) => {
       // Set the route before the permission prompt. A blur or a disconnect
@@ -137,6 +156,7 @@ export class Session {
       let first = true
       this.effects.level({ ms: 0, level: 0 })
       this.effects.status('asking')
+      const foreground = () => active() && !document.hidden && document.hasFocus()
       const capture = new Capture()
       this.recording = capture
       let samples
@@ -144,8 +164,10 @@ export class Session {
         samples = await capture.record({
           device: options.input,
           autoEnd,
-          authorized: () => active() && !document.hidden,
+          requireSpeech,
+          authorized: foreground,
           ready: () => {
+            this.inputOpened = true
             if (active()) this.effects.status('listening')
           },
           meter: (m) => {
@@ -158,12 +180,11 @@ export class Session {
           },
         })
       } finally {
-        if (this.recording === capture) {
-          this.recording = undefined
-          this.route = undefined
-        }
+        // Keep the input route until decoding settles. A blur or device
+        // change must still invalidate a pending transcription.
+        if (this.recording === capture) this.recording = undefined
       }
-      if (!active() || !samples) {
+      if (!foreground() || !samples) {
         samples?.fill(0)
         return
       }
@@ -174,7 +195,7 @@ export class Session {
       const finished = performance.now()
       this.effects.status('decoding')
       const result = await this.recognize(options, samples)
-      if (!active()) return
+      if (!foreground()) return
       this.effects.timing('input', result.elapsed)
       this.effects.timing('text', Math.round(performance.now() - finished))
       receive(result.text)
@@ -205,6 +226,7 @@ export class Session {
       await new Promise<void>((resolve, reject) => {
         let settled = false
         const done = (error?: Error) => {
+          if (settled) return
           settled = true
           window.clearTimeout(timer)
           if (error) reject(error)
@@ -219,7 +241,10 @@ export class Session {
         audio.onerror = () => done(Error('Uscita audio non disponibile'))
         audio.src = path
         void audio.play().then(
-          () => { if (!settled && active()) started() },
+          () => {
+            if (!settled && active()) started()
+            else audio.pause()
+          },
           () => done(Error('Uscita audio non disponibile')),
         )
       })
@@ -239,21 +264,29 @@ export class Session {
       this.route = { kind: 'output', id: options.output }
       const started = performance.now()
       let first = true
-      for (const chunk of speechChunks(text)) {
-        this.effects.status('preparing')
-        const speech = await this.synthesize(options, chunk)
-        if (!active()) return
-        this.effects.timing('output', speech.elapsed)
-        await this.play(speech.wav, options, active, () => {
-          if (first) {
-            first = false
-            this.effects.timing('playback', Math.round(performance.now() - started))
-          }
-          this.effects.status('reading')
-          this.effects.caption(chunk)
-        })
-        if (!active()) return
-      }
+      await readPhrases(speechChunks(text, options.reader), {
+        active,
+        preparing: () => this.effects.status('preparing'),
+        synthesize: (chunk) => this.synthesize(options, chunk),
+        play: async (speech, chunk, startedPlaying) => {
+          this.effects.timing('output', speech.elapsed)
+          await this.play(speech.wav, options, active, () => {
+            if (first) {
+              first = false
+              this.effects.timing('playback', Math.round(performance.now() - started))
+            }
+            this.effects.status('reading')
+            this.effects.caption(chunk)
+            startedPlaying()
+          })
+          if (active()) this.effects.caption('')
+        },
+        cancelPending: async () => {
+          // A playback failure must retire the next worker too. Keep this
+          // operation current so run() can still report the device error.
+          await api('voice.stop', { ...this.identity(), sequence: ++this.sequence }).catch(() => {})
+        },
+      })
     })
   }
   diagnose(options: Selection, receive: (result: { source: string; text: string }) => void) {

@@ -1,8 +1,52 @@
-# EDEN Carbon 0.5.10 · Windows x64 development preview
+# EDEN Carbon 0.5.11 · Windows x64 development preview
 
-[Windows x64 preview and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.10). The test installer is unsigned. Windows may show a warning. [Verify the download](FAQ.md#where-is-the-windows-installer) and back up your work before updating.
+[Windows x64 preview and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.11). The test installer is unsigned. Windows may show a warning. [Verify the download](FAQ.md#where-is-the-windows-installer) and back up your work before updating.
 
 ## New in this preview
+
+### Start with your own library
+
+The normal Start shortcut follows **Use at startup**. Checking profiles also refreshes the links to personal libraries. If the list looks empty, check the profile shown in **Model Hub → Installed** before downloading anything again. The optional [Light shortcut](CHAT-AND-PROFILES.md) opens that profile without automatically starting a model. Use `--light --require-secondary` to keep the main display free.
+
+### Open tools from Chat
+
+Try “Show me my models” in the **Chat** task with no attachments or references. When **Local action** appears, press **Enter** to open Installed without sending the message to a model. Choose **Send as text** to ask the model instead. EDEN recognizes [direct requests](../README.md#open-tools-from-chat) in English, Italian, Spanish, French and German.
+
+For relevant questions, a model can suggest one of 41 built-in tools. It can also miss your intent or reply in plain text. Review each suggestion and decide whether to proceed. A suggestion grants no general access to your computer. Starting or stopping NOCA requires confirmation, and other tools keep their own review steps.
+
+Use **Chat tools → EDEN actions in chat** to turn this feature off for the current window. When a connected service would receive the tool guide, EDEN includes it in the [request preview](../PRIVACY.md#chat-actions-and-model-suggestions). Those extra tokens use context and can increase API costs.
+
+### Talk, listen and check an image
+
+1. Open **Components** to review optional Whisper Turbo and Kokoro downloads. Model weights are downloaded separately from the installer.
+2. In [Chat](VOICE-AND-VISION.md), dictate a draft or start a local call with a GGUF model or EDEN-managed Basalt. Mute the microphone, show captions or end the call with **Esc**. **Read reply** can play an earlier answer without microphone access.
+3. For image analysis, check Qwen3-VL and OmniParser under **Components**. Choose **+** in Chat, review the result and add it as a quote. If installation was interrupted after a transfer finished, check the local files first.
+
+This preview fixes blank Whisper transcripts and a startup error with the French Kokoro voice. A call can recover a completed response after a missed update without submitting another request. A reply containing only symbols keeps the conversation open.
+
+### Turn a goal into a draft
+
+Open [Coordinate](COORDINATOR.md) from Home or Agents, or type `/coordinate` followed by a goal in Chat. Review a proposed sequence, ask A01 for a plan, send a draft to Creative Studio or set up a parallel Basalt team. The suggestions run locally. The destination keeps its own review and approval steps. Open **Project activity** for progress and results.
+
+### Choose where NOCA works
+
+If Docker Desktop shows a WSL integration error for an EDEN distribution, see [the NOCA troubleshooting guide](NOCA.md#docker-desktop-reports-a-wsl-integration-error).
+
+Type `/noca pc` to review a supported Windows window action before allowing it. Type `/noca screens 2` to select the second Linux desktop. Starting it, viewing it and taking control are separate choices. See [NOCA controls](NOCA-CONTROLS.md).
+
+### Generate a clip and keep the draft
+
+In [Generate](GENERATION.md), check the ComfyUI model folder first. EDEN can select missing files from its existing copies and asks before copying. Return to the video while FFmpeg finishes installing. **Save WebM** becomes available after setup. If you select an editor tab with a draft, preview or job in progress, you can cancel the switch.
+
+### Resume safely and check updates
+
+- When you reconnect Basalt with this version, EDEN remembers the last package per project. After releasing it you can reopen the same package or explicitly switch to the local GGUF. Your draft survives a busy engine. API and service limits stay separate from the GGUF configuration.
+- Freeing memory keeps the installed files. Clearing download history hides entries. **Delete from PC** checks for a read-only file and keeps the model registered if deletion fails.
+- **Settings → Updates → Verify downloaded installer** compares a selected file with the SHA-256 checksum for the displayed release. This works from a cached check. The file stays on this PC and remains closed. The installer is unsigned.
+
+[Guida in italiano](VOICE-AND-VISION.it.md) · [Cronologia in italiano](../CHANGELOG.md#cronologia-delle-versioni)
+
+## 0.5.10
 
 - Pick [a startup profile](CHAT-AND-PROFILES.md) to open the right model library from the Start menu. Missing vision files have their own repair links.
 - Use the project sidebar to filter chats. **Ctrl+Shift+F** expands the conversation without interrupting the draft. Five optional accent colors are available in Settings.

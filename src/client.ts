@@ -9,6 +9,9 @@ import {draftArgs,type ReviewedSource} from './chatcontext/logic'
 import {recordTraffic} from './traffic'
 import {memoryArgs,samplePeriodMs} from './pressure/logic'
 import {applyLanguage,regional,tr} from './i18n'
+import {firstScreen,checkUpdatesOnLaunch,launchUpdate} from './launch/start'
+import {observeChatService} from './model-memory/chatSession'
+import {optionsFor, type SettingsTarget} from './serviceLimits'
 function observable<T>(initial:T){
  let value=initial
  const listeners=new Set<()=>void>()
@@ -24,6 +27,9 @@ export const useStateData=()=>snapshot.use()!
 export const current=()=>snapshot.get()!
 export const route=observable<{view:View;target?:string}>({view:'home'})
 export const modal=observable<Dialog[]>([])
+// Component-owned dialogs do not enter the app modal stack. The live
+// microphone must be stopped before a second surface can cover its controls.
+export const dialogOpening='eden:dialog-opening'
 export const toast=observable<{text:string;error?:boolean}|null>(null)
 export const telemetry=observable<System[]>([])
 export const importProgress=observable(0)
@@ -93,7 +99,7 @@ export async function refresh(){
  for(const draft of overlay.values())next=reflectDraft(next,draft)
  const prev=snapshot.get()
  if(prev && prev.project!==next.project){continuity.clear();chunks.set({})}
- applyLanguage(next.profile.locale);snapshot.set(next)
+ applyLanguage(next.profile.locale);observeChatService(next);snapshot.set(next)
 }
 export async function change<T=unknown>(method:string,args:Record<string,unknown>={},message?:string){
  const halt=method==='global'&&(args.action==='stop'||args.action==='pause')
@@ -115,7 +121,8 @@ export const getSpace=(s:State)=>s.spaces.find(x=>x.id===getProject(s).space)!
 export const getModel=(s:State)=>s.models.find(m=>m.id===s.settings.model)
 export const inProgress=(j:Job)=>['queued','running','starting','paused'].includes(j.status)
 export const activeChat=(s:State)=>s.jobs.find(j=>j.kind==='chat'&&inProgress(j)&&s.messages.some(m=>m.id===j.spec.message))
-export const setSettings=async (patch:Partial<Settings>)=>change('options',{value:{...current().settings,...patch}})
+export const setSettings=async (patch:Partial<Settings>,target?:SettingsTarget,message?:string)=>
+ change('options',optionsFor(current(),patch,target),message)
 export async function newChat(text?:string,source?:ReviewedSource){
  if(creating || discardPreparation(()=>newChat(text,source)) || deferRoutineExit(()=>newChat(text,source)))return
  creating=true
@@ -207,9 +214,13 @@ export async function start(){
   await listen<EventData>('carbon',e=>received(e.payload))
   await refresh()
   const s=current()
-  route.set({view:s.profile.start||'home'})
+  route.set({view:firstScreen(s)})
   if(!s.intro)open('intro')
-  else if(s.update.auto&&!s.profile.offline&&!s.stopped)void change('update.check',{startup:true}).catch(()=>notify('Controllo aggiornamenti non riuscito. Riprova nelle impostazioni.',true))
+  else void launchUpdate(s,()=>change('update.check',{startup:true}),refresh).then(result=>{
+   if(result!=='failed')return
+   const state=snapshot.get()
+   if(state&&checkUpdatesOnLaunch(state))notify('Controllo aggiornamenti non riuscito. Riprova nelle impostazioni.',true)
+  })
   await measure().catch(fail)
   setInterval(()=>{if(!document.hidden)measure().catch(()=>{})},samplePeriodMs)
  }catch(e){bootError.set(String(e));started=false}

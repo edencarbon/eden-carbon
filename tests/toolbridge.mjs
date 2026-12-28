@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { draftIssue, authorized } from '../src/routines/handoff.ts'
+import { draftIssue, authorized, chatDraftGoal, coordinatorOwner, lengthFor, targets } from '../src/routines/handoff.ts'
 import {
   available, canAppend, flowOptions, flowResult, inspect, mcpResult, pluginResult, sameResult, shown,
 } from '../src/toolbridge/source.ts'
@@ -160,4 +160,68 @@ test('all five destinations require separate consent and still validate edited t
   assert.ok(draftIssue('automations', 'ç'.repeat(4001)))
   assert.ok(draftIssue('image', 'a'.repeat(701)))
   assert.ok(draftIssue('video', 'a'.repeat(701)))
+})
+
+test('coordinator receives text only through an explicit destination and fresh review', () => {
+  const to = 'coordinator'
+  const text = 'Plan a short presentation.'
+  const allowed = targets(['chat',to])
+  assert.deepEqual(allowed,['chat',to])
+  for (const choices of [targets(), ['chat'], ['chat','automations','image','video','note'], ['mcp']]) {
+    assert.equal(authorized(project,project,text,to,choices,true,true),false)
+  }
+  assert.equal(authorized(project,project,text,to,allowed,false,false),false)
+  assert.equal(authorized(project,project,text,to,allowed,true,false),false)
+  assert.equal(authorized(project,'other',text,to,allowed,true,true),false)
+  assert.equal(authorized(project,project,text,to,allowed,true,true),true)
+  assert.deepEqual(lengthFor(to,'é'.repeat(20000)),{count:20000,max:20000,unit:''})
+  assert.equal(draftIssue(to,'é'.repeat(20000)),'')
+  for (const value of ['\n', '/stop', '  /chat sample', 'a\u202eb', 'ＰＡＳＳＷＯＲＤ＝sample', 'a'.repeat(20001)]) {
+    assert.ok(draftIssue(to,value))
+    assert.equal(authorized(project,project,value,to,allowed,true,true),false)
+  }
+})
+
+test('review owner is specific to the selected library, profile, project and chat', () => {
+  const s = {...session, profile:{id:'local'}, projects:[{id:project,archived:0}], chats:[{id:'c'}]}
+  const key = coordinatorOwner(s)
+  assert.ok(key)
+  assert.equal(coordinatorOwner({...s,profile:{...s.profile,locale:'es'}}),key)
+  assert.equal(coordinatorOwner(null),undefined)
+  for (const patch of [
+    {profile:{id:'other'}}, {personalProfile:true}, {portable:true}, {restored:true},
+    {chat:'d',chats:[{id:'d'}]}, {project:'q',projects:[{id:'q',archived:0}]},
+  ]) {
+    const changed = coordinatorOwner({...s,...patch})
+    assert.ok(changed)
+    assert.notEqual(changed,key)
+  }
+  for (const patch of [{projects:[]},{chats:[]},{projects:[{id:project,archived:1}]},{profile:{id:''}}]) {
+    assert.equal(coordinatorOwner({...s,...patch}),undefined)
+  }
+})
+
+test('chat tools offer only plain text from the same chat, never commands, provider tokens or references', () => {
+  const s = {
+    ...session,profile:{id:'local'},projects:[{id:project,archived:0}],
+    chats:[{id:'c',draft:'old draft',refs:[{id:'attachment'},{type:'provider',id:'pin'}]}],
+  }
+  const before = structuredClone(s)
+  const owner = coordinatorOwner(s)
+  const text = '  Organizza le idee\nA / B · https://example.test/notes  '
+  assert.equal(chatDraftGoal(owner,s,text),text)
+  assert.equal(chatDraftGoal(owner,s,'è'.repeat(20000)),'è'.repeat(20000))
+  for (const input of [
+    '', '   ', '/stop', '  /image example', '/unknown:arg', '／ｐｌａｎ test',
+    'test\n/video prompt', 'text /agents', ' @PrOvIdEr example', 'text @provider',
+    '＠ｐｒｏｖｉｄｅｒ sample', 'token=example', 'ＴＯＫＥＮ＝example',
+    'text\u202e', 'x'.repeat(20001),
+  ]) assert.equal(chatDraftGoal(owner,s,input),undefined)
+  assert.equal(chatDraftGoal(undefined,s,text),undefined)
+  assert.equal(chatDraftGoal(owner,null,text),undefined)
+  for (const patch of [
+    {profile:{id:'other'}}, {personalProfile:true}, {portable:true}, {restored:true},
+    {chat:'d',chats:[{id:'d'}]}, {project:'q',projects:[{id:'q',archived:0}]},
+  ]) assert.equal(chatDraftGoal(owner,{...s,...patch},text),undefined)
+  assert.deepEqual(s,before)
 })

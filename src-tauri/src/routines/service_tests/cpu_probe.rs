@@ -2,6 +2,8 @@
 //! cannot create a model fixture or start these workers by accident.
 use super::*;
 
+mod voice_call;
+
 pub(super) struct Trial {
     pub(super) app: Session,
     pub(super) project: String,
@@ -10,7 +12,7 @@ pub(super) struct Trial {
     deadline: Instant,
 }
 
-pub(super) fn exercise(run: fn(&mut Trial) -> Result<()>) -> Result<()> {
+pub(super) fn exercise(run: impl FnOnce(&mut Trial) -> Result<()>) -> Result<()> {
     // Require a single selected test in addition to the environment gates in
     // approved_gguf(). Avoid competing with another opt-in inference test.
     ensure!(
@@ -137,7 +139,14 @@ impl Trial {
                     break;
                 }
             } else if !matches!(state.as_str(), "queued" | "running") {
-                bail!("Local {kind} job ended in state {state}");
+                // The fixtures use a private, synthetic workspace. Include the
+                // sanitized event so failures can be diagnosed without a dump.
+                let info: String = self.app.conn()?.query_row(
+                    "SELECT info FROM events WHERE job=? AND status=? ORDER BY rowid DESC LIMIT 1",
+                    params![job,state],
+                    |row| row.get(0),
+                ).unwrap_or_default();
+                bail!("Local {kind} job ended in state {state}. {info}");
             }
             thread::sleep(Duration::from_millis(40));
         }
@@ -165,7 +174,11 @@ impl Trial {
         if metrics["estimated"] == false {
             let prompt = metrics["prompt"].as_u64().context("Missing prompt count")?;
             let generated = metrics["output"].as_u64().context("Missing output count")?;
-            ensure!(prompt > 0 && (1..=48).contains(&generated) && used == prompt + generated);
+            let limit = row["spec"]["settings"]["limit"]
+                .as_u64()
+                .context("Missing approved limit")?;
+            ensure!((1..=192).contains(&limit));
+            ensure!(prompt > 0 && (1..=limit).contains(&generated) && used == prompt + generated);
         } else {
             ensure!(metrics["estimated"] == true, "Unlabelled token estimate");
         }

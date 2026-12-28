@@ -13,6 +13,17 @@ const changed = 'Il modello caricato è cambiato. Aggiorna e riprova.'
 const failed = 'Impossibile confermare l’arresto del modello. Riprova.'
 const label = (row: Resident) => tr(row.backend === 'CPU' ? 'Libera RAM' : 'Libera VRAM')
 
+// Show known blockers immediately. Native checks still cover activity in
+// other projects, process changes and work started after this snapshot.
+function busyReason(s:State, row:Resident) {
+  if(row.kind==='gguf')return s.jobs.some(j=>j.status==='running') ?
+    'Attendi la fine del lavoro' : ''
+  const c=s.connection
+  return c?.managed && c.id && s.jobs.some(j=>
+    j.spec?.connection===c.id && ['queued','starting','running','paused'].includes(j.status))
+    ? 'Attendi la fine delle richieste a Basalt, comprese quelle in pausa o in coda.' : ''
+}
+
 // Buttons on the current page and in nested dialogs operate on the same pair
 // of processes. A completed release retires only that generation. Never edit
 // earlier measurements or target a replacement instance by its filename.
@@ -45,6 +56,8 @@ async function release(row: Resident, scope: State, manager?: Managed) {
   const active = () => current().profile.id === scope.profile.id &&
     current().project === scope.project && current().chat === scope.chat
   if (releasing || !active() || row.generation === lastReleased[row.kind]) throw Error(changed)
+  const conflict=busyReason(current(),row)
+  if(conflict)throw Error(conflict)
   if (row.kind === 'basalt' && (manager?.stale || manager?.reading || manager?.action ||
       manager?.status?.live?.generation !== row.generation)) throw Error(changed)
   busy(true)
@@ -81,8 +94,9 @@ function WithManager(props: Props) {
 function Release({ row, s, manager, pending, className = '', reportError }: {
   row: Resident; s: State; manager?: Managed; pending: boolean; className?: string; reportError?: Props['reportError']
 }) {
-  const hint = tr('Libera la memoria di {name} e conserva il file sul PC.', {name: row.name})
-  const disabled = pending || (row.kind === 'basalt' && !!(manager?.reading || manager?.action || manager?.stale))
+  const conflict=busyReason(s,row)
+  const hint = conflict ? tr(conflict) : tr('Libera la memoria di {name} e conserva il file sul PC.', {name: row.name})
+  const disabled = !!conflict || pending || (row.kind === 'basalt' && !!(manager?.reading || manager?.action || manager?.stale))
   async function unload() {
     reportError?.('')
     try { await release(row, s, manager) }
@@ -93,7 +107,7 @@ function Release({ row, s, manager, pending, className = '', reportError }: {
     }
   }
   return <Button className={'small model-memory-button ' + className} data-model-release={row.kind}
-    disabled={disabled} hint={hint} onClick={unload}>
+    disabled={disabled} hint={hint} aria-description={conflict?hint:undefined} onClick={unload}>
     <MemoryStick size={16} aria-hidden/>{label(row)}
   </Button>
 }
@@ -136,6 +150,7 @@ export function MemoryDialog() {
           <strong><bdi>{row.name}</bdi></strong>
           <small>{row.backend}{isChatModel(s, status, row) && ' · ' + tr('Chat collegata')}</small>
           {row.autoStart && <small>{tr('Al prossimo avvio EDEN può ricaricare il modello.')}</small>}
+          {busyReason(s,row) && <small>{tr(busyReason(s,row))}</small>}
         </div>
         <Release row={row} s={s} manager={manager} pending={pending} reportError={setProblem}/>
       </div>)}

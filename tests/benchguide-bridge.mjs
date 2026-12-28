@@ -90,6 +90,12 @@ export function benchguideBridge({origin,fixture:f}){
         state.transfers[1]=archiveRow({...archives[1],component:'package'})
         break
       case 'offline-zip': case 'online-zip': state.profile.offline=name==='offline-zip';break
+      case 'advanced': case 'simple': state.profile.mode=name;break
+      case 'service-limits':
+        check(state.connection?.active&&state.connection.engine==='Strata','missing service for scope test')
+        state.connection.requestLimits={context:16384,limit:2048}
+        break
+      case 'allow-gguf-edit':case 'allow-gguf-restore':
       case 'allow-cuda':case 'probe-archives':case 'probe-driver':case 'probe-missing':case 'probe-ready':
       case 'will-fail': case 'allow-disconnect': case 'allow-manual':case 'allow-zip':
         check(!permit,'unused approval')
@@ -97,7 +103,7 @@ export function benchguideBridge({origin,fixture:f}){
         return
       case 'invalid-session':
         check(state.connection?.active,'expected an active session')
-        state.connection={...state.connection,id:id(++nextSession)}
+        state.connection={...state.connection,id:id(++nextSession),requestLimits:null}
         break
       case 'other-project': case 'original-project':
         state.project=name==='other-project'?id(104):project
@@ -164,6 +170,20 @@ export function benchguideBridge({origin,fixture:f}){
       state.transfers[1]=archiveRow(archives[1],'queued',now+2)
       return {id:a.id}
     }
+    if(method==='options'){
+      const edit=permit==='allow-gguf-edit'
+      const c=state.connection
+      check((edit||permit==='allow-gguf-restore')&&exact(a,'project chat value')&&
+        c?.active&&c.engine==='Strata'&&c.requestLimits?.context===16384&&c.requestLimits.limit===2048,
+        'expected a local GGUF edit with independent service settings')
+      const expected={...state.settings,context:edit?8192:4096,limit:edit?48:512}
+      check(a.value&&exact(a.value,Object.keys(expected).join(' '))&&
+        Object.keys(expected).every(k=>a.value[k]===expected[k]),'unexpected GGUF settings')
+      permit=''
+      changes.push('gguf '+a.value.context+'/'+a.value.limit)
+      state.settings={...a.value}
+      return {}
+    }
     // A real service request, an extra disconnect or a second write fails this test.
     check(method==='engine.select'&&permit,'unexpected IPC '+method)
     const intent=permit
@@ -218,5 +238,7 @@ export function benchguideBridge({origin,fixture:f}){
   }
   Object.defineProperty(window,'__benchguideCommand',{value:command})
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,changes,permit,scan,
-    active:state.connection?.engine??null,backend:state.settings.backend})})
+    active:state.connection?.engine??null,backend:state.settings.backend,
+    requestLimits:state.connection?.requestLimits??null,session:state.connection?.id??null,
+    local:{model:state.settings.model,context:state.settings.context,limit:state.settings.limit}})})
 }

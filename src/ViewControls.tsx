@@ -6,17 +6,27 @@ import {change,current,fail,useStateData} from './client'
 import {tr} from './i18n'
 import {Button} from './ui'
 const levels=[75,80,90,100,110,125,140,150,175,200]
-let preview:number|undefined
+let preview:{profile:string;zoom:number}|undefined
 let updates=Promise.resolve()
+// Profile changes replace the whole record. Read it only after the previous
+// zoom, divider or form save has refreshed the active profile.
+export function queueDisplayChange(task:()=>Promise<void>){
+ const result=updates.then(task)
+ updates=result.catch(()=>{})
+ return result
+}
 function adjust(step:number){
- const n=preview??current().profile.zoom
+ const profile=current().profile
+ const n=preview?.profile===profile.id?preview.zoom:profile.zoom
  const zoom=step>0?levels.find(x=>x>n)??200:step<0?[...levels].reverse().find(x=>x<n)??75:100
  if(zoom===n)return
- preview=zoom
- updates=updates.then(async()=>{
-   if(zoom!==preview)return
-   try{await change('profile',{value:{...current().profile,zoom}})}
-   finally{if(zoom===preview)preview=undefined}
+ const request=preview={profile:profile.id,zoom}
+ void queueDisplayChange(async()=>{
+   if(request!==preview)return
+   try{
+    const active=current().profile
+    if(active.id===request.profile&&active.zoom!==zoom)await change('profile',{value:{...active,zoom}})
+   }finally{if(request===preview)preview=undefined}
  }).catch(fail)
 }
 async function toggleFull(){
@@ -66,7 +76,11 @@ export function useWindowView(zoom:number){
        e.preventDefault()
        return
      }
-     if(e.key==='F11'||e.key==='Escape'&&document.documentElement.classList.contains('window-fullscreen')&&!document.querySelector('dialog[open],.view-menu,.nav-popup')){
+     // Let the active dialog, menu or voice session consume Escape before
+     // leaving full screen. Voice can own this key even when focus moves.
+     const exitFull=e.key==='Escape'&&document.documentElement.classList.contains('window-fullscreen')&&
+       !document.querySelector('dialog[open],.view-menu,.nav-popup,[data-voice-end],[data-voice-stop]')
+     if(e.key==='F11'||exitFull){
        e.preventDefault();e.stopPropagation()
        if(!e.repeat)void toggleFull().catch(fail)
        return

@@ -51,9 +51,11 @@ export function cloudBridge({origin,fixture:f}) {
         const c=state.connection
         check(c?.active && !state.profile.offline,'cannot change selection')
         // Simulate a concurrent host-side model choice. Activation rotates the ID.
-        state.connection={...c,id:id(++serial),model:c.models.find(m=>m!==c.model)}
+        state.connection={...c,id:id(++serial),model:c.models.find(m=>m!==c.model),requestLimits:null}
         break
       }
+      case 'advanced':
+      case 'simple':state.profile.mode=name;break
       case 'light':state.profile.theme='light';break
       default:reject('unknown simulation')
     }
@@ -109,8 +111,20 @@ export function cloudBridge({origin,fixture:f}) {
         check(c && exact(a,base+' id model consent') && c.id===a.id && a.consent===true &&
           c.models.includes(a.model) && a.model!==c.model,'unreviewed model')
         actions.push('use '+a.model)
-        state.connection={...c,model:a.model,id:id(++serial),active:true}
+        state.connection={...c,model:a.model,id:id(++serial),active:true,requestLimits:null}
         return state.connection
+      case 'options': {
+        check(c?.active && c.cloud && !c.pending && !c.requestLimits && a.connection===c.id &&
+          c.model===f.providers[0].models[1] && exact(a,base+' connection value'),
+          'limits outside the selected cloud connection')
+        const {context,limit}=a.value||{}
+        check(context===16384 && limit===768 && exact(a.value,Object.keys(state.settings).join(' ')) &&
+          Object.keys(state.settings).every(k=>k==='context'||k==='limit'||a.value[k]===state.settings[k]),
+          'unexpected project or GGUF edit')
+        actions.push('options '+c.model)
+        c.requestLimits={context,limit}
+        return {}
+      }
       case 'connection.disable':
         check(exact(a,base+' id') || (a.id===undefined && exact(a,base)),'unexpected disconnect arguments')
         if(pending?.method==='connection.models' && a.id==null) {
@@ -133,8 +147,9 @@ export function cloudBridge({origin,fixture:f}) {
         actions.push('preview '+c.model+(a.history?' history':''))
         const text=a.history?'Previous messages in this chat (context only):\n'+JSON.stringify(f.history)+
           '\n\nNew message:\n'+a.text:a.text
+        const limit=c.requestLimits?.limit??state.settings.limit
         return deliver(method,{text,bytes:new TextEncoder().encode(text).length,
-          reserve:a.history?744:583,digest:String(actions.length).padStart(64,'0')})
+          reserve:(a.history?744:583)+limit-state.settings.limit,digest:String(actions.length).padStart(64,'0')})
       }
       case 'chat.send':reject('unapproved submission')
       default:reject('unexpected IPC '+method)
@@ -171,6 +186,8 @@ export function cloudBridge({origin,fixture:f}) {
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
     faults,calls,actions,pending:pending?.method||'',offline:state.profile.offline,
     active:state.connection?.active===true,connected:!!state.connection,hasDraft:thread.draft===f.prompt,
+    activeModel:state.connection?.model,requestLimits:state.connection?.requestLimits??null,
+    local:{model:state.settings.model,context:state.settings.context,limit:state.settings.limit},
     clean:![JSON.stringify(state),JSON.stringify(localStorage),JSON.stringify(sessionStorage),
       document.body?.textContent||''].some(value=>value.includes(f.key)),
   })})

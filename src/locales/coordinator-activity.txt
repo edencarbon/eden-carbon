@@ -1,0 +1,8 @@
+Attività del progetto|Project activity|Actividad del proyecto|Activité du projet|Projektaktivität
+Stato del passaggio|Step status|Estado del paso|État de l’étape|Schrittstatus
+Nessuna attività recente nel progetto.|No recent activity in this project.|No hay actividad reciente en este proyecto.|Aucune activité récente dans ce projet.|Keine aktuellen Aktivitäten in diesem Projekt.
+Alcuni dati delle attività non sono disponibili. Riprova.|Some activity details are unavailable. Try again.|Algunos datos de actividad no están disponibles. Vuelve a intentarlo.|Certains détails d’activité sont indisponibles. Réessayez.|Einige Angaben zur Aktivität fehlen. Versuche es erneut.
+Premi Aggiorna per vedere i progressi della squadra Basalt.|Select Refresh to see the Basalt team’s progress.|Pulsa Actualizar para ver el progreso del equipo Basalt.|Sélectionnez Actualiser pour suivre la progression de l’équipe Basalt.|Klicke auf Aktualisieren, um den Fortschritt des Basalt-Teams zu sehen.
+Attendi la fine dell’avvio prima di cambiare pagina.|Wait for startup to finish before leaving this page.|Espera a que termine el inicio antes de cambiar de página.|Attendez la fin du démarrage avant de changer de page.|Warte mit dem Seitenwechsel, bis der Start abgeschlossen ist.
+Aprire l’attività?|Open activity?|¿Abrir la actividad?|Ouvrir cette activité ?|Aktivität öffnen?
+Le modifiche non salvate in questa pagina potrebbero andare perse.|You may lose unsaved changes on this page.|Podrías perder los cambios sin guardar de esta página.|Vous risquez de perdre les modifications non enregistrées sur cette page.|Ungespeicherte Änderungen auf dieser Seite könnten verloren gehen.

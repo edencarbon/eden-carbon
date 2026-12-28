@@ -20,7 +20,10 @@ function matches(s: State, query: string, guide: boolean): Match[] {
     kind: 'command', key: 'command/' + command.id, title: tr(command.name), hint: command.usage || '/' + command.id, command,
   }))
   const term = query.trim().toLowerCase()
-  if (guide || !term || serviceAction(query)?.noca) return commands
+  // Keep goals and command arguments out of local search. Bare navigation
+  // commands still rank above matching chats or projects.
+  const action = serviceAction(query)
+  if (guide || !term || action?.noca || action?.extra || action?.command.id === 'coordina') return commands
   const hits: Match[] = []
   for (const chat of s.chats) {
     const title = localTitle(chat.title)
@@ -162,7 +165,7 @@ export default function Palette({guide = false}: {guide?: boolean}) {
               <Button className={command ? 'plain grow' : 'listrow'} data-palette-pick="" onClick={() => pick(row)}>
                 <Icon size={18} aria-hidden="true"/>{row.title}<small>{row.hint}</small>
               </Button>
-              {command && saved && <>
+              {command && saved && !guide && <>
                 <Button className="icon" label={tr('Sposta su') + ' · ' + row.title}
                   onClick={e => edit(e.currentTarget, move(command.id, -1))}><ArrowUp size={15}/></Button>
                 <Button className="icon" label={tr('Sposta giù') + ' · ' + row.title}

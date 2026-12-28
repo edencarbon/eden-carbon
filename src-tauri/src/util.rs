@@ -64,10 +64,17 @@ pub fn hash(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
 }
 pub fn file_hash(p: &Path) -> Result<String> {
-    let mut f = File::open(p).context("File locale non disponibile")?;
+    file_hash_while(p, || true)
+}
+pub(crate) fn file_hash_while(p: &Path, keep: impl FnMut() -> bool) -> Result<String> {
+    let file = File::open(p).context("File locale non disponibile")?;
+    hash_reader(file, keep)
+}
+fn hash_reader(mut f: impl Read, mut keep: impl FnMut() -> bool) -> Result<String> {
     let mut digest = Sha256::new();
     let mut buf = vec![0; 1024 * 1024];
     loop {
+        ensure!(keep(), "Verifica interrotta");
         let n = f.read(&mut buf)?;
         if n == 0 {
             break;
@@ -75,6 +82,21 @@ pub fn file_hash(p: &Path) -> Result<String> {
         digest.update(&buf[..n]);
     }
     Ok(format!("{:x}", digest.finalize()))
+}
+
+#[test]
+fn interrupted_verification_never_returns_a_partial_digest() -> Result<()> {
+    let bytes = vec![17u8; 1024 * 1024 + 1];
+    let mut input = bytes.as_slice();
+    let mut step = 0;
+    let stopped = hash_reader(&mut input, || {
+        step += 1;
+        step == 1
+    });
+    assert!(stopped.is_err());
+    assert_eq!(input.len(), 1);
+    assert_eq!(hash_reader(bytes.as_slice(), || true)?, hash(&bytes));
+    Ok(())
 }
 pub fn checked_file(path: &Path) -> Result<()> {
     use std::os::windows::fs::MetadataExt;

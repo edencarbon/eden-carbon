@@ -1,0 +1,6 @@
+Rivedi installazione|Review installation|Revisar instalación|Vérifier l’installation|Installation prüfen
+Riprendi e configura|Resume and set up|Reanudar y configurar|Reprendre et configurer|Fortsetzen und einrichten
+Riprendi file|Resume file|Reanudar archivo|Reprendre le fichier|Datei fortsetzen
+Riprova file|Retry file|Reintentar archivo|Réessayer ce fichier|Datei erneut versuchen
+Attendi la fine dei trasferimenti prima di rivedere il gruppo.|Wait for the transfers to finish before reviewing the group.|Espera a que terminen las transferencias antes de revisar el grupo.|Attendez la fin des transferts avant de vérifier le groupe.|Warte, bis die Übertragungen abgeschlossen sind, bevor du die Gruppe prüfst.
+I comandi nella coda riguardano un file alla volta. Per installare il gruppo, rivedi e conferma l’elenco.|Queue controls apply to one file at a time. To install the group, review and confirm the list.|Los controles de la cola se aplican a un archivo a la vez. Para instalar el grupo, revisa y confirma la lista.|Les commandes de la file s’appliquent à un seul fichier à la fois. Pour installer le groupe, vérifiez et confirmez la liste.|Die Warteschlange steuert einzelne Dateien. Prüfe und bestätige die Liste, um die Gruppe zu installieren.

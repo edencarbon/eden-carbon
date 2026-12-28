@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, current, refresh, useStateData } from '../client'
+import { api, current, fail, measure, refresh, telemetry, useStateData } from '../client'
+import { noGguf } from './engineSwitch'
 import { engineOf } from '../model-library/logic'
 import { controls, statusOf, type Options, type Status } from './logic'
 
@@ -100,6 +101,10 @@ export function useManaged(enabled = true) {
       if (op === 'autostart' && (status.state === 'starting' || status.state === 'stopping' ||
           !status.autoStart && (!access.attached || now.paused || now.stopped || now.restored))) return
       if (op === 'start' && !access.start || op === 'attach' && !access.attach) return
+      if (op === 'start' && (now.managedBusy || !noGguf(telemetry.get().at(-1)))) {
+        void measure().catch(fail)
+        return
+      }
       if (op === 'detach' && (!access.attached || !now.connection?.id || now.connection.id !== s.connection?.id)) return
     }
     const order = ++serial.current

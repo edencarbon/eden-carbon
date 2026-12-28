@@ -11,6 +11,10 @@ export async function generationBridge(prompts) {
   const requests = new Set()
   const inspections = [], runs = [], frames = [], saves = [], closed = [], faults = []
   const portable = []
+  const tool = {code:'ffmpeg', name:'FFmpeg fixture', id:'f'.repeat(64), origin:'vendor', component:'package',
+    repo:'test/app', file:'ffmpeg.zip', format:'ZIP', bytes:4096, revision:'fixture', license:'Fixture',
+    source:'https://example.invalid/ffmpeg', url:'https://example.invalid/license'}
+  let downloaded = false, finishTool, installed
   const identity = 'e'.repeat(32)
   let choice, child, statusReads = 0
   let permit, hold, pending, ticket, result
@@ -48,7 +52,39 @@ export async function generationBridge(prompts) {
   }
   core.invoke = async (op, payload = {}) => {
     const {method, args: a} = payload
-    if (op !== 'call' || !method.startsWith('generation.')) return invoke(op, payload)
+    if (op !== 'call') return invoke(op, payload)
+    if (method === 'component.status') {
+      check(a.project === project && a.chat === chat && keys(a, ['project', 'chat']), 'component scope')
+      const inv = await invoke(op, payload)
+      inv.items = inv.items.map(pin => pin.code === tool.code ? {...tool} : pin)
+      if (installed) inv.installed.ffmpeg = {...installed}
+      return inv
+    }
+    if (method === 'snapshot' && downloaded) {
+      const state = await invoke(op, payload)
+      state.transfers.push({id:tool.id, size:tool.bytes, done:tool.bytes, updated:1, state:'done', reason:'', meta:{...tool}})
+      return state
+    }
+    if (method === 'download.start') {
+      check(permit === 'ffmpeg' && !downloaded && a.id === tool.id && a.consent === true &&
+        a.project === project && a.chat === chat && keys(a, ['project', 'chat', 'id', 'consent']), 'unapproved download')
+      downloaded = true
+      permit = 'install'
+      return {id:tool.id}
+    }
+    if (method === 'component.install') {
+      check(permit === 'install' && downloaded && !finishTool && !installed && a.code === tool.code && a.consent === true &&
+        a.project === project && a.chat === chat && keys(a, ['project', 'chat', 'code', 'consent']), 'unapproved installation')
+      permit = undefined
+      return new Promise(resolve => {
+        finishTool = () => {
+          installed = {hash:'5'.repeat(64), result:'FFmpeg fixture', at:2}
+          finishTool = undefined
+          resolve({...installed})
+        }
+      })
+    }
+    if (!method.startsWith('generation.')) return invoke(op, payload)
     check(a.project === project && a.chat === chat, 'scope')
     if (method === 'generation.catalog') {
       check(keys(a, ['project', 'chat']), 'catalog must not include a prompt')
@@ -131,7 +167,8 @@ export async function generationBridge(prompts) {
     if (method === 'generation.save') {
       authorize('save', a, ['result', 'format', 'edit'])
       check(result && a.result === result.result && a.edit === false &&
-        a.format === (result.frames === 1 ? 'png' : 'zip'), 'unexpected export')
+        (result.frames === 1 ? a.format === 'png' : a.format === 'zip' || a.format === 'webm' && installed),
+        'unexpected export')
       saves.push(a.format)
       return {saved: true, clip: null}
     }
@@ -151,7 +188,7 @@ export async function generationBridge(prompts) {
     check(false, 'unexpected generation operation')
   }
   window.__generationFixture = action => {
-    if (['inspect', 'run', 'save', 'discard', 'pick','start','stop'].includes(action)) {
+    if (['inspect', 'run', 'save', 'discard', 'pick','start','stop','ffmpeg'].includes(action)) {
       check(!permit, 'unconsumed permission')
       permit = action
     } else if (Number.isInteger(action)) {
@@ -162,8 +199,11 @@ export async function generationBridge(prompts) {
       const {release} = pending
       pending = undefined
       release()
+    } else if (action === 'finish-tool') {
+      check(finishTool && result?.frames === 17, 'finish FFmpeg with a live video preview')
+      finishTool()
     } else check(action === undefined, 'unknown fixture command')
     return {inspections, runs, frames, saves, closed, faults, portable, child:!!child, pending: pending?.index ?? -1,
-      active: !!(ticket || result || permit || pending || hold !== undefined)}
+      installing:!!finishTool, active: !!(ticket || result || permit || pending || finishTool || hold !== undefined)}
   }
 }

@@ -20,8 +20,10 @@ function Line({name,info,children}:{name:string;info:string;children:ReactNode})
 function Jump({view,target}:{view:View;target?:string}){
  return <Button onClick={()=>go(view,target)}>{tr(pages[view][0])}<ArrowRight size={17}/></Button>
 }
-function GpuMonitor({profile,set}:{profile:Profile;set:(patch:Partial<Profile>)=>Promise<unknown>}){
- const suspended=telemetry.use().at(-1)?.gpuMonitorSuspended
+function GpuMonitor({profile,lightLaunch,set}:{profile:Profile;lightLaunch?:boolean;set:(patch:Partial<Profile>)=>Promise<unknown>}){
+ // The profile is usable before the first system sample arrives, even if it fails.
+ const sample=telemetry.use().at(-1)
+ const suspended=lightLaunch===true||sample?.gpuMonitorSuspended===true
  const [saving,setSaving]=useState(false)
  async function toggle(enabled:boolean){
   if(suspended||saving)return
@@ -72,10 +74,14 @@ export default function Preferences(){
  <section className="panel column"><h2>{tr('Lingua')}</h2><LanguageList select={locale=>set({locale})}/></section>
  </>}
  {show==='chat'&&<SettingsDialog page/>}
- {show==='hardware'&&<><section className="panel column"><h2>{tr('Prestazioni')}</h2><Energy profile={p} set={set}/><GpuMonitor profile={p} set={set}/></section>
+ {show==='hardware'&&<><section className="panel column"><h2>{tr('Prestazioni')}</h2><Energy profile={p} set={set}/><GpuMonitor profile={p} lightLaunch={s.lightLaunch} set={set}/>
+ {s.lightLaunch&&<div className="prefsline" data-light-info=""><div><h3>{tr('Avvio leggero')}</h3>
+   <small>{tr('In questa finestra i modelli si caricano solo su richiesta. EDEN ha saltato il controllo aggiornamenti e le letture periodiche della GPU. Usa il collegamento normale per riattivare le preferenze salvate.')}</small></div>
+   <Button className="small" onClick={()=>go('hub','installed')}>{tr('Modelli locali')}<ArrowRight size={16}/></Button>
+ </div>}</section>
  <section className="panel column">
  <Line name="Motori e GPU" info={tr("Confronta CPU, Vulkan e CUDA sul tuo PC.")}><Jump view="bench"/></Line>
- <Line name="Voce locale" info={tr('Detta un messaggio o ascolta una risposta con le voci di Windows.')}><Jump view="voice"/></Line>
+ <Line name="Voce locale" info={tr('Detta con Whisper o Windows e ascolta il testo con Kokoro o Windows. Per parlare con un modello locale, apri Chat → Chiamata.')}><Jump view="voice"/></Line>
  <Line name="Componenti" info={tr("Controlla i requisiti e scegli quali pacchetti scaricare.")}><Jump view="components"/></Line>
  <Line name="Download" info={tr("Controlla avanzamento, priorità e limiti di rete.")}><Jump view="downloads"/></Line>
  </section></>}

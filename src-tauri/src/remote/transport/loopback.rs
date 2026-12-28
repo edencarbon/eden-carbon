@@ -83,6 +83,7 @@ fn service(work: &Path) -> Result<Arc<Service>> {
         system: Mutex::new(sysinfo::System::new()?),
         gpu_monitor: false.into(),
         suspend_gpu_monitor: true,
+        light_launch: false,
         hardware: Default::default(),
     }))
 }

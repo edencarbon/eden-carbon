@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {
-  createContinuity, homeOf, mediaCard, modelChoice, planCard, recoverMedia, recoverPlan,
+  createContinuity, generationExit, homeOf, mediaCard, modelChoice, planCard, recoverMedia, recoverPlan,
 } from '../src/continuity/session.ts'
 
 const project='p1'
@@ -167,4 +167,65 @@ test('cancelling a discard keeps the draft, explicit discard and page close rele
   stop()
   assert.equal(session.current(),undefined)
   assert.deepEqual(changes,['routine',undefined,'routine',undefined])
+})
+
+test('switching Studio editors protects changed fields in both formats, even after a trip to setup',()=>{
+  const initial=forms().map((entry,i)=>({...entry,prompt:'',negative:'',seed:String(500+i)}))
+  const values=initial.map(entry=>({...entry}))
+  const reason=()=>generationExit({},initial,values,'8188')
+  assert.equal(reason(),undefined)
+  for (const draft of values) {
+    for (const [field,value] of Object.entries({prompt:'From Chat',negative:'fog',seed:'42',width:320,
+      height:512,frames:33,steps:30,cfg:5})) {
+      const previous=draft[field]
+      draft[field]=value
+      assert.equal(reason(),'draft',field)
+      draft[field]=previous
+      assert.equal(reason(),undefined,field)
+    }
+  }
+  assert.equal(generationExit({},initial,values,'8192'),'draft')
+  values[0].seed='77'
+  const saved=mediaCard(project,catalog,1,values,'8188',initial)
+  const restored=recoverMedia(saved,project,{...catalog,recipes:[...catalog.recipes].reverse()})
+  assert.deepEqual(restored.seeds,['501','500'])
+  assert.equal(restored.forms[1].seed,'77')
+  const baseline=restored.forms.map((entry,i)=>({...entry,seed:restored.seeds[i]}))
+  assert.equal(generationExit({},baseline,restored.forms,restored.port),'draft')
+  assert.doesNotMatch(JSON.stringify(saved),/PRIVATE|ticket|consent/)
+})
+
+test('warnings follow the live generation session only on a manual tab click',()=>{
+  const session=createContinuity()
+  const initial=forms()
+  const values=forms()
+  const active={}
+  const studioExit=()=>generationExit(active,initial,values,'8188')
+  const saved=mediaCard(project,catalog,1,values,'8188',initial)
+  const stop=session.bind({page:studio,project,kind:'video',capture:()=>saved,studioExit})
+  const reason=()=>session.beforeStudioTab(project,studio)
+  assert.equal(reason(),undefined)
+  active.job={method:'inspect'}
+  assert.equal(reason(),'inspect')
+  active.job={method:'run'}
+  assert.equal(reason(),'run')
+  active.result={result:'result'}
+  delete active.job
+  assert.equal(reason(),'preview')
+  active.job={method:'save'}
+  assert.equal(reason(),'save')
+  assert.equal(session.beforeStudioTab('other',studio),undefined)
+  assert.equal(session.beforeStudioTab(project,{...studio}),undefined)
+  // Preview handoffs go directly to their editor without another confirmation.
+  assert.equal(session.visit(project,studio,{view:'studio',target:'media'}),'normal')
+  stop()
+  assert.equal(reason(),undefined)
+  delete active.job
+  delete active.result
+  values[0].prompt='Changed'
+  session.bind({page:studio,project,kind:'video',capture:()=>saved,studioExit})
+  assert.equal(reason(),'draft')
+  assert.equal(session.visit(project,studio,packages),'park')
+  assert.equal(reason(),undefined)
+  assert.equal(session.current(),saved)
 })

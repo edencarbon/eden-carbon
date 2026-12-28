@@ -6,12 +6,21 @@ import {tr} from '../../i18n'
 import {Button,PageHead} from '../../ui'
 import {Preview,type FrameHandler} from './Preview'
 import {applications,geometry,layout,type Display,type WindowList} from './view'
+import {watchMinimize} from './minimize'
+import {actionList,actionResult,type ActionList,type ActionResult,type WindowAction} from './operations'
+import {guidedWindows,NextWindow,WindowActivity,WindowApproval,WindowControls,WindowNotice,type WindowGuide} from './WindowControls'
 import './style.css'
 
 type Props={project:string;chat:string;paused:boolean;pauseNotice:string;onFrame:FrameHandler;assistant:()=>void;returning:boolean}
 const expired='Torna in EDEN e aggiorna le finestre disponibili.'
+const blurred='Hai lasciato EDEN. Per continuare, richiedi un nuovo elenco di finestre.'
 const changed='La disposizione degli schermi è cambiata. Aggiorna l’elenco.'
-const messages=[expired,changed,'Esci dallo schermo intero prima di spostare EDEN.','Lo schermo è troppo piccolo per la finestra.']
+const unknown='Esito non confermato. Controlla la finestra prima di riprovare.'
+type AppList=WindowList|ActionList
+type SecondStep=Extract<WindowGuide,{action:'right'}>
+type Pending={action:WindowAction;cancelling:boolean;manage:boolean}
+const organized=(item:AppList):item is ActionList=>'organize' in item&&item.organize===true
+const messages=[expired,changed,unknown,'Esci dallo schermo intero prima di spostare EDEN.','Lo schermo è troppo piccolo per la finestra.']
 const describe=(m:Display)=>tr('Schermo {n}',{n:m.number})
 const hint=(m:Display)=>[m.width+' × '+m.height,m.primary?tr('Principale'):'',m.current?tr('EDEN qui'):''].filter(Boolean).join(' · ')
 
@@ -59,15 +68,21 @@ function MonitorMap({displays,active,select,disabled}:{displays:Display[];active
 export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,returning}:Props){
  const [screens,setScreens]=useState<Display[]>([])
  const [active,pick]=useState(''),[sharing,engage]=useState(false)
- const [list,setList]=useState<WindowList>()
+ const [list,setList]=useState<AppList>()
+ const [pending,setPending]=useState<Pending>()
+ const [flow,setFlow]=useState<WindowGuide>()
+ const [notice,setNotice]=useState<ActionResult>()
+ const operation=useRef<Pending|undefined>(undefined)
+ const arranging=useRef<{second:SecondStep|undefined}|undefined>(undefined)
+ const owner=useRef(current().profile.id)
  const [error,warn]=useState(''),[busy,wait]=useState(false)
- const lease=useRef<WindowList|undefined>(undefined),sequence=useRef(0),mounted=useRef(false)
+ const lease=useRef<AppList|undefined>(undefined),sequence=useRef(0),mounted=useRef(false)
  const timer=useRef(0)
  const restriction=useId()
  const [appStep,showStep]=useState(false)
  const requested=useRef(false),switcher=useRef<HTMLDivElement>(null)
  const preview=useRef<HTMLDivElement>(null)
- const instruction=useId(),windowsId=useId()
+ const instruction=useId(),windowsId=useId(),switchHint=useId()
  const windowTitle=useRef<HTMLHeadingElement>(null)
  const mapTitle=useRef<HTMLHeadingElement>(null)
  // Returning from a discarded frame must not focus the picker or an app.
@@ -81,7 +96,7 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
  const scope={project,chat}
  function here(){
    const state=current()
-   return mounted.current && !!state && !stopping.get() && route.get().view==='desktop' && !document.hidden &&
+   return mounted.current && !!state && state.profile.id===owner.current && !stopping.get() && route.get().view==='desktop' && !document.hidden &&
      !state.stopped && !state.paused && state.project===project && state.chat===chat
  }
  function release(item?:WindowList){
@@ -93,7 +108,26 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
    sequence.current++
    release(lease.current)
    lease.current=undefined
-   if(mounted.current){setList(undefined);wait(false);showStep(false)}
+   arranging.current=undefined
+   operation.current=undefined
+   if(mounted.current){setList(undefined);setFlow(undefined);wait(false);showStep(false);setPending(undefined);setNotice(undefined)}
+ }
+ function offerSecond(second:SecondStep){
+   // A reminder only. Each new list and each move still need separate consent.
+   setFlow(second)
+   const step=sequence.current
+   timer.current=window.setTimeout(()=>{if(step===sequence.current)revoke()},60000)
+ }
+ function cancel(){
+   const job=operation.current
+   if(!job){revoke();return}
+   if(job.cancelling)return
+   // Revocation and the native decision can race. Report the host's actual
+   // outcome, including an action that completed just before cancellation.
+   operation.current={...job,cancelling:true}
+   setPending(operation.current)
+   release(lease.current)
+   lease.current=undefined
  }
  function select(id:string){
    if(busy||sharing||id===active)return
@@ -125,6 +159,17 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
    const off=stopping.subscribe(()=>{if(stopping.get())revoke()})
    const hide=()=>{if(document.hidden)revoke()}
    const leave=()=>revoke()
+   const blur=()=>{
+     // The host invalidates an arrangement list on focus loss. Once a move
+     // is dispatched, the Windows confirmation itself can cause this blur.
+     if(!arranging.current||operation.current)return
+     const {second}=arranging.current
+     revoke()
+     if(!here())return
+     if(second)offerSecond(second)
+     warn(blurred)
+   }
+   window.addEventListener('blur',blur)
    document.addEventListener('visibilitychange',hide)
    window.addEventListener('pagehide',leave)
    return ()=>{
@@ -132,9 +177,22 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
      off()
      document.removeEventListener('visibilitychange',hide)
      window.removeEventListener('pagehide',leave)
+     window.removeEventListener('blur',blur)
      revoke()
    }
  },[])
+ const watching=!!list||!!pending||!!flow
+ useLayoutEffect(()=>{
+   if(!watching)return
+   const controller=new AbortController()
+   // A native Windows prompt can take focus without minimizing the host.
+   watchMinimize(controller.signal,revoke)
+   window.addEventListener('keydown',e=>{
+     if(e.key!=='Escape'||e.repeat||document.querySelector('dialog[open]'))return
+     e.preventDefault();e.stopPropagation();cancel()
+   },{capture:true,signal:controller.signal})
+   return ()=>controller.abort()
+ },[watching])
  useEffect(()=>{
    if(paused){revoke();setScreens([]);pick('');warn('')}
    // The window can move while the map is hidden. Re-read geometry when
@@ -156,7 +214,8 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
    const frame=requestAnimationFrame(()=>{
      const title=windowTitle.current,focused=document.activeElement
      if(!title||lease.current!==list||!here()||!document.hasFocus()||document.querySelector('dialog[open]'))return
-     if(focused!==document.body&&focused!==title.closest('.screen-devices')?.querySelector('[data-screen="windows"]'))return
+     if(focused!==document.body&&focused!==title.closest('.screen-devices')?.querySelector(
+       organized(list)?'[data-screen="organize"]':'[data-screen="windows"]'))return
      title.focus({preventScroll:true})
      if(document.activeElement===title)title.scrollIntoView({block:'center',inline:'nearest'})
    })
@@ -188,50 +247,106 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
      off.forEach(f=>f())
    }
  },[sharing,paused,busy])
- function review(kind:'place'|'list'){
+ function review(kind:'place'|'list'|'organize',second?:SecondStep){
    if(!chosen||busy||sharing||!here())return
+   if(second&&(second!==flow||kind!=='organize'||pending))return
+   if(second&&list&&(!organized(list)||guidedWindows(list,second).length))return
    const seq=sequence.current
    const display=chosen.id
-   const move=kind==='place'
+   const move=kind==='place',manage=kind==='organize'
    if(move&&chosen.moveRestricted)return
    confirmAction(
      move?tr('Sposta EDEN su {screen}',{screen:describe(chosen)}):tr('Finestre su {screen}',{screen:describe(chosen)}),
      move?tr('Si sposta soltanto questa finestra. Le altre applicazioni restano al loro posto.'):
-       tr('Mostra per un minuto i nomi delle app visibili su questo schermo. I titoli dei documenti e i contenuti restano privati.'),
-     move?tr('Sposta EDEN'):tr('Mostra finestre'),
+       manage?tr('Per un minuto EDEN mostra i nomi delle app che puoi gestire. Nessun titolo o immagine. Scegli una sola azione e confermala in Windows.'):
+       tr('Per un minuto vedrai solo i nomi delle app su questo schermo. Se ne scegli una, passerai subito a quell’app senza altre conferme.'),
+     move?tr('Sposta EDEN'):manage?tr('Mostra app disponibili'):tr('Mostra finestre'),
      async()=>{
        if(!here()||seq!==sequence.current)return
        revoke()
        const job=sequence.current
+       if(manage)arranging.current={second}
        wait(true);warn('')
        try{
-         const response=await api('desktop.screens.'+kind,{...scope,display,consent:true})
+         const response=await api('desktop.screens.'+(manage?'list':kind),{
+           ...scope,display,consent:true,...(manage?{manage:true}:{})
+         })
          if(move){if(job===sequence.current&&here())await refresh();return}
-         const rows=applications(response)
+         let rows:AppList
+         try { rows=manage?actionList(response):applications(response) }
+         catch(e){
+           const session=typeof response==='object'&&response&&'session' in response?response.session:undefined
+           if(typeof session==='string'&&/^[a-f0-9]{32}$/.test(session))release({session,windows:[]})
+           throw e
+         }
          if(!here()||job!==sequence.current){release(rows);return}
          lease.current=rows
+         setFlow(second)
          setList(rows)
-         timer.current=window.setTimeout(()=>{if(lease.current===rows)revoke()},60000)
-       }catch(e){if(here()&&job===sequence.current)warn(issue(e,move?changed:expired))}
-       finally{if(mounted.current&&job===sequence.current)wait(false)}
+         timer.current=window.setTimeout(()=>{
+           if(lease.current!==rows)return
+           revoke()
+           if(here())warn(expired)
+         },60000)
+       }catch(e){
+         if(here()&&job===sequence.current){
+           arranging.current=undefined
+           warn(issue(e,move?changed:expired))
+         }
+       }finally{if(mounted.current&&job===sequence.current)wait(false)}
      }
    )
  }
- async function focus(key:string){
+ function apply(key:string,action:WindowAction){
    const item=lease.current
-   if(!item||!chosen||!here()||busy||sharing)return
-   const session=item.session
-   lease.current=undefined
-   revoke()
-   const job=sequence.current
-   wait(true);warn('')
-   try{
-     await api('desktop.screens.focus',{...scope,display:chosen.id,session,target:key,consent:true})
-   }catch(e){
-     release(item)
-     if(here()&&sequence.current===job)warn(issue(e,expired))
+   if(!item||item!==list||!chosen||!here()||busy||sharing||operation.current)return
+   const manage=organized(item)
+   if(manage?!item.windows.some(app=>app.key===key&&app.actions.includes(action)):
+      action!=='focus'||!item.windows.some(app=>app.key===key))return
+   let exclude=''
+   if(flow){
+     if(!manage||flow.action!==action)return
+     const candidate=guidedWindows(item,flow).find(app=>app.key===key)
+     if(!candidate)return
+     if(flow.action==='left')exclude=candidate.name.toLowerCase()
    }
-   finally{if(mounted.current&&job===sequence.current)wait(false)}
+   const job=sequence.current
+   const target={...scope,display:chosen.id,session:item.session,target:key,consent:true}
+   operation.current={action,cancelling:false,manage}
+   setPending(operation.current)
+   setList(undefined);setFlow(undefined);wait(true);warn('');setNotice(undefined)
+   window.clearTimeout(timer.current)
+   // The system confirmation expires in at most 15 s. Losing the response
+   // does not imply cancellation or success and never retries the request.
+   timer.current=window.setTimeout(()=>{
+     if(job!==sequence.current)return
+     revoke()
+     if(here())setNotice({action,status:'unconfirmed'})
+   },17000)
+   void (async()=>{
+     try{
+       const result=manage
+         ?actionResult(await api('desktop.screens.window',{...target,action}),action)
+         :await api<null>('desktop.screens.focus',target)
+       if(job!==sequence.current)return
+       if(!manage&&result!==null)throw Error(unknown)
+       // Every confirmed attempt consumes its entire lease. Continue only
+       // after the intended guided move, never after a manual move or cancel.
+       const cancelled=operation.current?.cancelling
+       lease.current=undefined
+       revoke()
+       if(result&&here()){
+         if(exclude&&result.status==='applied'&&!cancelled){
+           offerSecond({action:'right',exclude})
+         }else setNotice(result)
+       }
+     }catch(e){
+       if(job!==sequence.current)return
+       const cancelled=operation.current?.cancelling
+       revoke()
+       if(here())warn(issue(e,manage||cancelled?unknown:expired))
+     }
+   })()
  }
  return <div className="screen-desk">
    <PageHead title={tr('Schermi')}>
@@ -262,6 +377,9 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
          <Button data-screen="windows" disabled={busy||paused} onClick={()=>review('list')}>
            <AppWindow size={18}/>{tr('Mostra finestre')}
          </Button>
+         <Button data-screen="organize" disabled={busy||paused} onClick={()=>review('organize')}>
+           <Monitor size={18} aria-hidden/>{tr('Organizza finestre')}
+         </Button>
          {!chosen.current&&<Button data-screen="place" disabled={busy||paused||chosen.moveRestricted}
            aria-describedby={chosen.moveRestricted?restriction:undefined} onClick={()=>review('place')}>
            <ArrowUpRight size={17}/>{tr('Sposta EDEN qui')}
@@ -270,17 +388,33 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
            {tr('In questa sessione puoi spostare EDEN solo su uno schermo secondario.')}
          </small>}
        </div>}
+       {chosen&&!paused&&!busy&&!list&&flow?.action==='right'&&
+         <NextWindow next={()=>review('organize',flow)} done={revoke}/>}
+       {chosen&&!paused&&!pending&&!list&&!flow&&<small data-screen="pc-guide">
+         {tr('Nessuna cattura automatica. Con «{show}» passi subito all’app scelta. Con «{arrange}» confermi ogni azione in Windows.',
+           {show:tr('Mostra finestre'),arrange:tr('Organizza finestre')})}
+       </small>}
+       {pending&&(pending.manage?<WindowApproval {...pending} cancel={cancel}/>:
+         <small role="status" data-screen="pc-switching">{tr('Passaggio alla finestra scelta…')}</small>)}
+       {notice&&<WindowNotice result={notice}/>}
        {list&&chosen&&<section className="screen-windows" aria-labelledby={windowsId}>
          <header><h3 id={windowsId} ref={windowTitle} tabIndex={-1}>{tr('Finestre su {screen}',{screen:describe(chosen)})}</h3>
            <Button className="plain small" onClick={revoke}>{tr('Chiudi')}</Button>
          </header>
+         {organized(list)?<WindowControls list={list} apply={apply} guide={flow} choose={setFlow}
+           retry={()=>review('organize',flow?.action==='right'?flow:undefined)}/>:<>
          {!list.windows.length&&<p role="status">{tr('Nessuna finestra disponibile su questo schermo.')}</p>}
-         {list.windows.map(({key,name},index)=><Button key={key} className="plain" data-screen="focus"
-           disabled={busy||paused} onClick={()=>focus(key)}>
+         {list.windows.length>0&&<small id={switchHint} data-screen="switch-hint">
+           {tr('Seleziona un’app per portarla subito in primo piano.')}
+         </small>}
+         {list.windows.map(({key,name},index)=><Button key={key} className="plain" data-screen="focus" aria-describedby={switchHint}
+           disabled={busy||paused} onClick={()=>apply(key,'focus')}>
            <AppWindow size={18}/><span>{name}{list.windows.filter(v=>v.name===name).length>1?' · '+(index+1):''}</span>
            <ChevronRight size={18}/>
          </Button>)}
+         </>}
        </section>}
+       {chosen&&!list&&!paused&&!busy&&<WindowActivity {...scope} here={here}/>}
      </section>}
      <div className="screen-side" ref={preview}>
        <Preview paused={paused||busy} frame={onFrame} current={here} active={sharing}

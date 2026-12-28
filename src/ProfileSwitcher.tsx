@@ -1,7 +1,8 @@
 import {useEffect,useState} from 'react'
 import {Check,ExternalLink,Folder,FolderHeart,Power,Search} from 'lucide-react'
 import {Dialog,Button} from './ui'
-import {api,close,modal,notify,open,refresh,route,snapshot} from './client'
+import {api,close,dialogOpening,modal,notify,open,refresh,route,snapshot,stopping} from './client'
+import {minimizing} from './desktop/screens/minimize'
 import {tr} from './i18n'
 import './profiles.css'
 
@@ -16,20 +17,54 @@ function validList(list:Choice[]){
    typeof row.current==='boolean'&&typeof row.personal==='boolean')&&list.filter(row=>row.current).length===1
 }
 
-// The user clicked the personal-profile action. Never infer a choice from a
-// name, read another profile's inventory or silently change the launch preference.
+// Another window may have registered or removed a profile. The native list
+// already refreshed the standard window's count. Read the current profile
+// again only when a shortcut or the startup recovery notice must change.
+async function reconcileShortcuts(list:Choice[],saved=false){
+ const current=snapshot.get()
+ if(!current||current.restored)return
+ const standard=!current.personalProfile&&list.some(row=>row.current&&!row.personal)
+ const changed=standard&&Math.min(2,list.filter(row=>row.personal).length)!==(current.personalCount??0)
+ if(changed||saved&&current.startupFallback)await refresh()
+}
+
+// The direct action is valid only for the uninterrupted visit which requested
+// the list. Losing focus and returning before a delayed response still cancels it.
+let pending:AbortController|undefined
 export async function openPersonalProfile(){
- const page=route.get(),id=snapshot.get()?.profile.id
- const active=()=>page===route.get()&&snapshot.get()?.profile.id===id&&!modal.get().length
+ const page=route.get(),initial=snapshot.get()
+ if(!initial||pending)return
+ const controller=new AbortController(), {signal}=controller
+ function active(){
+  const s=snapshot.get()
+  return !signal.aborted&&page===route.get()&&!!s&&s.profile.id===initial?.profile.id&&
+   s.project===initial.project&&s.chat===initial.chat&&!s.restored&&!s.personalProfile&&s.personalCount===1&&
+   !s.paused&&!s.stopped&&!stopping.get()&&!modal.get().length&&!document.querySelector('dialog[open]')&&
+   !document.hidden&&document.hasFocus()
+ }
+ if(!active())return
+ pending=controller
+ const cancel=()=>controller.abort()
+ const off=[route.subscribe(cancel),modal.subscribe(cancel),stopping.subscribe(cancel),
+  snapshot.subscribe(()=>{if(!active())cancel()})]
+ signal.addEventListener('abort',()=>{
+  for(const stop of off)stop()
+  if(pending===controller)pending=undefined
+ },{once:true})
+ for(const event of ['blur','pagehide',dialogOpening,minimizing])window.addEventListener(event,cancel,{signal})
+ document.addEventListener('visibilitychange',cancel,{signal})
  try{
   const list=await api<Choice[]>('profiles.list')
   if(!active())return
   if(!validList(list))throw Error()
   const available=list.filter(row=>row.personal&&!row.current)
   if(available.length!==1){open('profiles');return}
+  // Only an opaque registration key may cross this boundary. Do not copy
+  // drafts, inspect a different inventory or alter the startup preference.
   const result=await api<OpenResult>('profiles.open',{key:available[0].key,consent:true})
   if(result?.busy&&active())notify(occupiedText(result.secondaryOnly),true)
  }catch{if(active()){open('profiles');notify(unavailable,true)}}
+ finally{cancel()}
 }
 
 export function ProfileSwitcher(){
@@ -40,9 +75,11 @@ export function ProfileSwitcher(){
  useEffect(()=>{
   let live=true
   setBusy(true);setError(false);setOccupied(false)
-  api<Choice[]>('profiles.list').then(list=>{
+  api<Choice[]>('profiles.list').then(async list=>{
    if(!validList(list))throw Error()
-   if(live)setItems(list)
+   if(!live)return
+   setItems(list)
+   await reconcileShortcuts(list)
   }).catch(()=>{if(live)setError(true)}).finally(()=>{if(live)setBusy(false)})
   return ()=>{live=false}
  },[attempt])
@@ -67,7 +104,7 @@ export function ProfileSwitcher(){
    const list=await api<Choice[]>('profiles.startup',{key,consent:true})
    if(!validList(list)||!list.some(row=>row.key===key&&row.startup))throw Error()
    setItems(list)
-   if(snapshot.get()?.startupFallback)await refresh()
+   await reconcileShortcuts(list,true)
    notify('Profilo di avvio salvato. La finestra attuale resta aperta.')
   }catch{setError(true)}
   finally{setBusy(false)}

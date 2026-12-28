@@ -3,16 +3,18 @@ import { ArrowRight } from 'lucide-react'
 import { api, useStateData } from '../client'
 import { tr } from '../i18n'
 import { Button } from '../ui'
-import { omniRuntimeState } from './logic'
+import { useSetup } from '../setup/service'
+import { installingRuntime, omniRuntimeState } from './logic'
 
 type Props = { components: () => void; vision?: () => void; disabled?: boolean }
 type Check = { scope: string; state: ReturnType<typeof omniRuntimeState> }
 
 // Only mounted for a downloaded detector, never for a generic ONNX file.
-// Read the current profile once. Do not retain the inventory or poll it.
+// Read local receipts on scope changes. Never poll or retain the inventory.
 export function OmniRuntime({ components, vision, disabled }: Props) {
   const { profile, project, chat } = useStateData()
-  const scope = JSON.stringify([profile.id, project, chat])
+  const installing = installingRuntime(useSetup(), profile.id, 'omnivision')
+  const scope = JSON.stringify([profile.id, project, chat, installing])
   const [check, setCheck] = useState<Check>()
   useEffect(() => {
     let live = true

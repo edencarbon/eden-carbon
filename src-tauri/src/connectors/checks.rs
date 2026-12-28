@@ -52,8 +52,12 @@ pub(crate) fn preflight(
     text: &str,
     settings: &Value,
 ) -> Result<u64> {
-    crate::store::validate_options(settings)?;
     let (previous, _) = chat_usage(db, chat)?;
+    quote(link, text, settings, previous)
+}
+
+pub(super) fn quote(link: &Value, text: &str, settings: &Value, previous: u64) -> Result<u64> {
+    crate::store::validate_options(settings)?;
     let tokens = reserve(string(link, "engine"), text, settings, previous)?;
     ensure!(
         link["managed"] != true || tokens <= link["residentContext"].as_u64().unwrap_or(0),

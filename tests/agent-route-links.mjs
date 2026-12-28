@@ -9,7 +9,16 @@ import { candidate, roleGroup } from '../src/parallel/model.ts'
 // Only these in-memory operations are available to the route module.
 let state, page, dismissals = 0
 export const current = () => state
-export const route = { get: () => page, set: value => { page = value } }
+const listeners = new Set()
+function subscribe(callback) {
+  const update=()=>callback()
+  listeners.add(update)
+  return ()=>listeners.delete(update)
+}
+const changed=()=>listeners.forEach(callback=>callback())
+export const route = { get: () => page, subscribe, set: value => { page = value; changed() } }
+export const snapshot = { get: current, subscribe }
+export const stopping = { get: () => 0, subscribe }
 export const dismiss = () => { dismissals++ }
 export const notify = message => assert.fail(message)
 
@@ -19,7 +28,7 @@ async function loadHandoff() {
     resolve(specifier, context, next) {
       if (context.parentURL === entry.href) {
         if (specifier === '../client') return { url: import.meta.url, shortCircuit: true }
-        if (specifier === './intent' || specifier === '../agents-guide/routing')
+        if (['./intent','../agents-guide/routing','./coordination','../continuity/session'].includes(specifier))
           return next(specifier + '.ts', context)
         assert.fail('Unexpected Home handoff dependency ' + specifier)
       }
@@ -95,4 +104,56 @@ test('Home passes a text goal only to its own Basalt team or a chosen sequential
   assert.equal(initialText(page, home.project), extended)
   assert.equal(teamGoal(home), '')
   assert.equal(dismissals, 3)
+})
+
+test('coordinated drafts are retired permanently on route or session loss, including A → B → A',async t=>{
+  const {openPlan,coordinatedPlan,openCoordinatedTeam,teamGoal}=await loadHandoff()
+  const old=Object.getOwnPropertyDescriptor(globalThis,'window')
+  Object.defineProperty(globalThis,'window',{configurable:true,value:{scrollTo(){}}})
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'window',old);else delete globalThis.window})
+  const base={project:'p',chat:'c',managedInstalled:true,profile:{id:'local'},
+    projects:[{id:'p',archived:0}],chats:[{id:'c'}],settings:{model:'example'},
+    connection:{id:'one',engine:'Basalt',model:'Local',active:true,managed:true,cloud:false,pending:false}}
+  state=base
+  route.set({view:'agents'})
+  assert.equal(openCoordinatedTeam(base,'Example team'),true)
+  assert.equal(teamGoal(base),'Example team')
+  assert.equal(JSON.stringify(page).includes('Example team'),false)
+  assert.equal(listeners.size,3)
+  state={...base,connection:{...base.connection,id:'other'}}
+  changed()
+  state=base
+  changed()
+  assert.equal(teamGoal(base),'')
+  assert.equal(listeners.size,0)
+  route.set({view:'chat'})
+  const steps=[{agent:'A01',task:'Outline'}]
+  assert.equal(openPlan(base,'Example plan',steps),true)
+  const target=page
+  steps[0].task='No'
+  assert.equal(coordinatedPlan(base).steps[0].task,'Outline')
+  assert.equal(coordinatedPlan(base).goal,'Example plan')
+  assert.equal(listeners.size,3)
+  route.set({view:'home'})
+  assert.equal(listeners.size,0)
+  route.set(target)
+  assert.equal(coordinatedPlan(base),undefined)
+
+  const {openCoordinatedMedia,initialText}=await loadHandoff()
+  for (const kind of ['image','video']){
+    route.set({view:'home'})
+    assert.equal(openCoordinatedMedia(base,kind,'💡'.repeat(701)),false)
+    assert.equal(openCoordinatedMedia(base,kind,'Brief for a poster'),true)
+    assert.deepEqual(page,{view:'studio',target:'generate-'+kind})
+    assert.equal(initialText(page,'p'),'Brief for a poster')
+    assert.equal(initialText(page,'p'),'Brief for a poster')
+    assert.equal(initialText(page,'other'),'')
+    assert.equal(initialText({...page},'p'),'')
+    state={...base,chat:'other',chats:[{id:'other'}]}
+    changed()
+    state=base
+    changed()
+    assert.equal(initialText(page,'p'),'')
+    assert.equal(listeners.size,0)
+  }
 })

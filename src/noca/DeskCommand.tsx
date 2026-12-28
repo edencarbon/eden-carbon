@@ -4,7 +4,7 @@ import {api,go,stopping} from '../client'
 import {tr} from '../i18n'
 import {Button} from '../ui'
 import {SetupAction} from '../setup/SetupAction'
-import {useSetup} from '../setup/service'
+import {useLaunch} from './screens/useLaunch'
 import type {NocaStatus} from '../noca-state'
 import {checked,isSlot,type Status} from './screens/protocol'
 
@@ -24,8 +24,8 @@ type Props={
 export function DeskCommand({slot,start,state,valid,ready,disabled,refresh,revision}:Props){
  const [status,set]=useState<Status>(),[err,warn]=useState(''),[busy,wait]=useState(false)
  const launched=useRef(false),mounted=useRef(false)
- const task=useSetup()
- const preparing=!!task&&!task.finished&&task.plan.code==='noca'
+ const launch=useLaunch(start?slot:undefined,()=>mounted.current&&valid())
+ const preparing=!!launch.pending
  const [iteration,recheck]=useState(0)
  useLayoutEffect(()=>{
    mounted.current=true
@@ -64,13 +64,12 @@ export function DeskCommand({slot,start,state,valid,ready,disabled,refresh,revis
    }
  }
  const review=()=>{recheck(x=>x+1);void refresh()}
- const mayLaunch=(requested:number)=>mounted.current&&valid()&&start&&requested===slot&&!document.hidden
  const setup=<SetupAction code="noca" state={state} options={{desktops:true,agent:false,launch:slot}}
-   mayLaunch={mayLaunch} onComplete={refresh}/>
+   onBegin={launch.authorize} mayLaunch={launch.mayLaunch} onComplete={refresh}/>
  return <>
    {preparing?<small role="status">{tr('Operazione in corso')}</small>:
      disabled?<small>{tr('Sessione NOCA non disponibile.')}</small>:!ready||!state.host.ready||state.host.pending?
-     start?setup:<small>{tr('Fermo')}</small>:
+      start?setup:<small>{tr('Fermo')}</small>:
      err?<div className="inline wrap"><small role="alert">{tr(err)}</small><Button onClick={review}>{tr('Aggiorna')}</Button></div>:
      !status?<small role="status">{tr('Verifica in corso')}</small>:
      !status.available||status.busy?<div className="inline wrap">
@@ -86,7 +85,7 @@ export function DeskCommand({slot,start,state,valid,ready,disabled,refresh,revis
      {possible&&!err&&<Button primary data-noca-desk-confirm disabled={busy} onClick={accept}>
        {start?<Play size={16}/>:<Square size={16}/>}{tr(start?'Avvia desktop {n}':'Ferma desktop {n}',{n:slot})}
      </Button>}
-     <Button onClick={()=>go('noca','screens:'+slot)} disabled={busy}>
+     <Button onClick={()=>go('noca','screens:'+slot)} disabled={busy||preparing}>
        <Monitor size={16}/>{tr('Schermi virtuali NOCA')} · {slot}
      </Button>
    </div>

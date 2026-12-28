@@ -5,6 +5,9 @@ import {cudaAvailability,packageProblem,packageState} from '../src/package-state
 import {componentMatcher,dependencyMatch,setupAliases} from '../src/setup/find.ts'
 import {memoryAccess,memoryRoute,offerMemory,takeMemory} from '../src/recall/access.ts'
 import './setup-coordinator.mjs'
+import './voice-kit.mjs'
+import './package-check.mjs'
+import './vision-setup.mjs'
 
 const pin=(code,n,bytes)=>({code,id:String(n).repeat(64),bytes,component:'package'})
 const runtime=pin('whisper',1,20),weight=pin('whisper-tiny',2,80),memory=pin('recall-e5',3,90)

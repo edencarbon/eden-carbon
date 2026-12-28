@@ -2,13 +2,16 @@ import {contextHistory, fixedPoints, metricHistory, readings, responses} from '.
 import EasyHome from './EasyHome'
 import SystemService,{activeService} from './managed/SystemService'
 import {useManaged} from './managed/useManaged'
+import {basaltState,noGguf} from './managed/engineSwitch'
+import {useEngineSwitch} from './managed/useEngineSwitch'
 import {MemoryButton} from './model-memory'
 import WindowsMemory from './pressure'
+import {useFreshReading} from './pressure/fresh'
 import {useState} from 'react'
 import {ArrowRight,Power,Check,ChartSpline,HardDrive,LoaderCircle,Activity,Monitor} from 'lucide-react'
 import {Button,Help,PageHead,Row,Empty} from './ui'
 import {MainActions,ConfigBar} from './controls'
-import {api,measure,notify,formatBytes,getModel,go,time,kilo,gb,telemetry,useStateData,route,open} from './client'
+import {api,current,measure,notify,formatBytes,getModel,go,time,kilo,gb,telemetry,useStateData,route,open} from './client'
 export function Gauge({label,value,percent,active,click}:{label:string;value:string;percent:number;active?:boolean;click:()=>void}){
  return <Button className={'gauge '+(active?'active':'')} onClick={click} hint={tr(label)+' · '+value}>
  <span>{tr(label)}</span><div><strong>{value}</strong><i aria-hidden="true">{Array.from({length:16},(_,i)=><b key={i} className={i<Math.round(16*percent)?'on':''}/>)}</i></div></Button>
@@ -21,6 +24,7 @@ export function LineChart({series,top=100,aria,count=readings}:{series:number[];
 }
 function MeterPanel({focus}:{focus:number}){
  const rows=telemetry.use(),s=useStateData(),sys=rows.at(-1),gpu=sys?.gpu,model=getModel(s)
+ const fresh=useFreshReading(sys?.at)
  const label=[gpu?.name?.replace(/^(?:NVIDIA\s+)?(?:GeForce\s+)?(?:AMD\s+)?/i,'')||'Processore',gpu?'Memoria video':'Memoria RAM',gpu?'Memoria RAM':'Disco locale','Contesto'][focus]
  const latest=contextHistory(s.messages)
  const series=focus===3?latest.map(m=>m.percent):metricHistory(rows,focus)
@@ -35,7 +39,9 @@ function MeterPanel({focus}:{focus:number}){
  <Row label={tr([gpu?'Utilizzo GPU':'Utilizzo CPU','Memoria usata',gpu?'RAM usata':'Spazio usato','Token utilizzati'][focus])}>{focus===3?used?.toLocaleString(regional())??'—':activity===undefined?'—':Math.round(activity)+'%'}</Row>
  <Row label={focus===3?tr("Finestra"):focus===2&&!gpu?tr("Spazio libero"):tr("Memoria libera")}>{focus===3?limit?tr('{count} token',{count:kilo(limit)}):'—':focus===2&&!gpu?formatBytes(sys?.diskFree):memory!=null?gb(memory)+' GB':'—'}</Row>
  {service?<Row label={tr('Servizio attivo')} onClick={service.manage}><bdi>{service.engine}</bdi></Row>
- :<Row label={tr("Motore")} onClick={()=>go('map')}>{sys?.engine?'llama.cpp · '+sys.engine.backend:model?tr("Su richiesta"):tr("Nessun modello")}</Row>}
+  :<Row label={tr("Motore")} onClick={()=>go('map')}>
+    {!fresh?tr('In attesa di misure'):sys?.engine?'llama.cpp · '+sys.engine.backend:model?tr("Su richiesta"):tr("Nessun motore collegato")}
+  </Row>}
  </div>
  </aside>
 }
@@ -70,37 +76,60 @@ function Start({advanced,manager}:{advanced:boolean;manager:ReturnType<typeof us
  </EasyHome>
 }
 function Processes({manager}:{manager:ReturnType<typeof useManaged>}){
- const s=useStateData(), sys=telemetry.use().at(-1), model=s.models.find(m=>m.id===sys?.engine?.model),selected=getModel(s)
- const service=activeService(s),loaded=!!sys?.engine
- const context=loaded?sys.engine?.context:service?undefined:s.settings.context
+ const {s,sys,gguf,basalt,review}=useEngineSwitch(manager)
+ const selected=getModel(s),service=activeService(s)
+ const model=gguf.kind==='release'?gguf.model:undefined
+ const loaded=model?sys?.engine:undefined
+ const waiting=gguf.kind==='wait'||basalt.kind==='wait'
+ const detached=service?.target!=='managed'&&basalt.kind==='release'
+ const switchNeeded=!!selected&&!model&&basalt.kind==='release'
+ const checkNeeded=gguf.kind==='check'||basalt.kind==='check'
+ const showReview=!!selected||!!sys?.engine||s.managedBusy
+ const gpuSuspended=s.lightLaunch||sys?.gpuMonitorSuspended
+ const context=loaded?loaded.context:service?undefined:s.settings.context
  const busy=s.jobs.filter(j=>j.status==='running').length
  async function engine(){
   if(!selected)return go('hub')
+  const now=current()
+  if(now.profile.id!==s.profile.id||now.project!==s.project||now.chat!==s.chat||getModel(now)?.id!==selected.id)return
+  if(gguf.kind!=='clear'||!noGguf(telemetry.get().at(-1))||basaltState(now,manager).kind!=='clear')return review()
   await api('engine.load')
   await measure();notify('Modello pronto')
  }
  return <article className="panel processes"><h2>{tr("Processi locali")}</h2>
- {service?.target!=='managed' && manager.status?.live && !manager.stale &&
-  <div className="inline spread wrap"><bdi>Basalt · {manager.status.model}</bdi>
-   <MemoryButton manager={manager} kind="basalt"/>
+ {!waiting&&(detached||switchNeeded)&&basalt.kind==='release'&&
+  <div className="managed-note" data-engine-switch="basalt">
+   <span>{detached&&<bdi>Basalt · {basalt.model.name}</bdi>}
+    {switchNeeded&&<small style={{display:'block'}}>{tr('Per caricare un GGUF, libera prima la memoria occupata da Basalt.')}</small>}
+   </span>
+   {detached&&<MemoryButton manager={manager} kind="basalt" modelId={basalt.model.id}/>}
   </div>}
+ {showReview&&!model&&!switchNeeded&&(waiting||checkNeeded)&&<div className="managed-note" data-engine-switch="check">
+   {waiting?<span role="status">{tr('Operazione in corso')}</span>:<>
+     <span>{tr('Stato dei modelli incompleto. Aggiorna e riprova.')}</span>
+     <Button data-engine-refresh="" onClick={review}>{tr('Ricontrolla la memoria')}</Button>
+   </>}
+ </div>}
  <div className="rows">
  {service&&!loaded?<Row label={tr(selected?'GGUF selezionato':'Modelli GGUF')} onClick={()=>go('hub','installed')}>
    {selected?<bdi>{selected.name}</bdi>:s.models.length+' '+tr('installati')}
  </Row>:<>
-   <Row label={tr(service?'GGUF caricato':'Modello caricato')} onClick={()=>go('hub',model?'installed:'+model.id:'installed')}>
-     {model?<bdi>{model.name}</bdi>:loaded?tr('Non disponibile'):sys?tr('Nessuno'):tr('In attesa di misure')}
+   <Row label={tr(service||detached?'GGUF caricato':'Modello caricato')} onClick={()=>go('hub',model?'installed:'+model.id:'installed')}>
+     {model?<bdi>{model.name}</bdi>:gguf.kind==='clear'?tr('Nessuno'):tr(sys?'Stato da verificare':'In attesa di misure')}
    </Row>
-   <Row label={tr(service?'Motore GGUF':'Motore di inferenza')} onClick={()=>go('bench')}>{sys?.runtime||'—'} · {sys?.engine?.backend||(s.settings.backend&&s.settings.backend!=='auto'?s.settings.backend:tr('Automatico'))}</Row>
-   <Row label={tr("Thread di generazione")}>{sys?.engine?.threads||sys?.threads||'—'}</Row>
+   <Row label={tr(service||detached?'Motore GGUF':'Motore di inferenza')} onClick={()=>go('bench')}>{sys?.runtime||'—'} · {loaded?.backend||(s.settings.backend&&s.settings.backend!=='auto'?s.settings.backend:tr('Automatico'))}</Row>
+   <Row label={tr("Thread di generazione")}>{loaded?.threads||sys?.threads||'—'}</Row>
  </>}
- {sys?.gpuMonitor===false&&<Row label={tr("Monitoraggio GPU")} onClick={()=>go('settings','hardware')}>{tr('Disattivato')}</Row>}
+  {(gpuSuspended||sys?.gpuMonitor===false)&&<Row label={tr("Monitoraggio GPU")} onClick={()=>go('settings','hardware')}>
+    {tr(gpuSuspended?'Sospeso per questo avvio':'Disattivato')}
+  </Row>}
  <Row label={tr("Lavori in corso")} onClick={()=>go('agents')}>{busy}</Row>
  {context!=null&&context>0&&<Row label={tr(service?'Contesto GGUF':'Contesto per richiesta')}>{tr('{count} token',{count:context.toLocaleString(regional())})}</Row>}
  </div>
  <div className="actions stretch"><Button primary onClick={()=>go('bench')}>{tr("Motori e GPU")}</Button><Button onClick={()=>open('settings')}>{tr("Limiti")}</Button>
-   {loaded ? <MemoryButton manager={manager} kind="gguf"/> :
-    <Button onClick={engine} disabled={busy>0} hint={busy?tr("Attendi la fine del lavoro"):selected?tr("Avvia il motore locale"):tr('Apri Model Hub')}>
+   {model ? <MemoryButton manager={manager} kind="gguf" modelId={model.id}/> :
+    (!selected||gguf.kind==='clear'&&basalt.kind==='clear')&&
+    <Button data-gguf-action={selected?'load':'choose'} onClick={engine} disabled={busy>0} hint={busy?tr("Attendi la fine del lavoro"):selected?tr("Avvia il motore locale"):tr('Apri Model Hub')}>
      {service?tr(selected?'Carica GGUF':'Scegli GGUF'):tr(selected?'Carica modello':'Scegli modello')}
     </Button>}
  </div></article>

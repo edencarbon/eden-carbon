@@ -1,0 +1,7 @@
+Annulla richiesta|Cancel request|Cancelar solicitud|Annuler la demande|Anfrage abbrechen
+Rilascia per trascrivere|Release to transcribe|Suelta para transcribir|Relâchez pour transcrire|Zum Transkribieren loslassen
+Scarta frase e silenzia|Discard phrase and mute|Descartar frase y silenciar|Ignorer la phrase et couper le micro|Satz verwerfen und stummschalten
+Tieni spento il microfono|Keep mic off|Mantener el micrófono apagado|Garder le micro coupé|Mikrofon aus lassen
+Interrompi lettura|Stop reading|Detener lectura|Arrêter la lecture|Vorlesen beenden
+Interrompi e parla|Interrupt and speak|Interrumpir y hablar|Interrompre et parler|Unterbrechen und sprechen
+Attendi «Microfono attivo» prima di parlare.|Wait for “Microphone on” before speaking.|Espera a que aparezca «Micrófono activo» antes de hablar.|Attendez que « Micro activé » s’affiche avant de parler.|Warte mit dem Sprechen, bis „Mikrofon an“ angezeigt wird.

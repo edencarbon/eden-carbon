@@ -32,3 +32,15 @@
 .noca-command > header .inline { flex-wrap: wrap; }
 .noca-command .noca-plan { min-height: auto; }
 .noca-command:focus { outline: none; }
+.noca-command [data-noca-confirm] { width:100%; min-width:0; align-items:center; }
+.noca-command [data-noca-confirm] > small { flex:1 0 100%; }
+.noca-command .noca-decisions {
+  display:flex;
+  align-items:stretch;
+  gap:.6rem;
+  margin-inline-start:auto;
+  min-width:0;
+  max-width:100%;
+}
+.noca-command .noca-decisions .button { white-space:normal; overflow-wrap:anywhere; }
+.noca-command .noca-decisions [data-noca-decline] { min-width:4rem; }

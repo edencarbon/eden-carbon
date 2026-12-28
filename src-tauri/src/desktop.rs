@@ -26,8 +26,8 @@ const CANCELLED: &str = "Lettura dell’immagine interrotta";
 const INVALID: &str = "Immagine non valida per la lettura";
 const MISSING: &str = "Lingua OCR non disponibile in Windows";
 const UNAVAILABLE: &str = "Riconoscimento OCR non disponibile";
-const CHANGED: &str = "La chat, la bozza o i riferimenti sono cambiati. Controlla la destinazione e conferma di nuovo.";
-const BLOCKED: &str = "Passa alla chat locale per aggiungere il testo";
+pub(crate) const CHANGED: &str = "La chat, la bozza o i riferimenti sono cambiati. Controlla la destinazione e conferma di nuovo.";
+pub(crate) const BLOCKED: &str = "Passa alla chat locale per aggiungere il testo";
 const TOO_LONG: &str = "Riduci il testo o libera spazio nella bozza";
 const EMPTY: &str = "Nessun testo trovato in questa area";
 const MAX_EDGE: usize = 4096;
@@ -38,6 +38,7 @@ const LIFETIME: Duration = Duration::from_secs(10 * 60);
 #[derive(Default)]
 pub(crate) struct Workspace {
     windows: Mutex<Option<screens::Lease>>,
+    window_actions: screens::control::State,
     session: Mutex<Option<Session>>,
     mta: Mutex<Option<ocr::Lease>>,
 }
@@ -81,13 +82,21 @@ impl Workspace {
         Ok(())
     }
     pub(crate) fn revoke_all(&self) {
+        self.clear_windows();
         self.session.lock().unwrap().take();
-        self.windows.lock().unwrap().take();
+    }
+    // Cancel a pending confirmation before any slow shutdown work. Neither
+    // OS dialogs nor external window operations run under either lock.
+    pub(crate) fn clear_windows(&self) {
+        self.window_actions.clear(self);
+    }
+    pub(crate) fn window_blur(&self) {
+        self.window_actions.blur(self);
     }
     // Called after committing a chat switch, still holding the DB lock. A
     // switch back cannot resurrect an authorization for a previous visit.
     pub(crate) fn select_chat(&self, p: &str, ch: &str) {
-        self.windows.lock().unwrap().take();
+        self.clear_windows();
         let mut slot = self.session.lock().unwrap();
         if slot
             .as_ref()
@@ -269,7 +278,7 @@ fn decode(a: &Value) -> Result<Frame> {
     ensure!(frame.gray.len() == pixels, INVALID);
     Ok(frame)
 }
-fn clean(s: &str) -> String {
+pub(crate) fn clean(s: &str) -> String {
     // Normalize every line boundary before adding the quotation prefix.
     s.replace("\r\n", "\n")
         .replace(['\r', '\u{0085}', '\u{2028}', '\u{2029}'], "\n")
@@ -321,7 +330,13 @@ fn scope(db: &Connection, p: &str, ch: &str) -> Result<()> {
     );
     Ok(())
 }
-fn append(db: &Connection, p: &str, ch: &str, expected: &Value, snippet: &str) -> Result<()> {
+pub(crate) fn append(
+    db: &Connection,
+    p: &str,
+    ch: &str,
+    expected: &Value,
+    snippet: &str,
+) -> Result<()> {
     let (title, old, refs): (String, String, String) = db.query_row(
         "SELECT title,COALESCE(draft,''),COALESCE(refs,'[]') FROM chats WHERE project=? AND id=?",
         params![p, ch],

@@ -1,7 +1,7 @@
 // In-memory UI plans only. No IPC, browser, network or file transfer.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {approvalKey,checkResult,compatible,review,rowsFor} from '../src/studio/weightkit/plan.ts'
+import {approvalKey,checkResult,compatible,missingActions,review,rowsFor} from '../src/studio/weightkit/plan.ts'
 
 function fixture(video=true) {
   const folders = video ? ['diffusion_models','text_encoders','vae'] : ['checkpoints']
@@ -129,4 +129,47 @@ test('a folder report accounts for every selected digest exactly once', () => {
   assert.equal(checkResult({...report,missing:[]},recipe),false)
   assert.equal(checkResult({...report,conflict:null},recipe),false)
   assert.equal(checkResult({...report,missing:['unknown']},recipe),false)
+})
+
+test('a checked Wan folder with two present files offers only the cached third file for local copy', () => {
+  const {recipe,source,transfers,ids} = fixture()
+  const checked = {present:ids.slice(0,2),missing:[ids[2]],conflict:[]}
+  const downloads = {active:[],waiting:[]}
+  const cached = [transfers[2]]
+  for (const mode of ['queue','copy']) {
+    const actions = missingActions(rowsFor(recipe,cached,mode),checked,downloads)
+    assert.deepEqual(actions,{copy:[ids[2]],queue:[],inspect:[]})
+    const plan = review(source,'copy',rowsFor(recipe,cached,'copy'),actions.copy)
+    assert.equal(plan.bytes,recipe.files[2].bytes)
+    assert.ok(plan.key)
+    assert.equal(review(source,'queue',rowsFor(recipe,cached,'queue'),actions.copy).key,'')
+  }
+})
+
+test('missing files are split by action as transfers change and never include conflicts', () => {
+  const {recipe,transfers,ids} = fixture()
+  const checked = {present:[],missing:[ids[0],ids[2]],conflict:[ids[1]]}
+  const downloads = {active:[],waiting:[]}
+  const actions = (jobs,patch={}) => missingActions(rowsFor(recipe,jobs,'copy'),checked,{...downloads,...patch})
+  const ready = [transfers[1],transfers[2]]
+  assert.deepEqual(actions(ready),{copy:[ids[2]],queue:[ids[0]],inspect:[]})
+  assert.deepEqual(actions(ready,{active:[ids[2]],waiting:[ids[0]]}),{copy:[],queue:[],inspect:[ids[0],ids[2]]})
+  assert.deepEqual(actions([{...transfers[0],state:'running'},...ready]),{copy:[ids[2]],queue:[],inspect:[ids[0]]})
+  assert.deepEqual(actions(transfers),{copy:[ids[0],ids[2]],queue:[],inspect:[]})
+  assert.deepEqual(actions([transfers[2],transfers[2]]),{copy:[],queue:[ids[0]],inspect:[ids[2]]})
+  assert.deepEqual(actions([{...transfers[2],done:1}]),{copy:[],queue:[ids[0]],inspect:[ids[2]]})
+})
+
+test('a checked single-file model can switch between cache and download without suggesting verified files', () => {
+  const {recipe,transfers,ids} = fixture(false)
+  const downloads = {active:[],waiting:[]}
+  const checked = {present:[],missing:ids,conflict:[]}
+  const queue = rowsFor(recipe,[],'copy')
+  const copy = rowsFor(recipe,transfers,'queue')
+  assert.deepEqual(missingActions(queue,checked,downloads),{copy:[],queue:ids,inspect:[]})
+  assert.deepEqual(missingActions(copy,checked,downloads),{copy:ids,queue:[],inspect:[]})
+  for (const rows of [queue,copy]) {
+    const result = missingActions(rows,{present:ids,missing:[],conflict:[]},downloads)
+    assert.deepEqual(result,{copy:[],queue:[],inspect:[]})
+  }
 })

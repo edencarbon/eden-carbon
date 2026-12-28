@@ -3,19 +3,20 @@ import type {LucideIcon} from 'lucide-react'
 import {commandRoute,draftShortcut} from './launch/intent'
 import {serviceShortcut} from './triggers'
 import {cardRoute,nocaCommand,nocaSuggestions,offerControl,type NocaCommand,type NocaControl} from './noca/command'
+import {openNocaPanel} from './noca/SetupReturn'
 import {phraseMatches} from './command-phrases'
 import type {View,State,DialogName} from './types'
 import {tr} from './i18n'
 import {go,open,action,newChat,current,setSettings,getChat,api,exportText,change,notify,confirmAction,route} from './client'
 export const pages:Record<View,[string,LucideIcon,string]>={
  home:['Home',House,'Torna alle azioni rapide e alle attività del progetto corrente.'],
- chat:['Chat',MessagesSquare,'Apri la chat corrente. Invio invia, Maiusc + Invio va a capo ed Esc ferma la risposta.'],
+ chat:['Chat',MessagesSquare,'Apri la chat corrente. Premi Invio per inviare un messaggio o aprire la conferma. Maiusc + Invio va a capo. Esc interrompe la risposta o termina la chiamata.'],
  spaces:['Spazi',PanelsTopLeft,'Seleziona un progetto. Le sue chat e le sue note restano separate dagli altri progetti.'],
- hub:['Model Hub',Box,'Importa un GGUF o scegli un file con hash noto. Il modello si carica in memoria alla prima richiesta.'],
- downloads:['Download',Download,'In Cronologia premi Rimuovi per una voce. Se il download è incompleto, usa Nascondi per ritrovarlo in File parziali da recuperare. Elimina file parziale scarta i dati dopo la conferma. Svuota cronologia e Rimuovi risultati conservano i file sul PC.'],
+ hub:['Model Hub',Box,'Prima di scaricare un modello controlla il profilo in Installati. Qui puoi anche importare un GGUF o aprire un modello Basalt in Connessioni.'],
+ downloads:['Download',Download,'Per una voce, scegli «Rimuovi dalla cronologia». Se resta un file parziale, scegli «Nascondi dalla cronologia» e ritrovalo in «File parziali da recuperare». «Svuota cronologia» e «Rimuovi risultati» conservano i file. «Elimina file parziale» scarta i dati dopo la conferma.'],
  noca:['NVIDIA NOCA',SquareTerminal,'Segui Prossima azione per configurare il sistema Linux dedicato. Con Basalt pronto, scegli Esamina collegamento e poi Collega e avvia NOCA. Conferma a parte il piano scritto. Ferma NOCA chiude il collegamento. Per vedere una finestra apri Schermi.'],
  components:['Componenti',Puzzle,'Configura motori, CUDA, NVIDIA NOCA e strumenti creativi. Trovi i modelli in Model Hub.'],
- system:['Sistema',Monitor,'Leggi le misure locali e gestisci il motore locale. Dopo 15 minuti di inattività si libera la memoria.'],
+ system:['Sistema',Monitor,'Controlla le risorse del PC. EDEN scarica dalla memoria il GGUF di chat dopo 15 minuti di inattività. Per liberare memoria subito, digita /libera in chat e scegli il modello.'],
  agents:['Agenti',Boxes,'In Profili scegli un ruolo e premi Assegna. Prova Inserisci esempio. Per i risultati GGUF apri Lavori. Per Basalt gestito da EDEN scegli Profili → Risposte Basalt. Se torni dalla configurazione nella stessa chat, cerca Riprendi incarico.'],
  library:['Biblioteca',Library,'Scrivi e cerca note Markdown. Le versioni precedenti rimangono recuperabili.'],
  search:['Ricerca',Search,'Trova note, documenti e conversazioni nel progetto attivo.'],
@@ -36,7 +37,7 @@ export const pages:Record<View,[string,LucideIcon,string]>={
  storage:['Archiviazione',HardDrive,'Verifica lo spazio richiesto dai dati dell’app.'],
  extensions:['Plugin e skill',Puzzle,'Gestisci plugin e skill locali o collega strumenti MCP al progetto.'],
  desktop:['Assistente desktop',ScanText,'Ritaglia una finestra o un’immagine e leggi il testo sul PC.'],
- voice:['Voce locale',Mic,'Detta un messaggio o ascolta una risposta con le voci di Windows.'],
+ voice:['Voce locale',Mic,'Detta con Whisper o Windows e ascolta il testo con Kokoro o Windows. Per parlare con un modello locale, apri Chat → Chiamata.'],
  research:['Ricerca web',Globe,'Cerca su Wikipedia e Crossref e salva le fonti che scegli.']
 }
 export const top:View[]=['home','chat','automations','studio','agents','spaces','hub','components','downloads']
@@ -67,7 +68,9 @@ export const registry:CommandItem[]=[
  dialogCmd('contesto','Contesto',Settings2,'settings','Limita i token per richiesta. Aumentandoli cresce la memoria necessaria.'),
  dialogCmd('token','Limiti e budget',Activity,'settings','Configura il massimo per risposta e il budget cumulativo di questa chat.'),
  dialogCmd('aiuto','Guida ai comandi',LifeBuoy,'guide','Cerca le guide offline o premi F1 su un controllo.'),
- dialogCmd('lavoro','Nuovo lavoro',CopyPlus,'delegate','Scegli un agente e scrivi l’obiettivo. Con un GGUF scegli Avvia. Per Basalt gestito da EDEN collega il modello, premi Controlla la richiesta e poi Conferma e avvia. Una chiave API della chat non alimenta gli agenti locali.'),
+ {...dialogCmd('lavoro','Nuovo lavoro',CopyPlus,'delegate','Scegli un agente e scrivi l’obiettivo. Con un GGUF scegli Avvia. Per Basalt gestito da EDEN collega il modello, premi Controlla la richiesta e poi Conferma e avvia. Una chiave API della chat non alimenta gli agenti locali.'),example:'/lavoro'},
+ {...dialogCmd('coordina','Coordina',Network,'coordinator','Scrivi un obiettivo dopo /coordina. Controlla il percorso suggerito e scegli come procedere.'),
+  example:'/coordina',aliases:'coordinatore coordinator coordinate coordinar coordinador coordonner coordinateur koordinieren koordinator A01'},
  {id:'vault',name:'Scambio cartelle',icon:FolderOpen,category:'Biblioteca',aliases:'obsidian markdown import export cartella vault',help:'Controlla nomi, allegati e file esclusi prima di copiare.',run:()=>go('library','vault')},
  {id:'nota',name:'Nuova nota',icon:FileText,category:'Biblioteca',help:'Crea una bozza Markdown nel progetto.',run:()=>go('library','new')},
  {id:'file',name:'Allega file',icon:FileBox,category:'Chat',help:'Scegli un file di testo UTF-8 fino a 1 MB. L’app ne salva una copia nel progetto.',run:()=>go('chat','attach')},
@@ -140,12 +143,15 @@ function nocaItem(request:NocaCommand):CommandItem{
  const common={icon:SquareTerminal,category:'NVIDIA NOCA'}
  if(request.kind==='help')return {...common,id:'noca-help',name:'Comandi NOCA',usage:tr('/noca aiuto'),help:nocaGuide,
   run:()=>open('help',{title:tr('Comandi NOCA'),text:tr(nocaGuide)})}
+ if(request.kind==='pc')return {...common,id:'noca-pc',name:'Questo PC',icon:Monitor,usage:tr('/noca pc'),example:'/noca pc',
+  help:'Apri Schermi per organizzare le finestre di Windows. Nessuna cattura automatica.',
+  run:()=>go('desktop','screens')}
  if(request.kind==='screens'){
   const suffix=request.number ? ':'+request.number : ''
   return {...common,id:'noca-screens'+suffix,name:request.number?tr('Schermi virtuali NOCA')+' · '+request.number:'Schermi virtuali NOCA',
    usage:tr('/noca schermi')+(request.number?' '+request.number:''),
    help:'Apri gli schermi virtuali NOCA. Aggiungi un numero da 1 a 8 per sceglierne uno.',
-   run:()=>go('noca','screens'+suffix)}
+   run:()=>openNocaPanel('screens',request.number)}
  }
  const {action,goal}=request.control
  if(action==='desk-start'||action==='desk-stop'){
@@ -166,17 +172,29 @@ export function serviceAction(text:string):LocalAction|undefined{
  const shortcut=serviceShortcut(text)
  if(!shortcut)return
  const command=registry.find(item=>item.id===shortcut.id)
+ if(command?.id==='coordina'){
+  // Keep the text inside the explicit dialog callback, never in the command
+  // id, a search result label, a native preference or a chat request.
+  const goal=text.trim().replace(/^\S+\s*/u,'')
+  const extra=goal.length>20000
+  return {command:{...command,usage:tr('/coordina'),run:goal&&!extra?()=>open('coordinator',{goal}):command.run},
+   extra,issue:extra?'Bozza troppo lunga':undefined}
+ }
  if(command)return {command,extra:shortcut.extra,issue:shortcut.extra?
   ['api-keys','api-usage','connessioni','offline'].includes(command.id)
    ?'Usa il comando da solo. Inserisci le chiavi solo nel campo dedicato.'
    :'Usa il comando da solo. Per le istruzioni digita /aiuto.':undefined}
 }
 export function searchCommands(s:State,q:string,enabledOnly=false){
+ if(serviceShortcut(q)?.id==='coordina'){
+  const action=serviceAction(q)
+  return action&&!action.extra?[action.command]:[]
+ }
  const noca=nocaCommand(q)
  if(noca){
   if(noca.kind!=='open'&&noca.kind!=='invalid'&&!(noca.kind==='screens'&&noca.number))return [nocaItem(noca)]
   const options=nocaSuggestions(q).map(verb=>nocaItem(typeof verb==='object'
-   ? {kind:'control',control:verb} : verb==='help'||verb==='screens'
+   ? {kind:'control',control:verb} : verb==='help'||verb==='screens'||verb==='pc'
    ? {kind:verb} : {kind:'control',control:{action:verb,goal:''}}))
   // Enter on a number alone always selects the desktop, even when actions
   // for that slot are also offered by the command list.
@@ -220,6 +238,7 @@ export function runCommand(c:CommandItem){
   })
  }
  void api('preferences',{key:'recent',value:[c.id,...(current().recent||[]).filter(s=>s!==c.id)].slice(0,8)}).catch(()=>{})
+ if(c.view==='noca')return openNocaPanel()
  if(c.view)return go(c.view)
  if(c.task)return setSettings({task:c.task}).then(()=>{go('chat');notify(tr('Compito attivo · {name}',{name:tr(c.name)}))})
  return c.run?.()

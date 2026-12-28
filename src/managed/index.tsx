@@ -1,11 +1,15 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { ArrowRight, Check, Cpu, Play, Plug, RefreshCw, SlidersHorizontal, Square, Unplug } from 'lucide-react'
 import { formatBytes, getProject, go, kilo, useStateData } from '../client'
 import { localTitle, regional, tr } from '../i18n'
 import { Button, Select } from '../ui'
 import { MemoryButton } from '../model-memory'
+import { followBasalt } from '../noca/SetupReturn'
+import { useProfileRoute } from '../model-library/useProfileRoute'
 import { contexts, controls, defaults, levels, memory, type Options, type Reasoning, type Status } from './logic'
 import type { Managed } from './useManaged'
+import { homeStart } from './engineSwitch'
+import { useEngineSwitch } from './useEngineSwitch'
 import './style.css'
 
 const labels = {
@@ -37,11 +41,18 @@ export function ManagedPicker({status}: {status: Status}) {
 
 type OperationProps = { owner: Managed; status: Status; options: Options; compact?: boolean; switching?: boolean }
 function Actions({ owner, status, options, compact, switching }: OperationProps) {
-  const s = useStateData()
+  const {s, gguf, basalt, review} = useEngineSwitch(owner)
+  const guidance = useId()
   const access = controls(s, status, options)
   const { action, run, reading, stale } = owner
   const blocked = !!action || reading || stale
+  const alternate = useProfileRoute(s, owner, status)
+  const offerLibrary = !!alternate && !s.profile.offline
   const showStart = access.idle && !s.connection && !access.mismatch
+  const offerStart = compact ? homeStart(s, owner) : showStart && !!status.choices.length && !stale
+  const checkNeeded = gguf.kind === 'check' || basalt.kind === 'check'
+  const switchNeeded = gguf.kind !== 'clear' || basalt.kind !== 'clear'
+  const explainSwitch = offerStart && switchNeeded && !action
   const canStop = access.stop || action === 'start' || stale
   const label = action === 'stop' ? 'Arresto di Basalt…' : action === 'start' ? 'Avvio di Basalt…' :
     action === 'attach' ? 'Collegamento alla chat…' : action === 'detach' ? 'Scollegamento dalla chat…' :
@@ -51,8 +62,9 @@ function Actions({ owner, status, options, compact, switching }: OperationProps)
       <span role="status" data-managed="state" className="managed-state">
         {access.attached && !action && <Check size={16} aria-hidden />}{tr(stale ? 'Stato da verificare' : label)}
       </span>
-      {showStart && !!status.choices.length && !stale && (!compact || access.valid) && (
-        <Button data-managed="start" primary disabled={blocked || !access.start}
+      {offerStart && (
+        <Button data-managed="start" primary disabled={blocked || !access.start || switchNeeded}
+          aria-describedby={explainSwitch ? guidance : undefined}
           onClick={() => { void run('start', options) }}>
           <Play size={16} aria-hidden />{tr('Avvia e collega Basalt')}
         </Button>
@@ -77,16 +89,28 @@ function Actions({ owner, status, options, compact, switching }: OperationProps)
         onClick={() => { void run('stop', options) }}>
         <Square size={15} aria-hidden />{tr('Ferma Basalt')}
       </Button>}
-      {access.idle && !stale && !status.choices.length && (
-        <Button data-managed="find" primary onClick={()=>go('hub',s.profile.offline?'installed':'Basalt')}>
+      {access.idle && !stale && !status.choices.length && <>
+        {offerLibrary && <Button data-managed="library" primary onClick={()=>followBasalt('hub','installed')}>
+          {tr('I miei modelli')} <ArrowRight size={17} aria-hidden/>
+        </Button>}
+        <Button data-managed="find" primary={!offerLibrary} onClick={()=>followBasalt('hub',s.profile.offline?'installed':'Basalt')}>
           <Cpu size={17} aria-hidden/>{tr(s.profile.offline?'I miei modelli':'Cerca modelli Basalt')}
         </Button>
-      )}
+      </>}
       {compact && <Button data-managed="manage" onClick={manage}
         primary={showStart && !stale && !access.valid && !!status.choices.length}>
         <SlidersHorizontal size={17} aria-hidden />{tr(showStart && !stale && !access.valid && status.choices.length?'Scegli modello Basalt':'Gestisci Basalt')}
       </Button>}
     </div>
+    {explainSwitch && <div className="managed-note" data-engine-switch="gguf" style={{flexBasis:'100%'}}>
+      {gguf.kind === 'release' ? <>
+        <span id={guidance}><bdi>{gguf.model.name}</bdi> · {tr('Libera la memoria occupata da questo GGUF. Poi puoi avviare Basalt.')}</span>
+        <MemoryButton manager={owner} kind="gguf" modelId={gguf.model.id}/>
+      </> : checkNeeded && !reading && gguf.kind !== 'wait' ? <>
+        <span id={guidance}>{tr('Stato dei modelli incompleto. Aggiorna e riprova.')}</span>
+        <Button data-engine-refresh="" onClick={review}><RefreshCw size={16} aria-hidden/>{tr('Ricontrolla la memoria')}</Button>
+      </> : <span id={guidance} role="status">{tr('Operazione in corso')}</span>}
+    </div>}
     {!compact && !switching && !s.restored && (
       <div className="managed-boot">
         <label className="check">
@@ -95,11 +119,15 @@ function Actions({ owner, status, options, compact, switching }: OperationProps)
             disabled={blocked || status.state==='starting' || status.state==='stopping' ||
               !status.autoStart && (!access.attached || s.paused || s.stopped)}
             onChange={()=>{void run('autostart',options)}}/>
-          {tr('Carica il modello quando apri EDEN con questo progetto')}
+          {tr(s.lightLaunch
+            ? 'Carica il modello all’avvio normale di EDEN con questo progetto'
+            : 'Carica il modello quando apri EDEN con questo progetto')}
         </label>
-        <small id="managed-boot-detail">{tr(status.autoStart || access.attached
-          ? 'Usa la GPU appena apri EDEN. Se cambi modello o parametri di avvio, dovrai riattivare questa opzione.'
-          : 'Avvia Basalt e collegalo a questa chat per attivare il caricamento automatico.')}</small>
+        <small id="managed-boot-detail">{tr(!status.autoStart && !access.attached
+          ? 'Avvia Basalt e collegalo a questa chat per attivare il caricamento automatico.'
+          : s.lightLaunch
+            ? 'In questa finestra Basalt si avvia solo su richiesta. L’avvio automatico usa la GPU. Riattiva l’opzione se cambi modello o parametri.'
+            : 'Usa la GPU appena apri EDEN. Se cambi modello o parametri di avvio, dovrai riattivare questa opzione.')}</small>
       </div>
     )}
     {owner.error && <p role="alert">{tr(owner.error)}</p>}

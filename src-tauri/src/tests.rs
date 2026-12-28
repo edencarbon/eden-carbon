@@ -315,7 +315,13 @@ fn rejects_broken_files_and_unapproved_transfers() -> Result<()> {
         app.dispatch("hub.search", &json!({"query":"test"}))
             .is_err()
     );
+    // The RAM check must not initialize DXGI or NVML on the host.
+    let mut profile = app.snapshot()?["profile"].clone();
+    profile["gpuMonitor"] = json!(false);
+    app.dispatch("profile", &json!({"value":profile}))?;
+    assert!(!app.gpu_monitor.load(SeqCst));
     assert!(!app.system_status()?["total"].is_null());
+    assert!(app.hardware.get().is_none());
     drop_service(app);
     Ok(())
 }

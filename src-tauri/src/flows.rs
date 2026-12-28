@@ -691,6 +691,12 @@ impl Service {
                 output["chat"] = json!(chat);
                 finish_flow(&tx, p, j, &output)?;
                 ensure!(!self.emergency.load(SeqCst), "Arresto globale attivo");
+                if let Some(turn) = self
+                    .voice
+                    .revoke_call_if(|project, old| project == p && old != chat.as_str())
+                {
+                    turn.cancel_in(&tx)?;
+                }
                 tx.commit()?;
                 self.desktop.select_chat(p, &chat);
                 self.vision.select_chat(p, &chat);

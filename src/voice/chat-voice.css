@@ -1,0 +1,225 @@
+/* The control shares the action row. It does not reduce the typing width. */
+.cv-stage:empty,.conversation .messages>.cv-stage:not(:empty)~.empty { display:none }
+.cv-stage:not(:empty) {
+  display:grid;
+  place-items:center;
+  flex:1 0 auto;
+  align-self:stretch;
+  min-height:min(100%,16rem);
+  margin:auto;
+}
+.cv-presence {
+  display:grid;
+  justify-items:center;
+  gap:.62rem;
+  padding:1.75rem .45rem .8rem;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+.cv-voice-symbol {
+  width:4.7rem;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:var(--ink);
+  color:var(--bg);
+  display:grid;
+  place-items:center;
+  position:relative;
+  margin:.6rem 0 1.65rem;
+}
+.cv-voice-symbol span {
+  pointer-events:none;
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  border:1px solid var(--ink);
+  opacity:.26;
+  transition:transform 90ms linear;
+}
+.cv-voice-symbol span:first-child { opacity:.13 }
+.cv-presence h3 { font-size:clamp(1.3rem,2.4vw,1.8rem); margin:0 }
+.cv-presence p,.cv-presence small { margin:0; color:var(--dim); line-height:1.55 }
+.cv-presence small { display:flex; align-items:center; gap:.45rem; margin-top:.4rem }
+.cv-presence kbd { border:1px solid var(--line); padding:.05rem .35rem; border-radius:.3rem; background:var(--panel) }
+.view-chat:has([data-chat-voice="live"])>.toast {
+  bottom:auto;
+  top:4rem;
+  max-height:24vh;
+  overflow:auto;
+}
+.voice-setup-options { gap:.45rem }
+.voice-setup-options .button { white-space:normal; height:auto; min-height:2.35rem; overflow-wrap:anywhere }
+@media (prefers-reduced-motion:reduce) {
+  .cv-voice-symbol span { transform:scale(1.16) !important; transition:none }
+  .cv-voice-symbol span:first-child { transform:scale(1.3) !important }
+}
+@media (max-height:650px) {
+  .cv-presence { padding:.35rem 0; gap:.25rem }
+  .cv-voice-symbol { display:none }
+  .cv-stage:not(:empty) { min-height:min(100%,6rem) }
+}
+.shell.view-chat .conversation .composer:has(>[data-chat-voice]) {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  container:voice-composer / inline-size;
+}
+.shell.view-chat .conversation .composer:has(>[data-chat-voice])>.attachbuttons { grid-column:1 }
+.shell.view-chat .conversation .composer:has(>[data-chat-voice])>.button.primary {
+  grid-column:3;
+  grid-row:2;
+  white-space:normal;
+  height:auto;
+  overflow-wrap:anywhere;
+  max-width:min(42vw,calc(100cqi - 16.5rem));
+}
+[data-chat-voice="idle"] {
+  grid-row:2;
+  grid-column:2;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:.18rem;
+  min-width:0;
+  container:voice-actions / inline-size;
+}
+[data-chat-voice="idle"] .button[data-voice] {
+  flex:none;
+  min-width:2.1rem;
+  min-height:2.1rem;
+  padding:.36rem .54rem;
+  gap:.38rem;
+  color:var(--ink);
+  font-size:.875rem;
+  border-radius:.6rem;
+}
+[data-chat-voice="idle"] .button[data-voice="call"] { background:var(--soft) }
+[data-chat-voice="idle"] .button[data-voice]:hover { background:var(--hover) }
+[data-chat-voice="idle"] .button[data-voice="configure"] { color:var(--dim) }
+[data-chat-voice="idle"] .button[data-voice] svg { flex:none }
+@container voice-actions (max-width:23rem) {
+  [data-voice="configure"] span { display:none }
+}
+@container voice-actions (max-width:16rem) {
+  .button[data-voice] span { display:none }
+  [data-chat-voice="idle"] .button[data-voice] { padding:.28rem; min-width:1.9rem }
+}
+@container voice-composer (max-width:29rem) {
+  .shell.view-chat .conversation .composer:has(>[data-chat-voice])>.attachbuttons {
+    display:grid;
+    grid-template-columns:repeat(2,auto);
+  }
+  .shell.view-chat .conversation .composer:has(>[data-chat-voice])>.button.primary {
+    padding-inline:.44rem;
+    max-width:32cqi;
+  }
+}
+@container voice-composer (max-width:18rem) {
+  .shell.view-chat .conversation .composer:has(>[data-chat-voice])>.button.primary {
+    grid-column:1 / -1;
+    grid-row:3;
+    max-width:100%;
+    width:100%;
+  }
+}
+.shell.view-chat .conversation .composer:has(>[data-chat-voice="live"])>:is(.attachbuttons,textarea,.button.primary) {
+  display:none;
+}
+[data-chat-voice="live"] {
+  display:flex;
+  grid-column:1 / -1;
+  gap:.54rem .8rem;
+  align-items:center;
+  min-height:3.85rem;
+  flex-wrap:wrap;
+  padding:.2rem;
+  min-width:0;
+}
+.cv-status,.cv-target { display:flex; align-items:center; gap:.68rem; min-width:0 }
+.cv-status { flex:1 1 11rem }
+.cv-status>div,.cv-target>div { display:grid; gap:.16rem; min-width:0 }
+.cv-status strong { font-size:.94rem; font-weight:600; overflow-wrap:anywhere }
+.cv-status small { text-overflow:ellipsis; overflow:hidden; white-space:nowrap; color:var(--dim) }
+.cv-target>svg,.cv-status>svg { flex:none; color:var(--accent) }
+[data-chat-voice="live"] meter { flex:0 1 4.65rem; width:4.65rem; height:.76rem; accent-color:var(--accent) }
+[data-chat-voice="live"] meter::-webkit-meter-bar { border:0; background:var(--hover) }
+[data-chat-voice="live"] meter::-webkit-meter-optimum-value { background:var(--accent) }
+.cv-clock { color:var(--dim); font-size:.87rem; font-variant-numeric:tabular-nums }
+.cv-toolbar { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; margin-inline-start:auto; gap:.42rem }
+.cv-toolbar .button { min-height:2.25rem; gap:.38rem; font-size:.885rem; white-space:normal; padding:.46rem .7rem }
+.cv-toolbar .button svg { flex:none }
+.cv-toolbar .button { max-width:100%; overflow-wrap:anywhere }
+.cv-toolbar .button[data-voice-end] { color:var(--inverse); background:var(--accent) }
+.cv-toolbar .button[data-voice-end]:hover { box-shadow:0 0 0 1px var(--bg),0 0 0 2px var(--accent) }
+dialog:has(.cv-review[data-review-mode="call"]) { width:min(44rem, calc(100% - 2rem)) }
+.cv-review { display:grid; gap:.8rem; min-width:0; overflow-wrap:anywhere; container-type:inline-size }
+.cv-review [data-voice-choice] .button { min-width:0; max-width:100%; overflow-wrap:anywhere; white-space:normal; height:auto }
+.cv-review [data-voice-choice] > div { min-width:0 }
+.cv-review [data-voice-choice] > small { color:var(--ink) }
+@container (min-width:36rem) {
+  .cv-review .cv-options:has(> label:nth-child(3)) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .cv-review .cv-options:has(> label:nth-child(3)) label:last-child { grid-column:auto }
+}
+.cv-review p { color:var(--ink); line-height:1.5; margin:0 }
+.cv-information { display:grid; gap:.58rem }
+.cv-information small { display:flex; align-items:flex-start; gap:.65rem }
+.cv-information svg { flex:none; margin-top:.08rem }
+.cv-review :is(small,label) { color:var(--dim); line-height:1.45 }
+.cv-review [role="alert"] { color:var(--ink); padding:.48rem .75rem; border-inline-start:.18rem solid var(--accent) }
+.cv-target { padding-bottom:.72rem; border-bottom:1px solid var(--line) }
+.cv-options { display:grid; gap:.65rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)) }
+.cv-options label { min-width:0; display:grid; gap:.32rem }
+.cv-options label:last-child:nth-child(odd) { grid-column:1 / -1 }
+.cv-options select { min-width:0; max-width:100%; text-overflow:ellipsis }
+.cv-passage {
+  max-height:clamp(4.5rem,24vh,14rem);
+  overflow:auto;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  padding:.8rem 1rem;
+  line-height:1.55;
+  background:var(--soft);
+  border-radius:.72rem;
+}
+.cv-passage:focus-visible { outline:2px solid var(--ink); outline-offset:2px }
+.cv-review .cv-caption-option { min-width:0; min-height:2rem; font-size:.9rem; color:var(--ink) }
+.cv-caption-option :is(input,svg) { flex:none }
+.cv-caption-option input[type="checkbox"] { padding:0; accent-color:var(--accent) }
+.cv-caption-option input:focus-visible { outline:2px solid var(--ink); outline-offset:3px }
+/* Keep the caption above the call controls. The text has its own scroll
+   area if the available space is reduced by the toolbar or zoom. */
+.cv-caption-scroll {
+  flex:0 0 100%;
+  min-width:0;
+  max-width:100%;
+  max-block-size:clamp(3.2rem,calc(100dvh - var(--thread-top, 11rem) - 14rem),11rem);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  padding:.42rem .65rem;
+  border-radius:.72rem;
+  color:var(--ink);
+  background:var(--soft);
+  font-size:clamp(.92rem,4cqi,1.05rem);
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.cv-caption-scroll [data-voice-caption] { max-width:68ch; margin-inline:auto }
+.shell.view-chat .conversation .thread:has(.cv-caption-scroll) .messages { min-height:0 }
+@container voice-composer (max-width:34rem) {
+  [data-chat-voice="live"] { gap:.46rem; padding:.12rem }
+  .cv-status { flex-basis:9rem }
+  .cv-toolbar { flex:1 0 100%; justify-content:space-between }
+  .cv-toolbar .button { padding:.45rem .58rem }
+  .cv-toolbar [data-voice-mute] span { display:none }
+  .cv-toolbar [data-voice-mute] { flex:none; width:2.25rem }
+  [data-chat-voice="live"] meter { width:3rem; flex-basis:3rem }
+}
+[data-chat-voice] button:focus-visible,.cv-review select:focus-visible,.cv-caption-scroll:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+@media (forced-colors:active) {
+  [data-chat-voice] button:focus-visible,.cv-review select:focus-visible,.cv-caption-scroll:focus-visible,.cv-caption-option input:focus-visible { outline-color:Highlight }
+  .cv-toolbar .button[data-voice-end] { border:2px solid ButtonText }
+}

@@ -52,7 +52,7 @@
 .noca-next:has(.noca-action) > div:first-child { flex: 1 1 18rem }
 .noca-next p { line-height: 1.45; margin: .15rem 0 0 }
 .noca-next .button { flex: 0 0 auto }
-.noca-quick { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--gap) }
+.noca-quick { gap: var(--gap) }
 .noca-quick .button.plain {
   border: 1px solid var(--line);
   background: var(--panel);
@@ -81,13 +81,13 @@
 .noca-log .rows { margin-block: .8rem }
 .noca-grid [data-step], .noca-grid [data-noca] { scroll-margin-block: 2rem }
 @media (max-width: 55rem) {
+  .noca-quick { grid-template-columns: minmax(0,1fr) }
   .noca-path { grid-template-columns: minmax(0,1fr); gap: .8rem }
   .noca-path > li + li { padding-inline-start: 0; border-inline-start: none }
   .noca-path > li { padding-inline-end: 0 }
   .noca-next { flex-wrap: wrap }
 }
 @media (max-width: 41rem) {
-  .noca-quick { grid-template-columns: minmax(0,1fr) }
   .noca-next .button { width: 100%; max-width: 100% }
   .view-noca .pagehead { flex-wrap: wrap }
 }

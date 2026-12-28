@@ -1,5 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { controls, defaults, memory, statusOf } from '../src/managed/logic.ts'
+import { basaltState, ggufState, homeStart, noGguf } from '../src/managed/engineSwitch.ts'
+import { residents } from '../src/model-memory/logic.ts'
+import { acceptChoice, confirmedFields, observeChatService, pendingSwitch } from '../src/model-memory/chatSession.ts'
 
 const model = { id: 'a', name: 'Example A', bytes: 10e9 }
 const example = { installed: true, ready: false, state: 'idle', parallel: 2, context: 16384, reasoning: 'medium',
@@ -56,4 +59,125 @@ assert.equal(controls({ ...s, connection: manual }, attached, options).other, tr
 assert.equal(controls({ ...s, connection: { ...manual, managed: true } }, attached, options).attached, true)
 assert.equal(controls({ ...s, stopped: true }, ready, options).stop, true)
 assert.equal(controls(s, { ...idle, state: 'starting' }, options).stop, true)
-console.log('PASS managed model boundaries, distinct services, native VRAM estimate and stop availability')
+{
+  assert.equal(homeStart(s, {status: idle}), true)
+  assert.equal(homeStart(s, {status: ready}), false)
+  assert.equal(homeStart(s, {status: idle, stale: true}), false)
+  assert.equal(homeStart({...s, connection: manual}, {status: idle}), false)
+  assert.equal(homeStart(s, {status: {...both, selected: undefined}}), false)
+  const at = 100000
+  const models = [{id:'7'.repeat(64), name:'Resident GGUF'}, {id:'8'.repeat(64), name:'Selected GGUF'}]
+  const engine = {model:models[0].id, generation:'a'.repeat(32), backend:'CPU'}
+  const empty = {at, engine:null}
+  const sample = {at, engine}
+  const active = residents({models}, engine)
+  for (const reading of [undefined, {at}, sample, {...empty, at:at-4000}, {...empty, at:at+1}])
+    assert.equal(noGguf(reading, at), false)
+  assert.equal(noGguf(empty, at+3999), true)
+  assert.equal(ggufState(empty, [], false, at).kind, 'clear')
+  assert.equal(ggufState(empty, [], true, at).kind, 'wait')
+  assert.equal(ggufState(sample, active, true, at).kind, 'wait')
+  assert.equal(ggufState(sample, active, false, at+4000).kind, 'check')
+  assert.equal(ggufState(sample, [], false, at).kind, 'check', 'Ignore a retired generation')
+  for (const change of [{generation:'b'.repeat(32)}, {model:models[1].id}])
+    assert.equal(ggufState(sample, residents({models}, {...engine, ...change}), false, at).kind, 'check')
+  for (const change of [{generation:undefined}, {model:''}, {backend:'unknown'}]) {
+    const invalid = {...engine, ...change}
+    assert.equal(ggufState({at, engine:invalid}, residents({models}, invalid), false, at).kind, 'check')
+  }
+  for (const backend of ['CPU','CUDA0','Vulkan1']) {
+    const cpuOrGpu = {...engine,backend}
+    const row = ggufState({at,engine:cpuOrGpu}, residents({models}, cpuOrGpu), false, at)
+    assert.equal(row.kind, 'release')
+    assert.equal(row.model.name, models[0].name)
+    assert.equal(row.model.backend, backend)
+  }
+  const live = {id:'e'.repeat(64),generation:'1'.repeat(32)}
+  const status = {...ready, live, model:'Resident Basalt'}
+  const owned = residents({models}, null, status)
+  const managedLink = {...manual,managed:true}
+  for (const connection of [undefined, manual, managedLink]) {
+    const resident = basaltState({...s, connection, managedBusy:true}, {status}, owned)
+    assert.equal(resident.kind, 'release')
+    assert.equal(resident.model.id, live.id)
+  }
+  assert.equal(basaltState(s, {status:idle}).kind, 'clear')
+  assert.equal(basaltState({...s,connection:manual}, {}).kind, 'clear')
+  assert.equal(basaltState({...s,connection:managedLink}, {status:idle}).kind, 'check')
+  assert.equal(basaltState({...s,managedBusy:true}, {status:idle}).kind, 'check')
+  assert.equal(basaltState(s, {status:ready}).kind, 'check')
+  assert.equal(basaltState(s, {status}).kind, 'check', 'A retired Basalt row cannot authorize a load')
+  assert.equal(basaltState(s, {status,stale:true}, owned).kind, 'check')
+  for (const state of ['starting','stopping'])
+    assert.equal(basaltState(s, {status:{...idle,state}}).kind, 'wait')
+  for (const update of [{reading:true}, {action:'start'}, {action:'stop'}])
+    assert.equal(basaltState(s, {status,...update}, owned).kind, 'wait')
+}
+// A remembered transition is local to this profile and project. A model name,
+// a repeated refresh or a late decision from another service is not consent.
+const original = {profile:{id:'main'}, project:'a', chat:'first', projects:[{id:'a'},{id:'b'}], settings:{model:'gguf'}}
+const alternate = {...original, project:'b', chat:'second'}
+const manager = {...manual, id:'first', managed:true, model:'Sample'}
+function update(state) {
+  observeChatService(state)
+  return pendingSwitch(state)
+}
+assert.equal(update(original),undefined)
+assert.equal(update({...original,connection:manager}),undefined)
+const decision = update(original)
+assert.equal(decision.managed,true)
+assert.equal(update(alternate),undefined)
+assert.equal(update({...alternate,connection:manual}),undefined)
+const elsewhere = update(alternate)
+assert.equal(elsewhere.managed,false)
+assert.equal(update(original),decision)
+acceptChoice(original,elsewhere,'gguf')
+acceptChoice(original,decision,'other-gguf')
+assert.equal(update(original),decision)
+assert.equal(update({...original,connection:manager}),undefined)
+const replacement = update(original)
+assert.notEqual(replacement,decision)
+acceptChoice(original,decision,'gguf')
+assert.equal(update(original),replacement)
+acceptChoice(original,replacement,'gguf')
+assert.equal(update(original),undefined)
+assert.equal(update(alternate),elsewhere)
+assert.equal(update({...alternate,personalProfile:true}),undefined)
+assert.equal(update({...alternate,personalProfile:true,connection:manager}),undefined)
+assert.equal(update({...alternate,profile:{id:'other'},personalProfile:true}),undefined)
+assert.equal(update({...original,connection:manager}),undefined)
+assert.equal(update({...original,restored:true}),undefined)
+console.log('PASS managed model boundaries, scoped chat decisions, distinct services, native VRAM estimate and stop availability')
+
+// A managed engine stopped before the app was closed. Never reconstruct
+// its identity from a filename, a saved plan or another project's preference.
+const prior = {ticket:'0'.repeat(32), model:'a'.repeat(64)}
+const reopened = {...original, personalProfile:true, previousManaged:prior}
+const persisted = update(reopened)
+assert.equal(persisted.managed, true)
+assert.equal(persisted.engine, 'Basalt')
+assert.equal(persisted.ticket, prior.ticket)
+assert.equal(persisted.model, prior.model)
+assert.equal(update({...reopened, previousManaged:{...prior}}), persisted)
+assert.deepEqual(confirmedFields(persisted, 'gguf'), {confirmedManagedTicket:prior.ticket, model:'gguf'})
+assert.deepEqual(confirmedFields(undefined, 'gguf'), {})
+assert.deepEqual(confirmedFields(elsewhere, 'gguf'), {})
+// Changing the service invalidates a delayed permission even if the same
+// managed file remains selected. Navigation and a stale choice consume nothing.
+assert.equal(update({...reopened, connection:manager}), undefined)
+const detached = update(reopened)
+assert.notEqual(detached, persisted)
+const replaced = {...reopened, previousManaged:{...prior, ticket:'f'.repeat(32)}}
+const guard = update(replaced)
+assert.notEqual(guard, detached)
+acceptChoice(replaced, detached, 'gguf')
+assert.equal(update(replaced), guard)
+assert.equal(update({...alternate, personalProfile:true}), undefined)
+assert.equal(update(replaced), guard)
+assert.equal(update({...replaced, previousManaged:undefined}), undefined)
+assert.equal(update(original), undefined)
+assert.equal(update(reopened).ticket, prior.ticket)
+assert.equal(update({...reopened, connection:manual, previousManaged:undefined}), undefined)
+assert.equal(update(reopened).managed, true)
+assert.equal(update({...original,restored:true}), undefined)
+console.log('PASS profile-scoped return from Basalt, matching send tickets and fresh reconnection')

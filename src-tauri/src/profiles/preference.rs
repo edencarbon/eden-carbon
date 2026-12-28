@@ -109,8 +109,75 @@ fn verify<'a>(
 }
 
 pub(super) fn selected(base: &Path, listed: Option<&[Choice]>) -> Result<Option<PathBuf>> {
+    resolve(base, listed, false)
+}
+
+pub(super) fn verified_default(base: &Path) -> Result<PathBuf> {
+    Ok(resolve(base, None, true)?.unwrap_or_else(|| base.to_owned()))
+}
+
+// A child already has a destination. Never consult or modify the startup
+// preference. Hold the directory chain and database until Service::open has
+// taken ownership, without preventing SQLite from deleting transient files.
+pub(super) fn pin_light_target(
+    base: &Path,
+    destination: &Path,
+    restored: bool,
+) -> Result<Vec<File>> {
+    let root = destination.join("Dati");
+    let mut keep = pin_base(&root)?;
+    keep.push(pin(&root.join("carbon.sqlite"), false)?);
+    // Restored copies were checked by backup::verified_copy and are never
+    // enrolled profiles. Probe the copy's own session, not its parent's.
+    if !restored {
+        let id = if destination == base {
+            None
+        } else {
+            let owner = destination
+                .file_name()
+                .and_then(|name| name.to_str())
+                .filter(|id| super::valid_id(id))
+                .context(UNAVAILABLE)?;
+            ensure!(destination == base.join("Profili").join(owner), UNAVAILABLE);
+            Some(owner.to_owned())
+        };
+        let choice = Choice {
+            id,
+            root: root.clone(),
+        };
+        verify(
+            base,
+            std::slice::from_ref(&choice),
+            &choice.key(),
+            &mut Vec::new(),
+        )?;
+    }
+    ensure!(!super::session_in_use(&root)?, UNAVAILABLE);
+    Ok(keep)
+}
+
+fn resolve(
+    base: &Path,
+    listed: Option<&[Choice]>,
+    require_existing: bool,
+) -> Result<Option<PathBuf>> {
     let path = base.join(FILE);
     if absent(&path) {
+        // No preference means standard. A light launch must verify that
+        // installation too, without creating an empty replacement profile.
+        if require_existing {
+            let mut pins = pin_base(base)?;
+            let standard = Choice {
+                id: None,
+                root: base.join("Dati"),
+            };
+            verify(
+                base,
+                std::slice::from_ref(&standard),
+                &standard.key(),
+                &mut pins,
+            )?;
+        }
         return Ok(None);
     }
     let mut pins = pin_base(base)?;

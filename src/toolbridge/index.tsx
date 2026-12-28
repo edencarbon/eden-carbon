@@ -13,8 +13,8 @@ import {
 } from './source'
 
 const choices = ['chat', 'automations', 'image', 'video', 'note'] as const
-const agentChoices = [...choices, ...actionTargets] as const
-const stepChoices = ['chat', 'image', 'video', ...actionTargets] as const
+const agentChoices = [...choices, 'coordinator', ...actionTargets] as const
+const stepChoices = ['chat', 'image', 'video', 'coordinator', ...actionTargets] as const
 type DraftFlags = { dirty?: boolean }
 type Close = DraftFlags & { close: () => void }
 type Append = (close: () => void) => ReactNode

@@ -29,7 +29,7 @@ const VERIFY: &str =
     "Un GGUF è assente, modificato o non verificabile. Controlla le copie in Archiviazione.";
 const WRITE: &str =
     "Copia non completata. Verifica spazio, disco e permessi. I file precedenti sono conservati.";
-const RETURN_FIRST: &str =
+pub(crate) const RETURN_FIRST: &str =
     "Prima di rimuovere questo modello torna alla posizione originale in Archiviazione.";
 const NONE: &str = "Nessun GGUF installato da spostare.";
 const PENDING: &str = "Gestisci prima lo spostamento esistente in Archiviazione.";
@@ -246,12 +246,8 @@ pub(crate) fn check_removal(path: &Path) -> Result<()> {
     disk::removable(path)
 }
 
-pub(crate) fn allow_removal(db: &Connection, mid: &str) -> Result<()> {
-    ensure!(
-        journal::load(db)?.is_none_or(|record| record.active_file(mid).is_none()),
-        RETURN_FIRST
-    );
-    Ok(())
+pub(crate) fn uses_secondary(db: &Connection, mid: &str) -> Result<bool> {
+    Ok(journal::load(db)?.is_some_and(|record| record.active_file(mid).is_some()))
 }
 
 fn arguments(method: &str, a: &Value) -> Result<()> {

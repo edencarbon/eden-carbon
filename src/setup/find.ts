@@ -26,7 +26,9 @@ export const setupAliases={
  noca:'NOCA NVIDIA WSL2 Linux Ubuntu Docker OpenShell Cosign Desktop virtual desktop virtuali',
  comfy:'ComfyUI Windows portable AMD NVIDIA Intel ROCm XPU CUDA 12.6 13.0 7z 7-Zip',
  cuda:'CUDA 13.5 NVIDIA llama.cpp b13665 GPU',
+ voice:'Whisper Large v3 Turbo Kokoro 82M CarbonVoice voice audio speech microfono microphone STT TTS dictation eSpeak NG lexicon',
  whisper:'Whisper Tiny voice voce speech microfono microphone STT',
  vision:'OmniVision-2 OmniParser V2 ONNX Runtime CPU HUD',
+ imageModels:'Qwen Qwen3 VL Qwen3VL mmproj OmniParser HUD vision GGUF ONNX icons buttons',
  memory:'E5 GGUF semantic memory embedding embeddings',
 }

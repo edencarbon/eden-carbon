@@ -126,6 +126,7 @@ fn separate_scopes_and_combined_totals_do_not_duplicate_chat_jobs() -> Result<()
 fn interrupted_stream_distinguishes_known_zero_from_missing_output() -> Result<()> {
     let db = fixture()?;
     let link = ConnectionInfo {
+        request_limits: None,
         managed: None,
         id: "PRIVATE_CONNECTION".into(),
         engine: "Anthropic".into(),

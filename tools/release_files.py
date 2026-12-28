@@ -9,11 +9,13 @@ from pathlib import Path, PurePosixPath
 PAPERS = (
     "README.md", "README.it.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "PRIVACY.md",
     "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "src-tauri/Cargo.lock", "src-tauri/components.json",
-    "src-tauri/cuda.json",
+    "src-tauri/cuda.json", "src/assistant/actions.json",
     "docs/AUTOMATIONS.md", "docs/BUILD.md", "docs/CONNECTIONS.md", "docs/DELEGATION.md", "docs/DESIGN.md",
     "docs/DESKTOP.md", "docs/EXTENSIONS.md", "docs/FAQ.md", "docs/GENERATION.md",
     "docs/local-assistant.md", "docs/local-assistant.it.md", "docs/MCP.md", "docs/MODELS.md", "docs/DOWNLOADS.md",
     "docs/CHAT-AND-PROFILES.md", "docs/CHAT-AND-PROFILES.it.md",
+    "docs/COORDINATOR.md", "docs/COORDINATOR.it.md",
+    "docs/VOICE-AND-VISION.md", "docs/VOICE-AND-VISION.it.md",
     "docs/AGENTS-GUIDE.md", "docs/FIRST-STEPS.md", "docs/FIRST-STEPS.it.md",
     "docs/NOCA.md", "docs/NOCA-CONTROLS.md", "docs/RELEASE-NOTES.md", "docs/REMOTE.md", "docs/START.it.md",
     "docs/START.md", "docs/TEAMS.md", "docs/art/eden-carbon.svg", "docs/art/eden-carbon-it.svg",
@@ -88,31 +90,52 @@ def inspect(directory, ver):
         found.add(file.name)
     return found
 
-def checksums(directory, ver, complete=True):
-    expected = members(ver, complete)
+def stage_path(root, run_id):
+    """Only a run identifier, never an arbitrary output path, crosses the CLI."""
+    if not re.fullmatch(r"[a-f0-9]{32}", run_id):
+        raise ValueError("Invalid package staging identifier")
+    root = root.resolve()
+    stage = root / ".local" / "release-work" / run_id / "files"
+    _internal(stage, root)
+    return stage
+
+def _checksum_bytes(directory, ver):
+    expected = members(ver, True)
     if inspect(directory, ver) - {"SHA256SUMS"} != expected:
         raise ValueError("Release files are incomplete or from a different build")
-    if complete:
-        report = json.loads((directory / "build.json").read_text("utf-8-sig"))
-        if report.get("version") != ver or report.get("product") != "EDEN Carbon":
-            raise ValueError("Build report does not match the release")
-        if report.get("installerSha256", "").lower() != digest(directory / f"EDEN-Carbon-Setup-{ver}-x64.exe"):
-            raise ValueError("Build report refers to a different installer")
-    text = "".join(f"{digest(directory / name)}  {name}\n" for name in sorted(expected))
+    if any((directory / name).stat().st_size == 0 for name in expected):
+        raise ValueError("Empty file in local preview")
+    report = json.loads((directory / "build.json").read_text("utf-8-sig"))
+    if not isinstance(report, dict) or report.get("version") != ver or report.get("product") != "EDEN Carbon":
+        raise ValueError("Build report does not match the release")
+    passed = report.get("passed")
+    if (report.get("channel") != "local-test" or report.get("signature") != "NotSigned"
+            or not isinstance(passed, list) or "Bundled license inventory" not in passed):
+        raise ValueError("Missing or unexpected post-build checks for the unsigned preview")
+    hashes = {name: digest(directory / name) for name in sorted(expected)}
+    if str(report.get("installerSha256", "")).lower() != hashes[f"EDEN-Carbon-Setup-{ver}-x64.exe"]:
+        raise ValueError("Build report refers to a different installer")
+    return "".join(f"{sha}  {name}\n" for name, sha in hashes.items()).encode("ascii")
+
+def checksums(directory, ver):
+    manifest = _checksum_bytes(directory, ver)
     tmp = directory / ("checksum-" + uuid.uuid4().hex)
-    with tmp.open("x", encoding="ascii", newline="\n") as f:
-        f.write(text)
+    with tmp.open("xb") as f:
+        f.write(manifest)
     tmp.replace(directory / "SHA256SUMS")
 
 def publish_local(root, stage, ver):
     """Promote a validated preview. Preserve the previous local build separately."""
     root = root.resolve()
-    members(ver)
-    out = root / "release" / ("test-" + ver)
-    _internal(stage, root / ".local" / "release-work")
-    if len(stage.relative_to(root / ".local" / "release-work").parts) != 2 or stage.name != "files":
+    if stage != stage_path(root, stage.parent.name):
         raise ValueError("Unexpected package staging path")
-    checksums(stage, ver, complete=False)
+    # Never regenerate a missing or stale manifest at promotion time. It must
+    # match the exact bytes independently checked by the PowerShell caller.
+    expected = _checksum_bytes(stage, ver)
+    manifest = stage / "SHA256SUMS"
+    if not manifest.is_file() or manifest.read_bytes() != expected:
+        raise ValueError("Missing or stale SHA256SUMS for the staged preview")
+    out = root / "release" / ("test-" + ver)
     _internal(out, root / "release")
     out.parent.mkdir(exist_ok=True)
     prior = root / ".local" / "previous-builds" / (out.name + "-" + uuid.uuid4().hex)

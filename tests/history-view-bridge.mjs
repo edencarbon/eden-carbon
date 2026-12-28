@@ -34,6 +34,10 @@ export function historyViewBridge({origin}) {
   failed.reason='Rete interrotta. Premi Riprova per continuare.'
   running.reason='Nuovo tentativo automatico (2 di 3)'
   const orphan = create(10,'Final copy after cancel','cancelled',null)
+  const cli = create(11,'Whisper archive','paused',null,{
+    origin:'vendor',component:'package',code:'whisper',format:'ZIP',file:'whisper-bin-x64.zip',
+  })
+  Object.assign(cli,{done:cli.size,reason:'Interrotto alla chiusura'})
   const state = {
     project,chat,managedInstalled:false,profile:{id:id(103),name:'Fixture',greeting:'Bentornato',
       mode:'advanced',locale:'en',timezone:'UTC',zoom:100,density:'normal',start:'downloads',
@@ -53,16 +57,28 @@ export function historyViewBridge({origin}) {
     gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:200e9,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,fast:2,available:2},engine:null,engineAvailable:true,adapters:[],
   }
-  let counter=0, permit=null, profileView='original'
+  let counter=0, permit=null, profileView='original', receiptRead='', releaseRead
+  const historyReads=[]
   function command(msg) {
     if (Array.isArray(msg)) {
       check(!permit && msg.length>0,'unconsumed review')
       permit = msg
       return
     }
-    if (['check-incomplete','check-final','model.inventory','model.recover','profiles.list'].includes(msg)) {
+    if (['check-incomplete','check-final','check-package','model.inventory','model.recover','profiles.list'].includes(msg)) {
       check(!permit && state.profile.offline,'unapproved local review')
       permit=msg
+      return
+    }
+    if(msg==='history-release'){
+      check(!!releaseRead,'missing in-flight snapshot')
+      releaseRead()
+      releaseRead=undefined
+      return
+    }
+    if (['history-held','history-failed','history-pending','history-confirmed'].includes(msg)) {
+      check(!permit && !receiptRead && !releaseRead && profileView==='original','unexpected history read')
+      receiptRead=msg
       return
     }
     if (msg==='network-error') {
@@ -73,7 +89,7 @@ export function historyViewBridge({origin}) {
       return
     }
     if (msg==='capped') state.downloads.settings={mbps:2,binary:false,parallel:1,defer:false}
-    else if (['empty-standard','empty-personal','empty-restored','original','idle'].includes(msg)) profileView=msg
+    else if (['empty-standard','empty-personal','empty-restored','original','idle','package-only','only-active'].includes(msg)) profileView=msg
     else if (msg==='offline' || msg==='online') state.profile.offline=msg==='offline'
     else if (['en','it','de','es','fr'].includes(msg)) state.profile.locale=msg
     else if (msg==='finish-check') {
@@ -97,6 +113,27 @@ export function historyViewBridge({origin}) {
     }
   }
   function call(method,args) {
+    if (method==='snapshot' && receiptRead) {
+      check(!permit&&Object.keys(args).sort().join(' ')==='chat project'&&args.project===project&&args.chat===chat,
+        'history refresh may only read this session')
+      const read=receiptRead
+      receiptRead=''
+      historyReads.push(read)
+      if(read==='history-failed')throw Error('Synthetic snapshot unavailable')
+      const latest={...running,state:'error',historyEntry:read==='history-confirmed'?99:undefined,
+        reason:'Tempo scaduto. Controlla la connessione e premi Riprova.',updated:now+50}
+      if(read==='history-held')return new Promise(resolve=>{
+        const snapshot={...state,transfers:state.transfers.map(t=>t===running?latest:t)}
+        releaseRead=()=>resolve(snapshot)
+      })
+      return {...state,transfers:[latest],downloads:{...state.downloads,active:[],waiting:[]}}
+    }
+    if (method==='snapshot' && profileView==='only-active') return {
+      ...state,transfers:[running],downloads:{...state.downloads,active:[running.id],waiting:[]},
+    }
+    if (method==='snapshot' && profileView==='package-only') return {
+      ...state, transfers:[cli], downloads:{active:[],waiting:[]},
+    }
     if (method==='snapshot' && profileView==='idle') return {
       ...state, transfers:[paused,failed,orphan], downloads:{active:[],waiting:[]},
     }
@@ -129,6 +166,16 @@ export function historyViewBridge({origin}) {
       Object.assign(orphan,{state:'done',done:orphan.size,updated:now+90})
       state.models.push({...orphan.meta,source:'Fixture',installed:now+90,tested:0,architecture:'test'})
       return {id:orphan.id}
+    }
+    if (method==='download.recheck' && permit==='check-package') {
+      check(state.profile.offline && profileView==='package-only' && cli.state==='paused' &&
+        Object.keys(args).sort().join(' ')==='chat consent id profile project updated' &&
+        args.project===project && args.chat===chat && args.profile===state.profile.id &&
+        args.id===cli.id && args.updated===cli.updated && args.consent===true,'invalid offline package approval')
+      checks.push(permit)
+      permit=null
+      Object.assign(cli,{state:'done',reason:'Copia verificata',updated:now+95,historyEntry:19})
+      return {id:cli.id}
     }
     if (method==='download.recheck') {
       const current = permit==='check-incomplete'?failed:paused
@@ -187,14 +234,14 @@ export function historyViewBridge({origin}) {
         case 'plugin:window|is_fullscreen':return false
         case 'plugin:window|inner_size':return {width:innerWidth,height:innerHeight}
         case 'plugin:window|scale_factor':return 1
-        case 'call':return structuredClone(call(payload.method,payload.args || {}))
+        case 'call':return structuredClone(await call(payload.method,payload.args || {}))
         default:reject('unexpected platform command '+op)
       }
     },
   }
   Object.defineProperty(window,'__historyViewCommand',{value:command})
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
-    faults,actions,checks,permit,
+    faults,actions,checks,permit,historyReads,receiptRead,reading:!!releaseRead,
     selected:state.settings.model===gguf.id,
     models:state.models.map(m=>m.name),
     files:state.transfers.filter(t=>t.state==='done').map(t=>t.meta.name),

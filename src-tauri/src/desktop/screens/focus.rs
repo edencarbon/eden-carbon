@@ -19,6 +19,8 @@ use windows_sys::Win32::{
 const LIMIT: usize = 40;
 const MAX_VISIBLE: usize = 512;
 
+pub(super) mod managed;
+
 // Only the label is exposed to the UI. Do not serialize or log the lease.
 pub(super) struct Target {
     pub(super) name: String,
@@ -410,21 +412,33 @@ unsafe extern "system" fn collect(hwnd: HWND, arg: LPARAM) -> i32 {
 }
 
 pub(super) fn candidates(bounds: [i32; 4]) -> Vec<Target> {
+    enumerate(bounds, false)
+}
+
+pub(super) fn manageable(bounds: [i32; 4]) -> Vec<Target> {
+    enumerate(bounds, true)
+}
+
+fn enumerate(bounds: [i32; 4], require_complete: bool) -> Vec<Target> {
     let Some(ctx) = Context::new(bounds) else {
         return Vec::new();
     };
     let mut windows: Vec<usize> = Vec::with_capacity(MAX_VISIBLE);
     // SAFETY: the callback borrows only this live stack value, synchronously.
     let ok = unsafe { EnumWindows(Some(collect), from_mut(&mut windows) as LPARAM) };
-    if ok == 0 && windows.len() < MAX_VISIBLE {
+    if ok == 0 && (require_complete || windows.len() < MAX_VISIBLE) {
         return Vec::new();
     }
-    windows
+    let targets: Vec<_> = windows
         .into_iter()
         .take_while(|_| foreground() == Some(ctx.source))
         .filter_map(|window| ctx.read(window as HWND))
         .take(LIMIT)
-        .collect()
+        .collect();
+    if require_complete && (targets.len() >= LIMIT || foreground() != Some(ctx.source)) {
+        return Vec::new();
+    }
+    targets
 }
 
 fn same(a: &Target, b: &Target) -> bool {

@@ -1,0 +1,1 @@
+Il file è di sola lettura. Il modello resta nella libreria.|The file is read-only. The model stays in your library.|El archivo es de solo lectura. El modelo permanece en tu biblioteca.|Le fichier est en lecture seule. Le modèle reste dans ta bibliothèque.|Die Datei ist schreibgeschützt. Das Modell bleibt in deiner Bibliothek.

@@ -3,7 +3,7 @@ import argparse, hashlib, json, os, re, subprocess, tomllib, zipfile
 from pathlib import Path
 from native import ROOT,CACHE,get
 import uuid
-from release_files import checksums, documents, publish_local, inspect, _internal
+from release_files import checksums, documents, publish_local, inspect, stage_path, _internal
 
 NSIS_HASH="ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8"
 NSIS_URL="https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip"
@@ -49,14 +49,14 @@ def compiler():
     return WORK/'nsis'/'nsis-3.13'/'makensis.exe'
 def quote(v):
     return str(v).replace('$','$$')
-def assemble(lifecycle=False):
+def assemble(lifecycle=False, stage_id=None):
     from notices import collect
     if not lifecycle and OUT.exists():
         inspect(OUT, VERSION)
-    run=WORK/'release-work'/uuid.uuid4().hex
-    stage=run/'files'
-    _internal(stage, ROOT)
-    stage.mkdir(exist_ok=False, parents=True)
+    stage=stage_path(ROOT,uuid.uuid4().hex if stage_id is None else stage_id)
+    run=stage.parent
+    run.mkdir(exist_ok=False, parents=True)
+    stage.mkdir()
     nsis=compiler()
     collect(stage,BUILD/'WebView2Loader.dll',nsis,VERSION)
     files=payload(stage,run/'guides')
@@ -90,11 +90,19 @@ def assemble(lifecycle=False):
     if lifecycle:
         (dest/'test-setup.sha256').write_text(sha(installer)+'\n','ascii')
     else:
-        publish_local(ROOT,stage,VERSION)
+        print('Private candidate',run.name,'only. Use tools/release.ps1 for a verified local preview.')
 def path_name(name):return Path(name).name
-def checksum():
-    checksums(OUT,VERSION)
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--test-installation', action='store_true',help='Use a separate QA registration and shortcut')
-    assemble(parser.parse_args().test_installation)
+    action=parser.add_mutually_exclusive_group()
+    action.add_argument('--test-installation', action='store_true',help='Use a separate QA registration and shortcut')
+    action.add_argument('--stage', metavar='ID', help='Assemble a private candidate without promoting it')
+    action.add_argument('--checksum', metavar='ID', help='Write checksums after the candidate passes post-build checks')
+    action.add_argument('--promote', metavar='ID', help='Verify the complete candidate again and promote it locally')
+    args=parser.parse_args()
+    if args.checksum is not None:
+        checksums(stage_path(ROOT,args.checksum),VERSION)
+    elif args.promote is not None:
+        publish_local(ROOT,stage_path(ROOT,args.promote),VERSION)
+    else:
+        assemble(args.test_installation,args.stage)

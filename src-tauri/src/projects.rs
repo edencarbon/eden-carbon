@@ -106,7 +106,7 @@ fn purge(c: &Connection, p: &str) -> Result<()> {
         "DELETE FROM assets WHERE project=?",
         "DELETE FROM objects WHERE project=?",
         "DELETE FROM chats WHERE project=?",
-        "DELETE FROM settings WHERE key='chat:'||?1 OR key='options:'||?1 OR key='managedAuto:'||?1",
+        "DELETE FROM settings WHERE key='chat:'||?1 OR key='options:'||?1 OR key='managedAuto:'||?1 OR key='previousManaged:'||?1",
         "DELETE FROM projects WHERE id=? AND archived=2",
     ] {
         c.execute(sql, [p])?;
@@ -207,6 +207,24 @@ impl Service {
 mod tests {
     use super::*;
     use std::sync::Arc;
+    #[test]
+    fn purge_forgets_only_the_managed_choice_for_the_removed_project() -> Result<()> {
+        let (_dir, app) = crate::voice::isolated_voice_fixture()?;
+        let db = app.conn()?;
+        let selected = setting(&db, "project");
+        let p = selected.as_str().unwrap();
+        let kept = format!("previousManaged:{}", new_id());
+        let removed = format!("previousManaged:{p}");
+        let marker = json!({"ticket":new_id(),"model":""});
+        set(&db, &kept, &marker)?;
+        set(&db, &removed, &marker)?;
+        db.execute("UPDATE projects SET archived=2 WHERE id=?", [p])?;
+        purge(&db, p)?;
+        assert!(setting(&db, &removed).is_null());
+        assert_eq!(setting(&db, &kept), marker);
+        Ok(())
+    }
+
     fn start(dir: &Path) -> Result<Arc<Service>> {
         Service::open(
             dir.join("Dati"),

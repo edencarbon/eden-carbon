@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ArrowRight, Clapperboard, Dices, Image, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
 import { initialText } from '../../launch/open'
 import { useSetupSource } from '../../continuity'
-import { continuity, mediaCard, recoverMedia } from '../../continuity/session'
+import { continuity, generationExit, mediaCard, recoverMedia } from '../../continuity/session'
 import { api, formatBytes, go, notify, open, route, useStateData } from '../../client'
 import { regional, tr } from '../../i18n'
+import { useSetup } from '../../setup/service'
 import { Button, Dialog, Select } from '../../ui'
 import { generating } from './handoff'
 import { errorText, Session } from './session'
@@ -120,9 +121,9 @@ function Controls({ recipe, value, patch, advanced }: {
   </>
 }
 
-function Workspace({ catalog, project, components, advanced, blocked, offline }: {
+function Workspace({ catalog, project, components, installing, advanced, blocked, offline }: {
   catalog: Catalog; project: string; components?: ComponentStatus; advanced: boolean; blocked: string
-  offline: boolean
+  installing: boolean; offline: boolean
 }) {
   const ffmpeg = !!components?.installed?.ffmpeg
   const info = components?.items?.find(item => item.code === 'ffmpeg')
@@ -141,6 +142,8 @@ function Workspace({ catalog, project, components, advanced, blocked, offline }:
     if (i === requested) form.prompt = initialText(page, project) || form.prompt
     return form
   }))
+  const [initial] = useState(() => catalog.recipes.map((recipe, i) =>
+    draft(recipe, recovered?.seeds[i] ?? forms[i].seed)))
   const [selected, select] = useState(recovered?.selected ?? requested)
   const [port, setPort] = useState(recovered?.port ?? '8188')
   const [modal, show] = useState<'setup' | 'owned' | 'launch' | 'review' | 'remove' | ''>('')
@@ -156,7 +159,8 @@ function Workspace({ catalog, project, components, advanced, blocked, offline }:
   const video = recipe.fps > 0
   const locked = !!job || !!result
   useSetupSource(video ? 'video' : 'image',()=>locked || modal==='review' ? null :
-    mediaCard(project,catalog,selected,forms,port))
+    mediaCard(project,catalog,selected,forms,port,initial),
+    () => generationExit(session.get(),initial,forms,port))
   useEffect(()=>{
     if (offer && !recovered) notify('La configurazione del generatore è cambiata. Controlla il formato e il prompt.',true)
   },[])
@@ -242,7 +246,7 @@ function Workspace({ catalog, project, components, advanced, blocked, offline }:
               blocked={!!blocked || portable.other || !!portable.failure}
               launch={() => show('launch')} setup={() => show('setup')}/>}
             {!valid.ok && !!value.prompt && <small role="status">{tr(valid.reason)}</small>}
-            {video && !ffmpeg && <div className="gen-ffmpeg">
+            {video && !ffmpeg && !installing && <div className="gen-ffmpeg">
               <small>{tr('Puoi salvare i fotogrammi in ZIP. Per WebM installa FFmpeg prima di iniziare.')}
                 {info && <><br/>{formatBytes(info.bytes)} · {info.license}</>}
               </small>
@@ -278,8 +282,11 @@ function Workspace({ catalog, project, components, advanced, blocked, offline }:
 
 export default function Generation() {
   const state = useStateData()
+  const task = useSetup()
+  const profile = state.profile.id
+  const installing = task?.plan.code === 'ffmpeg' && task.plan.scope.profile === profile && !task.finished
   const [catalog, load] = useState<Catalog>()
-  const [components, available] = useState<ComponentStatus>()
+  const [record, available] = useState<{ profile: string; status: ComponentStatus }>()
   const [failure, fail] = useState('')
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -289,14 +296,23 @@ export default function Generation() {
       if (!data?.recipes?.length) throw Error('Catalogo di generazione non disponibile.')
       if (current) load(data)
     }).catch(error => { if (current) fail(errorText(error)) })
-    void api<ComponentStatus>('component.status', { project: state.project })
-      .then(data => { if (current) available(data) }).catch(() => {})
     return () => { current = false }
   }, [state.project, attempt])
+  // Setup continues after leaving Components. Read the actual inventory
+  // on either outcome without reloading recipes or replacing the preview.
+  useEffect(() => {
+    if (installing) { available(undefined); return }
+    let current = true
+    void api<ComponentStatus>('component.status', { project: state.project })
+      .then(status => { if (current) available({ profile, status }) })
+      .catch(() => { if (current) available(undefined) })
+    return () => { current = false }
+  }, [profile, state.project, attempt, installing])
   if (failure) return <div className="gen-loading"><Warning message={failure}/>
     <Button onClick={() => retry(n => n + 1)}>{tr('Riprova')}</Button></div>
   if (!catalog) return <div role="status">{tr('Apertura…')}</div>
-  return <Workspace key={state.project} project={state.project} catalog={catalog} components={components}
+  return <Workspace key={state.project} project={state.project} catalog={catalog} installing={installing}
+    components={!installing && record?.profile === profile ? record.status : undefined}
     advanced={state.profile.mode === 'advanced'} blocked={forbidden(state)}
     offline={state.profile.offline && !state.stopped && !state.paused}/>
 }

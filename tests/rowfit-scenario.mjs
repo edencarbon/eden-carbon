@@ -1,5 +1,6 @@
 // Optional isolated browser check. All rows come from rowfitBridge.
 import {strict as assert} from 'node:assert'
+import {localAndConfirmHelp} from './help-focus.mjs'
 
 export async function rowfitScenario(page,expect,problems,capture){
   const front=page.locator('dialog[open][data-front]')
@@ -113,6 +114,8 @@ export async function rowfitScenario(page,expect,problems,capture){
 
   await expect(page.locator('.view-chat .pagehead')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-zoom','150')
+  await localAndConfirmHelp(page,expect)
+  await check()
   await openPalette()
   const choices=results.locator('[role=row]:has(.suggestion)')
   await expect(search).toHaveAttribute('aria-haspopup','grid')

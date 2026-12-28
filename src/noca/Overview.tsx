@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { Activity, ArrowRight, Check, ClipboardList, Layers, Monitor, ShieldCheck } from 'lucide-react'
+import { Activity, ArrowRight, Check, ClipboardList, Eye, Layers, Monitor, ShieldCheck } from 'lucide-react'
 import { go, useStateData } from '../client'
 import { tr } from '../i18n'
 import type { Managed } from '../managed/useManaged'
+import { library } from '../model-library/logic'
 import { basaltTarget, type NocaStatus, type nocaControls } from '../noca-state'
 import { Button } from '../ui'
 import './overview.css'
@@ -44,11 +45,20 @@ function reveal(step:Waypoint){
 }
 
 export function OverviewLinks({disabled=false}:{disabled?:boolean}){
+  // Receipts select the destination only. Local vision still checks the
+  // engine and asks before using an image, just as it does from Chat.
+  const files=library(useStateData()).some(item=>item.vision||item.kind==='hud')
   return <nav className="noca-quick" aria-label={tr('Schermi e attività')}>
-    <Button className="plain" data-noca="screens" label={tr('Schermi')} disabled={disabled}
+    <Button className="plain" data-noca="screens" data-noca-pc="" label={tr('Questo PC')} disabled={disabled}
       onClick={()=>go('desktop','screens')}>
-      <Monitor aria-hidden size={21}/><span><strong>{tr('Schermi')}</strong>
-        <small>{tr('Scegli uno schermo e i permessi. NOCA non riceve accesso.')}</small></span><ArrowRight aria-hidden size={17}/>
+      <Monitor aria-hidden size={21}/><span><strong>{tr('Questo PC')}</strong>
+        <small>{tr('Organizza le finestre di Windows. I desktop Linux restano separati.')}</small></span><ArrowRight aria-hidden size={17}/>
+    </Button>
+    <Button className="plain" data-noca="vision" label={tr('Visione locale')} disabled={disabled}
+      onClick={()=>go(files?'desktop':'components','vision')}>
+      <Eye aria-hidden size={21}/><span><strong>{tr('Visione locale')}</strong>
+        <small>{tr(files?'Apri Visione locale per controllare i componenti e scegliere una sola immagine da analizzare.':
+          'Prepara Qwen3-VL per le immagini e OmniParser per pulsanti e HUD.')}</small></span><ArrowRight aria-hidden size={17}/>
     </Button>
     <Button className="plain" data-noca="live" label={tr('Live View')} disabled={disabled}
       onClick={()=>go('agents','live')}>

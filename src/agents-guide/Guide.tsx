@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { modelNames } from '../model-library/labels'
 import {
   ArrowUpRight, BadgeCheck, Braces, Copy, FileText, FolderTree, Layers,
@@ -19,23 +20,24 @@ const icons:Record<string,LucideIcon> = {
 
 function Role({agent,engine,disabled}:{agent:Agent;engine:AgentEngine;disabled:boolean}){
   const s=useStateData(), label=agentLabel(agent), details=description(agent)
+  const roleId=useId()
   const Icon=icons[agent.id]??UserRound
   const pinned=agent.model&&localModel(s,agent.model)
   return <li className="agent-role" data-agent-role={agent.id}>
     <Icon size={20} aria-hidden/>
     <div>
-      <strong><bdi>{label}</bdi></strong>
+      <strong id={roleId}><bdi>{label}</bdi></strong>
       <small dir="auto" title={details}>{details}</small>
       {agent.model&&<small>{pinned?<bdi>GGUF · {modelNames(s.models).get(pinned.id) ?? pinned.name}</bdi>:tr('Il modello di questo agente non è più disponibile.')}</small>}
     </div>
     <div className="agent-actions">
-      {agent.rev&&<Button className="plain icon" label={tr('Modifica agente')} disabled={disabled}
+      {agent.rev&&<Button className="plain icon" label={tr('Modifica agente')} aria-describedby={roleId} disabled={disabled}
         onClick={()=>open('editAgent',agent)}><Pencil size={16}/></Button>}
-      <Button className="plain icon" label={tr('Clona agente')} disabled={disabled}
+      <Button className="plain icon" label={tr('Clona agente')} aria-describedby={roleId} disabled={disabled}
         onClick={()=>open('editAgent',{...agent,name:tr('{name} · copia',{name:label}),instructions:details,rev:undefined})}>
         <Copy size={16}/>
       </Button>
-      <Button className="small" disabled={disabled} data-agent="assign"
+      <Button className="small" disabled={disabled} data-agent="assign" aria-describedby={roleId}
         hint={tr('Assegna a {name}',{name:label})}
         onClick={()=>open('delegate',{agent:agent.id,engine})}>{tr('Assegna')}</Button>
     </div>
@@ -43,8 +45,9 @@ function Role({agent,engine,disabled}:{agent:Agent;engine:AgentEngine;disabled:b
 }
 
 function Shortcut({icon:Icon,label,detail,action}:{icon:LucideIcon;label:string;detail:string;action:()=>void}){
-  return <Button className="plain agent-shortcut" label={label} onClick={action}>
-    <Icon aria-hidden size={19}/><span><strong>{label}</strong><small>{detail}</small></span><ArrowUpRight aria-hidden size={16}/>
+  const detailId=useId()
+  return <Button className="plain agent-shortcut" label={label} aria-describedby={detailId} onClick={action}>
+    <Icon aria-hidden size={19}/><span><strong>{label}</strong><small id={detailId}>{detail}</small></span><ArrowUpRight aria-hidden size={16}/>
   </Button>
 }
 

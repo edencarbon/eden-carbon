@@ -1,0 +1,10 @@
+{
+  "goal": "Analyze the data and draft a report. Sample A is BLUE. Sample B is BLUE. For each stage report the common color in one word only.",
+  "note": null,
+  "saveNote": false,
+  "steps": [
+    {"agent": "A02", "task": "Compare the supplied data. List relevant facts with their sources and flag missing information."},
+    {"agent": "A05", "task": "Check the results for consistency. List confirmed facts with their sources, then state assumptions and open questions separately."},
+    {"agent": "A06", "task": "Write in the requested format. Keep the source references and flag any uncertain conclusions."}
+  ]
+}

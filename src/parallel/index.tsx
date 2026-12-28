@@ -106,6 +106,16 @@ function CopyAnswer({text}:{text:string}){
   </Button>
 }
 
+function ResultBack({c,single=false,browse=false}:{c:Controls,single?:boolean,browse?:boolean}){
+  if(c.state?.active)return null
+  const profiles=single&&!c.returnTo
+  const label=profiles?'Torna ai profili':c.returnTo==='draft'?'Torna alla bozza della squadra':'Nuova squadra'
+  return <Button className="small" data-parallel={c.returnTo?'resume':undefined} disabled={!!c.working}
+    onClick={()=>profiles?go('agents'):browse?go('agents','parallel'):c.show()}>
+    <ArrowLeft size={16}/>{tr(label)}
+  </Button>
+}
+
 function Results({c,run,browse}:{c:Controls,run:Run,browse:boolean}){
   const running=run.status==='running'
   const single=run.count===1
@@ -113,7 +123,7 @@ function Results({c,run,browse}:{c:Controls,run:Run,browse:boolean}){
   return <section className="panel column parallel-results" aria-label={title}>
     <div className="inline spread wrap">
       <small>{date(run.created)} · {tr(names[run.status])}</small>
-      {!c.state?.active&&<Button className="small" onClick={()=>single?go('agents'):browse?go('agents','parallel'):c.show()}><ArrowLeft size={16}/>{tr(single?'Torna ai profili':'Nuova squadra')}</Button>}
+      <ResultBack c={c} single={single} browse={browse}/>
     </div>
     <h2 dir="auto">{run.goal}</h2>
     <small><bdi>{run.model}</bdi> · {tr('In parallelo')} {run.plan.concurrency}</small>
@@ -153,7 +163,7 @@ function Recent({c}:{c:Controls}){
 
 export default function ParallelTeam({defaults,result,browse=false}:{defaults:Member[],result?:string,browse?:boolean}){
   const s=useStateData()
-  const c=useParallel(s.profile.mode==='advanced'?defaults:roleGroup(defaults,'plan'),{result})
+  const c=useParallel(s.profile.mode==='advanced'?defaults:roleGroup(defaults,'plan'),{result,browse})
   const state=c.state, single=!!state?.active&&state.history.some(row=>row.id===state.active&&row.count===1)
   const historyFirst=browse&&!c.selected&&!state?.active
   return <div className="parallel-layout" data-parallel="dashboard">
@@ -165,6 +175,7 @@ export default function ParallelTeam({defaults,result,browse=false}:{defaults:Me
       </div>}
       {c.run?<Results run={c.run} c={c} browse={browse}/>:c.selected||!state||state.active?<section className="panel" role="status">
         {tr(c.error?'Stato da verificare':'Caricamento…')}
+        {c.error&&c.returnTo&&<ResultBack c={c}/>}
       </section>:historyFirst?<Recent c={c}/>:!c.enabled?<section className="panel column">
         <Users size={24}/><h2>{tr('Più ruoli, un solo modello')}</h2>
         <p>{tr('Ogni agente risponde allo stesso obiettivo con le proprie istruzioni. Puoi controllare tutte le richieste prima di partire.')}</p>

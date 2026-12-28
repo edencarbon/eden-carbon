@@ -11,6 +11,7 @@ import './planning.css'
 
 type Props={
   initialGoal?:string
+  onGoal?:(goal:string)=>void
   bridge:BasaltLink
   enabled:boolean
   otherWork:boolean
@@ -18,7 +19,7 @@ type Props={
   refresh:()=>Promise<void>
 }
 
-export function Planning({initialGoal='',bridge,enabled,otherWork,onBusy,refresh}:Props){
+export function Planning({initialGoal='',onGoal,bridge,enabled,otherWork,onBusy,refresh}:Props){
   const {project,chat,profile,paused,stopped}=useStateData()
   const [goal,edit]=useState(initialGoal),[result,display]=useState<PlanResult>()
   const [running,run]=useState(false),[cancelling,stopping]=useState(false)
@@ -59,6 +60,7 @@ export function Planning({initialGoal='',bridge,enabled,otherWork,onBusy,refresh
   function change(value:string){
     if(active.current||offer||review.reading)return
     edit(value)
+    onGoal?.(value)
     display(undefined)
     warn('')
   }

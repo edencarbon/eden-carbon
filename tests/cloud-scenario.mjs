@@ -37,6 +37,9 @@ export async function cloudScenario(page,expect,problems,capture){
   const field=composer.locator('textarea')
   const preview=button(composer,'Anteprima')
   const dialog=page.getByRole('dialog').filter({has:page.locator('pre.connection-preview')})
+  const config=page.locator('.chat-options')
+  const chatContext=config.getByRole('combobox',{name:'Contesto',exact:true})
+  const local={model:'a'.repeat(64),context:8192,limit:512}
   const report=()=>page.evaluate(()=>window.__isolatedReport())
   const frames=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
   async function simulate(action){
@@ -49,8 +52,9 @@ export async function cloudScenario(page,expect,problems,capture){
     assert.deepEqual([...result.faults,...problems],[])
     assert.ok(!result.calls.includes('chat.send'))
     assert.deepEqual(result.actions,actions)
+    assert.deepEqual(result.local,local,'The local model and its permanent limits must stay unchanged')
     assert.ok(result.clean,'Mock credential leaked into state, page text or web storage')
-    for(const [name,value] of Object.entries(extra))assert.equal(result[name],value,name)
+    for(const [name,value] of Object.entries(extra))assert.deepEqual(result[name],value,name)
   }
   async function fit(root,width,height){
     await page.setViewportSize({width,height})
@@ -92,7 +96,7 @@ export async function cloudScenario(page,expect,problems,capture){
     await expect(field).toBeEditable()
     await check({active:true})
   }
-  async function review(p,index,include=false,keyboard=false){
+  async function review(p,index,include=false,keyboard=false,limit=local.limit){
     await expect(field).toHaveValue(f.prompt)
     await expect(history).toBeChecked({checked:include})
     await expect(preview).toBeEnabled()
@@ -102,7 +106,8 @@ export async function cloudScenario(page,expect,problems,capture){
     await expect(dialog).toBeVisible()
     await expect(dialog).toContainText('https://'+p.host)
     await expect(dialog).toContainText(p.models[index])
-    await expect(dialog).toContainText(include?'744':'583')
+    await expect(dialog).toContainText(String((include?744:583)+limit-local.limit))
+    await expect(dialog).toContainText('Massimo '+limit+' token di risposta')
     await expect(dialog).toContainText('Costo API')
     await expect(button(dialog,'Conferma invio')).toBeEnabled()
     const body=dialog.locator('pre.connection-preview')
@@ -121,6 +126,60 @@ export async function cloudScenario(page,expect,problems,capture){
     await expect(dialog).toHaveCount(0)
     await expect(field).toHaveValue(f.prompt)
     await check({hasDraft:true,active:true})
+  }
+  async function switchWithLimits(p){
+    const [next,original]=p.models
+    const requestLimits={context:16384,limit:768}
+    const current={active:true,activeModel:original,requestLimits,hasDraft:true}
+    const maximum=setup.locator('aside .kv').filter({hasText:'Risposta massima'})
+    const edit=setup.locator('aside').getByRole('button',{name:/Risposta massima/})
+    const answers=button(setup.locator('aside'),'Chat e risposte')
+    const params=page.getByRole('dialog',{name:'Parametri del progetto',exact:true})
+    const context=params.getByRole('spinbutton',{name:'Contesto',exact:true})
+    const limit=params.getByRole('spinbutton',{name:'Limite risposta',exact:true})
+    await page.setViewportSize({width:1440,height:900})
+    await simulate('advanced')
+    await expect(edit).toContainText('512 token')
+    await edit.click()
+    await expect(params.locator('[data-service-limits]')).toContainText(original)
+    await expect(params.getByRole('combobox',{name:'Modello locale'})).toHaveCount(0)
+    await expect(context).toHaveValue('8192')
+    await expect(limit).toHaveValue('512')
+    // The local model cannot accept 16K. Only the active service may save this.
+    await context.fill(String(requestLimits.context))
+    await limit.fill(String(requestLimits.limit))
+    await check({activeModel:original,requestLimits:null,hasDraft:true})
+    await button(params,'Applica').click()
+    actions.push('options '+original)
+    await expect(params).toHaveCount(0)
+    await expect(edit).toContainText('768 token')
+    await check(current)
+    await button(setup,'Apri chat').click()
+    await expect(chatContext).toHaveValue('16384')
+    await expect(dialog).toHaveCount(0)
+    await check(current)
+    await review(p,1,false,false,requestLimits.limit)
+    await reject()
+    await tag.click()
+
+    // Browsing another candidate previews the inherited limit without changing
+    // the active connection, issuing a new preview or submitting the draft.
+    await select.selectOption(next)
+    await expect(maximum).toContainText('512 token')
+    await expect(edit).toHaveCount(0)
+    await expect(answers).toHaveCount(0)
+    await check(current)
+    await select.selectOption(original)
+    await expect(edit).toContainText('768 token')
+    await expect(answers).toBeVisible()
+    await check(current)
+    await activate(p,0)
+    await expect(chatContext).toHaveValue('8192')
+    await expect(dialog).toHaveCount(0)
+    await expect(field).toHaveValue(f.prompt)
+    await check({active:true,activeModel:next,requestLimits:null,hasDraft:true})
+    await simulate('simple')
+    await page.setViewportSize({width:520,height:700})
   }
 
   await expect(field).toHaveValue('')
@@ -196,7 +255,7 @@ export async function cloudScenario(page,expect,problems,capture){
       // local and including earlier messages needs fresh authorization.
       await tag.click()
       await expect(select).toHaveValue(p.models[1])
-      await activate(p,0)
+      await switchWithLimits(p)
       await expect(field).toHaveValue(f.prompt)
       await history.check()
       await review(p,0,true)
@@ -247,6 +306,11 @@ export async function cloudScenario(page,expect,problems,capture){
   await expect(preview).toHaveCount(0)
   await expect(field).toHaveValue(f.prompt)
   await expect(button(composer,'Invia')).toBeVisible()
+  await simulate('advanced')
+  await expect(config.getByRole('combobox',{name:'Modello',exact:true})).toHaveValue(local.model)
+  await expect(chatContext).toHaveValue('8192')
+  await check({active:false,connected:false,offline:true,requestLimits:null,hasDraft:true})
+  await simulate('simple')
   await expect(choice).toHaveText('Collega API')
   await choice.click()
   await expect(setup).toContainText('Le connessioni sono sospese.')

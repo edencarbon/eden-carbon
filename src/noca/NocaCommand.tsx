@@ -1,6 +1,6 @@
-import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUpRight,Monitor,RefreshCw,Square,X} from 'lucide-react'
-import {api,current,go,route,useStateData} from '../client'
+import {api,current,route,useStateData} from '../client'
 import {tr} from '../i18n'
 import {Button} from '../ui'
 import {nocaControls,type BasaltOffer,type NocaStatus} from '../noca-state'
@@ -9,11 +9,12 @@ import {useManaged} from '../managed/useManaged'
 import {BasaltBridge} from './BasaltBridge'
 import {Planning} from './Planning'
 import {DeskCommand} from './DeskCommand'
+import {nocaSetup,openNocaPanel,usePlanCard} from './SetupReturn'
 import {missingEnvironment,reviewError} from './useReview'
 import type {NocaAction} from './command'
 import './command.css'
 
-type Props={action:NocaAction;goal:string;close:()=>void}
+type Props={action:NocaAction;goal:string;close:()=>void;passive?:boolean;validateOffer?:()=>boolean}
 const headings={status:'Stato NOCA',setup:'Configura NOCA',start:'Avvia NOCA',stop:'Ferma NOCA',plan:'Piano NOCA','desk-start':'Avvia desktop {n}','desk-stop':'Ferma desktop {n}'}
 
 // The command only reveals a local control. Opening the card never sends a goal,
@@ -22,9 +23,12 @@ export function NocaCommand(props:Props){
  const {profile,project,chat}=useStateData()
  return <Card key={JSON.stringify([profile.id,project,chat,profile.locale,props.action,props.goal])} {...props}/>
 }
-function Card({action,goal,close}:Props){
+function Card({action,goal,close,passive,validateOffer}:Props){
  const s=useStateData(),page=route.use()
  const heading=tr(headings[action],{n:goal})
+ const stopNotice=useId()
+ const [draft,edit]=useState(goal)
+ const setupPlan=(target:'managed'|'basalt'|'noca')=>nocaSetup(target,{kind:'plan',goal:draft})
  const deskAction=action==='desk-start'||action==='desk-stop'
  const [revision,reloadDesks]=useState(0)
  const [state,set]=useState<NocaStatus>(),[err,warn]=useState(''),[stale,expired]=useState(false)
@@ -48,10 +52,12 @@ function Card({action,goal,close}:Props){
  },[valid])
  useLayoutEffect(()=>{
    mounted.current=true
-   ref.current?.focus({preventScroll:true})
+   // A proposal can arrive while a different message is being written.
+   if(!passive)ref.current?.focus({preventScroll:true})
    return ()=>{mounted.current=false; ticket.current++}
- },[])
+ },[passive])
  const busy=stopping||linking||planning
+ usePlanCard(page,s,action==='plan'?draft:'',busy)
  useEffect(()=>{
    if(busy)return
    void refresh()
@@ -66,7 +72,8 @@ function Card({action,goal,close}:Props){
               state.host.pending?'Riavvio in attesa':!state.registered||!state.record.gateway?'Da configurare':'Ferma'
  const mayBorrow=!!(s.personalProfile&&!s.restored&&!state?.registered&&err!==missingEnvironment)
  async function halt(){
-   if(busy||!valid()||!state?.owned||c?.phase==='stopping')return
+   if(busy||!valid()||!state?.owned||c?.phase==='stopping'||passive&&stale)return
+    if(validateOffer&&!validateOffer()){close();return}
    stop(true);warn('')
    try{
      const reply=await api<{forced?:boolean}|null>('noca.stop',{consent:true})
@@ -103,7 +110,7 @@ function Card({action,goal,close}:Props){
      </div>
    </header>
    {err&&<p role="alert">{tr(err)}</p>}
-   {state&&c&&!stale&&<>
+   {state&&c&&(!stale||action==='plan'&&canPlan)&&<>
     {deskAction&&<DeskCommand revision={revision} slot={Number(goal)} start={action==='desk-start'} state={state} valid={valid} ready={c.ready}
        disabled={!!(c.moving||c.needsStop||state.live?.testing||s.paused||s.stopped||s.profile.offline)}
        refresh={refresh}/>}
@@ -112,26 +119,36 @@ function Card({action,goal,close}:Props){
       <span>Basalt · {c.linked&&c.ready?c.bridge?.model:tr('In attesa del collegamento')}</span>
     </div>}
     {!c.ready&&(action==='setup'||action==='start'||action==='status'&&!state.owned)&&
-      <SetupAction code="noca" state={state} disabled={busy} onComplete={refresh}/>}
+      <SetupAction code="noca" state={state} disabled={busy} onComplete={refresh} onBegin={validateOffer}
+        onDeclineStart={action==='start'?close:undefined}/>}
     {action==='plan'&&(canPlan?
-      <Planning initialGoal={goal} bridge={canPlan} enabled={!blocked&&!linking&&!stopping} otherWork={otherWork} onBusy={plan} refresh={refresh}/>:
+      <Planning initialGoal={draft} onGoal={edit} bridge={canPlan} enabled={!blocked&&!linking&&!stopping} otherWork={otherWork} onBusy={plan} refresh={refresh}/>:
       <>
-       {goal&&<p className="noca-target" dir="auto">{goal}</p>}
+       {draft&&<p className="noca-target" dir="auto">{draft}</p>}
        {!s.managedInstalled?<><small>{tr('Per il piano, installa Basalt da Componenti. Lo ZIP da solo e i servizi esterni non abilitano il piano.')}</small>
-         <Button onClick={()=>go('components','basalt')}>{tr('Installa Basalt')}</Button></>:
+         <Button onClick={()=>setupPlan('basalt')}>{tr('Installa Basalt')}</Button></>:
         state.host.ready&&!state.host.pending&&(state.registered&&state.record.gateway||mayBorrow)?
          <BasaltBridge service={managed} bridge={c.bridge} connected={false} owned={state.owned}
-          connecting={linking} blocked={blocked||stopping} mayBorrow={mayBorrow} onConnect={connect} onMissing={warn}/>:
-         <SetupAction code="noca" state={state} onComplete={refresh}/>}
+          connecting={linking} blocked={blocked||stopping} mayBorrow={mayBorrow} onConnect={connect} onMissing={warn}
+          onManage={()=>setupPlan('managed')}/>:
+         <SetupAction code="noca" state={state} onComplete={refresh} onOpenComponents={()=>setupPlan('noca')}/>}
       </>)}
    </>}
-   {(action==='stop'||action==='plan'&&!canPlan)&&state?.owned&&<div className="inline wrap">
-     <small>{tr('Arresta i servizi NOCA e chiude le postazioni virtuali. I file temporanei delle postazioni andranno persi.')}</small>
-     <Button data-noca-command-stop disabled={busy||c?.phase==='stopping'} onClick={halt}><Square size={15}/>{tr('Ferma NOCA')}</Button>
+   {(action==='stop'||action==='plan'&&!canPlan)&&state?.owned&&<div className="inline wrap"
+      role={action==='stop'?'group':undefined} data-noca-confirm={action==='stop'?'stop':undefined}
+      aria-label={action==='stop'?heading:undefined} aria-describedby={action==='stop'?stopNotice:undefined}>
+     <small id={stopNotice}>{tr('Arresta i servizi NOCA e chiude le postazioni virtuali. I file temporanei delle postazioni andranno persi.')}</small>
+     {action==='stop'&&<strong>{tr('Confermi?')}</strong>}
+     <div className="noca-decisions">
+       {action==='stop'&&<Button data-noca-decline="stop" disabled={busy} onClick={close}>{tr('No')}</Button>}
+       <Button data-noca-command-stop disabled={busy||c?.phase==='stopping'||!!passive&&stale} onClick={halt}>
+         <Square size={15}/>{action==='stop'?tr('Sì, arresta'):tr('Ferma NOCA')}
+       </Button>
+     </div>
    </div>}
-   {(!deskAction||stale)&&<div className="inline wrap">
-     <Button className="plain" disabled={busy} onClick={()=>go('noca')}>NVIDIA NOCA <ArrowUpRight size={16}/></Button>
-     <Button className="plain" disabled={busy} onClick={()=>go('noca','screens')}><Monitor size={16}/>{tr('Schermi virtuali NOCA')}</Button>
+   {(!deskAction||stale)&&!(passive&&!stale&&state?.owned&&action==='stop')&&<div className="inline wrap">
+      <Button className="plain" disabled={busy} onClick={()=>openNocaPanel()}>NVIDIA NOCA <ArrowUpRight size={16}/></Button>
+      <Button className="plain" disabled={busy} onClick={()=>openNocaPanel('screens')}><Monitor size={16}/>{tr('Schermi virtuali NOCA')}</Button>
    </div>}
  </section>
 }

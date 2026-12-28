@@ -1,13 +1,20 @@
 import { modelNames } from './labels.ts'
+import { audioModel, audioParts, componentFile, fileTitle, type AudioPart } from './component-files.ts'
 import type { Catalog, Model, State, Transfer } from '../types'
 import type { Status } from '../managed/logic'
+import type { SetupState } from '../setup/service'
 import { weightEngine } from '../engineguide/logic.ts'
+import { visionIds, omniSource, visionSources } from '../setup/vision.ts'
+
+export { visionIds, omniSource }
 
 export type Inventory = {
+  // Window-local provenance for shortcuts, never sent to native code.
+  removedAtCheck?: string[]
   missing: string[]
   missingSecondary?: string[]
   unchecked?: string[]
-  recoverable: Array<{id: string; updated: number; published?: boolean}>
+  recoverable: Array<{id: string; updated: number; published?: boolean; registered?: boolean}>
   restorePackages?: Array<{id: string; updated: number}>
   restoreVision?: Array<{
     id: string; kind: 'qwen' | 'omni'; updated: number; file: string; repo: string
@@ -25,25 +32,127 @@ export type Entry = {
   transfer?: Transfer
   meta?: Catalog
   vision?: boolean
+  qwenPair?: 'paired' | 'needsProjector' | 'needsModel' | 'check'
+  qwenReceipt?: Transfer
   recoverable?: boolean
   missing?: boolean
   missingSecondary?: boolean
   canRestorePackage?: boolean
+  audio?: AudioPart[]
   unchecked?: boolean
 }
 
 // These are display shortcuts to the protected vision flow. Desktop checks
 // both installations and pins again before it accepts an image for analysis.
-const qwen = '66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a'
-const projector = '256f3a43bd4205ffef48d6b92715e1e70b5b0e9aef06522584967513a9985331'
-const omni = 'cd605c0633d50be46dba060a763840a065b00bcf9d7ab47e8753e91428109357'
-const qwenRepo = 'Qwen/Qwen3-VL-4B-Instruct-GGUF'
-export const visionIds = { qwen, projector, omni } as const
-export const omniSource = { repo: 'hjc4869/OmniParser-v2.0-ONNX', file: 'icon_detect/model.onnx' } as const
+const {qwen, projector, omni} = visionIds
+const qwenRepo = visionSources.qwen.repo
+
+type Files = Pick<State, 'models' | 'transfers'>
+export type CheckedInventory = Inventory & {stamps: Map<string, string>}
+
+// Keep only the identities inspected by the local check. A transfer can
+// change or disappear without unmounting Installed. Hiding history, changing
+// a filter or resolving an unrelated model must not clear other findings.
+function inventoryStamps(s: Files, ids: Iterable<string>) {
+  const stamps = new Map<string,string>()
+  for (const id of ids) stamps.set(id, '')
+  if (!stamps.size) return stamps
+  for (const m of s.models) if (stamps.has(m.id)) {
+    stamps.set(m.id, (stamps.get(m.id) ?? '') + JSON.stringify(['model',m.bytes,m.installed,m.source]))
+  }
+  for (const t of s.transfers) if (stamps.has(t.id)) {
+    stamps.set(t.id, (stamps.get(t.id) ?? '') + JSON.stringify(['file',t.updated,t.state,t.done,t.size,
+      t.meta?.id,t.meta?.repo,t.meta?.file,t.meta?.revision,t.meta?.bytes,t.meta?.container,
+      t.meta?.origin,t.meta?.external,t.meta?.component,t.meta?.blocked,t.meta?.license,t.meta?.weightkit,
+      t.meta?.format,t.meta?.code]))
+  }
+  return stamps
+}
+
+export function checkedInventory(s: Files, result: Inventory): CheckedInventory {
+  const removedAtCheck = result.removedAtCheck ?? s.transfers
+    .filter(t => t.state === 'removed' && (t.id === projector || t.id === omni)).map(t => t.id)
+  const ids = new Set([...result.missing, ...(result.missingSecondary ?? []), ...(result.unchecked ?? []),
+    ...result.recoverable.map(row=>row.id), ...(result.restorePackages ?? []).map(row=>row.id),
+    ...(result.restoreVision ?? []).map(row=>row.id), ...removedAtCheck])
+  if (ids.has(projector)) ids.add(qwen)
+  return {...result, removedAtCheck, stamps:inventoryStamps(s,ids)}
+}
+
+export function currentInventory(s: Files, seen: CheckedInventory): Inventory {
+  const now = inventoryStamps(s,seen.stamps.keys())
+  const same = (id: string) => !!seen.stamps.get(id) && seen.stamps.get(id) === now.get(id)
+  return {
+    removedAtCheck:seen.removedAtCheck?.filter(same),
+    missing:seen.missing.filter(same), missingSecondary:seen.missingSecondary?.filter(same),
+    unchecked:seen.unchecked?.filter(same),
+    recoverable:seen.recoverable.filter(row=>same(row.id)),
+    restorePackages:seen.restorePackages?.filter(row=>same(row.id)),
+    restoreVision:seen.restoreVision?.filter(row=>same(row.id) && (row.id !== projector || same(qwen))),
+  }
+}
+
+export function fileIssue(report: Inventory | undefined, id: string) {
+  return report?.missing.includes(id) ? 'File non raggiungibile' :
+    report?.unchecked?.includes(id) ? 'File non controllato' : ''
+}
 
 function complete(t: Transfer) {
   return t.state === 'done' && t.id === t.meta?.id && !t.meta.blocked &&
     t.done === t.size && t.size > 0 && t.meta.bytes === t.size
+}
+
+function reviewedQwenBase(t: Transfer) {
+  const source = visionSources.qwen, pin = source.files[0]
+  const m = t.meta
+  return t.id === pin.id && m?.id === pin.id && m.file === pin.file && m.bytes === pin.bytes && t.size === pin.bytes &&
+    m.container === pin.container && m.external === false && m.origin === 'hf' && m.repo === source.repo &&
+    m.revision === source.revision && m.license === source.license && m.blocked === '' &&
+    m.ticket == null && m.component == null && m.weightkit == null &&
+    Number.isSafeInteger(t.updated) && t.updated > 0
+}
+
+// A registered model remains a chat choice while its transfer receipt is
+// being reviewed. Only the native inventory can authorize verification.
+function interruptedQwen(s: Files) {
+  const rows = s.transfers.filter(t => t.id === qwen)
+  const models = s.models.filter(m => m.id === qwen)
+  if (rows.length !== 1 || models.length !== 1 || models[0].bytes !== rows[0].size) return
+  const [t] = rows
+  if (!reviewedQwenBase(t) || !Number.isSafeInteger(t.done) || t.done < 0 || t.done > t.size) return
+  if (t.state === 'paused' || t.state === 'error' ||
+      (t.state === 'cancelled' || t.state === 'removed') && t.done === 0 || t.state === 'done' && t.done < t.size) return t
+}
+
+// Never infer a compatible projector from the display name or architecture.
+// Existing matched revisions can still be checked in Local vision. Components
+// offers only the reviewed revision, and must not mix it with an older one.
+function qwenPair(s: Pick<State, 'models' | 'transfers'>, inventory?: Inventory): Entry['qwenPair'] {
+  const source = visionSources.qwen
+  const models = s.models.filter(model => model.id === qwen)
+  const bases = s.transfers.filter(t => t.id === qwen)
+  const projections = s.transfers.filter(t => t.id === projector)
+  if (!models.length && !projections.length) return
+  if (models.length > 1 || bases.length > 1 || projections.length > 1 ||
+      source.files.some(pin => inventory?.unchecked?.includes(pin.id) || inventory?.missing.includes(pin.id))) return 'check'
+  function matches(t: Transfer, index: number) {
+    const pin = source.files[index], m = t.meta
+    return complete(t) && t.id === pin.id && t.size === pin.bytes && m.origin === 'hf' &&
+      !m.component && !m.ticket && !m.weightkit && m.external === pin.external &&
+      m.container === pin.container && m.file === pin.file && m.repo === source.repo &&
+      m.license === source.license && /^[a-f0-9]{40}$/.test(m.revision)
+  }
+  const [base] = bases, [projection] = projections
+  if (base && models[0]?.bytes === base.size && matches(base, 0)) {
+    if (projection && matches(projection, 1) && base.meta.revision === projection.meta.revision) return 'paired'
+    if (!projection && base.meta.revision === source.revision) return 'needsProjector'
+  }
+  // Removing the GGUF keeps its receipt. A removed reviewed copy can take
+  // the same setup route as a first install. Components checks the disk.
+  const removed = base?.state === 'removed' && base.done === 0 && reviewedQwenBase(base)
+  if ((!base || removed) && !models.length && projection && matches(projection, 1) &&
+      projection.meta.revision === source.revision) return 'needsModel'
+  return 'check'
 }
 
 export function engineOf(t: Transfer): 'Basalt' | 'Strata' | undefined {
@@ -62,12 +171,11 @@ export function engineChoices(transfers: Transfer[], status?: Status) {
 
 function usage(t: Transfer): Kind | undefined {
   const m = t.meta
-  if (m.weightkit) return 'studio'
+  if (m.weightkit) return m.component ? undefined : 'studio'
   if (m.component) {
-    if (m.component === 'package' && m.origin === 'vendor') {
-      if (m.code === 'whisper-tiny') return 'voice'
-      if (m.code === 'recall-e5') return 'memory'
-    }
+    const code = componentFile(m)
+    if (audioModel(code)) return 'voice'
+    if (code === 'recall-e5') return 'memory'
     return
   }
   if (!m.external) return m.file?.toLowerCase().endsWith('.gguf') ? 'recover' : undefined
@@ -102,7 +210,11 @@ export function visionRepairs(s: Pick<State, 'models' | 'transfers'>, inventory?
           base.meta.revision !== m.revision || inventory?.missing.includes(qwen) || inventory?.unchecked?.includes(qwen) ||
           !s.models.some(model => model.id === qwen && model.bytes === base.size)) continue
     }
-    if (inventory && !inventory.restoreVision?.some(offer =>
+    // A receipt removed since the check can open a fresh protected review.
+    // Files inspected in their current state still require an exact offer.
+    const newRemoval = removed && inventory?.removedAtCheck?.includes(t.id) === false &&
+      !inventory.restoreVision?.some(offer => offer.id === t.id)
+    if (inventory && !newRemoval && !inventory.restoreVision?.some(offer =>
       offer.id === t.id && offer.kind === (kind === 'general' ? 'qwen' : 'omni') &&
       offer.updated === t.updated && offer.bytes === t.size && offer.file === m.file && offer.repo === m.repo &&
       offer.revision === m.revision && offer.license === m.license && offer.missing === (removed ? undefined : true)
@@ -113,12 +225,23 @@ export function visionRepairs(s: Pick<State, 'models' | 'transfers'>, inventory?
   return repairs
 }
 
+// The last file can arrive before setup publishes its runtime receipt.
+// Refresh on the start/end boundary only, not for individual progress ticks
+// or when a completed task is dismissed. Both Whisper models share a CLI.
+export function installingRuntime(task: SetupState | undefined, profile: string, model: string) {
+  if (!task || task.finished || task.plan.scope.profile !== profile) return false
+  const {code} = task.plan
+  if (model === 'omnivision' || model === 'voice-kit') return code === model
+  return (model === 'whisper-tiny' || model === 'whisper-turbo') &&
+    (code === 'whisper' || code === 'whisper-engine' || code === 'voice-kit')
+}
+
 // A component receipt describes the installation only. The detector must
 // still pass the combined native checks before the user can select it.
 export function omniRuntimeState(value: unknown): 'installed' | 'missing' | 'unknown' {
   const record = (obj: unknown): obj is Record<string, unknown> =>
     !!obj && typeof obj === 'object' && !Array.isArray(obj)
-  if (!record(value) || !record(value.installed)) return 'unknown'
+  if (!record(value) || !record(value.installed) || value.visionIssue !== undefined) return 'unknown'
   if (!('omnivision' in value.installed)) return 'missing'
   const runtime = value.installed.omnivision
   return record(runtime) && (typeof runtime.version === 'string' && runtime.version.length > 0 ||
@@ -137,34 +260,42 @@ export function library(s: Pick<State, 'models' | 'catalog' | 'transfers'>, inve
   const unchecked = new Set(inventory?.unchecked)
   const recover = new Map(inventory?.recoverable.map(r => [r.id, r]))
   const restore = new Map(inventory?.restorePackages?.map(r => [r.id, r.updated]))
-  const projection = completeFiles.get(projector)
+  const pair = qwenPair(s, inventory)
+  const qwenReceipt = interruptedQwen(s)
   for (const model of s.models) {
     const file = completeFiles.get(model.id)
     const transfer = file && !file.meta.external && !file.meta.component ? file : undefined
-    const meta = transfer?.meta ?? catalog.get(model.id)
-    const vision = model.id === qwen && !!projection && usage(projection) === 'general' &&
-      transfer?.meta.repo === qwenRepo && transfer.meta.revision === projection.meta.revision &&
-      !missing.has(projector) && !unchecked.has(projector)
+    const meta = transfer?.meta ?? (model.id === qwen ? qwenReceipt?.meta : undefined) ?? catalog.get(model.id)
+    const vision = model.id === qwen && pair === 'paired'
+    const offer = recover.get(model.id)
     entries.set(model.id, {id: model.id, name: names.get(model.id) ?? model.name, bytes: model.bytes, format: 'GGUF',
-      kind: 'chat', model, transfer, meta, vision, missing: missing.has(model.id),
+      kind: 'chat', model, transfer, meta, vision, qwenPair: model.id === qwen ? pair : undefined,
+      ...(model.id === qwen && qwenReceipt ? {qwenReceipt,
+        recoverable: offer?.registered === true && offer.updated === qwenReceipt.updated &&
+          !missing.has(model.id) && !unchecked.has(model.id)} : {}),
+      missing: missing.has(model.id), unchecked: unchecked.has(model.id),
       missingSecondary: missing.has(model.id) && secondary.has(model.id)})
   }
   for (const t of s.transfers) {
     if (!t.meta || t.id !== t.meta.id || t.meta.blocked) continue
     const offer = recover.get(t.id)
+    if (t.id === qwen && entries.has(t.id) || offer?.registered) continue
     const published = t.state === 'cancelled' && t.done === 0 && offer?.published === true &&
       !t.meta.component && !t.meta.weightkit && !entries.has(t.id)
-    const recoverable = !!offer && offer.updated === t.updated &&
+    const recoverable = !t.meta.component && !!offer && offer.updated === t.updated &&
       (published || ['done', 'paused', 'error'].includes(t.state))
     if (entries.has(t.id) && !recoverable || !complete(t) && !recoverable) continue
     const kind = recoverable ? 'recover' : usage(t)
     if (!kind) continue
     const name = kind === 'hud' ? 'OmniParser V2' : kind === 'general' ? 'Qwen3-VL · mmproj' :
-      t.meta.name || t.meta.file
+      fileTitle(t.meta)
+    const voice = kind === 'voice' && audioModel(t.meta.code)
+    const audio = voice ? audioParts(voice, s.transfers, inventory) : undefined
     const canRestorePackage = kind === 'engine' && missing.has(t.id) && !unchecked.has(t.id) &&
       restore.has(t.id) && restore.get(t.id) === t.updated
     entries.set(t.id, {id: t.id, name, bytes: t.size, format: t.meta.container || t.meta.format || 'GGUF', canRestorePackage,
-      kind, transfer: t, meta: t.meta, recoverable, missing: missing.has(t.id), unchecked: unchecked.has(t.id)})
+      kind, transfer: t, meta: t.meta, audio, recoverable, qwenPair: kind === 'general' ? pair : undefined,
+      missing: missing.has(t.id), unchecked: unchecked.has(t.id)})
   }
   return [...entries.values()]
 }
@@ -184,6 +315,8 @@ export function matchesModel(entry: Entry, query: string, label = '') {
   const visual = isVisionFile(entry)
   const fields = [entry.name, entry.format, entry.model?.architecture, entry.meta?.repo,
     entry.meta?.file, entry.meta?.format, entry.meta?.quant, entry.id, label,
+    entry.kind === 'voice' ? (entry.meta?.code === 'voice-kit' ? 'voice voce Kokoro TTS' : 'voice voce Whisper STT') : '',
+    entry.audio?.map(p => [p.code, p.receipt?.meta.name, p.receipt?.meta.file].join(' ')).join(' '),
     entry.kind === 'hud' ? 'HUD' : '', visual ? 'vision visione Bildanalyse' : ''].join(' ')
   const key = words(fields).join('')
   return tokens.every(token => key.includes(token))

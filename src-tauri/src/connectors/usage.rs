@@ -38,7 +38,7 @@ impl Stream {
         json!({
             "backend":info.engine, "model":info.model, "external":true,
             "engine":if cloud {"API"} else {"Servizio locale"}, "cloud":cloud,
-            "ttft":self.first, "duration":elapsed, "finish":self.finish, "context":context,
+            "ttft":self.first, "duration":elapsed, "finish":self.turn.finish(&self.finish), "context":context,
             "prompt":prompt, "output":output, "total":total, "cacheRead":cache_read,
             "cacheWrite":cache_write, "cachedPrompt":read("cached_tokens").filter(|&n| prompt.is_some_and(|p| n<=p)),
             "reasoning":read("reasoning_tokens").filter(|&n| output.is_some_and(|p| n<=p)),

@@ -1,5 +1,5 @@
-//! Monitor geometry only. This module cannot capture pixels or send input.
-//! Selecting a display never grants access to the applications on it.
+//! Monitor geometry, switching and one reviewed window placement at a time.
+//! Selecting a display never grants control, capture or input permission.
 use super::{Service, Workspace, scope};
 use crate::util::{hash, id, new_id, string};
 use anyhow::{Context, Result, bail, ensure};
@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use tauri::{Monitor, WebviewWindow};
 use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
+pub(super) mod control;
 mod focus;
 mod relocate;
 const CHANGED: &str = "La disposizione degli schermi è cambiata. Aggiorna l’elenco.";
@@ -218,10 +219,21 @@ impl Service {
         match method {
             "desktop.screens.release" => {
                 fields(a, &["session"])?;
-                self.desktop.drop_list(p, ch, id(a, "session")?);
+                self.desktop
+                    .window_actions
+                    .release(&self.desktop, p, ch, id(a, "session")?);
                 return Ok(Value::Null);
             }
+            "desktop.screens.audit" => {
+                fields(a, &[])?;
+                scope(&*self.conn()?, p, ch)?;
+                return Ok(self.desktop.window_actions.audit(p, ch));
+            }
+            "desktop.screens.window" => return control::run(self, a, p, ch),
             "desktop.screens.layout" => fields(a, &[])?,
+            "desktop.screens.list" if a["manage"] == true => {
+                fields(a, &["display", "consent", "manage"])?
+            }
             "desktop.screens.place" | "desktop.screens.list" => fields(a, &["display", "consent"])?,
             "desktop.screens.focus" => fields(a, &["display", "session", "target", "consent"])?,
             _ => bail!(BLOCKED),
@@ -254,33 +266,56 @@ impl Service {
             return Ok(Value::Null);
         }
         if method == "desktop.screens.list" {
-            let targets = focus::candidates(selected.bounds)
+            let version = self.desktop.window_actions.version()?;
+            let candidates = if a["manage"] == true {
+                focus::manageable(selected.bounds)
+            } else {
+                focus::candidates(selected.bounds)
+            };
+            let targets = candidates
                 .into_iter()
                 .take(40)
                 .map(|w| (new_id(), w))
                 .collect::<Vec<_>>();
             let session = new_id();
-            let reply = json!({"session":session,"windows":targets.iter().map(|(key,w)|json!({"key":key,"name":w.name})).collect::<Vec<_>>()});
+            let options =
+                (a["manage"] == true).then(|| control::Options::for_targets(&targets, selected));
+            let reply = json!({"session":session,"windows":targets.iter().map(|(key,w)|{
+                let mut row = json!({"key":key,"name":w.name});
+                if let Some(book) = &options {
+                    row["actions"] = json!(book.verbs(key));
+                }
+                row
+            }).collect::<Vec<_>>()});
             foreground(&window)?;
             let db = self.conn()?;
             scope(&db, p, ch)?;
-            let mut slot = self.desktop.windows.lock().unwrap();
             self.desktop_live()?;
-            *slot = Some(Lease {
-                owner: p.into(),
-                chat: ch.into(),
-                display: selected.key.clone(),
-                session,
-                windows: targets,
-                created: Instant::now(),
-            });
+            self.desktop.window_actions.publish(
+                &self.desktop,
+                version,
+                options,
+                Lease {
+                    owner: p.into(),
+                    chat: ch.into(),
+                    display: selected.key.clone(),
+                    session,
+                    windows: targets,
+                    created: Instant::now(),
+                },
+            )?;
             return Ok(reply);
         }
         let session = id(a, "session")?;
         let key = id(a, "target")?;
-        let target = self
-            .desktop
-            .take_target(p, ch, &selected.key, session, key)?;
+        let target = self.desktop.window_actions.manual(
+            &self.desktop,
+            p,
+            ch,
+            &selected.key,
+            session,
+            key,
+        )?;
         scope(&*self.conn()?, p, ch)?;
         foreground(&window)?;
         self.desktop_live()?;

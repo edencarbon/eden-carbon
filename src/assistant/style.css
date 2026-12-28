@@ -1,0 +1,28 @@
+.eden-offer {
+  display:flex;
+  flex-direction:column;
+  gap:.65rem;
+  margin:.6rem 0;
+  background:var(--panel);
+  border:1px solid var(--line);
+  padding:.9rem 1rem;
+  border-radius:1rem;
+  font-size:.95rem;
+  overflow-wrap:anywhere;
+}
+.eden-offer:has(.noca-command) {border:0;padding:0;background:transparent}
+.messages .eden-offer .noca-command {min-width:0; padding:1rem; gap:.75rem; overflow-wrap:anywhere}
+.eden-plain-switch {margin-block:.15rem .4rem;gap:.45rem}
+.eden-plain-switch small {line-height:1.45}
+.eden-suggestion {min-width:0;gap:.4rem;font-size:.91rem}
+.eden-suggestion .button {white-space:normal;height:auto}
+.view-chat>.toast {
+  top:4rem;
+  bottom:auto;
+  max-height:24vh;
+  overflow:auto;
+}
+@media (max-width:560px){
+  .eden-offer {padding:.72rem}
+  .eden-offer>.inline>.inline {flex-wrap:wrap}
+}

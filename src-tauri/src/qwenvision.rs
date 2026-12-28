@@ -39,6 +39,7 @@ const PROJECTOR: Artifact = Artifact {
 };
 pub(crate) const PROJECTOR_ID: &str = PROJECTOR.sha;
 pub(crate) const TEXT_ID: &str = TEXT.sha;
+const SETUP_REVISION: &str = "1cd86afb9a95c410a6038ab3b40d8b578c892266";
 const OUTPUT: usize = 192;
 const FAILED: &str =
     "Analisi interrotta. Verifica i componenti e la memoria disponibile prima di riprovare.";
@@ -50,6 +51,23 @@ struct Artifact {
     sha: &'static str,
     bytes: u64,
     external: bool,
+}
+
+// New installs use the reviewed pair. Existing valid pairs of the same
+// revision remain usable even when the repository's model card changes.
+pub(crate) fn setup_files() -> Result<[Value; 2]> {
+    let make = |part: &Artifact, quant: &str| -> Result<Value> {
+        let item = serde_json::json!({
+            "id":part.sha,"repo":REPO,"revision":SETUP_REVISION,
+            "name":part.name.trim_end_matches(".gguf"),"file":part.name,"bytes":part.bytes,
+            "origin":"hf","license":"apache-2.0","container":"GGUF","format":quant,
+            "quant":quant,"external":part.external,"context":(!part.external).then_some(262144),
+            "blocked":"","verified":false,"scanned":true
+        });
+        part.check(&item)?;
+        Ok(item)
+    };
+    Ok([make(&TEXT, "Q4_K_M")?, make(&PROJECTOR, "F16")?])
 }
 
 impl Artifact {

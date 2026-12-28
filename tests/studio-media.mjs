@@ -56,7 +56,7 @@ async function native(){
    const tabs=page.locator('.studio-views')
    await tabs.waitFor()
    assert.equal(await tabs.getByRole('button',{name:'Genera',exact:true}).getAttribute('aria-pressed'),'true')
-   await click('Video e audio',tabs)
+   await click('Modifica video e audio',tabs)
    const studio=page.locator('.media-studio')
    await studio.waitFor()
    return studio

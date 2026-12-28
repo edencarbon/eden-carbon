@@ -3,10 +3,11 @@ import { useState } from 'react'
 import { change, current, useStateData, fail } from './client'
 import { tr } from './i18n'
 import { Button } from './ui'
+import { queueDisplayChange } from './ViewControls'
 
 const options = [
-  ['simple', 'Essenziale', 'Azioni essenziali, parametri raccolti e accesso rapido alla biblioteca.'],
-  ['advanced', 'Avanzata', 'Tutti i parametri a vista, agenti e strumenti di sistema nella barra principale.'],
+  ['simple', 'Essenziale', 'In chat i parametri sono raccolti. Apri Altro per trovare le altre sezioni.'],
+  ['advanced', 'Avanzata', 'Se c’è spazio, la chat mostra più parametri. Trovi Sistema in Altro.'],
 ] as const
 
 type Mode = (typeof options)[number][0]
@@ -20,7 +21,11 @@ export function ModeSwitch({ explain = false, onSelect }: { explain?: boolean; o
     setBusy(true)
     try {
       if (onSelect) await onSelect(mode)
-      else await change('profile', { value: { ...current().profile, mode } })
+      else await queueDisplayChange(async () => {
+        const profile = current().profile
+        if (profile.id === s.profile.id && profile.mode !== mode)
+          await change('profile', { value: { ...profile, mode } })
+      })
     } finally {
       setBusy(false)
     }

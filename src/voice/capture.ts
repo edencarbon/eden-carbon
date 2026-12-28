@@ -4,6 +4,7 @@ import { VoiceGate, captureLimit, type Meter } from './signal'
 type Params = {
   device: string
   autoEnd: boolean
+  requireSpeech?: boolean
   authorized: () => boolean
   ready: () => void
   meter: (level: Meter) => void
@@ -25,6 +26,11 @@ export class Capture {
   private gate = new VoiceGate()
   private timer = 0
   private closed = false
+  private requested = false
+  get awaitingPermission() {
+    return this.requested && !this.closed && !this.stream
+  }
+  private requireSpeech = false
   private deliver?: (data: Uint8Array | null) => void
   private reject?: (e: Error) => void
   private stopDevices() {
@@ -57,6 +63,14 @@ export class Capture {
       this.deliver?.(null)
       return
     }
+    // A long timeout or a click on "Finish" can occur before any speech.
+    // Both dictation paths must discard silence. Calls retain the stricter
+    // gate because their next step can send a message automatically.
+    if (!this.gate.detected(this.requireSpeech)) {
+      this.clear()
+      this.reject?.(Error('Non ho rilevato la voce'))
+      return
+    }
     const samples = new Int16Array(this.gate.samples)
     let cursor = 0
     for (const frame of this.frames) {
@@ -74,6 +88,7 @@ export class Capture {
   }
   record(params: Params) {
     return new Promise<Uint8Array | null>((resolve, reject) => {
+      this.requireSpeech = !!params.requireSpeech
       this.deliver = resolve
       this.reject = reject
       void this.open(params).catch((err) => this.failure(err))
@@ -86,6 +101,7 @@ export class Capture {
     if (context.sampleRate !== 16000) throw Error('sample-rate')
     await context.audioWorklet.addModule(processor)
     if (this.closed || !authorized()) return this.stop(true)
+    this.requested = true
     const stream = await navigator.mediaDevices.getUserMedia({
       video: false,
       audio: {
@@ -124,7 +140,7 @@ export class Capture {
         return
       }
       this.frames.push(event.data)
-      const update = this.gate.update(event.data)
+      const update = this.gate.update(event.data, this.requireSpeech)
       meter(update)
       if (update.full || (autoEnd && update.silence)) this.stop()
     }

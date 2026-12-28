@@ -1,7 +1,7 @@
 // All devices, receipts, timestamps and native operations are in memory.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {changed,expired,interrupted,invalid,pending,planSetup,stopDesktops,windows} from '../src/setup/plan.ts'
+import {changed,expired,groupForTransfer,interrupted,interruptedGroup,invalid,pending,planSetup,stopDesktops,visionBlocked,visionRecovery,windows} from '../src/setup/plan.ts'
 import {idleMs,runSetup} from '../src/setup/run.ts'
 
 const pkg=(code,i)=>({code,name:code,file:code+'.zip',id:i.toString(16).padStart(64,'0'),bytes:125,
@@ -50,6 +50,60 @@ test('one FFmpeg click completes a verified install, a verified local copy works
  assert.deepEqual(f.actions,['strata.zip'])
 })
 
+function runtimeFixture(code){
+ const f=fixture(code)
+ const dependencies=['python','filelock','typing-extensions','setuptools','sympy','networkx','jinja2','fsspec','mpmath','markupsafe']
+ const keys=code.startsWith('torch-')?[...dependencies,code]:[code]
+ f.inv.groups[code]=keys
+ const pins=keys.map((key,i)=>f.inv.items.find(p=>p.code===key)||pkg(key,100+i))
+ for(const p of pins)if(!f.inv.items.includes(p))f.inv.items.push(p)
+ return {...f,pins}
+}
+test('Windows setup reserves the extraction allowance plus the exact native safety margin',async()=>{
+ for(const [code,allowance] of Object.entries({python:65e6,ffmpeg:480e6,'torch-cpu':850e6,'torch-cu130':9e9})){
+  for(const cache of ['none','partial','complete']){
+   const f=runtimeFixture(code)
+   if(cache!=='none')f.s.transfers=f.pins.map(p=>receipt(p))
+   if(cache==='partial')Object.assign(f.s.transfers.at(-1),{state:'paused',done:50})
+   const missing=cache==='none'?125*f.pins.length:cache==='partial'?75:0
+   f.data.diskFree=allowance+32*1024**2+missing-1
+   assert.equal(f.plan().lowSpace,true,code+' '+cache)
+   await assert.rejects(runSetup(f.plan(),f.driver),{message:'Spazio insufficiente'})
+   assert.deepEqual(f.actions,[])
+   f.data.diskFree++
+   assert.equal(f.plan().lowSpace,false)
+   assert.equal(f.plan().bytes,missing)
+  }
+ }
+})
+test('a group link requires the current plan, scope, transfer and exact pinned revision',()=>{
+ for(const code of ['torch-cpu','torch-cu130']){
+  const f=runtimeFixture(code)
+  const row=receipt(f.pins[0])
+  f.s.transfers=[row]
+  const task={plan:f.plan(),work:{phase:'download'}}
+  assert.equal(groupForTransfer(f.s,task,row),code)
+  assert.equal(interruptedGroup(f.s,task),undefined)
+  task.finished='failed'
+  assert.equal(interruptedGroup(f.s,task),code)
+  assert.equal(groupForTransfer(f.s,task,row),code)
+  for(const scope of [{profile:{id:'next'}},{project:'next'},{chat:'next'}]){
+   assert.equal(interruptedGroup({...f.s,...scope},task),undefined)
+   assert.equal(groupForTransfer({...f.s,...scope},task,row),undefined)
+  }
+  assert.equal(groupForTransfer(f.s,undefined,row),undefined)
+  assert.equal(groupForTransfer(f.s,task,{...row}),undefined)
+  assert.equal(groupForTransfer({...f.s,transfers:[row,row]},task,row),undefined)
+  row.meta={...row.meta,revision:'changed'}
+  assert.equal(groupForTransfer(f.s,task,row),undefined)
+  row.meta=f.pins[0]
+  task.work.phase='install'
+  assert.equal(interruptedGroup(f.s,task),undefined)
+  task.finished='success'
+  assert.equal(groupForTransfer(f.s,task,row),undefined)
+ }
+})
+
 test('Basalt reserves extraction plus 32 MiB before any transfer, including a retry with all source files cached',async()=>{
  const minimum=1_197_128_580+32*1024**2
  const codes=['basalt','python','numpy','psutil','pyyaml','pillow','jinja2','markupsafe','colorama',
@@ -68,6 +122,15 @@ test('Basalt reserves extraction plus 32 MiB before any transfer, including a re
   if(!cached)assert.equal(planSetup('basalt-zip',f.data).lowSpace,false)
   f.data.diskFree++
   const accepted=f.plan()
+  if(cached===14){
+   const cuda=f.s.transfers.find(t=>t.meta.code==='basalt-cuda')
+   const task={plan:accepted,work:{phase:'download'}}
+   cuda.meta={...cuda.meta,code:undefined}
+   assert.equal(groupForTransfer(f.s,task,cuda),'basalt')
+   cuda.meta={...cuda.meta,revision:'different'}
+   assert.equal(groupForTransfer(f.s,task,cuda),undefined)
+   cuda.meta=items.find(pin=>pin.id===cuda.id)
+  }
   assert.equal(accepted.lowSpace,false)
   assert.equal(accepted.bytes,remaining)
   // A later read must notice lost headroom even after approval.
@@ -85,6 +148,35 @@ function visionFixture(){
  f.inv.items.push(...parts)
  return {...f,parts}
 }
+test('OmniVision never offers a download or automatic repair for an occupied destination',async()=>{
+ for(const issue of ['script','damaged','blocked','other',null]){
+  const f=visionFixture()
+  assert.equal(visionRecovery(f.inv),undefined)
+  const old=f.plan()
+  f.inv.visionIssue=issue
+  assert.equal(visionRecovery(f.inv),issue==='script'||issue==='damaged'?issue:'blocked')
+  assert.throws(f.plan,{message:visionBlocked})
+  await assert.rejects(runSetup(old,f.driver),{message:visionBlocked})
+  assert.deepEqual(f.actions,[])
+  // The wheel is shared. An issue in OmniVision must not block other kits.
+  assert.equal(planSetup('ffmpeg',f.data).method,'component.install')
+  f.inv.installed.omnivision={hash:'f'.repeat(64),version:'1.32.0'}
+  assert.equal(visionRecovery(f.inv),'blocked')
+  assert.throws(f.plan,{message:visionBlocked})
+ }
+})
+test('OmniVision cannot complete when the rechecked receipt carries a runtime issue',async()=>{
+ const f=visionFixture()
+ f.s.transfers.push(...f.parts.map(p=>receipt(p)))
+ const install=f.driver.install
+ f.driver.install=async()=>{
+  const receipt=await install()
+  f.inv.visionIssue='script'
+  return receipt
+ }
+ await assert.rejects(runSetup(f.plan(),f.driver),{message:changed})
+ assert.deepEqual(f.actions,['install'])
+})
 test('OmniVision installs the CPU runtime alone, reuses shared files and supports a fully offline install',async()=>{
  for(const cached of [[],[1,2],[0,1,2,3,4,5]]){
   const f=visionFixture()

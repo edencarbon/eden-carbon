@@ -166,12 +166,12 @@ fn secondary_group_survives_reopen_and_return_without_the_second_volume() -> Res
         assert_eq!(item.path().parent(), Some(active.folder.as_path()));
         assert_eq!(item.reader(m.bytes)?.metadata()?.len(), m.bytes);
         assert_eq!(file_hash(item.path())?, m.id);
-        assert!(allow_removal(&f.db, &m.id).is_err());
+        assert!(uses_secondary(&f.db, &m.id)?);
     }
     assert!(journal::dismiss(&mut f.db, &f.project, &group.id).is_err());
     let future = f.add(3)?;
     assert!(active.active_file(&future).is_none());
-    allow_removal(&f.db, &future)?;
+    assert!(!uses_secondary(&f.db, &future)?);
     // A brand new connection to an isolated copy sees the durable mapping.
     let mut reopened = Connection::open_in_memory()?;
     rusqlite::backup::Backup::new(&f.db, &mut reopened)?.step(-1)?;
@@ -195,7 +195,7 @@ fn secondary_group_survives_reopen_and_return_without_the_second_volume() -> Res
         let filename = format!("{}.gguf", m.id);
         assert_eq!(file_hash(&missing.join(&filename))?, m.id);
         assert_eq!(file_hash(&f.paths.home.join(&filename))?, m.id);
-        allow_removal(&f.db, &m.id)?;
+        assert!(!uses_secondary(&f.db, &m.id)?);
     }
     for name in ["unknown.gguf", "x.part", "Pacchetti/asset"] {
         assert_eq!(fs::read(f.paths.home.join(name))?, b"untouched");

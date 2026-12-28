@@ -5,7 +5,7 @@ import {regional, tr} from '../../i18n'
 import {Button, Dialog} from '../../ui'
 import type {Recipe} from '../generation/recipe'
 import {errorText} from '../generation/session'
-import {approvalKey, checkResult, compatible, review, rowsFor} from './plan'
+import {approvalKey, checkResult, compatible, missingActions, review, rowsFor} from './plan'
 import type {Check, Mode, Source} from './plan'
 import './weightkit.css'
 
@@ -58,6 +58,7 @@ function Panel({recipe,project,close}: {recipe:Recipe,project:string,close:()=>v
   const [selected, select] = useState<string[]>([])
   const [accepted, accept] = useState('')
   const [checked, setChecked] = useState<Check>()
+  const [showPresent, revealPresent] = useState(false)
   const [retryCache, allowRetry] = useState(false)
   const [error, fail] = useState(''), [notice, note] = useState('')
   const [task, setTask] = useState<Task>()
@@ -66,6 +67,8 @@ function Panel({recipe,project,close}: {recipe:Recipe,project:string,close:()=>v
   const offline = s.profile.offline
   const disabled = s.stopped || s.paused || s.project !== project || !!task
   const rows = rowsFor(recipe,s.transfers,mode,retryCache)
+  const missing = checked && missingActions(rows,checked,s.downloads)
+  const complete = checked?.present.length === rows.length && !showPresent
   const eligible = rows.filter(r => r.selectable).map(r => r.file.sha256)
   const all = eligible.length > 0 && eligible.every(id => selected.includes(id))
   const plan = source && review(source,mode,rows,selected)
@@ -76,10 +79,10 @@ function Panel({recipe,project,close}: {recipe:Recipe,project:string,close:()=>v
   const total = recipe.files.reduce((n,f) => n + f.bytes,0)
   const free = telemetry.get().at(-1)?.diskFree
   const reset = (ids:string[] = []) => {select(ids); accept('')}
-  const change = (next:Mode) => {
-    if (next !== mode && !active.current) {
+  const change = (next:Mode, ids:string[] = []) => {
+    if ((next !== mode || ids.length) && !active.current) {
       setMode(next)
-      reset()
+      reset(ids)
       fail('')
       note('')
     }
@@ -144,10 +147,18 @@ function Panel({recipe,project,close}: {recipe:Recipe,project:string,close:()=>v
       reset()
       if (operation === 'check') {
         if (!('missing' in response) || !checkResult(response,recipe)) throw Error(invalid)
+        revealPresent(false)
         setChecked(response)
-        note(response.conflict.length ? 'Esistono file diversi con lo stesso nome. Controllali prima di continuare.'
-          : response.missing.length ? 'Scegli i file mancanti qui sotto.'
-          : 'Tutti i pesi corrispondono. Torna a Genera e verifica ComfyUI.')
+        // A complete local copy is the only next step. Prepare the selection,
+        // never the consent. An in-flight transfer still needs manual review.
+        const now = current()
+        if (now && now.project === project && now.profile.id === s.profile.id && !now.paused && !now.stopped) {
+          const actions = missingActions(rowsFor(recipe,now.transfers,'copy'),response,now.downloads)
+          if (actions.copy.length && actions.copy.length === response.missing.length && !response.conflict.length) {
+            setMode('copy')
+            reset(actions.copy)
+          }
+        }
       } else if (operation === 'copy') {
         if (!('copied' in response) || !checkResult({...response,conflict:[],missing:response.copied},
           {...recipe,files:recipe.files.filter(f => plan.files.includes(f.sha256))})) throw Error(invalid)
@@ -178,9 +189,9 @@ function Panel({recipe,project,close}: {recipe:Recipe,project:string,close:()=>v
       <Activity task={task} project={project}/>
       {task.operation !== 'queue' && <Button disabled={task.stopping} onClick={cancel}>{tr('Annulla')}</Button>}
     </> : <>
-      <Button onClick={close}>{tr('Chiudi')}</Button>
+      <Button primary={complete} onClick={close}>{tr(complete ? 'Torna a Genera' : 'Chiudi')}</Button>
       <Button onClick={() => {close(); go('downloads')}}>{tr('Download')}</Button>
-      {source && <Button primary disabled={!ready} onClick={() => run(mode)}>
+      {source && !complete && <Button primary disabled={!ready} onClick={() => run(mode)}>
         {queue ? <Download size={17}/> : <FolderOpen size={17}/>}
         {queue ? tr('Conferma download') : tr('Scegli models e copia')}
       </Button>}
@@ -209,7 +220,7 @@ function Panel({recipe,project,close}: {recipe:Recipe,project:string,close:()=>v
         {s.stopped && <small>{tr('Arresto globale attivo')}</small>}
       </section>
       <section>
-        <div className="wk-modes" role="group" aria-label={tr('Pesi per ComfyUI')}>
+        {!complete && <><div className="wk-modes" role="group" aria-label={tr('Pesi per ComfyUI')}>
           <Button disabled={!!task} aria-pressed={queue} primary={queue} onClick={() => change('queue')}>
             1 · {tr('Scarica in EDEN')}
           </Button>
@@ -219,19 +230,44 @@ function Panel({recipe,project,close}: {recipe:Recipe,project:string,close:()=>v
         </div>
         <p>{queue
           ? tr('Hugging Face riceverà il tuo IP e i nomi dei file. I download proseguono anche se chiudi il pannello. Puoi sospenderli o annullarli in Download.')
-          : tr('Seleziona le copie complete in EDEN. Scegli la cartella models nel passaggio successivo. EDEN crea solo le sottocartelle necessarie e conserva i file esistenti.')}</p>
+          : tr('Seleziona le copie complete in EDEN. Scegli la cartella models nel passaggio successivo. EDEN crea solo le sottocartelle necessarie e conserva i file esistenti.')}</p></>}
         {notice && <p role="status" className="wk-notice">{tr(notice)}</p>}
-        {checked && <strong>{tr('Ultimo controllo della cartella · {ok} su {count} verificati',{ok:checked.present.length,count:rows.length})}</strong>}
-        {rows.length > 1 && <div className="actions wrap">
+        {checked && missing && <div className="wk-notice" role="status">
+          <strong>{tr('Ultimo controllo della cartella · {ok} su {count} verificati',{ok:checked.present.length,count:rows.length})}</strong>
+          {!!checked.conflict.length && <p>{tr('Esistono file diversi con lo stesso nome. Controllali prima di continuare.')}</p>}
+          {checked.present.length === rows.length && <p>{tr('Tutti i pesi corrispondono. Torna a Genera e verifica ComfyUI.')}</p>}
+          {!!missing.copy.length && <p>{tr('Già in EDEN, da copiare · {count}',{count:missing.copy.length})}</p>}
+          {!!missing.queue.length && <p>{tr('File da scaricare · {count}',{count:missing.queue.length})}</p>}
+          {!!missing.inspect.length && <p>{tr('Da controllare in Download · {count}',{count:missing.inspect.length})}</p>}
+        </div>}
+        {missing && (!!missing.copy.length || !!missing.queue.length) && <div className="actions wrap">
+          {!!missing.copy.length && (queue || !missing.copy.every(id => selected.includes(id))) &&
+            <Button className="small" disabled={disabled}
+            onClick={() => change('copy',missing.copy)}>
+            {tr(queue ? 'Passa a Copia in ComfyUI' : 'Seleziona i file da copiare')}
+          </Button>}
+          {!!missing.queue.length && (!queue || !missing.queue.every(id => selected.includes(id))) &&
+            <Button className="small" disabled={disabled}
+            onClick={() => change('queue',missing.queue)}>
+            {tr(queue ? 'Seleziona i file da scaricare' : 'Passa a Scarica in EDEN')}
+          </Button>}
+          {!!selected.length && <Button className="small plain" disabled={disabled}
+            onClick={() => reset()}>{tr('Rimuovi selezione')}</Button>}
+        </div>}
+        {!checked && rows.length > 1 && <div className="actions wrap">
           <Button className="small plain" disabled={disabled || !eligible.length}
             onClick={() => reset(all ? [] : eligible)}>{tr(all ? 'Rimuovi selezione' : 'Seleziona tutto')}</Button>
-          {!!checked?.missing.some(id => eligible.includes(id)) &&
-            <Button className="small plain" disabled={disabled} onClick={() => reset(eligible.filter(id => checked.missing.includes(id)))}>
-              {tr('Seleziona i mancanti')}
-            </Button>}
         </div>}
-        <ul className="wk-files">{rows.map(({file,transfer,cached,selectable},i) => {
+        {!!checked?.present.length && <Button className="plain small wk-check" disabled={disabled}
+          aria-expanded={showPresent} onClick={() => {
+            if (showPresent && selected.some(id => checked.present.includes(id))) {
+              reset(selected.filter(id => !checked.present.includes(id)))
+            }
+            revealPresent(!showPresent)
+          }}>{tr(showPresent ? 'Nascondi i file verificati' : 'Mostra i file verificati')}</Button>}
+        {!complete && <><ul className="wk-files">{rows.map(({file,transfer,cached,selectable},i) => {
           const id = file.sha256
+          if (!showPresent && checked?.present.includes(id)) return null
           return <li key={id}>
             <label>
               <input type="checkbox" disabled={disabled || !selectable} checked={selectable && selected.includes(id)}
@@ -270,7 +306,7 @@ function Panel({recipe,project,close}: {recipe:Recipe,project:string,close:()=>v
             onChange={e => accept(e.currentTarget.checked && scope ? scope : '')}/>
           <span>{tr(queue ? 'Ho letto la licenza e autorizzo il download dei file selezionati.'
             : 'Ho letto la licenza e autorizzo la copia dei file selezionati.')}</span>
-        </label>
+        </label></>}
       </section>
     </div>}
   </Dialog>

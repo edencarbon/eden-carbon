@@ -29,6 +29,10 @@ use zip::ZipArchive;
 
 #[cfg(test)]
 mod tests;
+mod vision;
+mod voice;
+pub(super) use vision::{repair_vision, vision_status};
+pub(super) use voice::repair::{repair_voice, voice_status};
 
 // Recipes are compiled in, never selected by a path or a download field.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -60,7 +64,17 @@ pub(super) const VISION: Recipe = Recipe {
     parts: super::VISION_GROUP.len(),
     success: "OmniVision-2 verificato. Nessun modello avviato.",
 };
+pub(super) const VOICE: Recipe = Recipe {
+    code: "voice-kit",
+    family: "CarbonVoice-1",
+    manifest: "CarbonVoice-1.manifest.json",
+    python: "",
+    pth: VISION.pth,
+    parts: super::VOICE_ARCHIVES.len(),
+    success: "CarbonVoice-1 verificato. Nessun modello avviato.",
+};
 const HELPER: &str = include_str!("../../scripts/omnivision.py");
+const SPEAK: &str = include_str!("../../scripts/speak.py");
 const PREFIX: &str = "basalt-v0.11.0-windows-x64/";
 const INVALID: &str =
     "I file del componente non corrispondono alla versione prevista. Controlla i pacchetti.";
@@ -69,7 +83,7 @@ const MAX_MANIFEST: u64 = 512 * 1024;
 const MAX_ARCHIVE: u64 = 1_500_000_000;
 type Inventory = BTreeMap<String, (u64, String)>;
 
-// Both approved layouts use sorted, single-line JSON, spaces
+// All approved layouts use sorted, single-line JSON, spaces
 // after separators and ASCII escapes. The pin also covers this encoding.
 fn manifest(files: &Inventory) -> Result<Vec<u8>> {
     let mut text = String::from("{");
@@ -210,6 +224,10 @@ impl Assembly {
         mut zip: ZipArchive<File>,
         check: &dyn Fn() -> Result<()>,
     ) -> Result<()> {
+        ensure!(
+            self.spec != VOICE || super::VOICE_ARCHIVES.contains(&code),
+            INVALID
+        );
         let runtime = self.spec.python;
         let cuda = (code == "basalt-cuda").then(crate::devices::cuda_catalog);
         let only = cuda.as_ref().map(|cat| &cat[0]["files"]);
@@ -269,6 +287,21 @@ impl Assembly {
     }
 }
 
+fn archives(spec: Recipe) -> Result<Vec<&'static str>> {
+    if spec == VOICE {
+        return Ok(super::VOICE_ARCHIVES.to_vec());
+    }
+    super::group(spec.code)
+}
+
+fn helper(spec: Recipe) -> Option<(&'static str, String)> {
+    match spec {
+        VISION => Some(("detect.py", HELPER.replace('\r', ""))),
+        VOICE => Some(("speak.py", SPEAK.replace('\r', ""))),
+        _ => None,
+    }
+}
+
 fn package(s: &Service, code: &str) -> Result<ZipArchive<File>> {
     let source = s.verified_component_file(code, true)?;
     single_file(&source).context(INVALID)?;
@@ -279,7 +312,7 @@ fn assemble(s: &Service, tree: &mut Assembly) -> Result<()> {
     let check = || s.check_installer(false);
     let mut loaded = Vec::new();
     let mut total = 0u64;
-    for code in super::group(tree.spec.code)? {
+    for code in archives(tree.spec)? {
         check()?;
         s.install_stage(code);
         let mut zip = package(s, code)?;
@@ -295,8 +328,8 @@ fn assemble(s: &Service, tree: &mut Assembly) -> Result<()> {
         loaded.push((code, zip));
     }
     ensure!(loaded.len() == tree.spec.parts, INVALID);
-    let helper = (tree.spec == VISION).then(|| HELPER.replace('\r', ""));
-    if let Some(script) = &helper {
+    let helper = helper(tree.spec);
+    if let Some((_, script)) = &helper {
         total = total.checked_add(script.len() as u64).context(INVALID)?;
     }
     space_ok(&tree.root, total)?;
@@ -307,8 +340,8 @@ fn assemble(s: &Service, tree: &mut Assembly) -> Result<()> {
         check()?;
         result.context(INVALID)?;
     }
-    if let Some(script) = helper {
-        tree.write("detect.py", script.as_bytes(), script.len() as u64, &check)?;
+    if let Some((name, script)) = helper {
+        tree.write(name, script.as_bytes(), script.len() as u64, &check)?;
     }
     Ok(())
 }
@@ -319,6 +352,10 @@ fn absent(path: &Path) -> bool {
 }
 
 fn pinned_manifest(path: &Path, pin: &str) -> Result<File> {
+    read_manifest(path, pin).map(|(file, _)| file)
+}
+
+fn read_manifest(path: &Path, pin: &str) -> Result<(File, Vec<u8>)> {
     let mut file = locked_local_input(path)?;
     single_file(&file)?;
     let len = file.metadata()?.len();
@@ -326,7 +363,7 @@ fn pinned_manifest(path: &Path, pin: &str) -> Result<File> {
     let mut bytes = Vec::with_capacity(len as usize);
     (&mut file).take(MAX_MANIFEST + 1).read_to_end(&mut bytes)?;
     ensure!(bytes.len() as u64 == len && hash(&bytes) == pin, INVALID);
-    Ok(file)
+    Ok((file, bytes))
 }
 
 // Move on this volume only. Neither replacing an existing entry nor falling
@@ -381,8 +418,17 @@ fn commit(
 }
 
 fn validate(s: &Service, root: &Path, spec: Recipe) -> Result<()> {
-    let check = || s.check_installer(false);
+    validate_with(root, spec, &|| s.check_installer(false))
+}
+
+fn validate_with(root: &Path, spec: Recipe, check: &dyn Fn() -> Result<()>) -> Result<()> {
     check()?;
+    if spec == VOICE {
+        let result = voice::runtime(root, &|| check().is_ok());
+        check()?;
+        result.context(INVALID)?;
+        return Ok(());
+    }
     let base = root.join("Componenti");
     let _pins = pin_directories(&base.join(spec.family)).context(INVALID)?;
     let pin = managed::installed_pin(root, spec.family).context(INVALID)?;
@@ -401,6 +447,13 @@ fn validate(s: &Service, root: &Path, spec: Recipe) -> Result<()> {
 }
 
 fn details(pin: &str, spec: Recipe) -> Value {
+    if spec == VOICE {
+        let version = super::pin(VOICE.code)
+            .ok()
+            .and_then(|p| p["revision"].as_str())
+            .unwrap_or("");
+        return json!({"name":VOICE.family,"version":version,"hash":pin});
+    }
     if spec == BASALT {
         return json!({"name":"Basalt","version":"0.11.0","hash":pin});
     }
@@ -416,35 +469,46 @@ pub(super) fn record(s: &Service, spec: Recipe) -> Option<Value> {
     // Only check the presence of files and the small pinned manifest here.
     // Explicit verification and every launch recheck the full inventory.
     let base = s.root.join("Componenti").join(spec.family);
+    if spec == VOICE {
+        return voice::present(&s.root).then(|| details(voice::VOICE_MANIFEST_SHA256, spec));
+    }
     if spec == BASALT {
         let pin = managed::basalt_manifest_pin().ok()?;
         let _runtime = pin_directories(&base.join(".venv/Scripts")).ok()?;
         let _bin = pin_directory(&base.join("bin")).ok()?;
         return managed::basalt_present(&s.root).then(|| details(pin, spec));
     }
-    let _dirs = pin_directories(&base).ok()?;
-    let _exe = locked_local_input(&base.join("python.exe")).ok()?;
-    let _script = locked_local_input(&base.join("detect.py")).ok()?;
-    let pin = managed::installed_pin(&s.root, spec.family).ok()?;
-    Some(details(pin, spec))
+    vision_status(&s.root).0
 }
 
 pub(super) fn verify(s: &Service, spec: Recipe) -> Result<Value> {
+    let _assets = if spec == VOICE {
+        let held = voice::requirements(s)?;
+        s.install_stage("test");
+        Some(held)
+    } else {
+        None
+    };
     validate(s, &s.root, spec)?;
     Ok(json!(spec.success))
 }
 
 pub(super) fn install(s: &Service, spec: Recipe) -> Result<Value> {
     s.check_installer(false)?;
-    let pin = if spec == VISION {
-        managed::vision_manifest_pin()?
-    } else {
-        managed::basalt_manifest_pin()?
+    let pin = match spec {
+        VISION => managed::vision_manifest_pin()?,
+        VOICE => voice::VOICE_MANIFEST_SHA256,
+        BASALT => managed::basalt_manifest_pin()?,
+        _ => anyhow::bail!(INVALID),
     };
     let _root = pin_directories(&s.root).context(OCCUPIED)?;
     let base = s.component_dir().context(OCCUPIED)?;
     let _base = pin_directory(&base).context(OCCUPIED)?;
     available(&base, pin, spec)?;
+    // Keep the separately removable assets locked through final publication.
+    let _assets = (spec == VOICE)
+        .then(|| voice::requirements(s))
+        .transpose()?;
     let temp = tempfile::Builder::new()
         .prefix("stg-bundle-")
         .tempdir_in(&base)

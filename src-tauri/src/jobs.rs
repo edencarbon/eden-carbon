@@ -1,4 +1,4 @@
-use crate::{Service, runtime::Inference, store::options, util::*};
+use crate::{Service, runtime::Inference, util::*};
 use anyhow::{Context, Result, ensure};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
@@ -8,6 +8,7 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
+pub(crate) mod eden_tools;
 #[cfg(test)]
 mod recovery_tests;
 
@@ -198,9 +199,16 @@ impl Service {
         Ok(json!({"id":j}))
     }
     pub fn send(&self, a: &Value) -> Result<Value> {
+        self.enqueue_chat(a, false)
+    }
+    pub(crate) fn send_voice_turn(&self, a: &Value) -> Result<Value> {
+        self.enqueue_chat(a, true)
+    }
+    // Only the native entry point selects the source. User JSON cannot
+    // opt ordinary chat requests into automatic submission.
+    fn enqueue_chat(&self, a: &Value, voice: bool) -> Result<Value> {
         let p = id(a, "project")?;
         let ch = id(a, "chat")?;
-        let regenerate = a["regenerate"] == true;
         ensure!(
             !self.emergency.load(SeqCst),
             "Arresto globale attivo. Riabilita le richieste"
@@ -209,9 +217,14 @@ impl Service {
         let tx = c.transaction()?;
         ensure_chat(&tx, p, ch)?;
         ensure!(!tx.has_row("SELECT 1 FROM jobs WHERE chat=? AND status IN ('queued','running','starting','paused')",[ch])?,"Questa chat ha già una richiesta attiva");
-        let opts = options(&tx, p);
-        crate::store::validate_options(&opts)?;
         let link = self.connection_info(p);
+        let opts = crate::connectors::chat_options(&tx, p, &link);
+        crate::store::validate_options(&opts)?;
+        let permit = voice
+            .then(|| self.claim_voice_turn(&tx, a, &opts, &link))
+            .transpose()?;
+        let a = permit.as_ref().map_or(a, |turn| &turn.body);
+        let regenerate = a["regenerate"] == true;
         let linked = link["active"] == true;
         if linked {
             ensure!(
@@ -231,6 +244,10 @@ impl Service {
                 tx.has_row("SELECT 1 FROM models WHERE id=?", [string(&opts, "model")])?,
                 "Prima scegli un modello nel Model Hub"
             );
+            if !voice {
+                // Consumed only if all later checks and queue insertion commit.
+                self.confirm_local_send(&tx, p, &opts, a)?;
+            }
         }
         let (prompt, refs, src) = if regenerate {
             let last=rows(&tx,"SELECT id,text,meta meta_json FROM messages WHERE chat=? AND role='user' ORDER BY seq DESC LIMIT 1",[ch])?.pop().context("Nessuna richiesta da rigenerare")?;
@@ -248,6 +265,7 @@ impl Service {
         };
         let attachments = crate::connectors::message_refs(&refs, &link)?;
         let attached = self.references(&tx, p, &attachments)?;
+        let mut tools = !voice && eden_tools::enabled(a, &opts);
         let history = a["history"] == true;
         ensure!(
             !history || linked && (link["cloud"] == true || link["managed"] == true),
@@ -258,13 +276,13 @@ impl Service {
             if history {
                 display = crate::connectors::include_history(&tx, ch, i64::MAX, &display)?;
             }
+            // Reject changed data or limits before saving or clearing a draft.
+            tools =
+                crate::connectors::chat_preflight(&tx, ch, &link, &mut display, &opts, tools)?.0;
             ensure!(
                 a["digest"] == crate::connectors::digest(&display, &opts),
                 "Richiesta cambiata. Riapri l’anteprima"
             );
-            // Validate the final approved bytes and current usage before
-            // persisting a user turn, clearing its draft, or waking a worker.
-            crate::connectors::preflight(&tx, ch, &link, &display, &opts)?;
         }
         let refs = json!(
             attached
@@ -280,6 +298,9 @@ impl Service {
         let msg = new_id();
         tx.execute("INSERT INTO messages(id,chat,role,text,created,status) VALUES(?,?,'assistant','',?,'queued')",params![msg,ch,now()])?;
         let mut spec = json!({"settings":opts,"message":msg,"user":src,"refs":refs});
+        if tools {
+            spec["edenTools"] = json!(true);
+        }
         if linked {
             spec["connection"] = link["id"].clone();
             spec["history"] = json!(history);
@@ -287,8 +308,15 @@ impl Service {
             spec["digest"] = a["digest"].clone();
             spec["consented"] = json!(now());
         }
+        if voice {
+            spec["voiceCall"] = json!(true);
+        }
         let j = queue(&tx, p, Some(ch), "chat", &title, &spec, "queued", 7, None)?;
-        tx.commit()?;
+        if let Some(permit) = permit {
+            permit.commit(self, tx, &j, &spec)?;
+        } else {
+            tx.commit()?;
+        }
         drop(c);
         self.wake();
         Ok(json!({"id":j,"message":msg}))
@@ -315,6 +343,7 @@ impl Service {
                             *service.active.lock().unwrap() = None;
                             if finished.is_err() {
                                 service.paused.store(true, SeqCst);
+                                service.voice.revoke_all();
                                 service.vision.revoke_all();
                                 service.parallel.revoke_all();
                                 service.recall.stop();
@@ -327,6 +356,7 @@ impl Service {
                         }
                         Err(_) => {
                             service.paused.store(true, SeqCst);
+                            service.voice.revoke_all();
                             service.vision.revoke_all();
                             service.parallel.revoke_all();
                             service.recall.stop();
@@ -410,6 +440,25 @@ impl Service {
         if job["kind"] == "benchmark" {
             return self.run_benchmark(job, active);
         }
+        if job["spec"]["voiceCall"] == true {
+            // The on-disk marker alone grants no permission, even on restart.
+            let turn = self.register_voice_turn(job, active).inspect_err(|_| {
+                let _ = active.flag.compare_exchange(0, 2, SeqCst, SeqCst);
+            })?;
+            return active.with_voice_deadline(
+                &turn,
+                || self.runtime.interrupt_voice_io(&active.flag),
+                || self.run_generation(job, active, Some(&turn)),
+            );
+        }
+        self.run_generation(job, active, None)
+    }
+    fn run_generation(
+        &self,
+        job: &Value,
+        active: &Active,
+        call: Option<&crate::voice::TurnDeadline>,
+    ) -> Result<Value> {
         let spec = &job["spec"];
         let opts = &spec["settings"];
         let p = &active.project;
@@ -428,10 +477,16 @@ impl Service {
             }
             Some(self.check_model(opts)?)
         };
+        let tools = job["kind"] == "chat" && spec["edenTools"] == true && spec["voiceCall"] != true;
+        let mut optional_system = None;
         let mut messages = if arena {
             vec![]
         } else {
-            vec![json!({"role":"system","content":task_prompt(opts)})]
+            let base = task_prompt(opts);
+            if tools && !linked {
+                optional_system = Some(eden_tools::system(base.clone()));
+            }
+            vec![json!({"role":"system","content":base})]
         };
         let msg = string(spec, "message");
         let ch = string(job, "chat");
@@ -490,6 +545,11 @@ impl Service {
             if linked && spec["history"] == true {
                 prompt = crate::connectors::include_history(&c, ch, before, &prompt)?;
             }
+            if linked && tools {
+                // Replay only the reviewed variant. connector_generate verifies
+                // its digest and budget again, never downgrading after consent.
+                prompt = eden_tools::link_prompt(&prompt);
+            }
         }
         if arena {
             ensure!(
@@ -513,6 +573,9 @@ impl Service {
             )
         };
         let delta = |s: &str, full: &str| -> Result<()> {
+            if let Some(turn) = call {
+                turn.check()?;
+            }
             pending.push_str(s);
             partial.push_str(s);
             if last.elapsed().as_millis() >= 40 || pending.len() == s.len() && full.len() == s.len()
@@ -547,19 +610,27 @@ impl Service {
                     previous,
                     model_path,
                 },
+                call,
+                optional_system,
                 delta,
-                |prompt, max| {
+                |tokens, max| {
+                    if let Some(turn) = call {
+                        let worker =
+                            self.authorize_voice_inference(p, &active.flag, None, &prompt, opts)?;
+                        ensure!(std::ptr::eq(turn, worker.as_ref()), "Chiamata interrotta");
+                    }
                     if job["kind"] == "agent" && spec.get("teamBudget").is_some() {
                         let mut db = self.conn()?;
-                        crate::delegation::budget::admit(&mut db, p, &active.id, prompt, max)?;
+                        crate::delegation::budget::admit(&mut db, p, &active.id, tokens, max)?;
                     }
                     Ok(())
                 },
             )
         } else {
             self.connector_generate(p, spec, &prompt, previous, &active.flag, delta)
+                .map(|generated| (generated, tools))
         };
-        if !pending.is_empty() {
+        if !pending.is_empty() && call.is_none_or(|turn| turn.check().is_ok()) {
             event(&pending);
         }
         if response.is_err() && !partial.is_empty() {
@@ -575,7 +646,10 @@ impl Service {
                 )?;
             }
         }
-        let mut generated = response?;
+        let (mut generated, used_guide) = response?;
+        if used_guide {
+            eden_tools::summarize(&mut generated.text, &mut generated.metrics, opts);
+        }
         if arena && !linked {
             generated.metrics["memory"] = self.memory_sample();
             generated.metrics["threads"] = json!(self.threads());
@@ -630,6 +704,9 @@ impl Service {
             None
         };
         let (state, detail, mut result) = match (stopped, res) {
+            (1, _) if job["spec"]["voiceCall"] == true => {
+                ("cancelled", "Chiamata interrotta".to_owned(), Value::Null)
+            }
             (1, _) if job["spec"]["connection"].is_string() => (
                 "cancelled",
                 "Ricezione sospesa. Per ripetere la richiesta conferma un nuovo invio.".to_owned(),
@@ -702,6 +779,9 @@ impl Service {
         )?;
         record(&tx, &active.id, state, &detail)?;
         tx.commit()?;
+        if job["spec"]["voiceCall"] == true {
+            self.voice.release_turn(&active.id);
+        }
         Ok(())
     }
     pub fn job_action(&self, method: &str, a: &Value) -> Result<Value> {
@@ -718,6 +798,7 @@ impl Service {
                 self.emergency.store(stop, SeqCst);
             }
             if !resume {
+                self.desktop.clear_windows();
                 // Signal work first. Suspending a Linux session can take seconds.
                 if let Some(active) = self.active.lock().unwrap().as_ref() {
                     active.flag.store(if stop { 2 } else { 1 }, SeqCst);
@@ -730,16 +811,23 @@ impl Service {
                     let _ = self.stop_managed();
                     self.backup.cancel();
                 }
-                if stop {
+                let pending = if stop {
                     self.end_tool_sessions();
+                    None // cancel_waiting covers every queued job on full stop.
                 } else {
+                    let pending = self.voice.revoke_call();
                     self.revoke_tool_access();
-                }
+                    pending
+                };
                 self.runtime.unload();
                 interrupt_then_shutdown(
                     stop,
                     || {
-                        self.interrupt_routines(stop)?;
+                        let interrupted = self.interrupt_routines(stop);
+                        if let Some(turn) = pending {
+                            turn.finish(self)?;
+                        }
+                        interrupted?;
                         if stop {
                             let mut c = self.conn()?;
                             let tx = c.transaction()?;
@@ -783,14 +871,18 @@ impl Service {
             self.wake();
             return Ok(Value::Null);
         }
-        let (msg, linked, metered) = {
+        let (msg, linked, metered, voice) = {
             let saved = parse(&spec);
             (
                 string(&saved, "message").to_owned(),
                 saved["connection"].is_string(),
                 saved.get("teamBudget").is_some(),
+                saved["voiceCall"] == true,
             )
         };
+        if voice {
+            ensure!(action == "cancel", "Autorizza una nuova sessione vocale");
+        }
         if linked {
             ensure!(
                 action == "cancel",
@@ -822,7 +914,11 @@ impl Service {
                     .filter(|x| x.id == j)
                     .context("Lavoro già terminato")?;
                 run.flag.store(if cancel { 2 } else { 1 }, SeqCst);
-                self.runtime.unload();
+                // A voice turn may still be waiting for the lane. Its timer
+                // interrupts only a GGUF server bound to that exact worker.
+                if !voice {
+                    self.runtime.unload();
+                }
             } else {
                 ensure!(
                     matches!(
@@ -837,6 +933,9 @@ impl Service {
             }
         }
         tx.commit()?;
+        if voice && state != "running" {
+            self.voice.release_turn(j);
+        }
         drop(c);
         self.wake();
         Ok(Value::Null)

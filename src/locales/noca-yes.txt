@@ -1,0 +1,4 @@
+Confermi?|Confirm?|¿Confirmas?|Confirmer ?|Bestätigen?
+Sì, avvia|Yes, start|Sí, iniciar|Oui, démarrer|Ja, starten
+Sì, arresta|Yes, stop|Sí, detener|Oui, arrêter|Ja, stoppen
+No|No|No|Non|Nein

@@ -54,6 +54,12 @@
   margin: -.3rem;
 }
 .model-library .detail .push { margin-top: 0 }
+.model-library .audio-support { min-width:0; max-height:15rem; overflow:auto }
+.model-library .audio-support summary { cursor:pointer; padding:.42rem 0 }
+.model-library .audio-support [data-audio-file] { border-top:1px solid var(--line); padding:.58rem .2rem; gap:.4rem }
+.model-library .audio-support [data-audio-file] > div { min-width:0; overflow-wrap:anywhere; display:grid; gap:.16rem }
+.model-library .audio-support small { color:var(--dim) }
+.model-library .audio-support .button { max-width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere }
 .model-library .detail .button:not(.icon),
 .model-library :is(.library-profile,.library-vision-repairs,.library-alternate) .button,
 .model-picker-list .listrow {
@@ -77,6 +83,9 @@
 .model-library .library-alternate .button { white-space: normal }
 .model-library .empty:has(.library-alternate) p { max-width: 46ch; margin:0; line-height:1.55 }
 .model-picker-list .listrow > span { flex: 1; text-align: start }
+.button[data-picker-profile] { max-width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.35 }
+.button[data-picker-profile] svg { flex:none }
+.config .button[data-picker-profile] { justify-self:start; padding:.25rem .25rem .25rem 0; gap:.3rem; text-align:start; font-size:.86rem }
 .model-picker-list .listrow small { display: block; margin-top: .2rem }
 @media (max-width: 960px) {
   .model-library .list { max-height: clamp(11rem,32vh,20rem) }

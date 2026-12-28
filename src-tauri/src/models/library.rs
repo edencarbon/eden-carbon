@@ -6,8 +6,12 @@ use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 
+mod local_receipt;
 mod packages;
 mod published;
+mod qwen_receipt;
+#[cfg(test)]
+mod runtime_packages;
 
 pub(super) use published::publish_model;
 
@@ -15,7 +19,20 @@ const STALE: &str = "Elenco cambiato. Aggiorna i file locali e riprova.";
 const INVALID: &str = "Il file non corrisponde al download. La copia è rimasta invariata.";
 const STOPPED: &str = "Importazione interrotta";
 
-fn scope(db: &Connection, a: &Value, recover: bool) -> Result<()> {
+fn inventory_receipts(db: &Connection) -> Result<Vec<Value>> {
+    // A previous deletion is final. Only a separate, successful reimport of
+    // the pinned GGUF can make its original vision receipt relevant again.
+    rows(
+        db,
+        "SELECT id,updated,state,size,done,meta meta_json FROM transfers
+         WHERE state IN ('done','paused','error') OR (state='cancelled' AND done=0)
+         OR (state='removed' AND done=0 AND id=?1
+             AND EXISTS(SELECT 1 FROM models WHERE models.id=transfers.id))",
+        [crate::qwenvision::TEXT_ID],
+    )
+}
+
+pub(super) fn scope(db: &Connection, a: &Value, recover: bool) -> Result<()> {
     let project = id(a, "project")?;
     let chat = id(a, "chat")?;
     ensure!(
@@ -37,7 +54,7 @@ enum Local {
 fn component_model(meta: &Value) -> bool {
     meta["component"] == "package"
         && meta["origin"] == "vendor"
-        && matches!(string(meta, "code"), "whisper-tiny" | "recall-e5")
+        && weight_package(string(meta, "code"))
 }
 
 impl Local {
@@ -106,7 +123,7 @@ impl Service {
     // Reconstruct paths without creating absent package folders or looking
     // for copies that a user may have exported to another program.
     fn model_package_path(&self, item: &Value) -> Result<PathBuf> {
-        if component_model(item) {
+        if item["component"] == "package" && runtime_package(string(item, "code")) {
             let pin = crate::components::pin(string(item, "code"))?;
             ensure!(item == pin, INVALID);
             return Ok(self
@@ -177,12 +194,7 @@ impl Service {
             scope(&db, a, false)?;
             (
                 rows(&db, "SELECT id,bytes FROM models", [])?,
-                rows(
-                    &db,
-                    "SELECT id,updated,state,size,done,meta meta_json FROM transfers
-                    WHERE state IN ('done','paused','error') OR (state='cancelled' AND done=0)",
-                    [],
-                )?,
+                inventory_receipts(&db)?,
             )
         };
         let mut missing = Vec::new();
@@ -228,6 +240,14 @@ impl Service {
             let done = row["state"] == "done" && row["size"] == row["done"];
             let cancelled = row["state"] == "cancelled";
             let dedicated = component_model(meta) || meta["weightkit"] == true;
+            if mid == crate::qwenvision::TEXT_ID && installed.contains(mid) && !done {
+                // The chat registration is intact. Only the matching final
+                // Qwen receipt may need recovery, including after reimport.
+                if self.can_repair_qwen_receipt(&row) {
+                    recoverable.push(json!({"id":mid,"updated":row["updated"],"registered":true}));
+                }
+                continue;
+            }
             if !meta["component"].is_null() && !dedicated
                 || dedicated && !done
                 || (done || cancelled) && installed.contains(mid)
@@ -291,7 +311,24 @@ impl Service {
         let _admission = self.relocate.admit()?;
         ensure!(a["consent"] == true, "Conferma prima di importare");
         let mid = digest_id(string(a, "id"))?;
-        self.with_repair_slot(mid, |flag| self.repair_registration(mid, a, flag))
+        self.with_repair_slot(mid, |flag| {
+            if a.get("registered").is_some() {
+                ensure!(
+                    mid == crate::qwenvision::TEXT_ID && a["registered"] == true,
+                    STALE
+                );
+                return self.repair_qwen_receipt(a, flag);
+            }
+            if mid == crate::qwenvision::TEXT_ID {
+                ensure!(
+                    !self
+                        .conn()?
+                        .has_row("SELECT 1 FROM models WHERE id=?", [mid])?,
+                    STALE
+                );
+            }
+            self.repair_registration(mid, a, flag)
+        })
     }
 
     fn repair_registration(&self, mid: &str, a: &Value, flag: &AtomicU8) -> Result<Value> {
@@ -572,7 +609,14 @@ mod tests {
         let (_dir, s, scope) = setup()?;
         let runtime = crate::components::pin("whisper")?;
         s.transfer_update(runtime, runtime["bytes"].as_u64().unwrap(), "done", "", 0.)?;
-        for code in ["whisper-tiny", "recall-e5"] {
+        let mut weights = vec!["whisper-tiny", "recall-e5"];
+        weights.extend(
+            crate::components::group("voice-kit")?
+                .into_iter()
+                .filter(|code| crate::components::pinned_voice_weight(code)),
+        );
+        assert_eq!(weights.len(), 12);
+        for code in weights {
             let pin = crate::components::pin(code)?;
             let mid = string(pin, "id");
             let size = pin["bytes"].as_u64().unwrap();

@@ -19,6 +19,37 @@ use std::{
 
 mod bundle;
 
+// This group is deliberately flat. Whisper Tiny is an independent choice.
+// The data files and the Whisper CLI archive stay in Pacchetti so that a user
+// can remove or restore just one without republishing the executable runtime.
+const VOICE_ASSETS: [&str; 11] = [
+    "voice-kit",
+    "whisper",
+    "whisper-turbo",
+    "kokoro-lexicon",
+    "kokoro-if-sara",
+    "kokoro-im-nicola",
+    "kokoro-af-heart",
+    "kokoro-am-michael",
+    "kokoro-ef-dora",
+    "kokoro-em-alex",
+    "kokoro-ff-siwis",
+];
+const VOICE_ARCHIVES: [&str; 7] = [
+    "espeak-ng",
+    "python",
+    "numpy",
+    "omnivision",
+    "flatbuffers",
+    "protobuf",
+    "packaging",
+];
+
+// Called only for digest-pinned entries from the compiled component catalog.
+pub(crate) fn pinned_voice_weight(code: &str) -> bool {
+    code != "whisper" && VOICE_ASSETS.contains(&code)
+}
+
 const VISION_GROUP: [&str; 6] = [
     "omnivision",
     "python",
@@ -117,6 +148,9 @@ fn require_no_partial(dest: &Path) -> Result<()> {
 }
 
 pub fn group(code: &str) -> Result<Vec<&str>> {
+    if code == "voice-kit" {
+        return Ok([VOICE_ASSETS.as_slice(), VOICE_ARCHIVES.as_slice()].concat());
+    }
     if code == "omnivision" {
         return Ok(VISION_GROUP.to_vec());
     }
@@ -150,7 +184,7 @@ pub fn group(code: &str) -> Result<Vec<&str>> {
 // Status polls only inspect metadata at the exact pinned destination. Avoid
 // download_path here because it would recreate folders removed by the user.
 // The full digest is still required before installation or actual use.
-fn package_issue(root: &Path, item: &Value) -> Option<&'static str> {
+pub(crate) fn package_issue(root: &Path, item: &Value) -> Option<&'static str> {
     const SPECIAL: u32 = 0x400 | 0x1000 | 0x40000 | 0x400000;
     let base = root.join("Componenti");
     let packages = base.join("Pacchetti");
@@ -297,6 +331,10 @@ impl Service {
         Ok(())
     }
     // Both callers supply the bundled catalog, never webview data or paths.
+    pub(crate) fn voice_runtime_present(&self) -> bool {
+        bundle::record(self, bundle::VOICE).is_some()
+    }
+
     fn package_issues(&self, pins: &[Value]) -> Result<Value> {
         let ids: Vec<_> = pins.iter().map(|p| string(p, "id")).collect();
         let completed = rows(
@@ -329,8 +367,13 @@ impl Service {
         if let Some(record) = bundle::record(self, bundle::BASALT) {
             installed["basalt"] = record;
         }
-        if let Some(record) = bundle::record(self, bundle::VISION) {
+        let (vision, vision_issue) = bundle::vision_status(&self.root);
+        if let Some(record) = vision {
             installed["omnivision"] = record;
+        }
+        let (voice, issue) = bundle::voice_status(&self.root);
+        if let Some(record) = voice {
+            installed["voice-kit"] = record;
         }
         let mut items = catalog().to_vec();
         items.push(pin(BASALT_CUDA)?.clone());
@@ -339,12 +382,26 @@ impl Service {
             let name = string(code, "code");
             groups[name] = json!(group(name)?)
         }
-        Ok(json!({
+        let mut inventory = json!({
             "items":items, "groups":groups, "installed":installed,
             "packageIssues":self.package_issues(&items)?,
             "cuda":self.cuda_inventory()?,
             "stage":self.installation.stage.lock().unwrap().clone()
-        }))
+        });
+        let checks = self.cancelled_package_checks(catalog())?;
+        if checks.as_object().is_some_and(|offers| !offers.is_empty()) {
+            inventory["cancelledPackageChecks"] = checks;
+        }
+        if let Some(kind) = vision_issue {
+            inventory["visionIssue"] = json!(kind);
+        }
+        if let Some(issue) = issue {
+            inventory["voiceIssue"] = json!(issue);
+        }
+        if let Some(kind) = crate::voice::whisper_repair_hint(&self.root) {
+            inventory["whisperRepair"] = json!(kind);
+        }
+        Ok(inventory)
     }
     pub fn verified_package(&self, code: &str) -> Result<File> {
         self.verified_component_file(code, false)
@@ -393,6 +450,9 @@ impl Service {
         Ok(f)
     }
     pub(crate) fn import_packages(&self, code: &str, src: &Path) -> Result<Value> {
+        if code == "voice-kit" && bundle::record(self, bundle::VOICE).is_some() {
+            return self.import_parts(VOICE_ASSETS.to_vec(), src);
+        }
         self.import_parts(group(code)?, src)
     }
     fn import_parts(&self, codes: Vec<&str>, src: &Path) -> Result<Value> {
@@ -615,6 +675,16 @@ impl Service {
         let _step = self.begin_installer(code)?;
         self.check_installer(false)?;
         ensure!(a["consent"] == true, "Conferma prima di procedere");
+        if a.get("repair").is_some() {
+            if code == "omnivision" && method == "component.install" {
+                return bundle::repair_vision(self, a);
+            }
+            ensure!(
+                method == "component.install" && code == "voice-kit",
+                "Operazione non disponibile"
+            );
+            return bundle::repair_voice(self, string(a, "repair"));
+        }
         match method {
             "component.import" => {
                 let Some(path) = self
@@ -624,7 +694,7 @@ impl Service {
                 else {
                     return Ok(Value::Null);
                 };
-                if code == "basalt" && a["onlyArchive"] == true {
+                if matches!(code, "basalt" | "whisper") && a["onlyArchive"] == true {
                     self.import_parts(vec![code], &path)
                 } else {
                     self.import_packages(code, &path)
@@ -634,7 +704,15 @@ impl Service {
             "component.verify" if code == "basalt" => bundle::verify(self, bundle::BASALT),
             "component.install" if code == "omnivision" => bundle::install(self, bundle::VISION),
             "component.verify" if code == "omnivision" => bundle::verify(self, bundle::VISION),
+            "component.install" if code == "voice-kit" => bundle::install(self, bundle::VOICE),
+            "component.verify" if code == "voice-kit" => bundle::verify(self, bundle::VOICE),
             "component.install" => self.install_group(code),
+            "component.folder" if matches!(code, "voice-kit" | "whisper" | "omnivision") => {
+                let path = self.root.join("Componenti");
+                let _pins =
+                    crate::storage::relocate::pin_directories(&path).context(IMPORT_BLOCKED)?;
+                open_component_folder(&path)
+            }
             "component.verify" | "component.remove" | "component.folder" => {
                 let path = self.runtime_path(code)?;
                 ensure!(path.is_dir(), "Cartella assente");
@@ -642,13 +720,7 @@ impl Service {
                 let key = format!("installed:{code}");
                 let info = setting(&*self.conn()?, &key);
                 if method == "component.folder" {
-                    let exe = crate::hardware::system_dir()
-                        .context("Windows non disponibile")?
-                        .parent()
-                        .unwrap()
-                        .join("explorer.exe");
-                    Command::new(exe).arg(&path).spawn()?;
-                    return Ok(Value::Null);
+                    return open_component_folder(&path);
                 }
                 ensure!(
                     info["hash"].is_string() && inventory(&path)? == info["hash"],
@@ -673,6 +745,16 @@ impl Service {
             _ => bail!("Operazione non disponibile"),
         }
     }
+}
+
+fn open_component_folder(path: &Path) -> Result<Value> {
+    let exe = crate::hardware::system_dir()
+        .context("Windows non disponibile")?
+        .parent()
+        .context("Windows non disponibile")?
+        .join("explorer.exe");
+    Command::new(exe).arg(path).spawn()?;
+    Ok(Value::Null)
 }
 
 #[cfg(test)]

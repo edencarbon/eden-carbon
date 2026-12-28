@@ -21,8 +21,12 @@ export function applyLanguage(language:string){
 }
 export const language=()=>active
 export const regional=()=>({it:'it-IT',en:'en-GB',es:'es-ES',de:'de-DE',fr:'fr-FR'})[active]
+// The spoken language may differ from the interface language.
+export function labelIn(locale:Language,key:string){
+ return texts.get(key)?.[columns[locale]]||key
+}
 export function tr(key:string,values:Record<string,string|number>={}){
- const label=texts.get(key)?.[columns[active]]||key
+ const label=labelIn(active,key)
  return label.replace(/\{(\w+)\}/g,(token,k)=>String(values[k]??token))
 }
 export function localTitle(text:string) {

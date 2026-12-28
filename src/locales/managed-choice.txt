@@ -1,0 +1,4 @@
+Prima di usare {model}, ferma Basalt. La bozza resta qui.|Stop Basalt before using {model}. Your draft stays here.|Detén Basalt antes de usar {model}. Tu borrador se queda aquí.|Arrêtez Basalt avant d’utiliser {model}. Votre brouillon reste ici.|Beende Basalt, bevor du {model} nutzt. Dein Entwurf bleibt hier.
+Torna a Basalt|Return to Basalt|Volver a Basalt|Revenir à Basalt|Zurück zu Basalt
+Basalt è scollegato. Conferma il modello prima di avviare la chiamata.|Basalt is disconnected. Confirm the model before starting the call.|Basalt está desconectado. Confirma el modelo antes de iniciar la llamada.|Basalt est déconnecté. Confirmez le modèle avant de commencer l’appel.|Basalt ist getrennt. Bestätige das Modell vor dem Anruf.
+Usa {model} in chat|Use {model} in chat|Usar {model} en el chat|Utiliser {model} dans le chat|{model} im Chat verwenden

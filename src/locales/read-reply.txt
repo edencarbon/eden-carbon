@@ -1,0 +1,9 @@
+Questa risposta non contiene testo da leggere.|There is no text to read in this reply.|Esta respuesta no contiene texto para leer.|Cette réponse ne contient aucun texte à lire.|Diese Antwort enthält keinen Text zum Vorlesen.
+Avvia la lettura|Start reading|Iniciar lectura|Lancer la lecture|Vorlesen starten
+Da capo|Start over|Desde el inicio|Du début|Von vorn
+Riprendi dall’ultima frase iniziata.|Resume from the last phrase you heard.|Reanuda desde la última frase que escuchaste.|Reprenez à partir de la dernière phrase entendue.|Setze bei der zuletzt gehörten Passage fort.
+Ascolta solo questa risposta sull’uscita predefinita di Windows. Il microfono resta spento.|Play just this reply through the default Windows audio output. Your microphone stays off.|Escucha solo esta respuesta en la salida de audio predeterminada de Windows. El micrófono permanece apagado.|Écoutez uniquement cette réponse sur la sortie audio par défaut de Windows. Le micro reste désactivé.|Nur diese Antwort wird über die Standardausgabe von Windows vorgelesen. Dein Mikrofon bleibt aus.
+Parte precedente|Previous section|Parte anterior|Partie précédente|Vorheriger Abschnitt
+Parte successiva|Next section|Parte siguiente|Partie suivante|Nächster Abschnitt
+Parte {index} di {total}|Section {index} of {total}|Parte {index} de {total}|Partie {index} sur {total}|Abschnitt {index} von {total}
+Lettura completata|Reading finished|Lectura terminada|Lecture terminée|Vorlesen beendet

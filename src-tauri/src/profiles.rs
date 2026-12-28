@@ -6,6 +6,7 @@ use rusqlite::{Connection, OpenFlags};
 use serde_json::{Value, json};
 use std::os::windows::{fs::MetadataExt, process::CommandExt};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::{fs, process::Command};
 use tauri::Manager;
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
@@ -18,20 +19,53 @@ pub(super) use instance::{activate, tag};
 const UNAVAILABLE: &str = "Profilo non disponibile. Riapri la lista dei profili.";
 const MARKER: &str = ".eden-personal";
 
-// Resolve only an ordinary double-click. Explicit profile, restore and
-// manual-start requests are handled by the launcher before it calls us.
+// The ordinary double-click can create the first standard profile.
 pub(super) fn startup_root(base: &Path) -> Result<Option<PathBuf>> {
     preference::selected(base, None).map_err(|_| anyhow::anyhow!(UNAVAILABLE))
+}
+
+// Never switch to a different profile or bring an existing session forward
+// when the user explicitly requested a launch without automatic inference.
+pub(super) fn light_root(base: &Path) -> Result<PathBuf> {
+    let root = preference::verified_default(base).map_err(|_| {
+        anyhow::anyhow!(
+            "Profilo di avvio non disponibile. Apri EDEN normalmente e scegli «Cambia profilo»."
+        )
+    })?;
+    ensure!(
+        !session_in_use(&root.join("Dati")).map_err(|_| anyhow::anyhow!(UNAVAILABLE))?,
+        "Il profilo è già aperto. Chiudi la sua finestra prima dell’avvio leggero."
+    );
+    Ok(root)
+}
+
+pub(super) fn pin_light_target(
+    base: &Path,
+    destination: &Path,
+    restored: bool,
+) -> Result<Vec<fs::File>> {
+    preference::pin_light_target(base, destination, restored)
+        .map_err(|_| anyhow::anyhow!(UNAVAILABLE))
 }
 
 // Show a shortcut for a single registration or a chooser for several.
 // Count markers only. This never opens someone else's database.
 pub(super) fn personal_count(base: &Path) -> usize {
-    choices(base)
-        .iter()
-        .filter(|item| item.id.is_some())
-        .take(2)
-        .count()
+    registered_count(&choices(base))
+}
+
+fn registered_count(items: &[Choice]) -> usize {
+    items.iter().filter(|row| row.id.is_some()).take(2).count()
+}
+
+// Reuse the registrations read for the list or startup choice before
+// list_rows adds any current-window row. No scans on routine snapshots.
+fn refreshed_rows(base: &Path, root: &Path, count: &AtomicUsize) -> Value {
+    let items = choices(base);
+    if root == base.join("Dati") {
+        count.store(registered_count(&items), SeqCst);
+    }
+    list_rows(items, base, root)
 }
 
 fn plain_dir(path: &Path) -> bool {
@@ -272,7 +306,7 @@ fn existing_session(
 ) -> Result<Option<Value>> {
     // A strict session must never restore or foreground a pre-existing window.
     // Its position and launch policy belong to the other instance.
-    if !launch.secondary && activate_existing() {
+    if !launch.secondary && !launch.light && activate_existing() {
         return Ok(Some(json!({"activated":true})));
     }
     if in_use()? {
@@ -298,23 +332,21 @@ impl Service {
         if method == "profiles.discover" {
             let added = legacy::discover(&base, a).map_err(|_| anyhow::anyhow!(UNAVAILABLE))?;
             if self.root == base.join("Dati") {
-                self.personal_count
-                    .store(personal_count(&base), std::sync::atomic::Ordering::SeqCst);
+                self.personal_count.store(personal_count(&base), SeqCst);
             }
             return Ok(json!({"added":added}));
         }
         if method == "profiles.startup" {
             preference::save(&base, a).map_err(|_| anyhow::anyhow!(UNAVAILABLE))?;
-            return Ok(list_rows(choices(&base), &base, &self.root));
         }
-        let choices = choices(&base);
-        if method == "profiles.list" {
-            return Ok(list_rows(choices, &base, &self.root));
+        if matches!(method, "profiles.list" | "profiles.startup") {
+            return Ok(refreshed_rows(&base, &self.root, &self.personal_count));
         }
         ensure!(
             method == "profiles.open" && a["consent"] == true,
             UNAVAILABLE
         );
+        let choices = choices(&base);
         let choice = choices
             .iter()
             .find(|item| item.root != self.root && item.key() == string(a, "key"))
@@ -361,6 +393,8 @@ mod tests {
             manual: true,
             suspend_gpu: true,
             standard: false,
+            light: false,
+            inherited_light: false,
         };
         let forbidden =
             || -> bool { panic!("a secondary window must not activate another instance") };
@@ -398,6 +432,156 @@ mod tests {
             set(&db, "setupOwner", &json!(id)).unwrap()
         }
         db
+    }
+
+    #[test]
+    fn light_launch_only_reopens_a_verified_default_without_rewriting_the_choice() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let base = temp.path();
+        let standard = base.join("Dati");
+        let marker = base.join(preference::FILE);
+        assert!(light_root(base).is_err());
+        assert!(!standard.exists() && !marker.exists());
+        let _standard = seed(&standard, None);
+        assert_eq!(light_root(base)?, base);
+        assert!(!marker.exists());
+        let owner = new_id();
+        let personal = base.join("Profili").join(&owner);
+        let root = personal.join("Dati");
+        let db = seed(&root, Some(&owner));
+        enroll(base, &root, &db)?;
+        let rows = choices(base);
+        assert_eq!(light_root(base)?, base);
+        preference::save(base, &json!({"key":rows[1].key(),"consent":true}))?;
+        assert_eq!(light_root(base)?, personal);
+        assert_eq!(fs::read(&marker)?, rows[1].key().as_bytes());
+        // A broken personal profile must not silently open the standard one.
+        set(&db, "restored", &json!(true))?;
+        assert!(light_root(base).is_err());
+        set(&db, "restored", &json!(false))?;
+        set(&db, "setupOwner", &json!(new_id()))?;
+        assert!(light_root(base).is_err());
+        assert_eq!(fs::read(&marker)?, rows[1].key().as_bytes());
+        preference::save(base, &json!({"key":rows[0].key(),"consent":true}))?;
+        assert_eq!(light_root(base)?, base);
+        assert_eq!(fs::read(&marker)?, rows[0].key().as_bytes());
+        fs::write(&marker, "broken")?;
+        assert!(light_root(base).is_err());
+        assert_eq!(fs::read(&marker)?, b"broken");
+        Ok(())
+    }
+
+    #[test]
+    fn light_child_requires_the_exact_registered_destination_without_fallback() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let base = temp.path();
+        let marker = base.join(preference::FILE);
+        fs::write(&marker, "broken")?;
+        let standard = base.join("Dati");
+        assert!(pin_light_target(base, base, false).is_err());
+        assert!(!standard.exists());
+        let _standard = seed(&standard, None);
+        drop(pin_light_target(base, base, false)?);
+        let owner = new_id();
+        let personal = base.join("Profili").join(&owner);
+        let root = personal.join("Dati");
+        assert!(pin_light_target(base, &personal, false).is_err());
+        assert!(!personal.exists());
+        let db = seed(&root, Some(&owner));
+        assert!(pin_light_target(base, &personal, false).is_err());
+        assert!(!personal.join(MARKER).exists());
+        enroll(base, &root, &db)?;
+        drop(pin_light_target(base, &personal, false)?);
+        assert!(!root.join(".session").exists());
+        let path = root.join(".session");
+        fs::write(&path, "existing")?;
+        let lock = fs::File::options().read(true).write(true).open(&path)?;
+        fs2::FileExt::try_lock_exclusive(&lock)?;
+        assert!(pin_light_target(base, &personal, false).is_err());
+        drop(lock);
+        drop(pin_light_target(base, &personal, false)?);
+        set(&db, "setupOwner", &json!(new_id()))?;
+        assert!(pin_light_target(base, &personal, false).is_err());
+        assert_eq!(fs::read(path)?, b"existing");
+        assert_eq!(fs::read(marker)?, b"broken");
+        Ok(())
+    }
+
+    #[test]
+    fn inherited_light_checks_the_restored_copy_lock_instead_of_the_parent() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let base = temp.path();
+        let owner = base.join("Dati");
+        let _owner = seed(&owner, None);
+        let lock = |root: &Path| -> Result<fs::File> {
+            let file = fs::File::options()
+                .read(true)
+                .write(true)
+                .create_new(true)
+                .open(root.join(".session"))?;
+            fs2::FileExt::try_lock_exclusive(&file)?;
+            Ok(file)
+        };
+        let _active = lock(&owner)?;
+        let id = new_id();
+        let copy = base.join("Ripristini").join(&id);
+        let data = copy.join("Dati");
+        let db = seed(&data, None);
+        set(&db, "restored", &json!(true))?;
+        fs::write(
+            copy.join("eden-restored.json"),
+            json!({"schema":1,"id":id}).to_string(),
+        )?;
+        let verified = crate::backup::verified_copy(base, &id)?;
+        drop(pin_light_target(base, &verified, true)?);
+        assert!(pin_light_target(base, &verified, false).is_err());
+        let _busy = lock(&data)?;
+        assert!(pin_light_target(base, &verified, true).is_err());
+        assert!(!base.join(preference::FILE).exists());
+        Ok(())
+    }
+
+    #[test]
+    fn light_refuses_a_locked_default_without_touching_its_session() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let base = temp.path();
+        let standard = base.join("Dati");
+        let _standard = seed(&standard, None);
+        let session = standard.join(".session");
+        fs::write(&session, b"existing")?;
+        let locked = fs::File::options().read(true).write(true).open(&session)?;
+        fs2::FileExt::try_lock_exclusive(&locked)?;
+        assert!(light_root(base).is_err());
+        drop(locked);
+        assert_eq!(light_root(base)?, base);
+        assert_eq!(fs::read(&session)?, b"existing");
+        assert!(!base.join(preference::FILE).exists());
+        Ok(())
+    }
+
+    #[test]
+    fn light_does_not_activate_a_window_with_a_different_startup_policy() -> Result<()> {
+        let light = Launch {
+            light: true,
+            manual: true,
+            suspend_gpu: true,
+            ..Launch::default()
+        };
+        for inherited_light in [false, true] {
+            let launch = Launch {
+                inherited_light,
+                ..light
+            };
+            assert_eq!(
+                existing_session(launch, || panic!("foreground"), || Ok(true))?,
+                Some(json!({"busy":true}))
+            );
+            assert_eq!(
+                existing_session(launch, || panic!("foreground"), || Ok(false))?,
+                None
+            );
+        }
+        Ok(())
     }
 
     #[test]
@@ -513,6 +697,37 @@ mod tests {
             enroll(base, &root, &db)?;
         }
         assert_eq!(personal_count(base), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn open_standard_window_follows_registration_and_removal_on_list() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let base = temp.path();
+        let standard = base.join("Dati");
+        let _standard = seed(&standard, None);
+        let count = AtomicUsize::new(personal_count(base));
+        assert_eq!(count.load(SeqCst), 0);
+        let id = new_id();
+        let dir = base.join("Profili").join(&id);
+        let root = dir.join("Dati");
+        let db = seed(&root, Some(&id));
+        enroll(base, &root, &db)?;
+        assert_eq!(count.load(SeqCst), 0);
+        let rows = refreshed_rows(base, &standard, &count);
+        assert_eq!(rows.as_array().unwrap().len(), 2);
+        assert_eq!(rows[1]["personal"], true);
+        assert_eq!(count.load(SeqCst), 1);
+        let separate = AtomicUsize::new(0);
+        refreshed_rows(base, &root, &separate);
+        assert_eq!(separate.load(SeqCst), 0);
+        fs::remove_file(dir.join(MARKER))?;
+        let rows = refreshed_rows(base, &standard, &count);
+        assert_eq!(rows.as_array().unwrap().len(), 1);
+        assert_eq!(rows[0]["current"], true);
+        assert_eq!(count.load(SeqCst), 0);
+        assert!(root.join("carbon.sqlite").is_file());
+        assert!(!base.join(preference::FILE).exists());
         Ok(())
     }
 

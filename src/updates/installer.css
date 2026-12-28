@@ -1,0 +1,31 @@
+.updates .installer-check { border-block: 1px solid var(--line); min-width: 0; overflow-wrap: anywhere }
+.updates .release-notes { min-width:0; border-top:1px solid var(--line); padding-block:.55rem }
+.updates .release-notes summary { cursor:pointer; padding-block:.35rem; font-weight:550 }
+.updates .release-notes[open] summary { margin-bottom:.45rem }
+.updates .release-details { align-items:flex-start; min-width:0; gap:.6rem }
+.updates .release-details .button { max-width:100%; min-width:0; height:auto; white-space:normal }
+.updates .release-text { width:100%; overflow-wrap:anywhere }
+.updates [data-installer-manual] code { color:inherit }
+.installer-check summary {
+  display:flex;
+  align-items:center;
+  gap:.6rem;
+  padding:.85rem 0;
+  cursor:pointer;
+  font-weight:600;
+  list-style:none;
+}
+.installer-check summary::-webkit-details-marker { display:none }
+.installer-check summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.installer-check svg { flex:none }
+.installer-check summary svg:last-child { margin-inline-start:auto }
+.installer-check[open] summary svg:last-child { transform:rotate(180deg) }
+.installer-check>div { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; padding-bottom:.9rem }
+.installer-check small { line-height:1.55 }
+.installer-check .button { justify-self:start; max-width:100%; min-width:0; height:auto; white-space:normal }
+.installer-check input[hidden] { display:none }
+.installer-fingerprint { display:grid; gap:.3rem; padding:.75rem; border-radius:.6rem; background:var(--soft); font-size:.9rem }
+.installer-fingerprint code { line-height:1.5; font-size:.85rem; user-select:text; white-space:normal; overflow-wrap:anywhere; color:var(--dim) }
+[data-installer-result] { display:flex; align-items:flex-start; gap:.6rem; line-height:1.45 }
+[data-installer-result] bdi { display:block; font-size:.88rem; color:var(--dim) }
+[data-installer-result] strong { font-weight:550 }

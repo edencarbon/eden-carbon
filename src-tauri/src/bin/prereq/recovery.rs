@@ -30,6 +30,10 @@ const APP_OLD: i32 = 22;
 const APP_NEW: i32 = 23;
 const INCOMPLETE: i32 = 24;
 const BACKUP: i32 = 100;
+// Results exclusive to the interactive directory suggestion, never a grant
+// to install. NSIS rebuilds the proposed sibling and runs normal preflight.
+const SIBLING: i32 = 200;
+const NO_SIBLING: i32 = SIBLING + 1;
 const EXE: &str = "EDEN Carbon.exe";
 
 fn component(name: &str) -> bool {
@@ -213,6 +217,81 @@ fn prior(root: &Path, old: &Path, manifest: &Manifest) -> Result<i32> {
     bail!("No free backup slot")
 }
 
+#[derive(PartialEq, Eq)]
+enum Remainder {
+    Clear,
+    UnverifiedBackups,
+    Foreign,
+}
+
+// A recognizable layout can prompt a suggestion to use a different folder.
+// It never licenses reuse. Do not follow a redirected engine directory.
+fn resembles_backup(path: &Path) -> Result<bool> {
+    let _root = directory(path)?;
+    let engine = path.join("engine");
+    if absent(&engine)? {
+        return Ok(false);
+    }
+    let _engine = directory(&engine)?;
+    for file in [EXE, "WebView2Loader.dll", "engine\\llama-server.exe"] {
+        let file = path.join(file);
+        if absent(&file)? {
+            return Ok(false);
+        }
+        regular(&file)?;
+    }
+    Ok(true)
+}
+
+// Only an exact copy of this installer's embedded inventory can coexist with
+// a fresh installation. A folder name alone never establishes ownership.
+fn remainder(root: &Path, active: &str, manifest: &Manifest) -> Result<Remainder> {
+    let mut backups = Vec::new();
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name == active {
+            continue;
+        }
+        let Some(slot) = name.to_str().and_then(|s| s.strip_prefix("app.previous-")) else {
+            return Ok(Remainder::Foreign);
+        };
+        if !slot
+            .parse::<u8>()
+            .is_ok_and(|n| n < 32 && slot == n.to_string())
+        {
+            return Ok(Remainder::Foreign);
+        }
+        backups.push(entry.path());
+    }
+    let mut result = Remainder::Clear;
+    for path in backups {
+        if !manifest.exact(&path)? {
+            if !resembles_backup(&path)? {
+                return Ok(Remainder::Foreign);
+            }
+            result = Remainder::UnverifiedBackups;
+        }
+    }
+    Ok(result)
+}
+
+// This only proposes a path. Never inspect a candidate's children or use a
+// directory that already exists, even if it is empty. The parent stays pinned.
+fn suggest_sibling(root: &Path, manifest: &Manifest) -> Result<i32> {
+    let name = root.file_name().and_then(OsStr::to_str).context("folder")?;
+    for slot in 2..=33 {
+        let candidate = root.with_file_name(format!("{name} ({slot})"));
+        if candidate.as_os_str().encode_wide().count() + 18 + manifest.longest >= 248 {
+            break;
+        }
+        if absent(&candidate)? {
+            return Ok(SIBLING + slot);
+        }
+    }
+    Ok(NO_SIBLING)
+}
+
 fn inspect(mode: &str, root: &Path, manifest: &Manifest) -> Result<i32> {
     ensure!(local_path(root.to_str().context("local path")?));
     ensure!(root.as_os_str().encode_wide().count() + 18 + manifest.longest < 248);
@@ -229,7 +308,7 @@ fn inspect(mode: &str, root: &Path, manifest: &Manifest) -> Result<i32> {
     let mut guards = Vec::new();
     for ancestor in chain.into_iter().rev() {
         if absent(ancestor)? {
-            ensure!(mode == "probe");
+            ensure!(matches!(mode, "probe" | "suggest"));
             return Ok(EMPTY);
         }
         guards.push(directory(ancestor)?);
@@ -255,8 +334,15 @@ fn inspect(mode: &str, root: &Path, manifest: &Manifest) -> Result<i32> {
     }
     let managed = has_marker && has_uninstaller;
     let state = match present {
-        [false, false, false] if fs::read_dir(root)?.next().is_none() => EMPTY,
-        [false, false, false] if !has_marker && !has_uninstaller => FOREIGN,
+        [false, false, false] if !has_marker && !has_uninstaller => {
+            match remainder(root, "", manifest)? {
+                Remainder::Clear => EMPTY,
+                Remainder::UnverifiedBackups if mode == "suggest" => {
+                    return suggest_sibling(root, manifest);
+                }
+                _ => FOREIGN,
+            }
+        }
         [true, false, false] if managed => INSTALLED,
         [false, true, false] if managed => OLD,
         [false, true, true] if managed => OLD_NEW,
@@ -268,6 +354,7 @@ fn inspect(mode: &str, root: &Path, manifest: &Manifest) -> Result<i32> {
         guards.push(regular(&app.join(EXE))?);
     }
     match mode {
+        "suggest" => Ok(0),
         "probe" => Ok(state),
         "stage" => {
             ensure!(manifest.exact(&new)?);
@@ -275,9 +362,7 @@ fn inspect(mode: &str, root: &Path, manifest: &Manifest) -> Result<i32> {
                 return prior(root, &app, manifest);
             }
             ensure!(present == [false, false, true] && !has_marker && !has_uninstaller);
-            for item in fs::read_dir(root)? {
-                ensure!(item?.file_name() == "app.new");
-            }
+            ensure!(remainder(root, "app.new", manifest)? == Remainder::Clear);
             Ok(EMPTY)
         }
         "switch" => {
@@ -286,6 +371,7 @@ fn inspect(mode: &str, root: &Path, manifest: &Manifest) -> Result<i32> {
             }
             ensure!(present == [true, false, false] && !has_marker && !has_uninstaller);
             regular(&app.join(EXE))?;
+            ensure!(remainder(root, "app", manifest)? == Remainder::Clear);
             Ok(EMPTY)
         }
         "commit" => {
@@ -378,6 +464,113 @@ mod tests {
         }
         assert!(Manifest::parse(b"{}").is_err());
         assert!(Manifest::parse(&[0; 65537]).is_err());
+    }
+
+    #[test]
+    fn fresh_install_checks_preserved_backups_before_and_after_the_move() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path();
+        let package = fixture();
+        let check = |mode: &str| inspect(mode, root, &package);
+        let first = root.join("app.previous-0");
+        let last = root.join("app.previous-31");
+        let new = root.join("app.new");
+        let active = root.join("app");
+        tree(&first)?;
+        tree(&last)?;
+        assert_eq!(check("probe")?, EMPTY);
+        assert_eq!(check("suggest")?, 0);
+        tree(&new)?;
+        assert_eq!(check("stage")?, EMPTY);
+        fs::write(last.join("LICENSE"), "XXXXXXX")?;
+        assert!(check("stage").is_err());
+        fs::write(last.join("LICENSE"), "LICENSE")?;
+        assert_eq!(check("stage")?, EMPTY);
+        fs::rename(new, &active)?;
+        assert_eq!(check("switch")?, EMPTY);
+        fs::write(first.join("foreign.txt"), "keep")?;
+        assert!(check("switch").is_err());
+        assert_eq!(fs::read_to_string(first.join("foreign.txt"))?, "keep");
+        assert!(package.exact(&last)?);
+        Ok(())
+    }
+
+    #[test]
+    fn different_build_only_offers_a_vacant_sibling_without_modifying_it() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path().join("EDEN Carbon");
+        let package = fixture();
+        let check = |mode: &str| inspect(mode, &root, &package);
+        let backup = root.join("app.previous-3");
+        let sibling = |slot| temp.path().join(format!("EDEN Carbon ({slot})"));
+        assert_eq!(check("suggest")?, 0);
+        tree(&backup)?;
+        fs::write(backup.join("LICENSE"), "XXXXXXX")?;
+        fs::write(sibling(2), "keep")?;
+        fs::create_dir(sibling(3))?;
+        assert_eq!(check("probe")?, FOREIGN);
+        assert_eq!(check("suggest")?, SIBLING + 4);
+        assert!(absent(&sibling(4))?);
+        for slot in 4..=33 {
+            fs::create_dir(sibling(slot))?;
+        }
+        assert_eq!(check("suggest")?, NO_SIBLING);
+        assert_eq!(fs::read_to_string(sibling(2))?, "keep");
+        assert_eq!(fs::read_to_string(backup.join("LICENSE"))?, "XXXXXXX");
+        fs::write(root.join("other.txt"), "keep")?;
+        assert_eq!(check("probe")?, FOREIGN);
+        assert_eq!(check("suggest")?, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn arbitrary_names_and_linked_copies_are_not_backups() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let package = fixture();
+        for name in [
+            "app.previous-",
+            "app.previous-00",
+            "app.previous-+1",
+            "app.previous-32",
+            "app.previous-0.bak",
+            "app.pending",
+            "other",
+        ] {
+            let root = temp.path().join(name);
+            tree(&root.join(name))?;
+            assert_eq!(inspect("probe", &root, &package)?, FOREIGN);
+            assert_eq!(inspect("suggest", &root, &package)?, 0);
+        }
+        let root = temp.path().join("EDEN");
+        let path = root.join("app.previous-0");
+        fs::create_dir_all(&path)?;
+        assert_eq!(inspect("probe", &root, &package)?, FOREIGN);
+        assert_eq!(inspect("suggest", &root, &package)?, 0);
+        tree(&path)?;
+        fs::hard_link(path.join(EXE), temp.path().join("other-copy"))?;
+        assert!(inspect("probe", &root, &package).is_err());
+        assert!(inspect("suggest", &root, &package).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn redirected_backup_directory_cannot_enable_reinstallation() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let package = fixture();
+        let outside = temp.path().join("outside");
+        let root = temp.path().join("EDEN");
+        tree(&outside)?;
+        fs::create_dir(&root)?;
+        // This link is optional on Windows hosts without the privilege.
+        match std::os::windows::fs::symlink_dir(&outside, root.join("app.previous-0")) {
+            Ok(()) => {
+                assert!(inspect("probe", &root, &package).is_err());
+                assert!(inspect("suggest", &root, &package).is_err());
+            }
+            Err(error) => assert!(matches!(error.raw_os_error(), Some(1314) | Some(5))),
+        }
+        assert!(package.exact(&outside)?);
+        Ok(())
     }
 
     #[test]

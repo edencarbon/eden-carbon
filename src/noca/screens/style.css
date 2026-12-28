@@ -22,6 +22,25 @@
   min-width: 0;
 }
 .nvs .nvs-toolbar h2 { font-size: 1.2rem }
+.nvs .nvs-first {
+  display: grid;
+  justify-items: start;
+  gap: .75rem;
+  grid-template-columns: minmax(0,1fr);
+  max-width: 46rem;
+}
+.nvs .nvs-target, .nvs .nvs-image {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: .65rem;
+}
+.nvs .nvs-target { flex-wrap: wrap }
+.nvs .nvs-target select { min-width: 0; max-width: 100%; min-height: 2.45rem }
+.nvs .nvs-image { align-items: start }
+.nvs .nvs-image input { flex: none; margin-block-start: .2rem }
+.nvs .nvs-image small { display: block; margin-block-start: .25rem }
 .nvs .nvs-toolbar :is(p,h2,h3) { flex: 1 1 14rem }
 .nvs .nvs-count { font-variant-numeric: tabular-nums }
 .nvs .nvs-toolbar > div, .nvs .button {

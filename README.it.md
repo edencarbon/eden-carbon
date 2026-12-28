@@ -2,11 +2,11 @@
 
 **[Compila per Windows](docs/BUILD.md)** · [Cronologia delle versioni](CHANGELOG.md#cronologia-delle-versioni) · [English](README.md) · [Licenza](LICENSE)
 
-[Primi passi](docs/FIRST-STEPS.it.md) · [Chat, profili e memoria](docs/CHAT-AND-PROFILES.it.md) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
+[Primi passi](docs/FIRST-STEPS.it.md) · [Chat, profili e memoria](docs/CHAT-AND-PROFILES.it.md) · [Voce e visione](docs/VOICE-AND-VISION.it.md) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
 
 EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi [trasformare una nota in un piano di lavoro](docs/AUTOMATIONS.md#dalla-riunione-al-piano-di-lavoro), chattare in locale, collegare un’API o generare immagini e brevi video con ComfyUI.
 
-> **[Scarica l’anteprima 0.5.10 per Windows x64](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.10/EDEN-Carbon-Setup-0.5.10-x64.exe)** · [Novità e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.10)
+> **[Scarica l’anteprima 0.5.11 per Windows x64](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.11/EDEN-Carbon-Setup-0.5.11-x64.exe)** · [Novità e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.11)
 >
 > **Installer di prova senza firma digitale.** Windows potrebbe mostrare un avviso. [Verifica il file prima di eseguirlo](docs/FAQ.md#verifica-del-download) e fai una copia dei progetti. I modelli si scaricano separatamente dopo averne controllato le licenze.
 
@@ -18,6 +18,22 @@ EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi
 4. Salva una risposta come nota e aprila in **Biblioteca**. Puoi correggere il testo, cercarlo e collegarlo con `[[Titolo nota]]`. Ogni progetto mantiene le proprie conversazioni, note e impostazioni.
 
 **Ctrl+K** cerca comandi, chat, progetti e modelli nel profilo in uso. Seleziona un modello per aprire i dettagli senza avviarlo. **Ctrl+,** apre le impostazioni. Usa **Ctrl e rotellina**, **Ctrl++** e **Ctrl+−** per cambiare lo zoom, **Ctrl+0** per ripristinarlo. Puoi trascinare i bordi o usare i controlli in alto. **F11** attiva o disattiva lo schermo intero ed **Esc** permette di uscirne dopo aver chiuso eventuali finestre di dialogo. Scegli il tema chiaro, scuro o quello di Windows.
+
+## Apri gli strumenti dalla chat
+
+Scegli il compito **Chat** e scrivi una sola richiesta senza allegati o riferimenti. EDEN riconosce le frasi più comuni in italiano, inglese, spagnolo, francese e tedesco. Prima di premere **Invio** controlla se compare **Azione locale**.
+
+| Prova a scrivere | Cosa succede dopo Invio |
+| --- | --- |
+| «Mostrami i modelli» | Si apre **Model Hub → Installati** anche se non hai selezionato un modello. |
+| «Avvia NOCA» | Si aprono i controlli locali. Se NOCA è pronto, scegli **Sì, avvia** oppure **No**. Se manca la configurazione puoi prima esaminare cosa installare. |
+| «Apri gli schermi NOCA» | Si apre l’elenco dei desktop virtuali. Decidi separatamente cosa avviare, vedere o controllare. |
+
+EDEN interpreta queste frasi sul PC. Se volevi rivolgere la frase al modello, scegli **Invia come testo** prima di premere Invio.
+
+Per altre domande su EDEN il modello può suggerire uno dei [41 strumenti integrati](src/assistant/actions.json). Controlla la proposta prima di accettarla. Il modello può sbagliare strumento o rispondere solo con del testo. Restano valide le normali verifiche e conferme.
+
+Con il campo del messaggio vuoto, apri **Strumenti della chat → Azioni di EDEN nella chat** per disattivare la funzione nella finestra corrente. Se usi un servizio collegato, [controlla l’anteprima](PRIVACY.md#sintesi-in-italiano). Quando è inclusa, la guida agli strumenti occupa spazio nel contesto e può aumentare il costo dell’API.
 
 ## Motori e componenti
 
@@ -35,13 +51,15 @@ EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi
 
 | Obiettivo | Dove andare | Cosa puoi controllare |
 | --- | --- | --- |
+| Trasformare un obiettivo in un piano | [Coordina](docs/COORDINATOR.it.md) | Scrivi `/coordina` seguito dall’obiettivo. Rivedi i passaggi o scegli un agente. Ritrovi i risultati in **Attività del progetto**. |
 | Ritrovare un modello scaricato | [Model Hub → Installati](docs/MODELS.md#modelli-locali) | Verifica il profilo e premi **Controlla i file locali**. Per un file completo ancora da registrare scegli **Verifica e recupera**. |
 | Cancellare le voci dei download | [Download → Cronologia](docs/DOWNLOADS.md#download-in-italiano) | Rimuovi una voce, filtra i risultati o scegli **Svuota cronologia**. I file e i modelli restano sul PC. |
 | Chiedere una risposta a un agente | [Agenti → Profili](docs/AGENTS-GUIDE.md#il-tuo-primo-agente-locale) | Controlla il modello, premi **Assegna** accanto a un ruolo e descrivi il risultato che vuoi ottenere. |
 | Confrontare più risposte alla stessa domanda | [Agenti → Squadra parallela](docs/local-assistant.it.md#confronta-più-ruoli) | Controlla le istruzioni di ogni ruolo. Tutti usano lo stesso modello Basalt e rispondono separatamente. |
-| Lavorare su più monitor | [Home → Schermi](docs/DESKTOP.md#schermi-in-italiano) | Sposta EDEN, passa a un’app o scegli una sorgente per l’anteprima. Gli agenti non ricevono il video. |
+| Lavorare su più monitor | [Schermi](docs/DESKTOP.md#schermi-in-italiano) | Con `/noca pc` scegli lo schermo, passa a un’app o affianca due finestre. Conferma ogni operazione. |
 | Usare un desktop Linux temporaneo | [Comandi e schermi NOCA](docs/NOCA-CONTROLS.md#comandi-e-schermi-noca) | In Chat scrivi `/noca schermi 2`. Avvio, visualizzazione e controllo si scelgono separatamente. Perdi i file temporanei quando fermi il desktop o NOCA oppure chiudi EDEN. Ferma i desktop prima di cambiare progetto. |
-| Dettare una domanda o ascoltare una risposta | Voce locale | Rileggi la trascrizione prima di inviarla. La dettatura usa Whisper locale facoltativo e la lettura usa una voce di Windows. |
+| Parlare con un modello locale | [Chat → Detta o Chiamata](docs/VOICE-AND-VISION.it.md) | Detta una bozza modificabile o ascolta le risposte durante una chiamata con GGUF locale o Basalt gestito da EDEN. |
+| Descrivere un’immagine o trovare icone | [Chat → +](docs/VOICE-AND-VISION.it.md) | Rivedi un’immagine sul PC. Puoi aggiungere la descrizione o l’elenco dei rilevamenti a una bozza. |
 | Estrarre testo da una schermata | [Assistente desktop](docs/DESKTOP.md) | Ritaglia e oscura i dati privati prima della lettura OCR. Seleziona le righe per la bozza. |
 | Trovare una fonte | Ricerca web | Controlla la richiesta prima dell’invio. Scegli una fonte e salvala con il report. |
 | Ripetere una procedura | Studio nodi | Collega nota, modello e destinazione. Verifica il grafo e leggi l’anteprima. |
@@ -61,9 +79,11 @@ Puoi provare un plugin con [Unique lines](docs/extensions/unique-lines.json) e u
 
 **Altro → Archiviazione** misura le dimensioni dei file di questo profilo EDEN. **Controlla duplicati** confronta gli allegati tramite SHA-256 senza cancellarli. Seleziona i pacchetti nella cache, verifica il riepilogo e conferma la rimozione. Il launcher controlla di nuovo i file e conserva componenti installati, download parziali, modelli e documenti. Per riparare i componenti potrebbe servire un nuovo download. Il calcolo esclude WSL e i backup esterni.
 
-La cartella predefinita è `%LOCALAPPDATA%\local.eden.carbon\Dati`. EDEN non cifra il database. Prima di collegare un servizio leggi la [guida a dati e rete](PRIVACY.md). Per una copia manuale chiudi EDEN e copia l’intera cartella dati in un luogo sicuro. Conserva separatamente i file esterni e gli ambienti aggiuntivi.
+Il profilo standard usa `%LOCALAPPDATA%\local.eden.carbon\Dati`. Ogni profilo personale usa `%LOCALAPPDATA%\local.eden.carbon\Profili\<id>\Dati`. Con **Usa all’avvio** scegli quale aprire. I dati restano nella cartella originale.
 
-In **Impostazioni → Aggiornamenti** controlla le release pubblicate su GitHub. Se lo abiliti, il controllo all’avvio avviene al massimo una volta al giorno. La modalità offline lo blocca. L’avviso non installa programmi. Le modifiche ai sorgenti compaiono nell’app installata dopo una nuova compilazione e installazione.
+Per una copia manuale di tutti i profili, chiudi ogni finestra di EDEN, attendi la chiusura dell’app e copia in un luogo sicuro l’intera cartella `%LOCALAPPDATA%\local.eden.carbon`, compresi i file nascosti. Conserva separatamente i file esterni, i modelli spostati su altri dischi e gli ambienti aggiuntivi. Lo ZIP dei progetti contiene solo i dati dei progetti selezionati. EDEN non cifra il database. Prima di collegare un servizio leggi la [guida a dati e rete](PRIVACY.md).
+
+In **Impostazioni → Aggiornamenti** controlla le release pubblicate su GitHub. Se lo abiliti, il controllo all’avvio avviene al massimo una volta al giorno. La modalità offline lo blocca. L’avviso non installa programmi. Le modifiche ai sorgenti compaiono nell’app installata dopo una nuova compilazione e installazione. Dopo il primo controllo che restituisce il codice SHA-256, usa **Verifica il Setup scaricato** per confrontare la tua copia.
 
 Per riparare chiudi EDEN e rilancia il setup nella stessa cartella. Per rimuovere l’app usa **Impostazioni → App** di Windows. Dati, modelli, componenti separati e distribuzione WSL vengono conservati.
 

@@ -6,6 +6,7 @@ import { Button } from '../../ui'
 import { expired, type Engine } from './logic'
 import { useVision, type VisionProps } from './useVision'
 import { RestoreVision } from './RestoreVision'
+import { VisionDraft } from './VisionDraft'
 import './style.css'
 
 export type { VisionFrame } from './useVision'
@@ -36,12 +37,15 @@ export default function Vision(props: VisionProps) {
   }, [phase, error])
   const awaiting = phase === 'preparing' || phase === 'running'
   const review = phase === 'review'
-  function browseFiles(runtime: boolean) {
-    const browse = () => runtime ? go('components', 'omnivision') : go('hub', 'installed')
+  function browseFiles(destination: 'runtime'|'guide'|'models') {
+    const models = destination === 'models'
+    const browse = () => models ? go('hub', 'installed') :
+      go('components', destination === 'guide' ? 'vision' : 'omnivision')
     if (!image) return browse()
-    confirmAction(tr(runtime ? 'Apri OmniVision-2 in Componenti' : 'I miei modelli'),
+    confirmAction(tr(models ? 'I miei modelli' : destination === 'guide' ?
+      'Configura Visione locale' : 'Apri OmniVision-2 in Componenti'),
       tr('L’immagine si cancella quando esci o dopo 10 minuti.'),
-      tr(runtime ? 'Apri componenti' : 'Apri Model Hub'), browse)
+      tr(models ? 'Apri Model Hub' : 'Apri componenti'), browse)
   }
   return (
     <section className="vision-panel" data-vision-state={phase || 'setup'} aria-labelledby="vision-title">
@@ -71,8 +75,11 @@ export default function Vision(props: VisionProps) {
               ))}
             </div>
             {capabilities.some(item => !item.ready) && <div className="vision-tools" data-vision-requirements="">
-              <RestoreVision capabilities={capabilities} disabled={busy || selecting} components={() => browseFiles(true)}/>
-              <Button data-vision-library="" disabled={busy || selecting} onClick={() => browseFiles(false)}>
+              <RestoreVision capabilities={capabilities} disabled={busy || selecting} components={() => browseFiles('runtime')}/>
+              <Button data-vision-setup-guide="" disabled={busy || selecting} onClick={() => browseFiles('guide')}>
+                {tr('Configura Visione locale')} <ArrowRight size={17} aria-hidden/>
+              </Button>
+              <Button data-vision-library="" disabled={busy || selecting} onClick={() => browseFiles('models')}>
                 {tr('I miei modelli')} <ArrowRight size={17} aria-hidden/>
               </Button>
             </div>}
@@ -165,6 +172,7 @@ export default function Vision(props: VisionProps) {
               </ol>
             </>
           ) : engine === 'omni' && <p>{tr('Nessuna icona o indicatore rilevato.')}</p>}
+          {answer.draft && <VisionDraft key={answer.draft.token} project={props.project} chat={props.chat} offer={answer.draft}/>}
           <Button onClick={() => reset()} data-vision-discard="">
             <Trash2 aria-hidden />{tr('Cancella risultato')}
           </Button>

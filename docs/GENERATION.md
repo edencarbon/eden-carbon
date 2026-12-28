@@ -14,12 +14,12 @@ The integration is experimental. Both recipes still require a test with the real
 
 | Output | Recipe | Required files | Export |
 | --- | --- | --- | --- |
-| Image | Stable Diffusion 1.5 | One checkpoint, about 4.27 GB | PNG or a layer in Images |
+| Image | Stable Diffusion 1.5 | One checkpoint, about 4.27 GB | PNG or a layer in Edit images |
 | Silent clip | Wan 2.1 T2V 1.3B | Diffusion model, text encoder and VAE, about 9.83 GB combined | 17 or 33 frames at 16 fps, as a ZIP of PNG files or WebM with FFmpeg |
 
 The image recipe uses [Comfy-Org’s Stable Diffusion 1.5 files](https://huggingface.co/Comfy-Org/stable-diffusion-1.5/tree/9cfd069101959ca3828bf9c04a4419870832b74f). The clip recipe uses [Comfy-Org’s Wan 2.1 files](https://huggingface.co/Comfy-Org/Wan-2.1/tree/ddc3310a3aea914622253a6ef0f14b114ef62f3d). These links point to the revisions selected by EDEN. Review the model cards and terms before downloading files.
 
-Install FFmpeg from **Components** before generating if you want a playable WebM file. Preview and ZIP export work without FFmpeg.
+For a playable WebM, choose **Install FFmpeg** in the video workspace and review the package in **Components**. You can return to your draft while setup finishes. **Save WebM** becomes available when EDEN detects FFmpeg in this profile. Preview and ZIP export work without FFmpeg.
 
 ## Optional Windows package
 
@@ -53,8 +53,8 @@ If Windows closes while a transfer is finishing, choose **Downloads → Check lo
 ## Prepare the models
 
 1. Choose **Image** or **Video**. Open **First time → ComfyUI model files** and review the names, sources, licence and SHA-256 values.
-2. Select **Check model files only** and choose the `models` folder. This step works before you start ComfyUI. If all files match, skip the download.
-3. For missing files, select **Download to EDEN**. Review the selection and available space. This uses the network and discloses your IP address and file requests to the host. Downloads continue after you close the dialog. You can pause or cancel them from **Downloads**.
+2. Select **Check model files only** and choose the `models` folder. This step works before you start ComfyUI. If all files match, choose **Back to Generate**. If EDEN already has every missing file, it selects just those copies. Check the names and approve the copy separately.
+3. If a file is missing from both places, choose **Download to EDEN**. The panel separates files to copy, files to download and entries that need attention in **Downloads**. Review the selection and available space. This uses the network and discloses your IP address and file requests to the host. Downloads continue after you close the dialog. You can pause or cancel them from **Downloads**.
 4. Choose **Copy to ComfyUI** after the downloads finish. Select the destination `models` folder. EDEN checks the files and preserves existing ones. It keeps its own verified copy, so plan for about 8.54 GB for an image setup or 19.66 GB for a video setup across the two destinations. You can also supply matching files yourself.
 
 A successful file check confirms the file contents. A separate service check is required for generation.
@@ -76,6 +76,6 @@ Select **Review and generate**, check the text and destination, then confirm **S
 
 - **Save PNG** saves one still image. **Add as layer** adds it to the project’s composition, which may autosave.
 - **Save frames as ZIP** stores 17 or 33 numbered PNG images. Extract the archive to view them individually.
-- **Save WebM** uses FFmpeg to turn those frames into one silent video at 16 fps (about 1.06 or 2.06 seconds). Choose **Save and edit** to open it in **Video and audio**.
+- **Save WebM** uses FFmpeg to turn those frames into one silent video at 16 fps (about 1.06 or 2.06 seconds). Choose **Save and edit** to open it in **Edit video and audio**.
 
-Save before switching tabs or projects. EDEN releases the preview when you leave. If you cancel, check the ComfyUI queue and close any open Windows picker. ComfyUI may retain files and prompt history.
+Choose **Image** or **Video** inside **Generate** to change the output format. **Edit images** and **Edit video and audio** open the editors. Switching to an editor manually prompts you before discarding a changed draft or preview or interrupting a job. Cancel to stay in Generate. Save your result before changing projects. If you cancel, check the ComfyUI queue and close any open Windows picker. ComfyUI may retain files and prompt history.

@@ -1,17 +1,21 @@
-import {useLayoutEffect, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {
   ArrowDown, ArrowRight, ArrowUp, CheckCircle2, CircleAlert, CircleSlash, Download, FolderOpen,
-  History, ListMinus, Pause, Play, ShieldCheck, SlidersHorizontal, Trash2, X,
+  History, ListMinus, Pause, Play, RefreshCw, ShieldCheck, SlidersHorizontal, Trash2, X,
 } from 'lucide-react'
 import {regional, tr, userLabel} from './i18n'
 import {UseModel, usePreparation} from './continuity'
 import {useAgentVisit} from './agents-guide/modelVisit'
-import {api, change, confirmAction, date, formatBytes, go, notify, open, route, statusLabel, telemetry, useStateData} from './client'
+import {api, change, confirmAction, date, formatBytes, go, notify, open, refresh, route, statusLabel, telemetry, useStateData} from './client'
 import {Button, Dialog, Empty, Help, PageHead, SearchBox, Select, Tabs} from './ui'
 import {PackageActions} from './Catalog'
 import {engineOf} from './model-library/logic'
+import {componentFile, componentGroup, fileTitle} from './model-library/component-files'
+import {visionTransferEngine} from './setup/vision-live'
+import {groupForTransfer} from './setup/plan'
+import {useSetup} from './setup/service'
 import {TrafficChart} from './TrafficChart'
-import {downloadLists, filterDownloads, historySelection, transferHint} from './DownloadsHistory'
+import {downloadLists, filterDownloads, hasHistoryEntry, historySelection, transferHint} from './DownloadsHistory'
 import type {DownloadSettings, Transfer} from './types'
 import './Downloads.css'
 
@@ -19,7 +23,7 @@ function clearHistory(items: Transfer[], label: string) {
   const entries = historySelection(items)
   if (!entries.length || entries.length !== items.length) return
   const message = entries.length === 1
-    ? tr('Rimuovere «{file}» dalla cronologia?', {file: items[0].meta.name})
+    ? tr('Rimuovere «{file}» dalla cronologia?', {file: fileTitle(items[0].meta)})
     : tr('Rimuovere {count} voci dalla cronologia?', {count: entries.length})
   confirmAction(label, message + ' ' + tr('I file restano sul PC. I download in corso e in pausa non cambiano.'), label, async () => {
     const {removed} = await change<{removed:number}>('download.clearHistory', {entries, consent:true})
@@ -31,6 +35,12 @@ export function TransferRow({item:t, history=false}: {item:Transfer; history?:bo
   const s = useStateData(), queue = s.downloads.waiting, position = queue.indexOf(t.id)
   const move = (up:boolean) => change('download.move',{id:t.id,up})
   const m = t.meta, done = t.state === 'done'
+  const asset = componentFile(m)
+  const vision = visionTransferEngine(t)
+  const task = useSetup()
+  const group = groupForTransfer(s, task, t)
+  const destination = group || (asset === 'whisper' && t.state === 'removed' ? 'whisper' :
+    asset ? componentGroup(asset, s.transfers) : m.code)
   const native = done && t.id === m.id && !m.external && !m.component && !m.blocked &&
     typeof m.file === 'string' && m.file.toLowerCase().endsWith('.gguf') && s.models.some(model => model.id === t.id)
   const portable = m.component === 'comfypack'
@@ -41,7 +51,13 @@ export function TransferRow({item:t, history=false}: {item:Transfer; history?:bo
   const historyPartial = history && partial
   const forgetLabel = tr(historyPartial ? 'Nascondi dalla cronologia' : 'Rimuovi dalla cronologia')
   const resume = ['paused','error'].includes(t.state) || (!managed && t.state === 'cancelled')
-  const localCheck = managed || (!m.component && s.profile.offline && t.state !== 'cancelled')
+  const packageCheck = s.profile.offline && m.component === 'package' && m.origin === 'vendor' &&
+    !m.external && !m.ticket && !m.weightkit && !m.blocked && m.id === t.id && m.bytes === t.size &&
+    Number.isSafeInteger(t.updated) && t.updated > 0 && (t.state === 'paused' || t.state === 'error')
+  const localCheck = packageCheck || managed || (!m.component && s.profile.offline && t.state !== 'cancelled')
+  const recheck = () => packageCheck ?
+    change('download.recheck',{project:s.project,chat:s.chat,profile:s.profile.id,id:t.id,updated:t.updated,consent:true},'Copia verificata') :
+    change('download.recheck',{id:t.id,consent:true})
   const resumeBlocked = s.profile.offline || s.stopped || (managed && s.paused)
   const reason = transferHint(t, !resumeBlocked)
   const progress = t.size ? Math.min(1, t.done / t.size) : 0
@@ -50,11 +66,12 @@ export function TransferRow({item:t, history=false}: {item:Transfer; history?:bo
   const details = [m.file, m.repo, m.revision?.slice(0,8)].filter(Boolean).join(' · ')
   const info = [statusLabel(t.state), m.component ? tr('Componente') : m.container || 'GGUF',
     history && !partial && formatBytes(done ? t.size : t.done), history && date(t.updated)].filter(Boolean).join(' · ')
-  return <article className="transfer download-row">
+  return <article className="transfer download-row" tabIndex={vision?-1:undefined}
+    aria-label={vision?fileTitle(m):undefined}>
     <div className="download-main">
       <Icon aria-hidden size={20}/>
       <div className="download-name">
-        <h3 title={details}>{m.name}</h3>
+        <h3 title={details}>{fileTitle(m)}</h3>
         <small>{info}</small>
         {!!reason && <small className="transfer-reason">{tr(reason)}</small>}
         {partial && <small>{tr('Dati conservati sul PC · {size}',{size:formatBytes(t.done)})}</small>}
@@ -66,30 +83,37 @@ export function TransferRow({item:t, history=false}: {item:Transfer; history?:bo
           <Button className="icon" label={tr('Posticipa download')} disabled={position===queue.length-1} onClick={()=>move(false)}><ArrowDown size={17}/></Button>
         </div>}
         {active && <Button onClick={()=>change('download.pause',{id:t.id})}><Pause size={16}/>{tr('Pausa')}</Button>}
-        {resume && localCheck && <Button disabled={s.stopped||s.paused} hint={tr('Controlla il file sul PC e recupera un trasferimento completo senza scaricarlo di nuovo.')} onClick={()=>change('download.recheck',{id:t.id,consent:true})}><ShieldCheck size={17}/>{tr('Verifica copia locale')}</Button>}
-        {resume && !(localCheck && resumeBlocked) && <Button disabled={resumeBlocked} onClick={()=>change('download.resume',{id:t.id,consent:true})}><Play size={16}/>{t.state==='paused'?tr('Riprendi'):tr('Riprova')}</Button>}
+        {resume && localCheck && <Button disabled={s.stopped||s.paused} hint={tr('Controlla il file sul PC e recupera un trasferimento completo senza scaricarlo di nuovo.')} onClick={recheck}><ShieldCheck size={17}/>{tr('Verifica copia locale')}</Button>}
+        {resume && !(localCheck && resumeBlocked) && <Button disabled={resumeBlocked} onClick={()=>change('download.resume',{id:t.id,consent:true})}>
+          <Play size={16}/>{t.state==='paused'?tr(group?'Riprendi file':'Riprendi'):tr(group?'Riprova file':'Riprova')}
+        </Button>}
         {!checking && (active || t.state==='paused' || partial) && <Button
           label={historyPartial ? undefined : tr('Annulla download')} className={historyPartial ? 'plain' : 'icon'}
           onClick={()=>confirmAction(tr('Annulla download'),tr('Verrà eliminata solo la copia parziale.'),tr('Annulla download'),()=>change('download.cancel',{id:t.id}))}>
           {historyPartial ? <><Trash2 size={16}/>{tr('Elimina file parziale')}</> : <X size={17}/>}
         </Button>}
-        {done && m.component==='cuda' && <Button primary onClick={()=>go('components','cuda')}>{tr('Apri componenti')}</Button>}
-        {done && m.component==='package' && <Button primary onClick={()=>go('components',m.code)}>{tr('Apri componenti')}</Button>}
+        {vision && <Button data-download-vision={t.id} onClick={()=>go('components','vision')}>
+          {tr('Configura Visione locale')}<ArrowRight size={16} aria-hidden/>
+        </Button>}
+        {done && m.component==='cuda' && <Button primary data-download-setup={group||'cuda'} onClick={()=>go('components',group||'cuda')}>{tr('Apri componenti')}</Button>}
+        {(done || asset && t.state === 'removed') && m.component==='package' &&
+          <Button primary data-download-setup={destination} onClick={()=>go('components',destination)}>{tr('Apri componenti')}</Button>}
         {(done || t.state==='cancelled') && portable && <Button onClick={()=>go('components','comfypack:'+t.id)}>{tr('Apri componenti')}</Button>}
-        {done && (m.external || m.component==='package' || portable) && <PackageActions t={t} history={history}/>}
+        {done && (m.external || m.component==='package' || portable) && <PackageActions t={t} history={history && !asset}/>}
         {done && engineOf(t) && <Button onClick={()=>go('hub','installed:'+t.id)}>{tr('Vedi in Installati')}</Button>}
         {native && <>
           <Button data-guide="gguf-file" onClick={()=>api('download.folder',{id:t.id})}><FolderOpen size={17}/>{tr('Mostra file')}</Button>
           <UseModel id={t.id}/>
         </>}
-        {history && <Button className="plain download-forget" data-download-forget={t.id} disabled={!t.historyEntry}
-          title={forgetLabel} label={forgetLabel} onClick={()=>clearHistory([t],tr('Rimuovi dalla cronologia'))}>
-          <ListMinus size={17}/>{tr(historyPartial ? 'Nascondi' : 'Rimuovi')}
+        {history && <Button className="plain download-forget" data-download-forget={t.id} disabled={!hasHistoryEntry(t)}
+          aria-describedby={!hasHistoryEntry(t)?'download-history-wait':undefined}
+          title={forgetLabel} label={forgetLabel} onClick={()=>clearHistory([t],forgetLabel)}>
+          <ListMinus size={17}/>{forgetLabel}
         </Button>}
       </div>
     </div>
     {!history && <>
-      <progress aria-label={m.name} max={1} value={progress}/>
+      <progress aria-label={fileTitle(m)} max={1} value={progress}/>
       <div className="inline spread wrap muted download-values">
         <span>{formatBytes(t.done)} / {formatBytes(t.size)} · {progress.toLocaleString(regional(),{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1})}</span>
         <span>{eta>0?tr('{seconds} s rimanenti',{seconds:eta.toLocaleString(regional())}):date(t.updated)}</span>
@@ -147,15 +171,53 @@ function revealHistory(section:HTMLElement|null) {
   section.scrollIntoView({block:'start',behavior:'instant'})
 }
 
+function HistoryWait({count}: {count:number}) {
+  const [phase,setPhase] = useState<'waiting'|'ready'|'checking'|'retry'|'failed'>('waiting')
+  useEffect(()=>{
+    // Let the normal end-of-transfer snapshot arrive first. The timer only
+    // reveals a button. It never polls, submits a selection or retries a file.
+    const timer=window.setTimeout(()=>setPhase('ready'),500)
+    return ()=>window.clearTimeout(timer)
+  },[])
+  async function read(button:HTMLButtonElement) {
+    const region=button.closest<HTMLElement>('[data-download-history]')
+    setPhase('checking')
+    try {
+      await refresh()
+      setPhase('retry')
+      // Keep keyboard focus near the user's selection when the notice
+      // disappears. Never transfer focus to a newly enabled remove button.
+      requestAnimationFrame(()=>{
+        if(!button.isConnected && region?.isConnected && document.hasFocus() &&
+          document.activeElement===document.body && !document.querySelector('dialog[open]'))
+          region.focus({preventScroll:true})
+      })
+    } catch {setPhase('failed')}
+  }
+  const hint = phase==='failed' ? 'Aggiornamento della cronologia non riuscito. Riprova.' :
+    phase==='checking' ? 'Aggiornamento della cronologia in corso…' :
+    phase==='retry' ? 'Alcuni download sono ancora in attesa di conferma. Riprova tra poco.' :
+    'Per rimuovere i risultati, attendi la conferma dei download o aggiorna la cronologia.'
+  // Keep the description available without shifting the list during a
+  // normal, short transition from a progress event to a confirmed receipt.
+  if(phase==='waiting')return <span hidden id="download-history-wait">{tr(hint)}</span>
+  return <div className="transfer-warning" data-history-wait={count}>
+    <span id="download-history-wait" role={phase==='failed'?'alert':'status'} aria-atomic="true">
+      <strong>{tr('Voci in attesa · {n}',{n:count})}</strong> {tr(hint)}
+    </span>
+    <Button className="small" data-history-refresh="" disabled={phase==='checking'}
+      aria-describedby="download-history-wait" onClick={event=>read(event.currentTarget)}>
+      <RefreshCw size={16} aria-hidden/>{tr('Aggiorna cronologia')}
+    </Button>
+  </div>
+}
+
 function DownloadHistory({items}: {items:Transfer[]}) {
   const section = useRef<HTMLElement>(null)
   const visit = route.use()
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
   const [state, setState] = useState('')
-  useLayoutEffect(()=>{
-    if(!items.length){setQuery(''); setType(''); setState('')}
-  },[items.length])
   // Only an explicit navigation may replace filters or move focus. Progress
   // messages and subsequent snapshots must leave the current selection alone.
   useLayoutEffect(()=>{
@@ -168,15 +230,17 @@ function DownloadHistory({items}: {items:Transfer[]}) {
   },[visit])
   const filtered = !!(query.trim() || type || state)
   const shown = filterDownloads(items,query,type,state)
+  const waiting = shown.filter(t=>!hasHistoryEntry(t))
   const clearLabel = filtered ? tr('Rimuovi risultati') : tr('Svuota cronologia')
   function reset() { setType(''); setState(''); setQuery('') }
   return <section ref={section} className="panel download-list" id="download-history" data-download-history tabIndex={-1} aria-label={tr('Cronologia')}>
     <div className="download-heading">
       <h2>{tr('Cronologia')} <span>{filtered ? shown.length+' / '+items.length : items.length}</span></h2>
-      {!!items.length && <Button data-download-clear disabled={!shown.length || shown.some(t => !t.historyEntry)}
+      {!!items.length && <Button data-download-clear disabled={!shown.length || !!waiting.length}
+        aria-describedby={waiting.length?'download-history-wait':undefined}
         onClick={()=>clearHistory(shown,clearLabel)}><ListMinus size={18}/>{clearLabel}</Button>}
     </div>
-    {!!items.length && <>
+    {(!!items.length || filtered) && <>
       <small>{tr('Rimuovere le voci dalla cronologia lascia i file sul PC.')}</small>
       <div className="download-filters">
         <SearchBox value={query} onChange={setQuery} placeholder={tr('Cerca nei download')}/>
@@ -190,8 +254,9 @@ function DownloadHistory({items}: {items:Transfer[]}) {
         {filtered && <Button className="plain" onClick={reset}><X size={15}/>{tr('Azzera filtri')}</Button>}
       </div>
     </>}
+    {!!waiting.length && <HistoryWait key={JSON.stringify(waiting.map(t=>[t.id,t.state]))} count={waiting.length}/>}
     {shown.map(t=><TransferRow item={t} history key={t.id}/>)}
-    {!shown.length && (items.length ? <small>{tr('Nessun risultato. Prova con un altro nome.')}</small> : <EmptyHistory/>)}
+    {!shown.length && (items.length ? <small>{tr('Nessuna voce corrisponde ai filtri.')}</small> : <EmptyHistory/>)}
   </section>
 }
 
@@ -199,6 +264,22 @@ export function Downloads() {
   const trip = usePreparation()
   const s = useStateData(), [range,setRange] = useState('5 min'), [edit,setEdit] = useState(false)
   const {queue, history, partials} = downloadLists(s.transfers,s.downloads.waiting)
+  const visit = route.use()
+  const focused = visit.target?.startsWith('vision:') ?
+    s.transfers.find(t=>visit.target==='vision:'+t.id && visionTransferEngine(t)) : undefined
+  // Cleared errors with no bytes have neither a history row nor a partial
+  // file. Allow a targeted retry without putting them back in history.
+  const hidden = focused?.state==='error' && !focused.done && focused.historyEntry===null
+  useLayoutEffect(()=>{
+    if(!focused || visit.view!=='downloads')return
+    const frame=requestAnimationFrame(()=>{
+      const link=document.querySelector('[data-download-vision="'+focused.id+'"]')
+      const details=link?.closest('details')
+      if(details)details.open=true
+      revealHistory(link?.closest<HTMLElement>('.download-row')??null)
+    })
+    return ()=>cancelAnimationFrame(frame)
+  },[visit])
   const failed = history.filter(t=>t.state==='error').length
   const limit = s.downloads.settings
   const advanced = s.profile.mode === 'advanced'
@@ -229,12 +310,13 @@ export function Downloads() {
               'Solo locale. Puoi verificare le copie complete senza scaricare dati.' :
               'Trasferimenti sospesi. Verifica Solo locale nel Profilo o riattiva le richieste dalla barra.')}</small>}
             {queue.map(t=><TransferRow item={t} key={t.id}/>)}
+            {hidden && focused && <TransferRow item={focused}/>}
             {!!partials.length && <details className="download-partials">
               <summary>{tr('File parziali da recuperare')} · {partials.length}</summary>
               {partials.map(t=><TransferRow item={t} key={t.id}/>)}
             </details>}
           </section>
-        <DownloadHistory items={history}/>
+        <DownloadHistory key={s.profile.id} items={history}/>
         {advanced && <aside className="panel download-network">
           <div className="download-heading">
             <h2>{tr('Velocità di rete')} <Help topic={tr('Download')} text={tr('Le barre indicano i dati ricevuti e la linea le scritture confermate. La velocità è in tempo reale. Il grafico aggiunge solo intervalli completi e mantiene una scala non lineare stabile anche durante i picchi.')}/></h2>

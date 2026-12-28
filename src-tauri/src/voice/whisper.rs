@@ -2,25 +2,27 @@
 //! stdin. A temporary private directory contains approved executable files only.
 use super::{Service, Task};
 use crate::{
-    components::pin,
+    components::{package_issue, pin},
+    runtime::memory,
+    storage::relocate::pin_directories,
     util::{checked_file, file_hash, space_ok},
 };
 use anyhow::{Context, Result, ensure};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{Read, Write};
-use std::os::windows::{
-    fs::OpenOptionsExt,
-    io::{AsRawHandle, FromRawHandle, OwnedHandle},
-    process::CommandExt,
-};
+use std::os::windows::{fs::OpenOptionsExt, process::CommandExt};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
-use windows_sys::Win32::System::JobObjects::*;
+use std::process::{Command, Stdio};
 
 const CLI: &str = "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b";
 const MODEL: &str = "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21";
+#[cfg(test)]
+mod tests;
+
+const TURBO: &str = "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2";
+const TURBO_REQUIRED: &str = "Scarica o verifica Whisper e il modello Turbo in Componenti";
 const REQUIRED: &str = "Scarica o verifica Whisper e il modello Tiny in Componenti";
 const ERROR: &str = "Trascrizione Whisper non riuscita";
 const FILES: [&str; 13] = [
@@ -38,22 +40,117 @@ const FILES: [&str; 13] = [
     "ggml-cpu-icelake.dll",
     "ggml-cpu-alderlake.dll",
 ];
-pub(super) fn available(app: &Service) -> bool {
-    // Inventory only. Validate both locked packages cryptographically before use.
-    [("whisper", CLI), ("whisper-tiny", MODEL)]
-        .iter()
-        .all(|(code, expected)| {
-            let Ok(info) = pin(code) else { return false };
-            let Ok(path) = app.download_path(info) else {
-                return false;
-            };
-            info["id"] == *expected
-                && checked_file(&path).is_ok()
-                && path
-                    .metadata()
-                    .is_ok_and(|m| Some(m.len()) == info["bytes"].as_u64())
-        })
+const LANGUAGES: [&str; 5] = ["en", "it", "fr", "es", "de"];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Model {
+    Tiny,
+    Turbo,
 }
+
+impl Model {
+    pub(super) fn timeout(self) -> std::time::Duration {
+        std::time::Duration::from_secs(if self == Model::Turbo { 120 } else { 60 })
+    }
+
+    fn pin(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Tiny => ("whisper-tiny", MODEL),
+            Self::Turbo => ("whisper-turbo", TURBO),
+        }
+    }
+
+    fn required(self) -> &'static str {
+        match self {
+            Self::Tiny => REQUIRED,
+            Self::Turbo => TURBO_REQUIRED,
+        }
+    }
+
+    fn memory_limit(self) -> usize {
+        match self {
+            Self::Tiny => 1 << 30,
+            Self::Turbo => 2 << 30,
+        }
+    }
+
+    fn admit(self) -> Result<()> {
+        ensure!(
+            memory::has_room(self.memory_limit() as u64 + memory::HEADROOM)?,
+            "Memoria insufficiente per la dettatura. Chiudi altre app e riprova."
+        );
+        Ok(())
+    }
+
+    fn available(self, root: &Path) -> bool {
+        // Metadata only. Status reads cannot create removed package folders.
+        self.pair(|code, expected| {
+            pin(code).is_ok_and(|item| {
+                item["id"] == expected
+                    && item["component"] == "package"
+                    && package_issue(root, item).is_none()
+            })
+        })
+    }
+
+    fn pair(self, present: impl Fn(&str, &str) -> bool) -> bool {
+        let (code, expected) = self.pin();
+        present("whisper", CLI) && present(code, expected)
+    }
+}
+
+pub(super) fn available(app: &Service) -> bool {
+    Model::Tiny.available(&app.root)
+}
+
+// Keep installed Turbo weights when the shared executable was removed.
+// This is a metadata hint for the repair UI, not authorization to run files.
+pub(super) fn repair_hint(root: &Path) -> Option<&'static str> {
+    repair_hint_with(|asset| package_issue(root, asset))
+}
+
+fn repair_hint_with(issue: impl Fn(&Value) -> Option<&'static str>) -> Option<&'static str> {
+    let turbo = pin("whisper-turbo").ok()?;
+    let cli = pin("whisper").ok()?;
+    if turbo["id"] != TURBO || cli["id"] != CLI || issue(turbo).is_some() {
+        return None;
+    }
+    issue(cli)
+}
+
+pub(super) fn add_turbo(app: &Service, engines: &mut Vec<Value>) {
+    if Model::Turbo.available(&app.root) {
+        engines.extend(turbo_engines());
+    }
+}
+
+fn turbo_engines() -> impl Iterator<Item = Value> {
+    LANGUAGES.into_iter().map(|lang| {
+        json!({
+            "id": format!("whisper-turbo:{lang}"),
+            "name": "Whisper Large v3 Turbo · CPU",
+            "lang": lang, "mode": "dictation", "recommended": true
+        })
+    })
+}
+
+// The id and explicit language must agree. Neither selects a path, model file
+// or command-line fragment. Unknown Whisper ids never fall back to SAPI.
+pub(super) fn decoder(engine: &str, language: &str) -> Result<Option<Model>> {
+    if !engine.starts_with("whisper") {
+        return Ok(None);
+    }
+    let lang = super::transcript(language)?;
+    if engine == "whisper" {
+        return Ok(Some(Model::Tiny));
+    }
+    ensure!(
+        engine.strip_prefix("whisper-turbo:") == Some(lang),
+        super::MISSING
+    );
+    Ok(Some(Model::Turbo))
+}
+
 fn unpack(task: &Task<'_>, archive: File, root: &Path) -> Result<Vec<File>> {
     let mut zip = zip::ZipArchive::new(archive)?;
     let mut locks = Vec::new();
@@ -83,33 +180,33 @@ fn unpack(task: &Task<'_>, archive: File, root: &Path) -> Result<Vec<File>> {
     ensure!(fs::read_dir(root)?.count() == FILES.len(), REQUIRED);
     Ok(locks)
 }
-fn job(child: &Child) -> Result<OwnedHandle> {
-    // SAFETY: job is created unnamed, owned once, and held until the child exits.
-    unsafe {
-        let raw = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-        ensure!(!raw.is_null(), ERROR);
-        let owner = OwnedHandle::from_raw_handle(raw);
-        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-            | JOB_OBJECT_LIMIT_PROCESS_MEMORY
-            | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
-        limits.BasicLimitInformation.ActiveProcessLimit = 1;
-        limits.ProcessMemoryLimit = 1024 * 1024 * 1024;
-        ensure!(
-            SetInformationJobObject(
-                raw,
-                JobObjectExtendedLimitInformation,
-                (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
-                std::mem::size_of_val(&limits) as u32
-            ) != 0
-                && AssignProcessToJobObject(raw, child.as_raw_handle()) != 0,
-            ERROR
-        );
-        Ok(owner)
-    }
-}
-pub(super) fn decode(task: &Task<'_>, wav: &[u8], lang: &str) -> Result<String> {
+
+fn command(dir: &Path, sys: &Path, model: &Path, lang: &str, threads: usize) -> Result<Command> {
     let lang = super::transcript(lang)?;
+    let win = sys.parent().context(ERROR)?;
+    let threads = threads.max(1).to_string();
+    let mut cmd = Command::new(dir.join("whisper-cli.exe"));
+    cmd.current_dir(dir)
+        .env_clear()
+        .env("PATH", &sys)
+        .env("SystemRoot", win)
+        .env("WINDIR", win)
+        .env("TEMP", dir)
+        .env("TMP", dir)
+        .creation_flags(0x08000000)
+        .args(["-ng", "-nt", "-np", "-l", lang, "-t", &threads, "-m"])
+        .arg(model)
+        // In b5907, stdin also selects stdout and disables the live segment
+        // callback. Request plain text explicitly or a successful decode can
+        // return zero bytes. The paired '-' arguments keep both streams in memory.
+        .args(["-otxt", "-of", "-", "-f", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    Ok(cmd)
+}
+
+pub(super) fn decode(task: &Task<'_>, wav: &[u8], lang: &str, selected: Model) -> Result<String> {
     task.scope()?;
     let app = task.app;
     let _installed = app
@@ -122,87 +219,48 @@ pub(super) fn decode(task: &Task<'_>, wav: &[u8], lang: &str) -> Result<String> 
         .lane
         .try_lock()
         .map_err(|_| anyhow::anyhow!("Motore occupato"))?;
-    ensure!(available(app), REQUIRED);
-    let archive = app.verified_package("whisper").context(REQUIRED)?;
-    let _model = app.verified_package("whisper-tiny").context(REQUIRED)?;
-    let model = app.download_path(pin("whisper-tiny")?)?;
+    let required = selected.required();
+    ensure!(selected.available(&app.root), required);
+    selected.admit()?;
+    let keep = || task.check().is_ok();
+    // Keep parent folders and files pinned from validation through exit.
+    // Tiny is an independent optional package, outside the CarbonVoice kit.
+    let (cli, _cli_locks) = app
+        .verified_voice_asset("whisper", &keep)
+        .context(required)?;
+    let archive = File::options()
+        .read(true)
+        .share_mode(1)
+        .open(cli)
+        .context(required)?;
+    let (model, _model_locks) = app
+        .verified_voice_asset(selected.pin().0, &keep)
+        .context(required)?;
+    task.scope()?;
     let stage = tempfile::Builder::new()
         .prefix("speech-")
         .tempdir_in(&app.root)?;
     let dir = stage.path();
     space_ok(dir, 20_000_000)?;
-    let _locks = unpack(task, archive, dir).context(REQUIRED)?;
+    let _stage_locks = pin_directories(dir).context(required)?;
+    let _locks = unpack(task, archive, dir).context(required)?;
     let sys = crate::hardware::system_dir().context(ERROR)?;
-    let win = sys.parent().context(ERROR)?;
-    let threads = app.threads().max(1).to_string();
+    let mut cmd = command(dir, &sys, &model, lang, app.threads())?;
+    selected.admit()?;
     task.scope()?;
-    let mut child = Command::new(dir.join("whisper-cli.exe"))
-        .current_dir(dir)
-        .env_clear()
-        .env("PATH", &sys)
-        .env("SystemRoot", win)
-        .env("WINDIR", win)
-        .env("TEMP", dir)
-        .env("TMP", dir)
-        .creation_flags(0x08000000)
-        .args(["-ng", "-nt", "-np", "-l", lang, "-t", &threads, "-m"])
-        .arg(model)
-        .args(["-f", "-", "-otxt", "-of", "-"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .context(ERROR)?;
-    let _job = match job(&child) {
-        Ok(v) => v,
-        Err(e) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(e);
-        }
-    };
-    let mut stdin = child.stdin.take().context(ERROR)?;
-    let stdout = child.stdout.take().context(ERROR)?;
-    let now = Instant::now();
-    let raw = std::thread::scope(|ctx| -> Result<Vec<u8>> {
-        let sender = ctx.spawn(move || stdin.write_all(wav));
-        let reader = ctx.spawn(move || -> std::io::Result<Vec<u8>> {
-            let mut message = Vec::new();
-            stdout.take(16_385).read_to_end(&mut message)?;
-            Ok(message)
-        });
-        let wait = (|| -> Result<()> {
-            loop {
-                task.check()?;
-                ensure!(
-                    now.elapsed() < Duration::from_secs(60),
-                    "Tempo vocale scaduto"
-                );
-                if let Some(status) = child.try_wait()? {
-                    ensure!(status.success(), ERROR);
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(25));
-            }
-            Ok(())
-        })();
-        if wait.is_err() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-        wait?;
-        sender
-            .join()
-            .map_err(|_| anyhow::anyhow!(ERROR))?
-            .context(ERROR)?;
-        let text = reader
-            .join()
-            .map_err(|_| anyhow::anyhow!(ERROR))?
-            .context(ERROR)?;
-        ensure!(text.len() < 16_385, ERROR);
-        Ok(text)
-    })?;
-    task.scope()?;
+    let raw = super::worker::exchange(
+        task,
+        &mut cmd,
+        wav,
+        super::worker::Limits {
+            memory: selected.memory_limit(),
+            seconds: selected.timeout().as_secs(),
+            output: 16_384,
+            error: ERROR,
+        },
+    )?;
+    // A changed CLI must not silently switch to writing transcripts on disk.
+    ensure!(fs::read_dir(dir)?.count() == FILES.len(), ERROR);
     let text = std::str::from_utf8(&raw)
         .context(ERROR)?
         .trim_start_matches('\u{feff}')
