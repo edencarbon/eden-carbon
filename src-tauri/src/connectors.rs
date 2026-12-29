@@ -8,7 +8,11 @@ mod history;
 mod managed;
 mod reply;
 mod request_limits;
-pub(crate) use history::completed_turns;
+use history::ServicePrompt;
+pub(crate) use history::{
+    ManagedConversation, completed_turns, managed_conversation, queued_chat_context, wants_history,
+    window_options,
+};
 pub(crate) use request_limits::chat_options;
 #[cfg(test)]
 mod tests;
@@ -114,7 +118,8 @@ impl ConnectionInfo {
         json!({"cloud":self.port==0,"host":self.origin(),"resource":self.resource,"models":self.models,"engine":self.engine,"port":self.port,"model":self.model,"id":self.id,"active":self.active,
         "latency":self.latency,"tested":self.tested,"pending":self.pending,"authenticated":self.auth.is_some() || self.managed.is_some(),
         "requestLimits":self.request_limits.map(|[context,limit]|json!({"context":context,"limit":limit})),
-        "managed":self.managed.is_some(),"residentContext":self.managed.as_ref().map(|b|b.context)})
+        "managed":self.managed.is_some(),"residentContext":self.managed.as_ref().map(|b|b.context),
+        "reasoning":self.managed.as_ref().map(|b|b.reasoning.as_str()),"hybrid":self.managed.as_ref().is_some_and(|b|b.hybrid)})
     }
     fn url(&self) -> Result<String> {
         if self.port == 0 {
@@ -373,22 +378,28 @@ impl Service {
                 let attachments = message_refs(&a["refs"], &info)?;
                 let refs = self.references(&c, p, &attachments)?;
                 let mut body = reference_prompt(prompt, &refs);
-                if a["history"] == true {
-                    ensure!(
-                        info["cloud"] == true || info["managed"] == true,
-                        "Cronologia non disponibile"
-                    );
+                let opts = chat_options(&c, p, &info);
+                let tools = crate::jobs::eden_tools::enabled(a, &opts);
+                let history = wants_history(a, info["managed"] == true)?;
+                if info["managed"] == true {
+                    return Ok(managed_conversation(
+                        &c,
+                        id(a, "chat")?,
+                        i64::MAX,
+                        &body,
+                        &info,
+                        &opts,
+                        history,
+                        tools,
+                    )?
+                    .preview());
+                }
+                if history {
+                    ensure!(info["cloud"] == true, "Cronologia non disponibile");
                     body = include_history(&c, id(a, "chat")?, i64::MAX, &body)?;
                 }
-                let opts = chat_options(&c, p, &info);
-                let (tools, reserve) = chat_preflight(
-                    &c,
-                    id(a, "chat")?,
-                    &info,
-                    &mut body,
-                    &opts,
-                    crate::jobs::eden_tools::enabled(a, &opts),
-                )?;
+                let (tools, reserve) =
+                    chat_preflight(&c, id(a, "chat")?, &info, &mut body, &opts, tools)?;
                 Ok(
                     json!({"text":body,"digest":digest(&body,&opts),"bytes":body.len(),"reserve":reserve,"edenTools":tools}),
                 )
@@ -405,6 +416,29 @@ impl Service {
         flag: &AtomicU8,
         delta: impl FnMut(&str, &str) -> Result<()>,
     ) -> Result<Generation> {
+        self.connector_generate_input(p, spec, ServicePrompt::Single(text), previous, flag, delta)
+    }
+
+    pub(crate) fn connector_generate_chat(
+        &self,
+        p: &str,
+        spec: &Value,
+        turn: &ManagedConversation,
+        flag: &AtomicU8,
+        delta: impl FnMut(&str, &str) -> Result<()>,
+    ) -> Result<Generation> {
+        self.connector_generate_input(p, spec, ServicePrompt::Conversation(turn), 0, flag, delta)
+    }
+
+    fn connector_generate_input(
+        &self,
+        p: &str,
+        spec: &Value,
+        input: ServicePrompt<'_>,
+        previous: u64,
+        flag: &AtomicU8,
+        delta: impl FnMut(&str, &str) -> Result<()>,
+    ) -> Result<Generation> {
         let info = self
             .connections
             .lock()
@@ -417,7 +451,7 @@ impl Service {
             "Servizio scollegato o sostituito"
         );
         ensure!(
-            spec["digest"] == digest(text, &spec["settings"]),
+            input.approved(&info, spec),
             "I dati sono cambiati dopo la conferma. Controlla una nuova anteprima"
         );
         ensure!(
@@ -437,7 +471,7 @@ impl Service {
         self.send_to_service(
             p,
             &info,
-            text,
+            input,
             &spec["settings"],
             previous,
             flag,
@@ -446,17 +480,19 @@ impl Service {
         )
     }
     #[allow(clippy::too_many_arguments)]
-    fn send_to_service(
+    fn send_to_service<'a>(
         &self,
         p: &str,
         info: &ConnectionInfo,
-        text: &str,
+        input: impl Into<ServicePrompt<'a>>,
         settings: &Value,
         previous: u64,
         flag: &AtomicU8,
         voice_call: bool,
         mut delta: impl FnMut(&str, &str) -> Result<()>,
     ) -> Result<Generation> {
+        let input = input.into();
+        let text = input.text();
         // A voice turn must never fall through to a user-supplied loopback
         // service or a cloud endpoint, even if an adapter changes later.
         ensure!(
@@ -481,12 +517,14 @@ impl Service {
         ensure!(permitted(), "Connessione interrotta");
         let limit = settings["limit"].as_u64().context("Limite assente")?;
         let context = settings["context"].as_u64().context("Contesto assente")?;
-        let reserve = checks::reserve(&info.engine, text, settings, previous)?;
+        let window = window_options(settings, matches!(input, ServicePrompt::Conversation(_)));
+        let reserve = checks::reserve(&info.engine, text, &window, previous)?;
         ensure!(
             info.managed.as_ref().is_none_or(|b| reserve <= b.context),
             "Il testo supera il contesto della sessione Basalt"
         );
-        let mut request = info.request(text, limit, settings["temperature"].as_f64().unwrap_or(0.));
+        let mut request =
+            input.request(info, limit, settings["temperature"].as_f64().unwrap_or(0.))?;
         if settings["measurement"] == true {
             request["stream_options"] = json!({"include_usage":true});
         }

@@ -9,6 +9,7 @@ import {useManaged} from '../managed/useManaged'
 import {BasaltBridge} from './BasaltBridge'
 import {Planning} from './Planning'
 import {DeskCommand} from './DeskCommand'
+import {DockerDesktopHelp} from './DockerDesktopHelp'
 import {nocaSetup,openNocaPanel,usePlanCard} from './SetupReturn'
 import {missingEnvironment,reviewError} from './useReview'
 import type {NocaAction} from './command'
@@ -110,6 +111,7 @@ function Card({action,goal,close,passive,validateOffer}:Props){
      </div>
    </header>
    {err&&<p role="alert">{tr(err)}</p>}
+   {stale&&<DockerDesktopHelp/>}
    {state&&c&&(!stale||action==='plan'&&canPlan)&&<>
     {deskAction&&<DeskCommand revision={revision} slot={Number(goal)} start={action==='desk-start'} state={state} valid={valid} ready={c.ready}
        disabled={!!(c.moving||c.needsStop||state.live?.testing||s.paused||s.stopped||s.profile.offline)}

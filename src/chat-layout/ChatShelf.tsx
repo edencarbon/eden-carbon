@@ -1,8 +1,11 @@
-import {useLayoutEffect, useRef, useState, type RefObject} from 'react'
-import {ChevronDown, Folder, MessagesSquare, Search, X} from 'lucide-react'
-import {getProject, getSpace, open, selectChat, useStateData} from '../client'
+import {useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react'
+import {ChevronDown, Folder, MessagesSquare, SquarePen, Search, X} from 'lucide-react'
+import {getProject, getSpace, newChat, open, selectChat, useStateData} from '../client'
 import {localTitle, regional, spaceName, tr} from '../i18n'
+import {titleSearch} from '../titleSearch'
 import {Button} from '../ui'
+import {DeleteChat} from './DeleteChat'
+import {chatCaption, chatPositions, isChatDraft} from './chatTitles'
 
 type Selection = {
   start:number
@@ -12,7 +15,7 @@ type Selection = {
 }
 
 // Only this lightweight wrapper survives a narrow window or expanded chat.
-// ChatView keys it by profile AND project. The query never leaves this view.
+// ChatView keys it by profile and project. History receives a copy on request.
 export function ChatShelf({visible}:{visible:boolean}){
   const [query,filter]=useState('')
   const selection=useRef<Selection|undefined>(undefined)
@@ -64,11 +67,20 @@ function ShelfContents({query,filter,selection}:{
   },[selection])
   const project = localTitle(getProject(s).name)
   const space = spaceName(getSpace(s).name)
-  const needle = query.trim().toLocaleLowerCase(regional())
-  const matches = needle ? s.chats.filter(c => localTitle(c.title).toLocaleLowerCase(regional()).includes(needle)) : s.chats
+  const draftLabel=tr('Bozza')
+  const locale=regional()
+  const positions=useMemo(()=>chatPositions(s.chats),[s.chats,locale])
+  const stamp=useMemo(()=>new Intl.DateTimeFormat(locale,{
+    day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'
+  }),[locale])
+  const {term: needle, test} = titleSearch(query)
+  const matches = needle ? s.chats.filter(c => test(localTitle(c.title))) : s.chats
   const head = matches.slice(0, 60)
   const active = matches.find(c => c.id === s.chat)
   if (active && !head.includes(active)) head.push(active)
+  const summary = head.length<matches.length
+    ? tr('Chat mostrate · {shown} su {total}',{shown:head.length,total:matches.length})
+    : needle && head.length ? tr('Risultati')+' · '+head.length : ''
   const now = new Date()
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   const week = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime()
@@ -77,10 +89,15 @@ function ShelfContents({query,filter,selection}:{
     ['Ultimi 7 giorni', head.filter(c => c.modified >= week && c.modified < midnight)] as const,
     ['Chat precedenti', head.filter(c => c.modified < week)] as const,
   ]
+  const lastFilter=useRef<string|undefined>(undefined)
   useLayoutEffect(() => {
     const box = list.current
     if(!box)return
-    if(needle){box.scrollTop=0;return}
+    // Reset for a new search, but keep a clicked result in sight when
+    // opening it changes the current chat under the same filter.
+    const changed=lastFilter.current!==needle
+    lastFilter.current=needle
+    if(needle&&changed){box.scrollTop=0;return}
     const button = box.querySelector<HTMLButtonElement>('[aria-current=true]')
     if(!button)return
     const rect = button.getBoundingClientRect(), parent = box.getBoundingClientRect()
@@ -95,31 +112,57 @@ function ShelfContents({query,filter,selection}:{
       <span><small title={space}>{space}</small><strong title={project}>{project}</strong></span>
       <ChevronDown size={15} aria-hidden/>
     </Button>
+    <Button className="shelf-new" onClick={async()=>{if(await newChat())filter('')}}>
+      <SquarePen size={16} aria-hidden/>{tr('Nuova chat')}
+    </Button>
     <div className="shelf-search">
       <Search size={16} aria-hidden/>
-      <input ref={search} type="text" autoComplete="off" spellCheck={false}
+      <input ref={search} type="text" autoComplete="off" spellCheck={false} aria-controls="shelf-results"
         aria-label={tr('Filtra le chat')} placeholder={tr('Filtra le chat')} value={query} onChange={e=>filter(e.target.value)}
-        onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();filter('')}}}/>
+        onKeyDown={e=>{
+          if(e.key!=='Escape'||e.nativeEvent.isComposing)return
+          if(!query&&document.documentElement.classList.contains('window-fullscreen'))return
+          e.preventDefault();e.stopPropagation()
+          if(query)filter('')
+          else document.querySelector<HTMLElement>('.chat-heading [data-chat-focus]')?.focus()
+        }}/>
       {query && <Button className="plain icon" label={tr('Pulisci ricerca')} onClick={()=>{filter('');search.current?.focus()}}>
         <X size={15} aria-hidden/>
       </Button>}
     </div>
-    <div className="shelf-list" ref={list}>
+    {summary&&<small role="status" className="shelf-summary">{summary}</small>}
+    <div className="shelf-list" id="shelf-results" ref={list}>
       {groups.map(([heading, chats])=>chats.length>0&&<div key={heading}>
         {heading && <h2>{tr(heading)}</h2>}
         {chats.map(c=>{
           const label=localTitle(c.title)
           const selected=c.id===s.chat
-          return <Button key={c.id} className="shelf-chat" label={tr('Apri chat · {title}',{title:label})}
-            aria-current={selected||undefined} hint={label}
+          const draft=isChatDraft(c)&&label!==draftLabel
+          const position=positions.get(c.id)
+          const modified=position&&c.modified>0&&Number.isFinite(new Date(c.modified).getTime())?stamp.format(c.modified):''
+          const displayTitle=chatCaption(c,position,label)
+          const description=modified?displayTitle+' · '+modified:displayTitle
+          return <div className="chat-list-item" key={c.id}>
+           <Button className="shelf-chat" label={tr('Apri chat · {title}',{title:description})}
+            aria-current={selected||undefined} hint={description}
             onClick={()=>{if(!selected)return selectChat(c.id)}}>
-            <span>{label}</span>
-          </Button>
+            <span className="shelf-name">
+              <bdi>{label}</bdi>
+              {draft&&<small>{draftLabel}</small>}
+            </span>
+            {position&&<small className="shelf-meta">
+              {modified&&<span>{modified}</span>}<span>{position}</span>
+            </small>}
+           </Button>
+           <DeleteChat chat={c} displayTitle={displayTitle}/>
+          </div>
         })}
       </div>)}
       {!head.length&&<p role="status">{tr('Nessun titolo corrispondente.')}</p>}
     </div>
-    <Button className="plain shelf-all" onClick={()=>open('history')}>
+    <Button className="plain shelf-all" aria-haspopup="dialog"
+      hint={needle?tr('Apri la cronologia con questo filtro'):undefined}
+      onClick={()=>open('history',{profile:s.profile.id,project:s.project,query})}>
       <MessagesSquare size={16} aria-hidden/>{tr('Tutte le chat')}
     </Button>
   </aside>

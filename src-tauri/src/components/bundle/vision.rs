@@ -1,9 +1,10 @@
 //! A private OmniVision directory is never a download destination. Restore
 //! detect.py only from this binary, after checking every other installed byte.
+use super::repair::{ordinary, repair_guard, verify_file};
 use super::*;
 use crate::util::{id, setting};
-use std::cell::Cell;
-use std::sync::atomic::Ordering::SeqCst;
+#[cfg(test)]
+use std::{cell::Cell, sync::atomic::Ordering::SeqCst};
 
 #[cfg(test)]
 mod tests;
@@ -21,7 +22,6 @@ const STOPPED: &str = "Installazione interrotta";
 const VERIFY_STOPPED: &str = "Verifica interrotta";
 const HELP: &str = "Controlla OmniVision-2 nella cartella Componenti.";
 const CHANGED: &str = "La configurazione è cambiata. Controlla i componenti e riprova.";
-const SPECIAL: u32 = 0x400 | 0x1000 | 0x40000 | 0x400000;
 
 #[derive(Debug, PartialEq, Eq)]
 enum State<'a> {
@@ -38,19 +38,6 @@ fn source() -> Result<String> {
         INVALID
     );
     Ok(script)
-}
-
-// Check attributes before opening a file, including offline placeholders.
-// Check them again on the handle and refuse aliases and hard links.
-fn ordinary(path: &Path) -> Result<File> {
-    let meta = path.symlink_metadata()?;
-    ensure!(
-        meta.is_file() && meta.file_attributes() & SPECIAL == 0,
-        INVALID
-    );
-    let file = locked_local_input(path)?;
-    single_file(&file)?;
-    Ok(file)
 }
 
 fn index(base: &Path, pin: &str) -> Result<(File, Inventory)> {
@@ -141,33 +128,6 @@ pub(in crate::components) fn vision_status(root: &Path) -> (Option<Value>, Optio
     }
 }
 
-fn verify_file(
-    path: &Path,
-    (size, expected): (u64, String),
-    buffer: &mut [u8],
-    check: &dyn Fn() -> Result<()>,
-) -> Result<File> {
-    let mut file = ordinary(path)?;
-    ensure!(
-        file.metadata()?.len() == size && size < MAX_ARCHIVE,
-        INVALID
-    );
-    let mut remaining = size;
-    let mut digest = Sha256::new();
-    while remaining > 0 {
-        check()?;
-        let n = buffer.len().min(remaining as usize);
-        file.read_exact(&mut buffer[..n])?;
-        digest.update(&buffer[..n]);
-        remaining -= n as u64;
-    }
-    ensure!(
-        file.read(&mut buffer[..1])? == 0 && format!("{:x}", digest.finalize()) == expected,
-        INVALID
-    );
-    Ok(file)
-}
-
 fn restore(
     root: &Path,
     pin: &str,
@@ -250,19 +210,6 @@ fn confirm(s: &Service, args: &Value) -> Result<()> {
         CHANGED
     );
     Ok(())
-}
-
-// The shared verifier polls a boolean between chunks. Remember an observed
-// pause so a quick resume cannot turn cancellation into an integrity error.
-fn repair_guard<'a>(s: &'a Service, message: &'static str) -> impl Fn() -> Result<()> + 'a {
-    let stopped = Cell::new(false);
-    move || {
-        if s.paused.load(SeqCst) || s.check_installer(false).is_err() {
-            stopped.set(true);
-        }
-        ensure!(!stopped.get(), message);
-        Ok(())
-    }
 }
 
 pub(in crate::components) fn repair_vision(s: &Service, args: &Value) -> Result<Value> {

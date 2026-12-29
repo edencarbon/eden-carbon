@@ -28,11 +28,13 @@ export async function cloudScenario(page,expect,problems,capture){
   const authorization=setup.getByRole('checkbox',{name:/Sono autorizzato/})
   const load=button(setup,'Carica modelli')
   const select=setup.getByRole('combobox',{name:'Modello API',exact:true})
+  const status=setup.locator('[data-cloud-chat]')
   const use=button(setup,'Usa nella chat')
   const disconnect=button(setup,'Scollega servizio')
-  const choice=page.locator('.pagehead .api-choice')
+  const options=button(page.locator('.chat-heading'),'Opzioni della chat')
+  const choice=page.getByRole('dialog',{name:'Opzioni della chat',exact:true}).locator('.api-choice')
   const tag=page.locator('.composearea .connection-tag')
-  const history=page.locator('.composearea').getByRole('checkbox',{name:/Includi gli ultimi 8/})
+  const history=page.locator('.composearea').getByRole('checkbox',{name:'Includi fino a 8 messaggi precedenti',exact:true})
   const composer=page.locator('.composer')
   const field=composer.locator('textarea')
   const preview=button(composer,'Anteprima')
@@ -45,6 +47,20 @@ export async function cloudScenario(page,expect,problems,capture){
   async function simulate(action){
     await page.evaluate(value=>window.__cloudCommand(value),action)
     await frames()
+  }
+  async function openApi(){
+    await options.click()
+    await expect(choice).toHaveText('Collega API')
+    await choice.click()
+    await expect(setup).toBeVisible()
+  }
+  async function checkContext(value){
+    const toggle=config.locator('.hud-config-toggle')
+    await expect(toggle).toHaveAttribute('aria-expanded','false')
+    await toggle.click()
+    await expect(chatContext).toHaveValue(value)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded','false')
   }
   async function check(extra={}){
     await frames()
@@ -63,7 +79,7 @@ export async function cloudScenario(page,expect,problems,capture){
     const geometry=await root.evaluate(el=>{
       const r=el.getBoundingClientRect()
       const doc=document.documentElement
-      const regions=[el,...el.querySelectorAll('.dialogbody,.connection-preview,.devicechoice,footer fieldset')]
+      const regions=[el,...el.querySelectorAll('.dialogbody,.connection-preview,.devicechoice,.cloud-model-summary,[data-cloud-chat],footer fieldset')]
       return {page:doc.scrollWidth-doc.clientWidth,local:Math.max(...regions.map(n=>n.scrollWidth-n.clientWidth)),
         left:r.left,right:r.right}
     })
@@ -139,10 +155,14 @@ export async function cloudScenario(page,expect,problems,capture){
     const limit=params.getByRole('spinbutton',{name:'Limite risposta',exact:true})
     await page.setViewportSize({width:1440,height:900})
     await simulate('advanced')
+    await expect(status).toHaveAttribute('data-cloud-chat','active')
+    await expect(status).toContainText('Modello attivo in chat')
+    await expect(status.locator('bdi')).toHaveText([original])
     await expect(edit).toContainText('512 token')
     await edit.click()
     await expect(params.locator('[data-service-limits]')).toContainText(original)
     await expect(params.getByRole('combobox',{name:'Modello locale'})).toHaveCount(0)
+    await params.locator('.parameters-advanced summary').click()
     await expect(context).toHaveValue('8192')
     await expect(limit).toHaveValue('512')
     // The local model cannot accept 16K. Only the active service may save this.
@@ -155,7 +175,7 @@ export async function cloudScenario(page,expect,problems,capture){
     await expect(edit).toContainText('768 token')
     await check(current)
     await button(setup,'Apri chat').click()
-    await expect(chatContext).toHaveValue('16384')
+    await checkContext('16384')
     await expect(dialog).toHaveCount(0)
     await check(current)
     await review(p,1,false,false,requestLimits.limit)
@@ -165,16 +185,22 @@ export async function cloudScenario(page,expect,problems,capture){
     // Browsing another candidate previews the inherited limit without changing
     // the active connection, issuing a new preview or submitting the draft.
     await select.selectOption(next)
+    await expect(status).toHaveAttribute('data-cloud-chat','active')
+    await expect(status.locator('div')).toHaveText(['Modello selezionato '+next,'Modello attivo in chat '+original])
+    await expect(use).toBeEnabled()
     await expect(maximum).toContainText('512 token')
     await expect(edit).toHaveCount(0)
     await expect(answers).toHaveCount(0)
     await check(current)
-    await select.selectOption(original)
+    await button(setup,'Torna al modello attivo').click()
+    await expect(select).toHaveValue(original)
+    await expect(status.locator('bdi')).toHaveText([original])
+    await expect(use).toHaveCount(0)
     await expect(edit).toContainText('768 token')
     await expect(answers).toBeVisible()
     await check(current)
     await activate(p,0)
-    await expect(chatContext).toHaveValue('8192')
+    await checkContext('8192')
     await expect(dialog).toHaveCount(0)
     await expect(field).toHaveValue(f.prompt)
     await check({active:true,activeModel:next,requestLimits:null,hasDraft:true})
@@ -183,9 +209,7 @@ export async function cloudScenario(page,expect,problems,capture){
   }
 
   await expect(field).toHaveValue('')
-  await expect(choice).toHaveText('Collega API')
-  await choice.click()
-  await expect(setup).toBeVisible()
+  await openApi()
   await fit(setup,1440,900)
   const [first,second]=f.providers
   await prepare(first)
@@ -222,18 +246,33 @@ export async function cloudScenario(page,expect,problems,capture){
     await expect(key).toHaveCount(0)
     await expect(select).toHaveValue(p.models[0])
     assert.deepEqual(await select.locator('option').allTextContents(),p.models)
+    await expect(status).toHaveAttribute('data-cloud-chat','inactive')
+    await expect(status).toContainText('La chat non usa ancora questo servizio.')
+    await expect(status.locator('div')).toHaveText('Modello selezionato '+p.models[0])
+    await expect(button(setup,'Apri chat')).toHaveCount(0)
     await expect(provider(p)).toBeDisabled()
     await check({connected:true,active:false})
-    if(i===0)await capture(page,'cloud-models')
+    if(i===0){
+      await capture(page,'cloud-models')
+      await page.locator('[data-connection-back]').click()
+      const api=page.locator('[data-connection-choice="api"]')
+      await expect(api).toHaveAccessibleDescription('Catalogo pronto. Chat da collegare. · '+p.engine)
+      await api.click()
+      await expect(select).toHaveValue(p.models[0])
+      await check({connected:true,active:false})
+    }
     if(i===1)await fit(setup,520,700)
     if(p.engine==='OpenAI'){
       const filter=setup.getByRole('searchbox',{name:'Cerca nel catalogo API'})
       await filter.fill('missing')
       await expect(select).toBeDisabled()
+      await expect(status).toContainText('Nessun modello corrispondente')
+      await expect(status.locator('bdi')).toHaveCount(0)
       await expect(use).toBeDisabled()
       await filter.fill('EXAMPLE 01')
       await expect(select).toBeEnabled()
       await expect(select).toHaveValue('')
+      await expect(status).toContainText('Scegli un modello dai risultati.')
       await expect(use).toBeDisabled()
       await expect(select.locator('option')).toHaveCount(2)
     }
@@ -281,7 +320,7 @@ export async function cloudScenario(page,expect,problems,capture){
       await reject()
     }
     if(i===f.providers.length-1)break
-    await choice.click()
+    await openApi()
     await expect(select).toBeVisible()
     await disconnect.click()
     actions.push('disable '+p.engine)
@@ -293,26 +332,31 @@ export async function cloudScenario(page,expect,problems,capture){
 
   // The actual profile form turns on local-only mode while an API is active.
   await page.setViewportSize({width:1440,height:900})
-  await button(page.locator('.topbar'),'Profilo').click()
+  await button(page.locator('nav'),'Profilo').click()
   const profile=page.getByRole('dialog',{name:'Profilo locale',exact:true})
   await profile.getByRole('checkbox',{name:'Solo locale',exact:true}).check()
   await check({active:true,offline:false})
   await button(profile,'Salva').click()
   actions.push('offline')
   await expect(profile).toHaveCount(0)
-  await expect(page.locator('.topbar .local')).toHaveText('Solo locale')
+  await expect(page.locator('.topbar .hud-source')).toHaveText('Solo locale')
   await expect(tag).toHaveCount(0)
   await expect(history).toHaveCount(0)
   await expect(preview).toHaveCount(0)
   await expect(field).toHaveValue(f.prompt)
   await expect(button(composer,'Invia')).toBeVisible()
   await simulate('advanced')
-  await expect(config.getByRole('combobox',{name:'Modello',exact:true})).toHaveValue(local.model)
-  await expect(chatContext).toHaveValue('8192')
+  const picker=config.locator('.hud-picker')
+  await expect(picker).toContainText('Modello locale di prova')
+  await picker.click()
+  const models=page.getByRole('dialog',{name:'Scegli modello',exact:true})
+  await expect(models.locator('.model-picker-list button[aria-pressed=true]')).toContainText('Modello locale di prova')
+  await page.keyboard.press('Escape')
+  await expect(models).toHaveCount(0)
+  await checkContext('8192')
   await check({active:false,connected:false,offline:true,requestLimits:null,hasDraft:true})
   await simulate('simple')
-  await expect(choice).toHaveText('Collega API')
-  await choice.click()
+  await openApi()
   await expect(setup).toContainText('Le connessioni sono sospese.')
   await expect(key).toHaveCount(0)
   await expect(load).toHaveCount(0)

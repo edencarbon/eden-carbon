@@ -1,16 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { forgetProjectDrafts } from './library/drafts'
 import {
   Archive,
   ArchiveRestore,
-  ArrowRight,
-  ArrowUpRight,
   Check,
   CodeXml,
   Eye,
   FileText,
   Folder,
-  Layers,
+  FolderPlus,
+  LocateFixed,
   MessageSquare,
   Monitor,
   Plus,
@@ -23,7 +22,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { ConfigBar } from './controls'
-import { Button, PageHead, Select, Dialog, Empty, SearchBox } from './ui'
+import { Button, PageHead, Select, Dialog, Empty } from './ui'
 import {
   api,
   change,
@@ -39,7 +38,7 @@ import {
   fail,
 } from './client'
 import { tr, spaceName, localTitle } from './i18n'
-import { ManageSpace, SpaceMenu, type SpaceAction, type Context } from './SpaceActions'
+import { ManageSpace, SpaceMenu, SpaceSearch, spaceFilter, type SpaceAction, type Context } from './SpaceActions'
 import type { Project } from './types'
 
 const icons: Record<string, React.ElementType> = {
@@ -73,7 +72,8 @@ function ConfirmProject({ action, close, done }: { action: Action; close: () => 
   const s = useStateData(),
     item = action.item
   const [typed, typeName] = useState('')
-  const area = s.spaces.find((x) => x.id === item.space)!
+  const area = s.spaces.find((x) => x.id === item.space)
+  if (!area) return null
   const purge = action.type === 'purge',
     archive = action.type === 'archive'
   const title = purge
@@ -83,6 +83,7 @@ function ConfirmProject({ action, close, done }: { action: Action; close: () => 
       : 'Rimuovere il progetto?'
   const submit = async () => {
     if (purge) {
+      if (typed !== item.name) return
       const result = await change<{ kept: boolean }>('project.purge', {
         project: item.id,
         name: typed,
@@ -214,6 +215,70 @@ function Details({ project, close }: { project: Project; close: () => void }) {
   )
 }
 
+function ProjectTools({ project, edit }: { project: Project; edit: () => void }) {
+  const { goal, next, deadline } = project.data
+  return (
+    <div className="project-actions">
+      {(goal || next || deadline) && (
+        <dl className="project-preview">
+          {goal && (
+            <div>
+              <dt>{tr('Obiettivo')}</dt>
+              <dd>{goal}</dd>
+            </div>
+          )}
+          {next && (
+            <div>
+              <dt>{tr('Prossima azione')}</dt>
+              <dd>{next}</dd>
+            </div>
+          )}
+          {deadline && (
+            <div>
+              <dt>{tr('Scadenza')}</dt>
+              <dd><time dateTime={deadline}>{deadline}</time></dd>
+            </div>
+          )}
+        </dl>
+      )}
+      <div className="item-actions">
+        <Button className="plain small" onClick={edit}>
+          <SlidersHorizontal size={16} />
+          {tr('Dettagli progetto')}
+        </Button>
+        <Button
+          className="plain small"
+          label={tr('Apri cartella del progetto')}
+          onClick={() => api('open.folder', { area: 'project', project: project.id })}
+        >
+          <FolderOpen size={16} />
+          {tr('Apri cartella')}
+        </Button>
+        <Button
+          className="plain icon"
+          label={tr('Progetto preferito')}
+          aria-pressed={!!project.favorite}
+          onClick={() =>
+            change('project.update', { project: project.id, data: project.data, favorite: !project.favorite })
+          }
+        >
+          <Star size={16} fill={project.favorite ? 'currentColor' : 'none'} />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+// Scroll just the list. Selecting a project must leave the page header and space index in place.
+function revealRow(row: HTMLElement | null) {
+  const list = row?.parentElement
+  if (!row || !list) return
+  const { top, bottom } = row.getBoundingClientRect()
+  const bounds = list.getBoundingClientRect()
+  if (top < bounds.top || bottom - top > list.clientHeight) list.scrollTop += top - bounds.top
+  else if (bottom > bounds.bottom) list.scrollTop += bottom - bounds.bottom
+}
+
 export default function Spaces() {
   const s = useStateData(),
     space = getSpace(s),
@@ -223,56 +288,125 @@ export default function Spaces() {
   const [context, menu] = useState<Context>()
   const [selected, select] = useState(space.id),
     [section, show] = useState<Section>(r.target === 'trash' ? 'trash' : 'projects')
-  const [details, edit] = useState(false),
+  const [opened, enter] = useState('')
+  const [details, edit] = useState<Project>(),
     [request, ask] = useState<Action>(),
-    [query, search] = useState('')
-  const [bin, load] = useState<BinItem[]>(),
+    [query, search] = useState<string>(),
+    [spaceQuery, findSpace] = useState('')
+  const spaceList = useRef<HTMLDivElement>(null)
+  const projectList = useRef<HTMLDivElement>(null)
+  const currentProject = useRef<HTMLElement>(null)
+  const [locate, requestLocate] = useState(0)
+  const [trash, load] = useState<{ space: string; version: number; items: BinItem[] | null }>(),
     [reload, tick] = useState(0)
   const area = s.spaces.find((row) => row.id === selected) || space
-  const active = area.id === space.id && section === 'projects'
-  const all = s.projects.filter((x) => x.space === area.id && !!x.archived === (section === 'archive'))
-  const matches = (p: Project | BinItem) =>
-    localTitle(p.name).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+  // Restoring a space does not activate a project. Reveal private previews only
+  // inside the active space or after a deliberate visit to that space.
+  const hidden = !!area.private && area.id !== space.id && opened !== area.id
+  const bin = trash?.space === area.id && trash.version === reload ? trash.items : undefined
+  const listLabel = section === 'projects' ? 'Progetti' : section === 'archive' ? 'Archivio' : 'Cestino progetti'
+  const counts = new Map<string, number>()
+  const all: Project[] = []
+  for (const p of s.projects) {
+    if (!p.archived) counts.set(p.space, (counts.get(p.space) || 0) + 1)
+    if (!hidden && section !== 'trash' && p.space === area.id && !!p.archived === (section === 'archive')) {
+      all.push(p)
+    }
+  }
+  const spaceNames = spaceFilter(spaceQuery)
+  const spaces = s.spaces.filter((row) => spaceNames.matches(spaceName(row.name)))
+  const projectNames = spaceFilter(query ?? '')
+  const matches = (p: Project | BinItem) => projectNames.matches(localTitle(p.name))
   const entries = all.filter(matches),
-    removed = bin?.filter(matches)
+    removed = hidden ? undefined : bin?.filter(matches)
+  const total = section === 'trash' ? bin?.length : all.length
+  const shown = section === 'trash' ? removed?.length ?? 0 : entries.length
+  // An empty, edited field stays mounted if removals bring this list below the search threshold.
+  const searchable = !hidden && total != null && (total > 4 || query !== undefined)
+  const canLocate = area.id !== space.id || (section === 'projects' && searchable) || !!spaceNames.term
   useEffect(() => {
     if (r.target === 'space-bin') manageSpace({ type: 'bin' })
+    enter('')
     select(space.id)
     show(r.target === 'trash' ? 'trash' : 'projects')
-    search('')
+    search(undefined)
+    findSpace('')
   }, [r])
   useEffect(() => {
-    search('')
+    search(undefined)
     load(undefined)
-  }, [area.id, section])
+  }, [area.id, section, hidden])
   useEffect(() => {
-    if (section !== 'trash') return
+    edit(undefined)
+    ask(undefined)
+  }, [area.id, project.id])
+  useLayoutEffect(() => {
+    const list = spaceList.current
+    if (!list) return
+    if (spaceNames.term) list.scrollTop = 0
+    else revealRow(list.querySelector<HTMLElement>('[aria-pressed="true"]'))
+  }, [area.id, spaceNames.term, locate])
+  useLayoutEffect(() => {
+    if (projectList.current) projectList.current.scrollTop = 0
+  }, [projectNames.term])
+  useLayoutEffect(() => {
+    if (!projectNames.term) revealRow(currentProject.current)
+  }, [area.id, section, project.id, project.favorite, projectNames.term, locate])
+  useLayoutEffect(() => {
+    if (!locate) return
+    const button = currentProject.current?.querySelector<HTMLButtonElement>('.project-pick')
+    button?.focus({ preventScroll: true })
+    // At high zoom the page itself can scroll in addition to the list.
+    button?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [locate])
+  useEffect(() => {
+    if (section !== 'trash' || hidden) return
     let live = true
     void api<BinItem[]>('project.bin', { space: area.id })
-      .then((result) => {
-        if (live) load(result)
+      .then((items) => {
+        if (live) load({ space: area.id, version: reload, items })
       })
-      .catch(fail)
+      .catch((error) => {
+        if (!live) return
+        load({ space: area.id, version: reload, items: null })
+        fail(error)
+      })
     return () => {
       live = false
     }
-  }, [section, area.id, reload])
+  }, [section, area.id, reload, hidden])
   const create = () => open('newProject', { space: area.id })
+  // Return to the existing selection, without activating the first project in a different space.
+  const locateCurrent = () => {
+    select(space.id)
+    enter('')
+    show('projects')
+    search(undefined)
+    findSpace('')
+    requestLocate((value) => value + 1)
+  }
   const selectArea = async (id: string) => {
     const p = s.projects.find((x) => x.space === id && !x.archived)
     if (section === 'projects' && p && id !== space.id) await chooseProject(p.id)
-    else select(id)
+    else {
+      select(id)
+      enter(id === space.id ? '' : id)
+      findSpace('')
+    }
   }
   const restore = async (p: Project | BinItem) => {
     if (section === 'trash') await change('project.restore', { project: p.id })
     else await change('project.archive', { project: p.id, archived: false })
-    await chooseProject(p.id)
+    // The restore is committed even if the subsequent project switch is blocked.
+    tick((i) => i + 1)
     notify('Progetto ripristinato')
+    await chooseProject(p.id)
   }
   const done = () => {
     ask(undefined)
     tick((i) => i + 1)
-    search('')
+    // Keep a useful filter for the next row. Reveal the replacement if the active project changed.
+    if (!request || request.item.id === project.id || shown <= 1) search(undefined)
   }
   return (
     <>
@@ -284,69 +418,85 @@ export default function Spaces() {
             <span>{s.removedSpaces}</span>
           </Button>
         )}
-        <Button className="space-mobile-create" onClick={() => open('newSpace')}>
-          <Layers />
+        <Button className="create-space" onClick={() => open('newSpace')}>
+          <FolderPlus size={17} />
           {tr('Nuovo spazio')}
         </Button>
         <Button primary onClick={create}>
-          <Plus />
+          <Plus size={17} />
           {tr('Nuovo progetto')}
         </Button>
       </PageHead>
-      {s.profile.mode === 'advanced' && <ConfigBar />}
+      {s.profile.mode === 'advanced' && area.id === space.id && section === 'projects' && (
+        <ConfigBar expanded={false} />
+      )}
       <div className="project-layout">
-        <div className="spacegrid">
-          {s.spaces.map((row) => {
-            const Icon = icons[row.icon] || Folder
-            const total = s.projects.filter((p) => p.space === row.id && !p.archived).length
-            return (
-              <Button
-                className={'spacecard ' + (area.id === row.id ? 'active' : '')}
-                key={row.id}
-                aria-pressed={area.id === row.id}
-                onClick={() => selectArea(row.id)}
-                aria-haspopup="menu"
-                data-space={row.id}
-                onContextMenu={(e) => {
-                  e.preventDefault()
-                  menu({ row, x: e.clientX, y: e.clientY, origin: e.currentTarget })
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Delete') {
+        <section className="space-index" aria-label={tr('Spazi')}>
+          <h2>{tr('Spazi')}</h2>
+          {(s.spaces.length > 9 || spaceQuery) && (
+            <SpaceSearch
+              value={spaceQuery}
+              onChange={findSpace}
+              placeholder={tr('Cerca spazio…')}
+              shown={spaces.length}
+              total={s.spaces.length}
+            />
+          )}
+          <div className="space-list" ref={spaceList}>
+            {spaces.map((row) => {
+              const Icon = icons[row.icon] || Folder
+              const info = row.private
+                ? tr('Anteprime nascoste fuori dallo spazio')
+                : tr('Progetti') + ' · ' + (counts.get(row.id) || 0)
+              return (
+                <Button
+                  className="plain space-link"
+                  key={row.id}
+                  aria-pressed={area.id === row.id}
+                  aria-current={space.id === row.id || undefined}
+                  label={[spaceName(row.name), space.id === row.id && tr('Spazio attivo'), info].filter(Boolean).join(' · ')}
+                  onClick={() => selectArea(row.id)}
+                  aria-haspopup="menu"
+                  aria-keyshortcuts="Shift+F10 Delete"
+                  data-space={row.id}
+                  onContextMenu={(e) => {
                     e.preventDefault()
-                    manageSpace({ type: 'remove', space: row.id })
-                    return
-                  }
-                  if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
-                    e.preventDefault()
-                    const rect = e.currentTarget.getBoundingClientRect()
-                    menu({ row, x: rect.left + 20, y: rect.top + rect.height / 2, origin: e.currentTarget })
-                  }
-                }}
-              >
-                <span>
-                  <Icon />
-                  {row.private ? <LockKeyhole /> : <small>{total}</small>}
-                </span>
-                <span>
-                  {spaceName(row.name)}
-                  {area.id === row.id ? <Check /> : <ArrowUpRight />}
-                </span>
-              </Button>
-            )
-          })}
-          <Button className="spacecard create-space" onClick={() => open('newSpace')}>
-            <Plus />
-            <span>{tr('Nuovo spazio')}</span>
-          </Button>
-        </div>
-        <section className="panel column project-browser">
+                    menu({ row, x: e.clientX, y: e.clientY, origin: e.currentTarget })
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Delete') {
+                      e.preventDefault()
+                      manageSpace({ type: 'remove', space: row.id })
+                      return
+                    }
+                    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+                      e.preventDefault()
+                      const rect = e.currentTarget.getBoundingClientRect()
+                      menu({ row, x: rect.left + 20, y: rect.top + rect.height / 2, origin: e.currentTarget })
+                    }
+                  }}
+                >
+                  {space.id === row.id && area.id !== row.id ? <Check size={17} /> : <Icon size={17} />}
+                  <span>{spaceName(row.name)}</span>
+                  {row.private ? <LockKeyhole size={15} /> : <small>{counts.get(row.id) || 0}</small>}
+                </Button>
+              )
+            })}
+            {!spaces.length && <small>{tr('Nessun risultato')}</small>}
+          </div>
+        </section>
+        <section className="project-browser" aria-label={spaceName(area.name)}>
           <div className="project-area">
             <h2>{spaceName(area.name)}</h2>
-            <div className="mobile-space">
+            <div className="mobile-space" title={spaceName(area.name)}>
               <Select
                 label={tr('Spazio')}
-                items={s.spaces.map((a) => [a.id, spaceName(a.name)])}
+                items={s.spaces.map((a) => [
+                  a.id,
+                  a.id === space.id && area.id !== space.id
+                    ? spaceName(a.name) + ' · ' + tr('Spazio attivo')
+                    : spaceName(a.name),
+                ])}
                 value={area.id}
                 onChange={selectArea}
               />
@@ -368,14 +518,50 @@ export default function Spaces() {
               </Button>
             ))}
           </div>
-          {((section === 'trash' ? bin?.length || 0 : all.length) > 4 || query) && (
-            <SearchBox value={query} onChange={search} placeholder={tr('Cerca progetto…')} />
+          {(searchable || canLocate) && (
+            <div className="space-project-navigation">
+              {searchable && (
+                <SpaceSearch
+                  value={query ?? ''}
+                  onChange={search}
+                  placeholder={tr('Cerca progetto…')}
+                  shown={shown}
+                  total={total}
+                />
+              )}
+              {canLocate && (
+                <Button
+                  className="plain small locate-project"
+                  label={tr('Mostra il progetto attivo')}
+                  hint={space.private && area.id !== space.id
+                    ? tr('Mostra il progetto attivo')
+                    : tr('Mostra il progetto attivo') + ' · ' + localTitle(project.name)}
+                  onClick={locateCurrent}
+                >
+                  <LocateFixed size={17} />
+                  <span>{tr('Progetto attivo')}</span>
+                </Button>
+              )}
+            </div>
           )}
-          <div className="project-list">
-            {section === 'trash' ? (
+          <div
+            className="project-list"
+            ref={projectList}
+            key={area.id + section}
+            aria-label={tr(listLabel)}
+            role="region"
+            aria-busy={!hidden && section === 'trash' && bin === undefined}
+          >
+            {hidden ? (
+              <Empty
+                icon={LockKeyhole}
+                title={tr('Anteprime nascoste fuori dallo spazio')}
+                action={<Button onClick={() => selectArea(area.id)}>{tr('Apri spazio')}</Button>}
+              />
+            ) : section === 'trash' ? (
               <>
                 {removed?.map((p) => (
-                  <article className="project-item" key={p.id}>
+                  <article className="project-item" key={p.id} aria-label={localTitle(p.name)}>
                     <div>
                       <strong>{localTitle(p.name)}</strong>
                       <small>
@@ -399,27 +585,40 @@ export default function Spaces() {
                   </article>
                 ))}
                 {removed && !removed.length && (
-                  <Empty icon={Trash2} title={tr(query ? 'Nessun risultato' : 'Cestino vuoto')}>
-                    {tr('Qui trovi solo i progetti rimossi da questo spazio.')}
+                  <Empty icon={Trash2} title={tr(projectNames.term ? 'Nessun risultato' : 'Cestino vuoto')}>
+                    {!projectNames.term && tr('Qui trovi solo i progetti rimossi da questo spazio.')}
                   </Empty>
                 )}
-                {!removed && <small>{tr('Caricamento…')}</small>}
+                {bin === undefined && <small role="status">{tr('Caricamento…')}</small>}
+                {bin === null && (
+                  <Empty
+                    icon={Trash2}
+                    title={tr('Impossibile aprire il cestino di questo spazio.')}
+                    action={<Button onClick={() => tick((i) => i + 1)}>{tr('Riprova')}</Button>}
+                  />
+                )}
               </>
             ) : (
               <>
                 {entries.map((p) => (
-                  <article className={'project-item' + (project.id === p.id ? ' is-current' : '')} key={p.id}>
+                  <article
+                    className={'project-item' + (project.id === p.id ? ' is-current' : '')}
+                    key={p.id}
+                    ref={project.id === p.id ? currentProject : undefined}
+                    aria-label={localTitle(p.name)}
+                  >
                     {section === 'projects' ? (
                       <Button
                         className="plain project-pick"
                         aria-pressed={project.id === p.id}
-                        onClick={() => chooseProject(p.id)}
+                        hint={project.id === p.id ? tr('Dettagli progetto') : tr('Attiva progetto')}
+                        onClick={() => project.id === p.id ? edit(p) : chooseProject(p.id)}
                       >
                         {project.id === p.id ? <Check size={18} /> : <Folder size={18} />}
                         <span>
                           <strong>{localTitle(p.name)}</strong>
                           <small>
-                            {p.favorite ? <Star size={13} fill="currentColor" /> : null}
+                            {!!p.favorite && project.id !== p.id && <Star size={13} fill="currentColor" />}
                             {project.id === p.id ? tr('Progetto attivo') : date(p.modified)}
                           </small>
                         </span>
@@ -431,8 +630,25 @@ export default function Spaces() {
                       </div>
                     )}
                     <div className="item-actions">
+                      {section === 'projects' && (
+                        <Button
+                          className="small project-chat"
+                          primary={project.id === p.id}
+                          label={project.id === p.id
+                            ? tr('Apri chat')
+                            : tr('Apri chat · {title}', { title: localTitle(p.name) })}
+                          onClick={() => project.id === p.id ? go('chat') : chooseProject(p.id, 'chat')}
+                        >
+                          <MessageSquare size={16} />
+                          {tr('Apri chat')}
+                        </Button>
+                      )}
                       {section === 'archive' ? (
-                        <Button className="small" onClick={() => restore(p)}>
+                        <Button
+                          className="small"
+                          hint={tr('Ripristina un progetto per riaprire le sue chat.')}
+                          onClick={() => restore(p)}
+                        >
                           <ArchiveRestore size={16} />
                           {tr('Ripristina')}
                         </Button>
@@ -453,20 +669,23 @@ export default function Spaces() {
                         <Trash2 size={18} />
                       </Button>
                     </div>
+                    {section === 'projects' && project.id === p.id && (
+                      <ProjectTools project={p} edit={() => edit(p)} />
+                    )}
                   </article>
                 ))}
                 {!entries.length && (
                   <Empty
                     icon={section === 'archive' ? Archive : Folder}
                     title={tr(
-                      query
+                      projectNames.term
                         ? 'Nessun risultato'
                         : section === 'archive'
                           ? 'Archivio vuoto'
                           : 'Nessun progetto',
                     )}
                     action={
-                      !query && section === 'projects' ? (
+                      !projectNames.term && section === 'projects' ? (
                         <Button onClick={create}>
                           <Plus size={17} />
                           {tr('Crea qui')}
@@ -474,7 +693,7 @@ export default function Spaces() {
                       ) : null
                     }
                   >
-                    {!query && section === 'projects'
+                    {!projectNames.term && section === 'projects'
                       ? tr('Crea un progetto o ripristinalo dal cestino.')
                       : null}
                   </Empty>
@@ -482,47 +701,6 @@ export default function Spaces() {
               </>
             )}
           </div>
-          {active && (
-            <div className="project-actions">
-              {!!(project.data.goal || project.data.next || project.data.deadline) && (
-                <div className="project-preview">
-                  <b>{project.data.goal}</b>
-                  <span>{project.data.next}</span>
-                  <small>{project.data.deadline}</small>
-                </div>
-              )}
-              <div className="inline spread">
-                <Button className="plain small" onClick={() => edit(true)}>
-                  <SlidersHorizontal size={17} />
-                  {tr('Dettagli progetto')}
-                </Button>
-                <div className="item-actions">
-                  <Button
-                    className="plain icon"
-                    label={tr('Progetto preferito')}
-                    aria-pressed={!!project.favorite}
-                    onClick={() =>
-                      change('project.update', { data: project.data, favorite: !project.favorite })
-                    }
-                  >
-                    <Star size={18} fill={project.favorite ? 'currentColor' : 'none'} />
-                  </Button>
-                  <Button
-                    className="plain icon"
-                    label={tr('Apri cartella del progetto')}
-                    onClick={() => api('open.folder', { area: 'project' })}
-                  >
-                    <FolderOpen size={18} />
-                  </Button>
-                </div>
-              </div>
-              <Button primary onClick={() => go('chat')}>
-                <MessageSquare size={18} />
-                {tr('Apri chat')}
-                <ArrowRight size={17} />
-              </Button>
-            </div>
-          )}
         </section>
       </div>
       {context && (
@@ -539,15 +717,21 @@ export default function Spaces() {
           show={manageSpace}
           done={(restored) => {
             manageSpace(undefined)
-            if (restored) select(restored)
-            else select('')
-            show('projects')
+            findSpace('')
+            enter('')
+            select(restored?.id || '')
+            // Whole-space recovery preserves each project's previous state.
+            if (restored && restored.projects === restored.archived + restored.removed && restored.projects > 0) {
+              show(restored.archived ? 'archive' : 'trash')
+            } else show('projects')
             done()
           }}
         />
       )}
-      {details && <Details project={project} close={() => edit(false)} />}
-      {request && <ConfirmProject action={request} close={() => ask(undefined)} done={done} />}
+      {details && details.id === project.id && <Details project={details} close={() => edit(undefined)} />}
+      {request && request.item.space === area.id && (
+        <ConfirmProject action={request} close={() => ask(undefined)} done={done} />
+      )}
     </>
   )
 }

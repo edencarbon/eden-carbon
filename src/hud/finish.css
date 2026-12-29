@@ -1,0 +1,172 @@
+/* A single visual axis for the titlebar, greeting and composer. At smaller
+   widths the search and workspace yield to the real side controls. */
+@media (min-width:1180px) {
+  .shell.hud-shell .topbar.hud-titlebar[data-tauri-drag-region] {
+    /* Fit the longest translated label, lens and Ctrl K together before
+       growing the draggable margins. The track can still yield to controls. */
+    --hud-search-space:clamp(18rem,100vw - var(--hud-side-space,76rem),min(30vw,37rem));
+    grid-template-columns:minmax(max-content,1fr) minmax(0,var(--hud-search-space)) minmax(max-content,1fr);
+    padding-inline-start:var(--edge-end);
+  }
+  .shell.hud-shell .topbar.hud-titlebar[data-has-queue] {
+    --hud-side-space:87rem;
+  }
+  .hud-titlebar .hud-title { margin-inline-start:calc(11px - var(--edge-end)) }
+}
+
+/* useMotion resolves Windows and the user's explicit EDEN choice. Fades
+   keep the same hit boxes and scroll extents from the first frame, even
+   when a menu is measured on mount or contains fixed window controls. */
+@media (forced-colors:none) {
+  html[data-motion="on"] {
+    --eden-ease:cubic-bezier(.2,.65,.3,1);
+    --eden-panel:eden-arrive 185ms var(--eden-ease);
+    --eden-feedback:135ms ease-out;
+  }
+  /* main is keyed by destination. Wait for lazy pages to replace the
+     initial Suspense placeholder before starting the page transition. */
+  html[data-motion="on"] .hud-shell>main.content:not(:has(>.splash:only-child)) {
+    animation:eden-arrive 220ms var(--eden-ease);
+  }
+
+  /* The fixed caption is a sibling of the form. Use [open] so returning
+     from a nested dialog never replays the underlying form's entrance. */
+  html[data-motion="on"] dialog[open]::backdrop {
+    animation:eden-dim 180ms ease-out;
+  }
+  html[data-motion="on"] dialog[open]>form {
+    animation:eden-open 215ms var(--eden-ease);
+  }
+  /* The drawer uses the dialog entrance. On desktop reveal just the
+     labels, leaving the icon column and the avatar in place. */
+  html[data-motion="on"] :is(.popup,[role=menu],.composearea>.suggest,.toast),
+  html[data-motion="on"] .hud-shell>.hud-rail[data-compact=false] :is(
+    .hud-link>span,.hud-profile>span:not(.avatar),.hud-more,.hud-subview
+  ) {
+    animation:eden-open 175ms var(--eden-ease);
+  }
+
+  /* Only the newly mounted section changes. Keep the navigation, editors,
+     progress rows and streamed messages stationary during content updates. */
+  html[data-motion="on"] main.content>:is(.tabs,.studio-bar,.agent-nav,.connection-routes)+:is(div,section,article):not(.splash),
+  html[data-motion="on"] :where(
+    .prefsbody>section.panel,.project-list,.pkg-focus,.connection-paths,
+    .ex-panel,.mcp-layout,.mcp-setup,.editorContent>div,.chat-log,.onboarding-pair,
+    .palette-hud>[role=grid],.chat-toolbox,.chat-tool-sections>.eden-plain-switch,.skill-review,
+    .hud-config-fields,.config.panel,.chat-shelf,.conversation>aside.panel,
+    .hub>aside.panel,.agent-job-detail,.download-network,.storage-models,.rs-basket,
+    .cv-inspector,.studioNodes.leftOpen .nodeLib,.studioNodes.rightOpen .nodeProps,
+    .noteslayout>aside:not([data-folded]),.nt-panel,.map-neighbors,.lv-log-filters,
+    .screen-windows,.vision-panel,.ctx-full,.gen-steps,.wk-check[aria-expanded=true]+.wk-files,
+    :is(.pc-app,.pc-activity)>[aria-expanded=true]+div
+  ) {
+    animation:var(--eden-panel);
+  }
+
+  /* A short stagger for bounded groups, never for live search results. */
+  html[data-motion="on"] :is(.hud-directory:not([data-filtered]) .hud-directory-results,.chat-more-list)>.button {
+    animation:var(--eden-panel) backwards;
+    &:nth-child(2) { animation-delay:18ms }
+    &:nth-child(3) { animation-delay:36ms }
+    &:nth-child(n+4) { animation-delay:54ms }
+  }
+
+  html[data-motion="on"] .hud-rail .hud-link:is([aria-current=page],[data-selected=true])::before {
+    animation:eden-marker 190ms var(--eden-ease);
+  }
+  html[data-motion="on"] :is([data-hud-toggle],[data-chat-shelf-toggle],.chat-detail-toggle,[data-chat-focus])>svg:not(.spin),
+  html[data-motion="on"] :is(.theme-check,.accent-dot>svg,.mode-switch .lucide-check,.languagegrid .lucide-check),
+  html[data-motion="on"] :is(.prefsnav,.hud-directory-tabs,.backdrop-choice) .button[aria-pressed=true]>svg:not(.spin) {
+    animation:var(--eden-panel);
+  }
+
+  /* Animate a disclosure once even when it contains a growing log.
+     Older WebView2 builds can reveal the content after the summary. */
+  html[data-motion="on"] details[open]::details-content {
+    animation:var(--eden-panel);
+  }
+  @supports not selector(details::details-content) {
+    html[data-motion="on"] details[open]>summary~:not(.spin,dialog) {
+      animation:var(--eden-panel);
+    }
+  }
+  html[data-motion="on"] .map-index summary::after,
+  html[data-motion="on"] :is(summary,.ctx-heading .button,.pc-app .button,.pc-activity .button) svg:not(.spin) {
+    transition:transform 165ms var(--eden-ease);
+  }
+  html[data-motion="on"] .zoom-toggle>.lucide-chevron-down {
+    transition:rotate 165ms var(--eden-ease);
+  }
+  html[data-motion="on"] .zoom-toggle[aria-expanded=true]>.lucide-chevron-down { rotate:180deg }
+
+  /* Keep focus outlines, held controls, selection geometry and pointer
+     targets immediate. Only the colours and shadows interpolate. */
+  html[data-motion="on"] :where(
+    .button:not(.voice-hold),.accent-chip,.agent-role,.chat-list-item,
+    .suggestion,.goal-field,.searchbox,
+    .prefs-extra>summary,.hud-link>svg:not(.spin),.parameters-effort label>span
+  ) {
+    transition:background-color var(--eden-feedback),border-color var(--eden-feedback),
+      color var(--eden-feedback),box-shadow var(--eden-feedback);
+  }
+}
+@keyframes eden-arrive { from {opacity:.54} }
+@keyframes eden-dim { from {opacity:0} }
+@keyframes eden-open { from {opacity:.2} }
+@keyframes eden-marker { from {opacity:.36;scale:1 .15} }
+
+/* Keep the native select, keyboard handling and form semantics. WebView2
+   builds without a stylable picker keep the platform popup. */
+@supports (appearance:base-select) and selector(select::picker(select)) {
+  @media (forced-colors:none) {
+    .select>select:not([multiple],[size]),
+    .select>select:not([multiple],[size])::picker(select) {
+      appearance:base-select;
+    }
+    .select>select:not([multiple],[size]) {
+      min-width:0;
+      align-items:center;
+    }
+    .select>select::picker-icon { display:none }
+    .select>select::picker(select) {
+      padding:.3rem;
+      margin-block:.3rem;
+      min-inline-size:min(anchor-size(width),calc(100dvw - 1rem));
+      max-inline-size:min(38rem,calc(100dvw - 1rem));
+      max-block-size:min(24rem,70dvh);
+      background:var(--panel);
+      border:1px solid var(--over);
+      border-radius:.8rem;
+      color:var(--ink);
+      box-shadow:0 .45rem 1.65rem #0003;
+      overscroll-behavior:contain;
+    }
+    .select>select option {
+      align-items:center;
+      gap:.55rem;
+      padding:.54rem .7rem;
+      min-height:2.2rem;
+      line-height:1.35;
+      border-radius:.52rem;
+      color:var(--ink);
+      background:transparent;
+      white-space:normal;
+      overflow-wrap:anywhere;
+      cursor:pointer;
+    }
+    .select>select option:checked { color:var(--selection-fg);background:var(--selection-bg) }
+    .select>select option:disabled { opacity:.55;cursor:default }
+    .select>select option:not(:disabled,:checked):is(:hover,:focus) { background:var(--soft) }
+    .select>select option:focus-visible { outline:2px solid currentColor;outline-offset:-2px }
+    html[data-motion=on] .select>select::picker(select) {
+      opacity:0;
+      transition:opacity .15s ease-out,display .15s allow-discrete,overlay .15s allow-discrete;
+    }
+    html[data-motion=on] .select>select:open::picker(select) { opacity:1 }
+    @starting-style {
+      html[data-motion=on] .select>select:open::picker(select) { opacity:0 }
+    }
+    html[data-motion=on] .select>select+svg { transition:rotate .16s ease-out }
+    .select>select:open+svg { rotate:180deg }
+  }
+}

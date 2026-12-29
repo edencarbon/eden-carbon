@@ -1,0 +1,10 @@
+Iris|Iris|Iris|Iris|Iris
+Cielo|Sky|Cielo|Ciel|Himmel
+Ciano|Cyan|Cian|Cyan|Cyan
+Giada|Jade|Jade|Jade|Jade
+Lime|Lime|Lima|Citron vert|Limette
+Limone|Lemon|Limón|Citron|Zitrone
+Corallo|Coral|Coral|Corail|Koralle
+Cremisi|Crimson|Carmesí|Cramoisi|Karmesin
+Orchidea|Orchid|Orquídea|Orchidée|Orchidee
+Pesca|Peach|Melocotón|Pêche|Pfirsich

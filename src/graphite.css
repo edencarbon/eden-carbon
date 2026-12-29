@@ -117,7 +117,7 @@
 :root[data-theme='graphite'] .gauge.active b.on { background: var(--graphite-cyan); }
 
 /* Violet is confined to the agent icon and sequence markers. */
-:root[data-theme='graphite'] .navitem:is([data-view='agents'],[data-view='automations']) > svg,
+:root[data-theme='graphite']:not([data-accent]) .hud-rail .hud-link:is([data-view='agents'],[data-view='automations']):not([aria-current]):not(:hover) > svg,
 :root[data-theme='graphite'] .goal-modes .lucide-network { color: var(--graphite-violet); }
 :root[data-theme='graphite'] .rt-sequence li:first-child .rt-index {
   background: var(--graphite-agent);

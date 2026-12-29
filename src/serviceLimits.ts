@@ -1,9 +1,17 @@
-import type { ServiceConnection, Settings, State } from './types'
+import type { ChatReasoning, ServiceConnection, Settings, State } from './types'
 
 type RequestState = Pick<State, 'settings' | 'connection'>
 type Scope = RequestState & Pick<State, 'profile' | 'project' | 'chat' | 'restored' | 'personalProfile'>
 type Limits = Pick<Settings, 'context' | 'limit'>
 export const changedTarget = 'La destinazione è cambiata o è in aggiornamento. Controlla i parametri e riprova.'
+
+// Only EDEN's own active Basalt process advertises per-request reasoning.
+// Manual Basalt endpoints and older snapshots don't expose this control.
+export function reasoningChoices(link?: ServiceConnection | null): ChatReasoning[] {
+  if (!link?.managed || !link.id || link.engine !== 'Basalt' || link.cloud || !link.active || link.pending) return []
+  const choices: ChatReasoning[] = link.hybrid ? ['none', 'high', 'max'] : ['none', 'medium', 'high']
+  return link.reasoning && choices.includes(link.reasoning) ? choices : []
+}
 
 export function serviceMaximum(link?: ServiceConnection | null) {
   const size = link?.managed && !link.cloud ? link.residentContext : undefined
@@ -50,7 +58,7 @@ export function serviceLimitError(link: ServiceConnection, value: Limits) {
 export function settingsTarget(s: Scope, local = false) {
   const c = s.connection
   const key = JSON.stringify([s.profile.id, !!s.personalProfile, !!s.restored, s.project, s.chat, c?.active && !local ? s.settings.model : null,
-    c?.id, c?.engine, c?.model, c?.port, c?.resource, !!c?.managed, !!c?.cloud, !!c?.active, !!c?.pending, c?.residentContext])
+    c?.id, c?.engine, c?.model, c?.port, c?.resource, !!c?.managed, !!c?.cloud, !!c?.active, !!c?.pending, c?.residentContext, !!c?.hybrid])
   return {key, local}
 }
 
@@ -65,11 +73,13 @@ export function targetReady(s: Scope, target: SettingsTarget) {
 export function matchesPreview(before: Scope, now: Scope) {
   if (!before.connection?.active || !targetReady(now, settingsTarget(before))) return false
   const a = chatSettings(before), b = chatSettings(now)
-  return a.context === b.context && a.limit === b.limit && a.temperature === b.temperature && a.budget === b.budget
+  return a.context === b.context && a.limit === b.limit && a.temperature === b.temperature && a.budget === b.budget &&
+    before.connection.reasoning === now.connection?.reasoning
 }
 
-export function optionsFor(s: Scope, patch: Partial<Settings>, target = settingsTarget(s)) {
-  if (!targetReady(s, target)) throw Error(changedTarget)
+export function optionsFor(s: Scope, patch: Partial<Settings>, target = settingsTarget(s), reasoning?: ChatReasoning) {
+  if (!targetReady(s, target) || 'reasoning' in patch) throw Error(changedTarget)
+  if (reasoning !== undefined && (target.local || !reasoningChoices(s.connection).includes(reasoning))) throw Error(changedTarget)
   if (target.local || !s.connection?.active) return {value: {...s.settings, ...patch}}
   const value = {...chatSettings(s), ...patch, model:s.settings.model}
   if (patch.preset && value.backend !== s.settings.backend) {
@@ -78,7 +88,7 @@ export function optionsFor(s: Scope, patch: Partial<Settings>, target = settings
   }
   const error = serviceLimitError(s.connection, value)
   if (error) throw Error(error)
-  return {value, connection:s.connection.id}
+  return {value, connection:s.connection.id, ...(reasoning !== undefined ? {reasoning} : {})}
 }
 
 // A service preset carries the request limits, never the ID of an unrelated
@@ -87,6 +97,8 @@ export function presetData(s: Scope, target: SettingsTarget, values: Partial<Set
   if (!targetReady(s, target)) throw Error(changedTarget)
   const service = !target.local && s.connection?.active
   const data = copy ? {...values} : {...(service ? chatSettings(s) : s.settings), ...values}
+  // Model-specific reasoning belongs to a connection, never to a portable preset.
+  Reflect.deleteProperty(data, 'reasoning')
   if (service) {
     delete data.model
     delete data.backend

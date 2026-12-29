@@ -1,0 +1,4 @@
+Copia codice|Copy code|Copiar código|Copier le code|Code kopieren
+Blocco di codice|Code block|Bloque de código|Bloc de code|Codeblock
+Tabella|Table|Tabla|Tableau|Tabelle
+Impossibile copiare l’indirizzo. Riprova.|Couldn’t copy the address. Try again.|No se pudo copiar la dirección. Vuelve a intentarlo.|Impossible de copier l’adresse. Réessayez.|Die Adresse konnte nicht kopiert werden. Versuche es erneut.

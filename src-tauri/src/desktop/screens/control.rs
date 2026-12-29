@@ -20,6 +20,7 @@ use std::sync::{
 use std::time::{Duration, Instant};
 
 mod dialog;
+pub(super) mod notepad;
 #[cfg(test)]
 mod tests;
 
@@ -171,6 +172,7 @@ struct Pending {
 struct Gate {
     version: u64,
     book: Option<(String, Options)>,
+    note: Option<notepad::Ticket>,
     pending: Option<Pending>,
     audit_epoch: u64,
     owner: Option<(String, String)>,
@@ -180,6 +182,7 @@ impl Gate {
     fn revoke(&mut self) {
         self.version = self.version.wrapping_add(1);
         self.book = None;
+        self.note = None;
         if let Some(active) = &self.pending {
             active.permit.revoke();
         }
@@ -228,6 +231,13 @@ impl State {
     }
     pub(super) fn release(&self, owner: &Workspace, p: &str, ch: &str, session: &str) {
         let mut gate = self.0.lock().unwrap();
+        if gate
+            .note
+            .as_ref()
+            .is_some_and(|t| t.matches(p, ch, session))
+        {
+            gate.note = None;
+        }
         if let Some(active) = &gate.pending
             && active.project == p
             && active.chat == ch
@@ -278,6 +288,16 @@ impl State {
     }
     // Never lock in reverse order. Database (if needed), then gate, then
     // window list. No lock is held during confirmation or native dispatch.
+    pub(super) fn names_only(&self, owner: &Workspace, version: u64) -> Result<()> {
+        let mut gate = self.0.lock().unwrap();
+        ensure!(version == gate.version && gate.pending.is_none(), BLOCKED);
+        // The returned row keys are only for display. Invalidate older lists
+        // and never retain targets for either switching or arrangement.
+        gate.revoke();
+        owner.windows.lock().unwrap().take();
+        Ok(())
+    }
+
     pub(super) fn publish(
         &self,
         owner: &Workspace,
@@ -288,6 +308,7 @@ impl State {
         let mut gate = self.0.lock().unwrap();
         ensure!(version == gate.version && gate.pending.is_none(), BLOCKED);
         gate.version = version.wrapping_add(1);
+        gate.note = None;
         gate.book = options.map(|book| (list.session.clone(), book));
         *owner.windows.lock().unwrap() = Some(list);
         Ok(())

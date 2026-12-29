@@ -40,6 +40,21 @@ export async function managedServiceChoice(page, expect, problems, capture) {
   }
 
   await reopen()
+  // After a release, a known package needs one recovery path. If that
+  // particular file goes away, retain the link to the current inventory.
+  const setup=page.locator('[data-model-setup="thread"]')
+  await command('released-only')
+  await expect(notice).toContainText('Choose a model')
+  await expect(notice.locator('[data-reopen-managed]')).toBeVisible()
+  await expect(setup).toHaveCount(0)
+  await check(true,'')
+  await command('released-missing')
+  await expect(button('My models',setup)).toBeVisible()
+  await check(true,'')
+  await command('released-with-gguf')
+  await expect(notice).toContainText('Qwen3-VL')
+  await expect(setup).toHaveCount(0)
+  await check()
   await page.locator('[data-reopen-managed]').click()
   await expect(page.getByRole('combobox',{name:'Basalt model',exact:true})).toHaveValue(glimmer)
   await expect(page.locator('[data-managed="start"]')).toBeEnabled()

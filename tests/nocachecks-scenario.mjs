@@ -1,5 +1,6 @@
 // Optional synthetic case for tests/isolated-ui.mjs. No screenshots.
 import {strict as assert} from 'node:assert'
+import {navigateTo} from './hud-navigation.mjs'
 
 export async function nocachecksScenario(page,expect,problems){
   const noca=key=>page.locator('[data-noca="'+key+'"]')
@@ -430,10 +431,13 @@ export async function nocachecksScenario(page,expect,problems){
   await command('offline')
   await expect(next).toHaveText('Settings')
   await next.click()
-  await expect(page.locator('.view-settings .prefsbody input[type=checkbox]').first()).toBeChecked()
+  const settings=page.locator('.view-settings[data-mode=easy]')
+  await expect(settings).toHaveAttribute('data-hud-layout','drawer')
+  await expect(settings.getByRole('checkbox',{name:'Local only',exact:true})).toBeChecked()
   await check()
-  await page.locator('nav.nav .more > button').click()
-  await page.locator('#other-sections [data-view="noca"]').click()
+  await navigateTo(page,'noca')
+  await expect(page.locator('[data-hud-toggle]')).toHaveAttribute('aria-expanded','false')
+  await expect(page.locator('dialog[open] .hud-rail')).toHaveCount(0)
   await expect(overview).toBeVisible()
   await noca('vision').click()
   await expect(page.locator('[data-kit-vision]')).toBeVisible()

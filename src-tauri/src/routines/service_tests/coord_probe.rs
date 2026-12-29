@@ -182,7 +182,8 @@ fn probe_choice(question: &str, expected: &str) -> Result<()> {
                 && text.chars().any(char::is_alphabetic)
                 && !text.starts_with("EDEN:")
                 && text != expected,
-            "Expected {expected}, message tool {:?}, job tool {:?}, synthetic reply {:?}",
+            "Expected {expected}, finish {:?}, message tool {:?}, job tool {:?}, synthetic reply {:?}",
+            cut(string(metrics, "finish"), 24),
             cut(suggested, 48),
             cut(recorded, 48),
             cut(text, 160)

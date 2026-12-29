@@ -1,0 +1,4 @@
+Scrivi la richiesta comune per continuare.|Enter a shared prompt to continue.|Escribe una solicitud común para continuar.|Saisissez une demande commune pour continuer.|Gib eine gemeinsame Anfrage ein, um fortzufahren.
+Riduci il numero di risposte da confrontare.|Compare fewer replies.|Reduce el número de respuestas que quieres comparar.|Réduisez le nombre de réponses à comparer.|Vergleiche weniger Antworten.
+Scegli da 1 a {max} token per risposta.|Choose 1 to {max} tokens per reply.|Elige de 1 a {max} tokens por respuesta.|Choisissez entre 1 et {max} jetons par réponse.|Wähle 1 bis {max} Token pro Antwort.
+Hai scelto lo stesso modello per tutte le risposte.|You selected the same model for every reply.|Has elegido el mismo modelo para todas las respuestas.|Vous avez choisi le même modèle pour toutes les réponses.|Du hast für alle Antworten dasselbe Modell gewählt.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowUp, Box, Check, ChevronRight, Cpu, Eye, FileBox, FolderOpen, Mic, RefreshCw, ShieldCheck, Star, Volume2 } from 'lucide-react'
+import { ArrowRight, ArrowUp, Box, Check, ChevronRight, CircleAlert, Cpu, Eye, FileBox, FolderOpen, HardDrive, Link2, MemoryStick, Mic, RefreshCw, ShieldCheck, Star, Volume2 } from 'lucide-react'
 import { api, change, favorite, formatBytes, go, notify, open, refresh, route, snapshot, stopping, useStateData } from '../client'
 import { tr, userLabel } from '../i18n'
 import { openPersonalProfile } from '../ProfileSwitcher'
@@ -10,6 +10,7 @@ import { useAgentVisit } from '../agents-guide/modelVisit'
 import { useManaged, type Managed } from '../managed/useManaged'
 import { followBasalt } from '../noca/SetupReturn'
 import { MemoryButton, useResidents } from '../model-memory'
+import { usageBadge } from './usageBadge'
 import { RemoveModelButton } from '../model-memory/RemoveModel'
 import { useVerification } from './useVerification'
 import { checkedInventory, currentInventory, engineOf, library, isVisionFile, matchesModel, visionRepairs,
@@ -28,18 +29,28 @@ const roles = {
 const icons = { chat: Box, engine: Cpu, general: Eye, hud: Eye, voice: Mic, memory: Box, studio: Box, file: FileBox, recover: RefreshCw }
 
 function role(item: Entry, managed: boolean) {
-  if (item.missing) return tr('File non raggiungibile')
-  if (item.unchecked) return tr('File non controllato')
   if (item.vision) return tr('Chat e visione')
-  if (item.qwenReceipt) return tr('Chat locale') + ' · ' + tr('Da verificare')
-  if (item.kind === 'general' && item.qwenPair !== 'paired') return tr('Da verificare')
-  if (item.kind === 'voice') {
-    const purpose = tr(item.meta?.code === 'voice-kit' ? 'Lettura a voce alta' : 'Dettatura')
-    const state = item.audio?.some(part => part.issue === 'unchecked') ? 'Da verificare' :
-      item.audio?.some(part => part.issue === 'missing') ? 'Installazione parziale' : ''
-    return state ? purpose + ' · ' + tr(state) : purpose
-  }
+  if (item.kind === 'voice') return tr(item.meta?.code === 'voice-kit' ? 'Lettura a voce alta' : 'Dettatura')
+  if (item.kind === 'hud') return 'HUD · ' + tr(roles.hud)
+  if (item.kind === 'general') return tr('Componente immagini')
   return tr(roles[managed ? 'chat' : item.kind])
+}
+
+function problem(item: Entry) {
+  if (item.missing) return 'File non raggiungibile'
+  if (item.unchecked) return 'File non controllato'
+  if (item.kind === 'recover') return 'Da recuperare'
+  if (item.qwenReceipt || item.kind === 'general' && item.qwenPair !== 'paired' ||
+      item.audio?.some(part => part.issue === 'unchecked')) return 'Da verificare'
+  if (item.audio?.some(part => part.issue === 'missing')) return 'Installazione parziale'
+}
+
+type Badge = {label: string; icon: typeof Check; tone: 'live' | 'selected' | 'check' | 'file' | 'setup' | 'memory'}
+function StateLabel({badge}: {badge: Badge}) {
+  const Icon = badge.icon
+  return <small className="library-current" data-model-state={badge.tone}>
+    <Icon size={14} aria-hidden/>{tr(badge.label)}
+  </small>
 }
 
 function QwenFiles({entry, restore}: {entry: Entry; restore?: boolean}) {
@@ -49,7 +60,7 @@ function QwenFiles({entry, restore}: {entry: Entry; restore?: boolean}) {
     <Button primary={entry.kind === 'general'} onClick={() => go('desktop', 'vision:general')}>
       <Eye size={17} aria-hidden/>{tr('Descrivi l’immagine')}
     </Button>
-    {entry.kind === 'general' && <p>{tr('Apri Visione locale per controllare i componenti e scegliere una sola immagine da analizzare.')}</p>}
+    {entry.kind === 'general' && <p>{tr('Questo file aggiunge le immagini a Qwen3-VL. Per la chat scegli il modello Qwen3-VL.')}</p>}
   </>
   const setup = pair === 'needsProjector' || pair === 'needsModel'
   return <>
@@ -65,6 +76,16 @@ function QwenFiles({entry, restore}: {entry: Entry; restore?: boolean}) {
   </>
 }
 
+// A matching choice means Basalt recognises this file. It may still be idle
+// or have a different model loaded. Keep the next step specific to this ID.
+function nextBasaltAction(id: string, status: Managed['status']) {
+  if (!status || status.ready !== (status.state === 'ready')) return 'unknown'
+  if (status.state === 'starting' || status.state === 'stopping') return status.state
+  if (!status.ready) return 'start'
+  if (!status.live) return 'unknown'
+  return status.live.id === id ? 'attach' : 'switch'
+}
+
 function ExtraFile({entry, managed, active, manager}: {entry: Entry; managed: boolean; active: boolean; manager: Managed}) {
   const s = useStateData()
   const t = entry.transfer!
@@ -72,6 +93,21 @@ function ExtraFile({entry, managed, active, manager}: {entry: Entry; managed: bo
   // A slow or failed check of an installed engine must not offer a manual server by default.
   const checking = engine === 'Basalt' && !!manager.scope && (manager.reading || manager.stale || !manager.status)
   const install = engine === 'Basalt' && s.managedInstalled === false && !s.managedBusy && !manager.scope && !active
+  function instructions(engine: string) {
+    if (!managed) return tr('Per usare questo file avvia il servizio {engine} e collega il nome del modello configurato nel server.', {engine})
+    const next = nextBasaltAction(t.id, manager.status)
+    if (next === 'starting') return tr('Avvio di Basalt…')
+    if (next === 'stopping') return tr('Arresto di Basalt…')
+    if (next === 'unknown') return tr('Stato dei modelli incompleto. Aggiorna e riprova.')
+    if (next === 'switch') return tr('Per cambiare modello, ferma Basalt e controlla la nuova selezione prima di avviarlo.')
+    if (s.connection && !s.connection.managed) return tr('La chat usa già {service}. Scollega il servizio attuale prima di collegare Basalt.', {service:s.connection.engine})
+    if (s.stopped) return tr('Arresto globale attivo')
+    if (s.paused) return tr('Riprendi la coda prima di avviare o collegare Basalt.')
+    if (s.connection || manager.status?.attached) return tr('Stato da verificare')
+    return tr('In Basalt premi «{action}», poi «{chat}».', {
+      action: tr(next === 'attach' ? 'Collega alla chat' : 'Avvia e collega Basalt'), chat: tr('Apri chat')
+    })
+  }
   return <>
     {checking ? <>
       <p role="status">{tr(manager.reading ? 'Verifica in corso…' : manager.error || 'Basalt non è disponibile in questo profilo.')}</p>
@@ -91,19 +127,19 @@ function ExtraFile({entry, managed, active, manager}: {entry: Entry; managed: bo
       <Button primary data-connect-engine={engine} onClick={() => managed ? followBasalt('connections','managed:'+t.id) : go('connections',engine)}>
         {managed ? tr('Apri Basalt con questo modello') : tr('Configura {engine}', {engine})} <ArrowRight size={18}/>
       </Button>)}
-    {engine && !checking && !install && <p>{managed ? tr('Controlla la memoria e collega il modello alla chat in Basalt.') :
-      tr('Per usare questo file avvia il servizio {engine} e collega il nome del modello configurato nel server.', {engine})}</p>}
+    {engine && !active && !checking && !install && <p>{instructions(engine)}</p>}
     {entry.kind === 'general' && <QwenFiles entry={entry}/>}
     {entry.kind === 'hud' && <OmniRuntime components={() => go('components', 'omnivision')}
       vision={() => go('desktop', 'vision:hud')}/>}
     {entry.kind === 'voice' && <AudioFile key={t.id} weight={t} parts={entry.audio || []}/>}
-    {entry.kind === 'memory' && <div className="actions wrap">
+    {entry.kind === 'memory' && <>
       <Button primary onClick={() => go('components', 'recall-e5')}>{tr('Componenti')} <ArrowRight size={18}/></Button>
-      <RemoveModelButton transfer={t}/>
-    </div>}
+      <div className="actions wrap model-file-tools component-file-removal">
+        <RemoveModelButton transfer={t}/>
+      </div>
+    </>}
     {entry.kind === 'studio' && <Button primary onClick={() => go('studio', 'generation')}>{tr('Genera')} <ArrowRight size={18}/></Button>}
     {entry.kind === 'file' && <p>{tr('File per un altro programma o parte di un modello. Non si può usare da solo nella chat.')}</p>}
-    {t.meta.external && <PackageActions t={t} hideSetup/>}
   </>
 }
 
@@ -119,11 +155,16 @@ export default function ModelLibrary({pick, recommended}: Props) {
   const status = manager.stale ? undefined : manager.status
   const [query, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
+  const searchArea = useRef<HTMLDivElement>(null)
   function search(text: string) {
     // A new search always includes the full profile, even if a different
     // category was previously selected.
     setSearch(text)
     setFilter('all')
+  }
+  function clearSearch() {
+    search('')
+    searchArea.current?.querySelector('input')?.focus()
   }
   const [selected, select] = useState(page.target?.startsWith('installed:') ? page.target.slice(10) : '')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -138,8 +179,35 @@ export default function ModelLibrary({pick, recommended}: Props) {
   const elsewhere = canSwitch && !s.personalProfile && !!s.personalCount
   const managed = (item: Entry) => item.format === 'Basalt' && item.kind === 'engine' &&
     !!status?.choices.some(choice => choice.id === item.id && choice.bytes === item.bytes)
-  const active = s.connection?.active && !trip ? s.connection.managed && status?.attached ? status.selected : '' : s.settings.model
-  const matches = entries.filter(entry => matchesModel(entry, query, role(entry, managed(entry))))
+  const active = s.connection?.active && !trip
+    ? s.connection.managed && !s.connection.pending && !s.connection.cloud && status?.attached && status.ready && status.state === 'ready'
+      ? status.live?.id : ''
+    : s.models.some(model => model.id === s.settings.model) ? s.settings.model : ''
+  // A chosen model can be unloaded. "In use" requires a matching live engine and chat link.
+  function badge(item: Entry): Badge {
+    const issue = problem(item)
+    if (issue) return {label: issue, icon: CircleAlert, tone: 'check'}
+    const resident = residents.find(row => row.id === item.id)
+    if (resident?.kind === 'basalt' && !s.connection && !status?.attached &&
+        !s.paused && !s.stopped && !manager.reading && managed(item))
+      return {label: 'Modello pronto da collegare', icon: MemoryStick, tone: 'memory'}
+    const usage = usageBadge(s, item.id === active, resident, status, !!trip)
+    if (usage) return usage
+    if (item.kind === 'engine') {
+      if (item.format === 'Basalt' && manager.scope && (manager.reading || manager.stale || !status))
+        return {label: 'Da verificare', icon: CircleAlert, tone: 'check'}
+      if (!managed(item)) return {label: 'Da configurare', icon: Link2, tone: 'setup'}
+      const next = nextBasaltAction(item.id, status)
+      if (next === 'unknown' || next === 'attach') return {label: 'Stato da verificare', icon: CircleAlert, tone: 'check'}
+      const label = next === 'starting' ? 'Avvio di Basalt…' : next === 'stopping' ? 'Arresto di Basalt…' :
+        next === 'switch' ? 'Altro modello in memoria' : 'Da avviare'
+      return {label, icon: Link2, tone: 'setup'}
+    }
+    if (item.model?.tested) return {label: 'Provato sul PC', icon: ShieldCheck, tone: 'file'}
+    return {label: item.transfer ? 'Scaricato sul PC' : 'File locale', icon: HardDrive, tone: 'file'}
+  }
+  const matches = entries.filter(entry => matchesModel(entry, query,
+    [role(entry, managed(entry)), tr(roles[entry.kind]), tr(badge(entry).label)].join(' ')))
   const categories = [
     {id:'all', title:'Tutti', files:matches},
     {id:'chat', title:'Chat', files:matches.filter(entry=>entry.kind==='chat'||entry.kind==='engine')},
@@ -149,8 +217,19 @@ export default function ModelLibrary({pick, recommended}: Props) {
   ].filter(group=>group.id==='all' || group.files.length && group.files.length < matches.length)
   const category = categories.find(group=>group.id===filter) ?? categories[0]
   const items = category.files
+  const filteredOut = entries.length > 0 && !items.length
   useEffect(()=>{ if(category.id !== filter)setFilter('all') },[category.id,filter])
   const chosen = items.find(item => item.id === selected) ?? items.find(item => item.id === active) ?? items[0]
+  // A direct link from chat or Downloads should reveal the row inside the scrollable list
+  // without moving the whole page or taking focus away from the search field.
+  useEffect(() => {
+    const list = heading.current?.closest('aside')?.previousElementSibling?.querySelector<HTMLElement>('.list')
+    const row = list?.querySelector<HTMLElement>('.modelitem.active')
+    if (!list || !row) return
+    const bounds = list.getBoundingClientRect(), selected = row.getBoundingClientRect()
+    if (selected.bottom > bounds.bottom || selected.top < bounds.top)
+      list.scrollTop += selected.top - bounds.top - Math.max(0, (bounds.height - selected.height) / 2)
+  }, [chosen?.id,category.id])
   const model = chosen?.model
   const verification = useVerification(s, chosen?.missing || chosen?.unchecked ? undefined : model)
   const repairs = trip ? [] : visionRepairs(s, inventory)
@@ -160,7 +239,7 @@ export default function ModelLibrary({pick, recommended}: Props) {
   const support = audioVisible && !query.trim() ? remainingAudio(s.transfers, entries, inventory) : []
   const removedFiles = audioVisible ? removedComponents(s.transfers).filter(({group,name}) =>
     (category.id === 'all' || group !== 'recall-e5') && name.toLowerCase().includes(query.trim().toLowerCase())) : []
-  const alternate = elsewhere && <Button primary={!items.length} className={items.length ? 'small plain' : ''}
+  const alternate = elsewhere && <Button primary={!entries.length} className={entries.length ? 'small plain' : ''}
     disabled={profileBlocked} hint={profileBlocked ? tr(s.stopped || halt ? 'Arresto globale attivo' : 'Riattiva coda') : undefined}
     data-open-personal="" onClick={s.personalCount === 1 ? openPersonalProfile : () => open('profiles')}>
     {tr(s.personalCount === 1 ? 'Apri profilo personale' : 'Scegli un profilo')} <ArrowRight size={17} aria-hidden/>
@@ -249,7 +328,7 @@ export default function ModelLibrary({pick, recommended}: Props) {
   return <div className="twocol hub model-library">
     <section className="panel column">
       <div className="inline spread wrap library-profile">
-        <div><h2 data-library-count="">{tr('Voci in libreria')} · {items.length === entries.length ?
+        <div><h2 data-library-count="" aria-live="polite" aria-atomic="true">{tr('Voci in libreria')} · {items.length === entries.length ?
           entries.length : items.length + ' / ' + entries.length}</h2>
           <small>{tr(s.restored?'Copia ripristinata':s.personalProfile?'Profilo personale':'Profilo standard')} · <bdi>{userLabel(s.profile.name)}</bdi></small></div>
         <div className="actions wrap">
@@ -268,7 +347,7 @@ export default function ModelLibrary({pick, recommended}: Props) {
       {inventory && <small role="status" data-library-report="">{tr('File recuperabili · {count} / Non raggiungibili · {missing}', {
         count: inventory.recoverable.length, missing: inventory.missing.length,
       })}{!!inventory.unchecked?.length && ' / ' + tr('Non controllati · {count}', {count: inventory.unchecked.length})}</small>}
-      <div className="library-search">
+      <div className="library-search" ref={searchArea}>
         <SearchBox placeholder={tr('Cerca modelli…')} value={query} onChange={search}/>
         {categories.length>1&&<div className="library-filters" role="group" aria-label={tr('Filtra i file installati')}>
           {categories.map(group=><Button key={group.id} data-library-filter={group.id}
@@ -277,7 +356,7 @@ export default function ModelLibrary({pick, recommended}: Props) {
           </Button>)}
         </div>}
       </div>
-      {!!removed.length && <div className="library-vision-repairs inline wrap">
+      {!!removed.length && (category.id === 'all' || category.id === 'vision') && <div className="library-vision-repairs inline wrap">
         <small>{tr('File di visione rimossi')}</small>
         {removed.map(entry => <Button key={entry.id} className="small plain" data-vision-repair={entry.kind}
           label={tr('Verifica {name} in Visione locale', {name: entry.name})}
@@ -296,16 +375,12 @@ export default function ModelLibrary({pick, recommended}: Props) {
       <div className="list">
         {items.map(item => {
           const Icon = item.kind === 'voice' && item.meta?.code === 'voice-kit' ? Volume2 : icons[item.kind]
-          const current = item.id === active && !item.missing && !item.unchecked && item.kind !== 'recover'
-          const loaded = residents.some(row=>row.id === item.id)
           return <div className={'modelitem ' + (chosen?.id === item.id ? 'active' : '')} key={item.id}>
             <Button className="plain grow" aria-pressed={chosen?.id === item.id} onClick={e => showDetails(item.id, e.currentTarget)}>
-              <Icon size={20} aria-hidden/><span><strong><bdi>{item.name}</bdi></strong>
-                <small>{item.kind === 'hud' && 'HUD · '}{role(item, managed(item))} · {item.format} · {formatBytes(item.bytes)}</small>
-                {(current || loaded) && <small className="library-current"><Check size={14} aria-hidden/>
-                  {[current && tr('Selezionato'), loaded && tr('In memoria')].filter(Boolean).join(' · ')}
-                </small>}
+              <Icon size={19} aria-hidden/><span className="model-name"><strong><bdi>{item.name}</bdi></strong>
+                <small>{role(item, managed(item))} · {item.format} · {formatBytes(item.bytes)}</small>
               </span>
+              <StateLabel badge={badge(item)}/>
               <ChevronRight className="library-direction" size={18} aria-hidden="true"/>
             </Button>
             {item.model && <Button className="icon" label={tr('Preferito')}
@@ -314,34 +389,42 @@ export default function ModelLibrary({pick, recommended}: Props) {
             </Button>}
           </div>
         })}
-        {!items.length && elsewhere ?
-          <Empty icon={Box} title={tr(query ? 'Nessun modello corrispondente' : 'Il profilo standard non ha modelli')} action={
+        {filteredOut ?
+          <Empty icon={Box} title={tr('Nessun modello corrispondente')} action={
+            <div className="actions wrap library-alternate">
+              <Button primary onClick={clearSearch}>{tr('Pulisci ricerca')}</Button>
+              {alternate}
+            </div>}>
+            {tr('La ricerca riguarda solo il profilo attuale.')}
+          </Empty> :
+         !entries.length && elsewhere ?
+          <Empty icon={Box} title={tr('Il profilo standard non ha modelli')} action={
             <div className="actions wrap library-alternate">
               {alternate}
-              {query ? <Button className="plain" onClick={() => search('')}>{tr('Pulisci ricerca')}</Button> :
-                <Button className="plain" onClick={recommended}>{tr('Vedi i consigliati')}</Button>}
+              <Button className="plain" onClick={recommended}>{tr('Vedi i consigliati')}</Button>
             </div>}>
             {tr('Hai già scaricato modelli in un altro profilo? Aprilo per usarli senza scaricarli di nuovo.')}
           </Empty> :
-         !items.length && <Empty icon={Box} title={query ? tr('Nessun modello corrispondente') : tr('Nessun modello installato')}
-          action={query ? <Button onClick={() => search('')}>{tr('Pulisci ricerca')}</Button> :
-            <Button onClick={recommended}>{tr('Vedi i consigliati')}</Button>}/>}
+         !entries.length && <Empty icon={Box} title={tr('Nessun modello installato')}
+          action={<Button primary onClick={recommended}>{tr('Vedi i consigliati')}</Button>}>
+            {tr('Puoi importare un singolo GGUF compatibile. Le voci esterne non verificate non vengono eseguite.')}
+          </Empty>}
       </div>
     </section>
-    <aside className="panel column detail" data-model-id={chosen?.id}>
+    {(chosen || (elsewhere && !entries.length)) && <aside className="panel column detail" data-model-id={chosen?.id}>
       {chosen ? <>
-        {backTo === chosen.id ? <div className="inline spread wrap">
-          <small>{role(chosen, managed(chosen))}</small>
-          <Button className="small plain" data-library-back="" onClick={returnToList}>
+        <div className="inline spread wrap library-state">
+          <StateLabel badge={badge(chosen)}/>
+          {backTo === chosen.id && <Button className="small plain" data-library-back="" onClick={returnToList}>
             <ArrowUp size={16} aria-hidden/>{tr('Elenco modelli')}
-          </Button>
-        </div> : <small>{role(chosen, managed(chosen))}</small>}
+          </Button>}
+        </div>
         <h2 ref={heading} tabIndex={-1}><bdi>{chosen.name}</bdi></h2>
-        {!trip && <MemoryButton manager={manager} modelId={chosen.id}/>}
+        <small className="model-description">{role(chosen, managed(chosen))} · {chosen.format} · {formatBytes(chosen.bytes)}</small>
         {chosen.kind === 'studio' && <small>{tr('Il controllo riguarda la copia in EDEN. I file esportati in ComfyUI restano esclusi.')}</small>}
         {chosen.unchecked ? <>
           <p>{tr('Impossibile controllare questa registrazione. Riprova al termine dei download.')}</p>
-          <Button onClick={check} disabled={s.stopped}>{tr('Controlla i file locali')}</Button>
+          <Button primary onClick={check} disabled={s.stopped}>{tr('Controlla i file locali')}</Button>
         </> : chosen.missingSecondary ? <>
           <p>{tr('Questo GGUF usa la seconda cartella. Ricollega il disco e controlla di nuovo i file locali.')}</p>
           <p>{tr('Se il disco non è disponibile, in Archiviazione scegli «{action}». EDEN verificherà tutti gli originali prima di cambiare cartella.',
@@ -379,7 +462,7 @@ export default function ModelLibrary({pick, recommended}: Props) {
             <Button primary disabled={s.stopped} onClick={check}>{tr('Cerca la copia locale')}</Button>}
         </> : model ? <>
           {!trip && s.connection?.active && <small>{tr('Scegliendo un GGUF scolleghi la chat da {name}.', {name: s.connection.engine})}</small>}
-          <UseModel id={model.id} current={active === model.id} detail/>
+          <UseModel id={model.id} current={active === model.id && !s.connection?.pending} detail/>
           {!trip && (chosen.qwenReceipt ? <>
             <small>{tr(inventory && !chosen.recoverable ?
               'Non è stato possibile verificare la copia di Qwen3-VL. Controlla i download e riprova.' :
@@ -389,16 +472,22 @@ export default function ModelLibrary({pick, recommended}: Props) {
               <ShieldCheck size={17} aria-hidden/>{tr(chosen.recoverable ? 'Verifica e recupera' : 'Controlla i file locali')}
             </Button>
           </> : chosen.qwenPair && <QwenFiles entry={chosen} restore={repairs.some(entry => entry.kind === 'general')}/>)}
-          <div className="actions wrap">
-            {chosen.transfer?.meta.file?.toLowerCase().endsWith('.gguf') &&
-              <Button data-guide="gguf-file" onClick={() => api('download.folder', {id: model.id})}>
-                <FolderOpen size={17}/>{tr('Mostra file')}
-              </Button>}
-            {(trip || !chosen.qwenReceipt) && verification.button}
-            {!trip && <RemoveModelButton model={model}/>}
-          </div>
         </> : trip ? <p>{tr('Questo file non è un GGUF per la chat.')}</p> :
           <ExtraFile entry={chosen} managed={managed(chosen)} active={chosen.id === active} manager={manager}/>}
+        {!trip && residents.some(row => row.id === chosen.id) && <div className="model-unload">
+          <MemoryButton manager={manager} modelId={chosen.id}/>
+          <small>{tr('Il file del modello resta sul disco.')}</small>
+        </div>}
+        {!trip && !model && !chosen.missing && !chosen.unchecked && chosen.kind !== 'recover' &&
+          chosen.transfer?.meta.external && <PackageActions t={chosen.transfer} hideSetup/>}
+        {model && !chosen.unchecked && !chosen.missing && <div className="actions wrap model-file-tools">
+          {chosen.transfer?.meta.file?.toLowerCase().endsWith('.gguf') &&
+            <Button className="small" data-guide="gguf-file" onClick={() => api('download.folder', {id: model.id})}>
+              <FolderOpen size={16}/>{tr('Mostra file')}
+            </Button>}
+          {(trip || !chosen.qwenReceipt) && verification.button}
+          {!trip && <RemoveModelButton model={model}/>}
+        </div>}
         {!trip && chosen.audio && (chosen.missing || chosen.unchecked) && <AudioParts parts={chosen.audio}/>}
         {!trip && chosen.audio?.some(part => part.issue) && <div className="inline wrap">
           <small>{tr('Hai già ripristinato il file?')}</small>
@@ -406,28 +495,25 @@ export default function ModelLibrary({pick, recommended}: Props) {
             <RefreshCw size={16} aria-hidden/>{tr('Controlla i file locali')}
           </Button>
         </div>}
-        <div className="rows">
-          <Row label={tr('Formato')}>{chosen.format}{chosen.meta?.quant && ' · ' + chosen.meta.quant}</Row>
-          <Row label={tr('Dimensione')}>{formatBytes(chosen.bytes)}</Row>
-          <Row label={tr('Origine')}>{model?.source === 'Importazione locale' ? tr('Importazione locale') :
-            chosen.meta?.repo || model?.source || tr('File locale')}</Row>
-          <Row label={tr('Licenza')}>{chosen.meta?.license || tr('Verifica alla fonte')}</Row>
-        </div>
-        <details key={chosen.id}><summary>{tr('Integrità e revisione')}</summary>
+        <details key={chosen.id} className="model-tech">
+          <summary>{tr('Dati del modello')}</summary>
+          <div className="rows">
+            <Row label={tr('Formato')}>{chosen.format}{chosen.meta?.quant && ' · ' + chosen.meta.quant}</Row>
+            <Row label={tr('Dimensione')}>{formatBytes(chosen.bytes)}</Row>
+            <Row label={tr('Origine')}>{model?.source === 'Importazione locale' ? tr('Importazione locale') :
+              chosen.meta?.repo || model?.source || tr('File locale')}</Row>
+            <Row label={tr('Licenza')}>{chosen.meta?.license || tr('Verifica alla fonte')}</Row>
+          </div>
+          <h3>{tr('Integrità e revisione')}</h3>
           {chosen.meta && <p className="mono">{chosen.meta.file} · {chosen.meta.revision}</p>}
           <p className="mono">SHA-256 · {chosen.id}</p>
         </details>
       </> : <>
-        {elsewhere ? <>
-          <h2>{tr('Profilo di avvio')}</h2>
-          <p>{tr('Per ritrovare i modelli ogni volta, scegli il profilo che li contiene e premi «Usa all’avvio».')}</p>
-          <div className="actions wrap"><Button onClick={()=>open('profiles')}>{tr('Imposta profilo di avvio')}</Button></div>
-        </> : <>
-          <h2>{tr('File locali')}</h2>
-          <p>{tr('Puoi importare un singolo GGUF compatibile. Le voci esterne non verificate non vengono eseguite.')}</p>
-        </>}
+        <h2>{tr('Profilo di avvio')}</h2>
+        <p>{tr('Per ritrovare i modelli ogni volta, scegli il profilo che li contiene e premi «Usa all’avvio».')}</p>
+        <div className="actions wrap"><Button onClick={()=>open('profiles')}>{tr('Imposta profilo di avvio')}</Button></div>
       </>}
-    </aside>
+    </aside>}
   </div>
 }
 

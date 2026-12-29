@@ -21,6 +21,11 @@ export function rowfitBridge({origin,layout}) {
     {...projects[0],id:id(402),archived:1,name:'BranchDesk archived item'})
   const notes=rows(34,i=>({id:id(301+i),kind:'note',title:'Catalogue '+title(i),rev:1,
     modified:now-i*60000,archived:0,excluded:0,favorite:0}))
+  if(!layout){
+    // Cover a reference-only draft and a text draft opened later by Ctrl+K.
+    chats[22].refs=[{type:'note',id:notes[0].id,name:notes[0].title}]
+    chats[23].draft='Unsent text for ThreadVault 24.'
+  }
   const links=rows(10,i=>({from:notes[i].id,target:'Reference '+title(i),snippet:'',to:null}))
   const project=projects[0].id,chat=chats[0].id
   const model={id:'a'.repeat(64),name:'Fixture',context:8192,format:'Q4',tags:[],bytes:1e9,
@@ -64,9 +69,45 @@ export function rowfitBridge({origin,layout}) {
     state.projects[0].name=layout.project
     state.chats=layout.names.map((title,i)=>({...chats[0],title,id:id(101+i),modified:Date.now()-i*60*60*20000}))
     state.models=[{...model,name:layout.model}]
+    if(layout.focusPicker)state.models.push({...local,name:'Modello da studio'})
     state.transfers=[]
     state.messages=layout.messages
     state.usage=382
+    if(layout.projectLookup)state.hasEarlier=true
+    if(layout.reading){
+      state.hasEarlier=true
+      const answer=state.messages.at(-1),job={id:id(811),kind:'chat',status:'running',title:'Scaletta',
+        priority:0,attempt:1,created:now,modified:now,spec:{settings:state.settings,message:answer.id},result:{}}
+      state.jobs=[job]
+      const emit=payload=>{
+        for(const [handler,event] of events)if(event==='carbon')callbacks.get(handler)?.({event,id:handler,payload})
+      }
+      const frame=(text,offset,savedThrough,attempt=job.attempt)=>{
+        emit({kind:'chunk',id:job.id,project,chat,message:answer.id,text,offset,savedThrough,attempt})
+      }
+      if(layout.resume){
+        // SQLite snapshots and deltas are independent. In particular, a write
+        // can commit before the corresponding batch reaches the window.
+        window.__storedReply=({text,attempt=1,status='running',notify=true})=>{
+          Object.assign(answer,{text,status:status==='running'?'streaming':status})
+          Object.assign(job,{status,attempt})
+          if(notify)emit({kind:'refresh'})
+        }
+        window.__replyFrame=frame
+      }
+      window.__readingChunk=text=>{
+        check(typeof text==='string'&&state.chat===chat&&job.status==='running','invalid fixture stream')
+        const offset=answer.text.length
+        answer.text+=text
+        frame(text,offset,offset)
+      }
+      window.__readingFinish=()=>{
+        check(state.chat===chat&&job.status==='running','invalid fixture finish')
+        answer.status='done'
+        job.status='done'
+        emit({kind:'refresh'})
+      }
+    }
     window.__layoutVariant=(name)=>{
       if(name==='other-profile'||name==='other-project'||name==='original-scope'){
         // Identical titles and chat IDs make stale filter state observable.
@@ -92,19 +133,64 @@ export function rowfitBridge({origin,layout}) {
   }
   function call(method,a) {
     calls.push(method)
-    if(method==='snapshot')return state
+    if(method==='snapshot'){
+      // Keep the full records in the fixture. The native snapshot only
+      // returns draft text and reference names for the selected chat.
+      return {...state,chats:state.chats.map(row=>({
+        ...row,hasDraft:!!(row.draft.trim()||row.refs.length),
+        draft:row.id===state.chat?row.draft:'',
+        refs:row.id===state.chat?row.refs:[],
+      }))}
+    }
     if(method==='system')return system
     if(method==='remote.signal')return {running:false,expires:null,pending:0}
     if(layout && method==='chat.select'){
       check(exact(a,'project chat') && a.project===project&&state.chats.some(c=>c.id===a.chat),'invalid thread')
       state.chat=a.chat
+      if(layout.reading||layout.projectLookup)state.hasEarlier=a.chat===chat
       state.messages=a.chat===chat ? layout.messages : []
+      return null
+    }
+    if(layout?.projectLookup&&method==='search'){
+      const results={'Piano delle luci':80,'indirizzo-nascosto':80,'foglio di sala':54,'nastro perso':25,'Prove in studio':null}
+      check(exact(a,'project chat q')&&a.project===project&&a.chat===state.chat&&Object.hasOwn(results,a.q),'invalid search')
+      return {notes:[],chats:[{id:chat,title:layout.names[0],matchSeq:results[a.q]}]}
+    }
+    if(layout?.projectLookup&&method==='chat.history'){
+      if(a.before!==undefined){
+        check(exact(a,'project chat before')&&a.project===project&&a.chat===chat&&state.chat===chat&&
+          [77,72].includes(a.before),'invalid gap cursor')
+        const from=a.before===77?72:54
+        const page={hasEarlier:true,messages:rows(a.before-from,i=>({
+          id:id(961+i+from-54),seq:from+i,role:i%2?'user':'assistant',status:'done',created:now-6000+i,
+          meta:{},text:from+i===54?layout.archive:'Annotazione intermedia '+(from+i),
+        }))}
+        if(from===54)return page
+        return new Promise(resolve=>{
+          window.__releaseGap=()=>{delete window.__releaseGap;resolve(page)}
+        })
+      }
+      check(exact(a,'project chat through')&&a.project===project&&a.chat===chat&&state.chat===chat&&
+        [25,54].includes(a.through),'invalid search jump')
+      return a.through===25?{messages:[],hasEarlier:false}:
+        {hasEarlier:true,messages:[{id:id(961),seq:54,role:'assistant',status:'done',created:now-6000,meta:{},text:layout.archive}]}
+    }
+    if(layout?.reading&&method==='chat.history'){
+      check(exact(a,'project chat before')&&a.project===project&&a.chat===chat&&state.chat===chat&&a.before===77,'invalid reading page')
+      return {hasEarlier:false,messages:rows(4,i=>({id:id(911+i),seq:73+i,role:i%2?'assistant':'user',
+        status:'done',created:now-(4-i)*1000,meta:{},text:'Archivio della puntata '+(i+1)}))}
+    }
+    if(layout?.focusPicker&&method==='model.use'){
+      check(exact(a,'project chat id')&&a.project===project&&a.chat===chat&&state.chat===chat&&
+        state.models.some(m=>m.id===a.id)&&state.settings.model!==a.id,'invalid focus selection')
+      state.settings.model=a.id
       return null
     }
     if(layout && method==='draft'){
       const dest=state.chats.find(c=>c.id===a.chat)
       check(dest && a.project===project && Array.isArray(a.refs)&&!a.refs.length&&typeof a.text==='string','invalid draft')
       dest.draft=a.text
+      dest.refs=[...a.refs]
       return null
     }
     if(layout && method==='profile'){
@@ -140,7 +226,8 @@ export function rowfitBridge({origin,layout}) {
         check(a.value.every(v=>['genera-immagine','automations','connessioni'].includes(v)),'unexpected favorite')
         state.favorites=[...a.value]
       } else {
-        check(a.key==='recent'&&a.value.length===1&&['aiuto','api-keys','spazi','grafo','mcp'].includes(a.value[0]),
+        check(a.key==='recent'&&a.value.length===1&&(['aiuto','api-keys','spazi','grafo','mcp'].includes(a.value[0])||
+          (layout?.reading||layout?.projectLookup)&&a.value[0]==='trova-chat'),
           'unexpected navigation')
         navigation.push(a.value[0])
       }

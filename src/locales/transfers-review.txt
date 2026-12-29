@@ -1,0 +1,2 @@
+File interessato · {file}|File · {file}|Archivo · {file}|Fichier · {file}|Datei · {file}
+Il comando riguarda solo questo file. Per installare il gruppo, apri Componenti.|This action affects only this file. To install the group, open Components.|Esta acción solo afecta a este archivo. Para instalar el grupo, abre Componentes.|Cette action concerne uniquement ce fichier. Pour installer le groupe, ouvrez Composants.|Diese Aktion betrifft nur diese Datei. Öffne Komponenten, um die Gruppe zu installieren.

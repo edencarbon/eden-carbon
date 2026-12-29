@@ -1,0 +1,175 @@
+/* Base the layout on the space left by the main sidebar and window zoom. */
+.settings-hud {
+  container: settings-hud / inline-size;
+  min-width: 0;
+  width: 100%;
+}
+.settings-hud .prefs {
+  grid-template-columns: minmax(13rem, 15rem) minmax(0, 60rem);
+  gap: clamp(1.25rem, 3cqi, 2.5rem);
+}
+.settings-hud .prefsnav {
+  position: sticky;
+  top: calc(var(--hud-h, 0px) + .5rem);
+  min-width: 0;
+  max-height: calc(100dvh - var(--hud-h, 0px) - 1rem);
+  overflow: auto;
+  flex-direction: column;
+  gap: .22rem;
+  padding: .3rem;
+  scroll-padding: .38rem;
+}
+.settings-hud .prefsnav .button {
+  flex: none;
+  min-height: 2.5rem;
+  padding: .55rem .75rem;
+  gap: .65rem;
+  font-size: .94rem;
+  border-radius: .5rem;
+  scroll-margin: .2rem;
+}
+.settings-hud .prefsnav .button > svg {
+  width: 1.07rem;
+  height: 1.07rem;
+  flex: none;
+}
+.settings-hud .prefsnav .button[aria-pressed=false] { color: var(--dim); }
+.settings-hud .prefsnav .button[aria-pressed=false]:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+.settings-hud .prefsnav .button[aria-pressed=true] { font-weight: 600; }
+.settings-hud .prefsbody {
+  min-width: 0;
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  overflow-wrap: anywhere;
+}
+.settings-hud .prefsbody > section.panel {
+  min-width: 0;
+  padding: .5rem .3rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 1.05rem;
+}
+.settings-hud .prefsbody > section.panel + section.panel {
+  margin-top: .8rem;
+  padding-top: 1.3rem;
+  border-top: 1px solid var(--line);
+}
+.settings-hud .prefsbody h2 { font-size: 1.14rem; }
+.settings-hud .prefsbody h3 { font-size: 1rem; margin-bottom: .18rem; }
+.settings-hud .prefsbody .inline.spread { flex-wrap: wrap; gap: .45rem .85rem; }
+.settings-hud .prefsline {
+  gap: .65rem 1.5rem;
+  min-width: 0;
+}
+.settings-hud .prefsline + .prefsline { padding-top: 1.05rem; }
+.settings-hud .prefsline > div:first-child { min-width: 0; max-width: 65ch; }
+/* Keep the explanation reachable by search and F1 while motion is off. */
+.settings-hud .prefsline > [data-wave-toggle][aria-disabled=true] {
+  color: var(--dim);
+  background: var(--soft);
+  cursor: default;
+}
+.settings-hud .prefsline > .button,
+.settings-hud .prefsbody .inline.spread > .button {
+  min-height: 2.32rem;
+  max-width: 100%;
+  padding: .46rem .8rem;
+  font-size: .91rem;
+}
+.settings-hud .mode-field {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .62rem 1rem;
+}
+.settings-hud .mode-field > small { flex: 1 1 19rem; }
+.settings-hud .mode-field .mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 17.75rem);
+  padding: .26rem;
+  background: var(--panel);
+}
+.settings-hud .mode-field .button.plain {
+  white-space: normal;
+  min-width: 0;
+  padding-inline: .35rem;
+  min-height: 2.1rem;
+}
+.settings-hud :is(.themegrid, .languagegrid) { gap: .5rem; }
+.settings-hud .prefsbody .languagegrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(10.3rem, 100%), 1fr));
+}
+.settings-hud :is(.themegrid, .languagegrid) > .button {
+  min-width: 0;
+  min-height: 2.65rem;
+  padding: .5rem .65rem;
+  gap: .5rem;
+  font-size: .94rem;
+  border-radius: .55rem;
+}
+.settings-hud .languagegrid .langflag { width: 1.5rem; height: 1rem; flex: none; }
+.settings-hud .prefs-zoom label {
+  display: grid;
+  grid-template-columns: auto minmax(8rem, 1fr) auto;
+  gap: .5rem 1rem;
+  align-items: center;
+}
+.settings-hud .prefs-zoom input { width: 100%; min-width: 0; margin: 0; }
+.settings-hud .prefs-extra > summary {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  width: fit-content;
+  padding-block: .4rem;
+  border-radius: .3rem;
+  color: var(--ink);
+  font-size: .94rem;
+}
+.settings-hud .prefs-extra > summary:hover { text-decoration: underline; }
+.settings-hud .prefs-extra > summary > svg { flex: none; }
+.settings-hud .prefs-extra[open] > summary > svg { transform: rotate(90deg); }
+.settings-hud .prefs-extra .formgrid {
+  margin-top: .75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: .9rem;
+  align-items: center;
+}
+.settings-hud .prefs-extra .formgrid > label { min-width: 0; }
+.settings-hud :is(.prefsnav button, .prefs-extra summary):focus-visible {
+  outline: 2px solid var(--emphasis);
+  outline-offset: 2px;
+}
+@container settings-hud (max-width: 54rem) {
+  .settings-hud .prefs { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .settings-hud .prefsnav {
+    position: static;
+    flex-direction: row;
+    max-height: none;
+    padding-bottom: .55rem;
+    border-bottom: 1px solid var(--line);
+    overscroll-behavior-inline: contain;
+  }
+  .settings-hud .prefsnav .button { white-space: nowrap; }
+}
+@container settings-hud (max-width: 38rem) {
+  .settings-hud .prefs-zoom label { grid-template-columns: minmax(0, 1fr); }
+  .settings-hud .prefsbody .energypick { grid-template-columns: minmax(0, 1fr); }
+  .settings-hud .prefsline > div:first-child { flex-basis: 100%; }
+}
+@media (forced-colors: active) {
+  .settings-hud :is(.prefsnav, .mode-switch, .themegrid, .languagegrid) .button[aria-pressed=true] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .settings-hud :is(.prefsnav, .mode-switch, .themegrid, .languagegrid) .button:focus-visible {
+    outline: 2px dashed ButtonText;
+    outline-offset: 2px;
+  }
+}

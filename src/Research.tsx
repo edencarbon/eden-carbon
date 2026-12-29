@@ -19,8 +19,8 @@ import {
   Square,
   X,
 } from 'lucide-react'
-import { getProject, go, route, notify, useStateData } from './client'
-import { languages, language, localTitle, regional, tr } from './i18n'
+import { getProject, go, open, route, notify, useStateData } from './client'
+import { languages, language, localTitle, regional, spaceName, tr } from './i18n'
 import { Button, Help, PageHead, Select } from './ui'
 import {
   author,
@@ -67,8 +67,10 @@ function QueryBar({ project }: { project: string }) {
   const [to, maxYear] = useState('')
   const [list, collect] = useState<Citation[]>([])
   const [review, showReview] = useState(false)
-  const [last, savedId] = useState('')
-  const note = s.notes.find((n) => n.id === last)
+  const [last, setLast] = useState<{ id: string; selection: Citation[] }>()
+  const note = last && s.notes.find((n) => n.id === last.id && !n.archived)
+  const reviewed = !!note && last?.selection === list
+  const hasBasket = !!list.length || !!note || !!report?.providers.some(batch=>batch.results.length)
   const papers = providers.includes('crossref')
   const running = work === 'running' || work === 'stopping'
   function toggleProvider(p: Provider) {
@@ -92,6 +94,7 @@ function QueryBar({ project }: { project: string }) {
       })
   }
   const queryInput = useRef<HTMLInputElement>(null)
+  const basket = useRef<HTMLElement>(null)
   const deep = route.use().target === 'deep' && !work && !preview && !review
   const title = deep ? 'Ricerca approfondita' : 'Ricerca web'
   function prepare(value: string, code: string) {
@@ -101,7 +104,9 @@ function QueryBar({ project }: { project: string }) {
     go('research')
     requestAnimationFrame(() => queryInput.current?.focus())
   }
-  const projectName = localTitle(getProject(s).name)
+  const activeProject = getProject(s)
+  const space = s.spaces.find(row=>row.id === activeProject.space)
+  const projectName = (space ? spaceName(space.name)+' / ' : '') + localTitle(activeProject.name)
   return (
     <div className="rs-view" data-testid="research">
       <PageHead title={tr(title)}>
@@ -121,11 +126,17 @@ function QueryBar({ project }: { project: string }) {
       {!deep && <>
       {blocked && (
         <div className="rs-alert" role="status">
-          <ShieldCheck size={18} />
-          <span>{tr('Ricerca disattivata in modalità locale, in pausa o dopo lo stop.')}</span>
+          <ShieldCheck size={18} aria-hidden />
+          <span>
+            {tr('Ricerca disattivata.')}{' '}
+            {s.profile.offline && tr('Per usare i servizi web, disattiva «Solo locale» nel profilo e salva.')}
+            {s.profile.offline && (s.paused || s.stopped) && ' '}
+            {s.stopped ? tr('Arresto globale attivo. Riattiva la coda per proseguire.')
+              : s.paused && tr('La coda è in pausa. Riattivala per proseguire.')}
+          </span>
           {s.profile.offline && (
-            <Button className="small" onClick={() => go('settings')}>
-              {tr('Impostazioni')}
+            <Button className="small" onClick={() => open('profile')}>
+              {tr('Apri profilo')}<ArrowRight size={15} aria-hidden/>
             </Button>
           )}
         </div>
@@ -161,30 +172,35 @@ function QueryBar({ project }: { project: string }) {
             </Button>
           ) : (
             <Button primary type="submit" disabled={blocked || !!work || query.trim().length < 2}>
-              <Globe2 size={19} />
-              {tr('Anteprima invio')}
-              <ArrowRight size={17} />
+              {work==='planning' ? <LoaderCircle size={17} className="spin" aria-hidden/> : <Globe2 size={17} aria-hidden/>}
+              {work==='planning' ? tr('Preparazione anteprima…') : tr('Anteprima invio')}
+              {!work && <ArrowRight size={15} aria-hidden/>}
             </Button>
           )}
         </div>
         <div className="rs-fields">
-          <div className="rs-selector" role="group" aria-label={tr('Servizi di ricerca')}>
-            {sources.map((p) => {
-              const active = providers.includes(p)
-              const Icon = p === 'wikipedia' ? BookOpen : GraduationCap
-              return (
-                <Button
-                  key={p}
-                  disabled={!!work}
-                  aria-pressed={active}
-                  onClick={() => toggleProvider(p)}
-                  hint={tr(p === 'wikipedia' ? wikiInfo : crossInfo)}
-                >
-                  {active ? <Check size={17} /> : <Icon size={17} />}
-                  {names[p]}
-                </Button>
-              )
-            })}
+          <div className="rs-services">
+            <span>{tr('Scegli una o entrambe le fonti')}</span>
+            <div className="rs-selector" role="group" aria-label={tr('Servizi di ricerca')}>
+              {sources.map((p) => {
+                const active = providers.includes(p)
+                const Icon = p === 'wikipedia' ? BookOpen : GraduationCap
+                return (
+                  <Button
+                    key={p}
+                    disabled={!!work}
+                    label={names[p]}
+                    aria-pressed={active}
+                    aria-disabled={(active && providers.length === 1) || undefined}
+                    onClick={() => toggleProvider(p)}
+                    hint={tr(p === 'wikipedia' ? wikiInfo : crossInfo)}
+                  >
+                    {active ? <Check size={16} aria-hidden /> : <Icon size={16} aria-hidden/>}
+                    <span>{names[p]}<small>{tr(p === 'wikipedia' ? 'Estratti enciclopedici' : 'Pubblicazioni e DOI')}</small></span>
+                  </Button>
+                )
+              })}
+            </div>
           </div>
           {providers.includes('wikipedia') && (
             <label>
@@ -240,7 +256,7 @@ function QueryBar({ project }: { project: string }) {
         <div className="rs-hint">
           <ShieldCheck size={17} />
           <small>
-            {tr('Servizi pubblici senza chiave. Controlla i termini prima di inviarli.')}
+            {tr('Non serve una chiave API. I servizi ricevono i termini solo dopo la tua conferma.')}
             {papers ? ' ' + tr('Il filtro per anno si applica a Crossref.') : ''}
           </small>
         </div>
@@ -250,7 +266,7 @@ function QueryBar({ project }: { project: string }) {
           {tr(error)}
         </div>
       )}
-      <div className="rs-work">
+      <div className="rs-work" data-basket={hasBasket}>
         <div className="rs-results">
           {running ? (
             <div className="rs-loading panel" role="status">
@@ -261,32 +277,20 @@ function QueryBar({ project }: { project: string }) {
           ) : report ? (
             <Results report={report} selected={list} toggle={toggle} />
           ) : (
-            <div className="rs-overview panel">
-              <h2>{tr('Scegli una o entrambe le fonti')}</h2>
-              <div>
-                <BookOpen />
-                <div>
-                  <strong>Wikipedia</strong>
-                  <p>{tr(wikiInfo)}</p>
-                </div>
-              </div>
-              <div>
-                <GraduationCap />
-                <div>
-                  <strong>Crossref</strong>
-                  <p>{tr(crossInfo)}</p>
-                </div>
-              </div>
-            </div>
+            <ol className="rs-overview" aria-label={tr('Dalla ricerca alla nota')}>
+              <li><strong>{tr('Prepara la ricerca')}</strong><p>{tr('Scrivi solo termini pubblici. In anteprima vedrai gli indirizzi dei servizi.')}</p></li>
+              <li><strong>{tr('Scegli le fonti')}</strong><p>{tr('Usa «Aggiungi» sui risultati da citare. Puoi unire più ricerche.')}</p></li>
+              <li><strong>{tr('Salva nella biblioteca')}</strong><p>{tr('Con «Rivedi nota» puoi modificare titolo e riferimenti prima di salvare.')}</p></li>
+            </ol>
           )}
         </div>
-        <aside className="panel rs-basket">
-          <header>
+        {hasBasket && <aside ref={basket} tabIndex={-1} className="panel rs-basket" aria-label={tr('Fonti raccolte')}>
+          <header aria-live="polite" aria-atomic="true">
             <h2>{tr('Fonti raccolte')}</h2>
             <strong>{list.length}</strong>
           </header>
           <small>
-            {tr('Progetto')} · {projectName}
+            {tr('Progetto')} · <bdi>{projectName}</bdi>
           </small>
           {list.length ? (
             <ol>
@@ -310,38 +314,39 @@ function QueryBar({ project }: { project: string }) {
           ) : (
             <p>{tr('Aggiungi i risultati da citare e controlla la nota prima di salvarla.')}</p>
           )}
-          <div className="rs-actions">
+          {!!list.length && !reviewed && <small>{tr('Salva la raccolta prima di lasciare questa pagina.')}</small>}
+          {reviewed && <small role="status" className="rs-saved"><Check size={16} aria-hidden/>{tr('Nota con fonti salvata')}</small>}
+          {!!list.length && <div className="rs-actions">
             <Button
               className="small"
-              primary={!!list.length}
+              primary={!reviewed}
               onClick={() => showReview(true)}
-              disabled={!list.length}
             >
               <BookMarked size={18} />
-              {tr('Rivedi nota')}
+              {reviewed ? tr('Crea un’altra nota') : tr('Rivedi nota')}
             </Button>
             <Button
-              className="icon"
-              label={tr('Copia riferimenti')}
-              disabled={!list.length}
+              className="small plain"
               onClick={() => copy(bibliography(list, tr))}
             >
-              <Clipboard size={18} />
+              <Clipboard size={16} aria-hidden/>{tr('Copia riferimenti')}
             </Button>
-          </div>
-          {!!list.length && <Button className="small" disabled={!!work} onClick={() => go('research','deep')}>
-            <BookMarked size={17}/>{tr('Ricerca approfondita')}
-          </Button>}
-          {!!list.length && <small>{tr('Salva la raccolta prima di lasciare questa pagina.')}</small>}
+          </div>}
           {note && (
-            <Button className="plain small" onClick={() => go('library', last)}>
+            <Button className={reviewed ? 'small' : 'small plain'} primary={reviewed} onClick={() => go('library', note.id)}>
               <BookOpen size={16} />
-              {tr('Apri nota salvata')}
+              {reviewed ? tr('Apri nota salvata') : tr('Apri la nota precedente')}
               <ArrowRight size={15} />
             </Button>
           )}
-        </aside>
+        </aside>}
       </div>
+      {!!list.length && report && !reviewed && <Button className="small rs-jump" onClick={() => {
+        basket.current?.focus({ preventScroll: true })
+        basket.current?.scrollIntoView({ block: 'start' })
+      }}>
+        <BookmarkCheck size={16} aria-hidden/>{tr('Vai alle fonti raccolte')} · {list.length}
+      </Button>}
       </>}
       {preview && <Confirmation preview={preview} accept={() => void start()} close={() => void cancel()} />}
       {review && (
@@ -351,7 +356,7 @@ function QueryBar({ project }: { project: string }) {
           sources={list}
           close={() => showReview(false)}
           saved={(n) => {
-            savedId(n.id)
+            setLast({ id:n.id, selection:list })
             showReview(false)
           }}
         />
@@ -375,10 +380,11 @@ function Results({
   const rows = useMemo(() => allEntries(report), [report])
   const results = useMemo(() => localFilter(rows, q, provider, sort), [rows, q, provider, sort])
   const marks = new Set(selected.map(keyOf))
+  const filtered = !!q.trim() || provider!=='all'
   return (
     <section className="rs-output" data-testid="research-results">
       <div className="rs-output-head">
-        <h2 dir="auto">{report.request.query}</h2>
+        <h2><bdi>{report.request.query}</bdi></h2>
         <span>
           {tr('Risultati')} · {results.length} / {rows.length}
         </span>
@@ -434,10 +440,15 @@ function Results({
             value={sort}
             onChange={(v) => order(v as 'rank' | 'newest')}
           />
+          {filtered && <Button className="small plain" onClick={()=>{filter(''); choose('all')}}>
+            <X size={15} aria-hidden/>{tr('Azzera filtri')}
+          </Button>}
         </div>
       )}
       {!results.length && !report.providers.every((b) => b.issue) && (
-        <p className="rs-alert">{tr('Nessuna fonte trovata. Modifica i termini o i filtri.')}</p>
+        <p className="rs-alert" role="status">{filtered
+          ? tr('Nessuna corrispondenza. Puoi azzerare i filtri senza ripetere la ricerca.')
+          : tr('Nessuna fonte trovata. Modifica i termini o i filtri.')}</p>
       )}
       {results.map((s) => {
         const picked = marks.has(keyOf(s))
@@ -459,7 +470,7 @@ function Results({
                 onClick={() => toggle(s)}
               >
                 <Icon size={17} />
-                {tr(picked ? 'Aggiunta' : 'Aggiungi')}
+                {tr(picked ? 'Rimuovi' : 'Aggiungi')}
               </Button>
             </header>
             <div className="rs-meta">

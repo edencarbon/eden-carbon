@@ -1,6 +1,6 @@
 // Self-contained function serialized by Playwright, called before the Vite entry point.
 // Derived from tests/localization.mjs. No imports, host IPC, fetches, paths or credentials.
-export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTest=false,secondaryTest=false,dailyTest=false,lightLaunch=false,coordinatorTest=false}) {
+export function isolatedBridge({origin, pins, ids, words, firstRun=false,homeComposition=false,notesTest=false,secondaryTest=false,dailyTest=false,lightLaunch=false,coordinatorTest=false,organizeTest=false}) {
   if (location.origin !== origin || window !== window.top) return
   const faults = [], calls = []
   function reject(method) {
@@ -23,6 +23,9 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
   const settings = {model:ids.alpha,mode:'Diretta',task:'Chat',context:4096,limit:1024,budget:80000,
     preset:'Bilanciato',temperature:0.55,instructions:''}
   const project = ids.project
+  const themes = ['dark','light','system','graphite','midnight','nebula','alpine','cinder','forest','plum','ink','slate']
+  const accents = ['default','amethyst','ocean','amber','leaf','rose','iris','sky','cyan','jade','lime','lemon','coral','crimson','orchid','peach']
+  const backdrops = ['interactive','still','off']
   function step(job, task, text) {
     return {agent:'A02',name:'Ricerca',task,model:ids.alpha,modelName:models[0].name,context:4096,limit:1024,
       status:'done',job,text,used:22,error:''}
@@ -54,6 +57,72 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
     projects:[{id:project,name:'Progetto sintetico',space:'s',data:{},modified:now,archived:0,favorite:0}],
     spaces:[{id:'s',name:'Studio e compiti',icon:'folder',private:0}],
     notes:[],assets:[],messages:[],jobs,downloads:{waiting:[],active:[]},
+  }
+  let nextChat=704
+  const chatId=n=>n.toString(16).padStart(32,'0')
+  if(organizeTest){
+    state.profile.start='chat'
+    state.connection=null
+    state.chats=['Chat corrente','Chat recente','Chat laterale','Chat di riserva'].map((title,index)=>({
+      id:index?chatId(701+index):ids.chat,title,created:now-index,modified:now-index,draft:'',refs:[],hasDraft:index===1,
+    }))
+  }
+  // The snapshot contains only the active project's chats and objects.
+  // A row action can target a different chat without switching the composer.
+  let holdFirstRemoval=organizeTest
+  function removeChat(args){
+    const row=state.chats.find(item=>item.id===args.chat)
+    if(Object.keys(args).sort().join(' ')!=='chat consent modified project title'||args.consent!==true||
+       !row||row.title!==args.title||row.modified!==args.modified)reject('chat.delete.fields')
+    const active=['queued','starting','running','writing','paused']
+    if(state.jobs.some(job=>job.chat===row.id&&active.includes(job.status))||
+       state.chat===row.id&&state.messages.some(message=>active.includes(message.status)||message.status==='streaming'))
+      reject('chat.delete.busy')
+    if(holdFirstRemoval){
+      holdFirstRemoval=false
+      calls.push({method:'chat.delete',...args})
+      throw new Error('La chat ha una richiesta in corso. Attendi o interrompila prima di eliminarla.')
+    }
+    state.chats=state.chats.filter(item=>item!==row)
+    let selected=null
+    if(row.id===state.chat){
+      if(!state.chats.length){
+        const id=chatId(++nextChat),modified=now+nextChat
+        state.chats.push({id,title:'Nuova chat',created:modified,modified,draft:'',refs:[]})
+      }
+      selected=state.chats.reduce((a,b)=>a.modified>=b.modified?a:b).id
+      state.chat=selected
+      state.messages=[]
+    }
+    return {id:row.id,chat:state.chat,selected}
+  }
+  // Simulate each native dependency refusing deletion. Recording an
+  // attempt separately from the object list catches unintended retries.
+  const agentBlocks=organizeTest?[
+    'Termina i lavori attivi dell’agente prima di eliminarlo.',
+    'Sostituisci l’agente nelle automazioni salvate prima di eliminarlo.',
+    'Sostituisci l’agente negli incarichi della squadra ancora da assegnare.',
+  ]:[]
+  function removeAgent(args){
+    const row=state.objects.find(item=>item.id===args.id)
+    if(Object.keys(args).sort().join(' ')!=='chat consent id kind project rev'||args.chat!==state.chat||
+       args.consent!==true||args.kind!=='agent'||row?.kind!=='agent'||args.rev!==row.rev)reject('object.delete.fields')
+    if(state.jobs.some(job=>['agent','routine'].includes(job.kind)&&job.spec?.agent===row.id&&
+       ['queued','starting','running','writing','paused'].includes(job.status)))reject('object.delete.busy')
+    for(const item of state.objects){
+      if(!['routineTemplate','delegation'].includes(item.kind))continue
+      for(const step of item.data.steps||[]){
+        if(step.agent!==row.id)continue
+        if(item.kind==='routineTemplate'||!state.jobs.some(job=>
+           job.kind==='agent'&&job.parent===item.id&&job.spec?.step===step.id))reject('object.delete.dependency')
+      }
+    }
+    if(agentBlocks.length){
+      calls.push({method:'object.delete',...args})
+      throw new Error(agentBlocks.shift())
+    }
+    state.objects=state.objects.filter(item=>item!==row)
+    return null
   }
   let firstSample, lightBasalt
   if(lightLaunch){
@@ -391,6 +460,12 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
     }
     if(lightLaunch&&!['snapshot','system','remote.signal'].includes(method))reject(method)
     if(coordinatorTest&&JSON.stringify(args).includes('draft-private-marker'))reject('coordinator text left the editor')
+    if(organizeTest&&(method==='chat.delete'||method==='object.delete')){
+      if(args.project!==state.project||!state.projects.some(item=>item.id===args.project&&!item.archived))reject('delete.project')
+      const result=method==='chat.delete'?removeChat(args):removeAgent(args)
+      calls.push({method,...args})
+      return result
+    }
     if (args.consent !== undefined) reject('consent')
     calls.push({method,id:args.id,scope:args.scope,kind:args.kind,project:args.project})
     if(notesTest&&method.startsWith('note.'))return fixtureNote(method,args)
@@ -421,8 +496,15 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
       case 'profile': {
         const mode = args.value?.mode
         if (!['simple','advanced'].includes(mode)) reject('profile.mode')
-        if(firstRun){
-          if(!['en','fr','it','de','es'].includes(args.value.locale)||!['dark','light','system','graphite'].includes(args.value.theme))reject('language or theme')
+        if(args.value.wavePaused!==undefined){
+          if(typeof args.value.wavePaused!=='boolean')reject('profile.wavePaused')
+          state.profile.wavePaused=args.value.wavePaused
+        }
+        if(firstRun||homeComposition){
+          const {locale,theme,accent,backdrop}=args.value
+          if(!['en','fr','it','de','es'].includes(locale)||!themes.includes(theme))reject('language or theme')
+          if(accent!==undefined&&!accents.includes(accent))reject('profile.accent')
+          if(backdrop!==undefined&&!backdrops.includes(backdrop))reject('profile.backdrop')
           Object.assign(state.profile,args.value)
         }
         state.profile.mode = mode
@@ -484,7 +566,10 @@ export function isolatedBridge({origin, pins, ids, words, firstRun=false,notesTe
   }
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
     faults,calls,model:state.settings.model,api:!!state.connection?.active,mode:state.profile.mode,theme:state.profile.theme,
-    pendingProfile:!!releaseProfile,pendingDraft:!!releaseDraft,currentChat:state.chat,
+    accent:state.profile.accent??'default',backdrop:state.profile.backdrop??'interactive',
+    chats:state.chats.map(({id,title,modified})=>({id,title,modified})),
+    agents:state.objects.filter(item=>item.kind==='agent').map(({id,name,rev})=>({id,name,rev})),
+    pendingProfile:!!releaseProfile,pendingDraft:!!releaseDraft,project:state.project,currentChat:state.chat,
     notesTest:notesTest?{pending:!!release,commits}:undefined,
     secondaryTest:secondary?.report(),
     launch:lightLaunch?{start:state.profile.start,automatic:state.update.auto,gpu:state.profile.gpuMonitor}:undefined,

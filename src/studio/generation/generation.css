@@ -1,8 +1,12 @@
+.gen-layout {
+  container: generator / inline-size;
+  min-width: 0;
+}
 .gen-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 37fr) minmax(0, 63fr);
+  grid-template-columns: clamp(24rem, 39%, 32rem) minmax(0, 1fr);
   align-items: start;
-  gap: var(--gap);
+  gap: min(var(--gap), 1.15rem);
   font-variant-numeric: tabular-nums;
 }
 .gen-editor, .gen-preview {
@@ -11,15 +15,20 @@
   border-radius: var(--radius);
 }
 .gen-editor {
-  padding: clamp(1rem, 1.65vw, 2rem);
+  padding: clamp(1rem, 1.5cqi, 1.35rem);
   display: grid;
-  gap: 1.2rem;
+  gap: 0.8rem;
   container-type: inline-size;
+}
+fieldset.gen-controls {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .gen-controls, .gen-submit, .gen-pending, .gen-loading {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: 0.85rem;
   align-items: stretch;
   min-inline-size: 0;
 }
@@ -28,10 +37,13 @@
 }
 .gen-resources {
   display: grid;
-  gap: 0.55rem;
-  padding-top: 0.9rem;
+  gap: 0.45rem;
+  padding-top: 0.8rem;
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
+}
+.gen-resources > small, .gen-ffmpeg > small {
+  font-size: 0.86rem;
 }
 .gen-resources small {
   color: var(--dim);
@@ -58,8 +70,9 @@
 .gen-launch details code { margin-top: .65rem; }
 .gen-paths {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 0.6rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.35rem;
 }
 .gen-paths[data-guided='true'] {
   grid-template-columns: minmax(0, 1fr);
@@ -69,7 +82,46 @@
 }
 .gen-paths > .button, .gen-steps > li > .button {
   white-space: normal;
-  min-height: 2.8rem;
+  min-height: 2.55rem;
+  font-size: 0.92rem;
+}
+.gen-paths .button:is(.gen-first, .gen-path) {
+  display: grid;
+  align-items: center;
+  align-content: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.13rem 0.6rem;
+  text-align: left;
+  font-weight: 580;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.5rem;
+}
+.gen-paths .button.gen-first {
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.gen-paths .button.gen-path {
+  background: var(--soft);
+}
+.gen-paths .button.gen-path:not(:disabled):hover {
+  background: var(--hover);
+}
+.gen-paths .button:is(.gen-first, .gen-path) svg {
+  grid-row: 1 / 3;
+}
+.gen-paths .button.gen-first svg:last-child {
+  grid-column: 3;
+}
+.gen-paths .button:is(.gen-first, .gen-path) span {
+  grid-column: 2;
+}
+.gen-paths .button:is(.gen-first, .gen-path) span + span {
+  font-size: 0.83rem;
+  font-weight: 430;
+  color: var(--dim);
+}
+.gen-paths .button.gen-first.primary span + span {
+  color: var(--muted-inverse);
 }
 .gen-steps {
   margin: 0;
@@ -103,7 +155,7 @@
   background: var(--darker);
   padding: 0.24rem;
   border: 1px solid var(--line);
-  border-radius: 0.76rem;
+  border-radius: 0.62rem;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.24rem;
@@ -112,13 +164,15 @@
   justify-content: center;
   font-weight: 525;
   color: var(--dim);
-  min-height: 2.45rem;
-  border-radius: 0.52rem;
+  font-size: 0.95rem;
+  min-height: 2.25rem;
+  border-radius: 0.42rem;
 }
 .gen-switch .button.plain[aria-pressed='true'],
 .gen-switch .button.plain[aria-pressed='true']:not(:disabled):hover {
-  background: var(--silver);
-  color: var(--inverse);
+  background: var(--hover);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .gen-bar, .gen-check, .gen-ffmpeg, .gen-saves, .gen-seed,
 .gen-prompt > span, .gen-inputs > * > span, .gen-pending [role='status'] {
@@ -135,27 +189,58 @@
 }
 .gen-bar h3 {
   flex: 1 1 auto;
-  font-size: 1.1rem;
+  font-size: 1rem;
   letter-spacing: -0.02em;
+}
+.gen-bar.gen-recipe {
+  gap: 0.15rem 0.5rem;
+}
+.gen-bar.gen-recipe h3, .gen-bar.gen-recipe span {
+  font-size: 0.86rem;
+  letter-spacing: 0;
+}
+.gen-bar.gen-recipe h3 {
+  font-weight: 570;
+}
+.gen-prompt .gen-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.4;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.gen-prompt > span small {
+  min-width: 9.5ch;
+  text-align: end;
+  color: var(--dim);
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 450;
+  letter-spacing: 0;
 }
 .gen-prompt, .gen-inputs > *, .gen-seed label {
   display: grid;
   gap: 0.43rem;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 525;
 }
 .gen-prompt textarea, .gen-seed input, .gen-inputs select {
   font-weight: 400;
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 .gen-prompt textarea {
-  padding: 0.85rem;
-  line-height: 1.55;
-  max-height: 18rem;
+  padding: 0.75rem;
+  line-height: 1.5;
+  max-height: 22rem;
+  resize: vertical;
 }
 .gen-prompt textarea::placeholder {
   color: var(--dim);
-  opacity: 0.9;
+  opacity: 1;
 }
 .gen-workspace input[type='range'] {
   border: 0;
@@ -174,6 +259,23 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 0.9rem;
 }
+.gen-format {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+}
+.gen-format > div:only-child {
+  grid-column: 1 / -1;
+}
+.gen-format > div + div {
+  width: 7rem;
+}
+.gen-format .select, .gen-format .select select {
+  min-height: 2.4rem;
+}
+.gen-format .select select {
+  padding-block: 0.4rem;
+  font-size: 0.9rem;
+}
 .gen-seed {
   align-items: flex-end;
 }
@@ -186,8 +288,8 @@
   min-height: 2.76rem;
 }
 .gen-tuning {
-  border-top: 1px solid var(--line);
-  padding-top: 1rem;
+  border-block: 1px solid var(--subline);
+  padding-block: 0.65rem;
 }
 .gen-dialog summary, .gen-tuning summary {
   font-weight: 520;
@@ -197,12 +299,24 @@
 .gen-tuning summary svg {
   margin: 0 0.22rem;
 }
+.gen-tuning summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+.gen-tuning[open] > summary {
+  margin-bottom: 0.8rem;
+}
 .gen-submit > .button {
-  min-height: 3rem;
+  min-height: 2.65rem;
   font-weight: 550;
 }
 .gen-check {
   gap: 0.5rem;
+  color: var(--ink);
+}
+.gen-check span small {
+  display: block;
+  font-size: 0.83rem;
 }
 .gen-ffmpeg {
   padding-top: 0.85rem;
@@ -237,11 +351,11 @@
   position: sticky;
   top: 0.85rem;
   overflow: hidden;
-  --inset: clamp(1rem, 1.65vw, 2rem);
+  --inset: clamp(1rem, 1.5cqi, 1.35rem);
 }
 .gen-preview > .gen-bar {
-  padding: 0.85rem var(--inset);
-  min-height: 4.2rem;
+  padding: 0.7rem var(--inset);
+  min-height: 3.35rem;
 }
 .gen-matte {
   display: grid;
@@ -255,6 +369,10 @@
   background-position: center center;
   background-size: 1.4rem 1.4rem;
   border-block: 1px solid var(--line);
+}
+.gen-empty {
+  container-type: size;
+  border-bottom: 0;
 }
 .gen-guide {
   position: relative;
@@ -287,9 +405,9 @@
 }
 .gen-guide svg {
   position: absolute;
-  width: 68%;
-  height: 68%;
-  color: var(--slate);
+  width: min(60%, 11rem);
+  height: 60%;
+  color: var(--dim);
 }
 .gen-matte img {
   min-height: 0;
@@ -315,7 +433,8 @@
   font-size: 0.98rem;
 }
 .gen-help {
-  padding: 0.9rem var(--inset) 1.1rem;
+  font-size: 0.86rem;
+  padding: 0.75rem var(--inset);
 }
 .gen-failure {
   background: var(--panel);
@@ -393,12 +512,7 @@
   flex-shrink: 0;
   margin-top: 0.18rem;
 }
-@media (max-width: 1060px) {
-  .gen-workspace {
-    grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
-  }
-}
-@media (max-width: 860px) {
+@container generator (max-width: 48rem) {
   .gen-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -412,6 +526,14 @@
 @media (max-height: 660px) {
   .gen-preview {
     position: static;
+  }
+}
+@container (max-width: 21rem) {
+  .gen-format, .gen-paths {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gen-format > div + div {
+    width: auto;
   }
 }
 @container (max-width: 18rem) {

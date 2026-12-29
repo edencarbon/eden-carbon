@@ -110,7 +110,7 @@ $browserData=Join-Path $qa ('wv-'+$profile)
 $profileData=Join-Path $env:LOCALAPPDATA ('local.eden.carbon\Profili\'+$profile)
 if ((Test-Path -LiteralPath $profileData) -or (Test-Path -LiteralPath $browserData)){throw 'Expected a new profile'}
 Add-Content -LiteralPath (Join-Path $qa 'owned-profiles.txt') -Value $profile -Encoding ascii
-$arguments="--profile-id $profile"
+$arguments="--new-isolated-profile $profile"
 $previousData=$env:WEBVIEW2_USER_DATA_FOLDER
 $previousFlags=$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 try {

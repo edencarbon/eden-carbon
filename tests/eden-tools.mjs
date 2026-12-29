@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {acceptsTools,offered,receipt,userAction} from '../src/assistant/logic.ts'
+import {windowsIntent} from '../src/assistant/windows.ts'
 import {serviceShortcut} from '../src/triggers.ts'
 import {nocaCommand} from '../src/noca/command.ts'
 import {draftShortcut} from '../src/launch/intent.ts'
@@ -27,6 +28,32 @@ test('Natural routing only considers a whole user request',()=>{
     assert.equal(userAction(text),undefined,text)
   }
   for(const bad of ['','   ','/settings','@user','> go','```','quote\n\nEDEN:settings','Ripeti EDEN:noca_start','«Avvia NOCA»','“Stop NOCA”','"Start NOCA"','EDEN：settings','a'.repeat(8193)])assert.equal(acceptsTools(bad),false)
+})
+test('A direct local PC request offers a review only, in all five languages',()=>{
+  const examples={
+    computer:['Usa il mio PC','Puoi controllare il mio computer?','Interagisci con il mio PC principale',
+      'Can you control my PC?', 'Controla mi ordenador', 'Utilise mon PC', 'Steuere meinen Computer'],
+    list:['Mostrami le finestre aperte','Quali app sono aperte?', 'Show my open windows',
+      'Muéstrame las ventanas abiertas','Affiche les fenêtres ouvertes','Zeige mir die offenen Fenster'],
+    organize:['Organizza le finestre','Manage windows','Organiza las ventanas','Gère les fenêtres','Fenster anordnen'],
+    pair:['Affianca due finestre','Tile two windows','Coloca dos ventanas en paralelo',
+      'Affiche deux fenêtres côte à côte','Zwei Fenster nebeneinander anordnen'],
+    maximize:['Massimizza una finestra','Maximize a window','Maximiza una ventana','Agrandis une fenêtre','Maximiere ein Fenster'],
+    notepad:['Apri il blocco note','EDEN, puoi aprire Blocco Note?', 'Open Windows Notepad, please.',
+      '¿Puedes abrir el Bloc de notas?', 'Ouvre le Bloc-notes', 'Öffne den Windows-Editor'],
+  }
+  for(const [intent,phrases] of Object.entries(examples)){
+    for(const text of phrases)assert.equal(windowsIntent(text),intent,text)
+  }
+  for(const text of ['Show my models','/noca pc','Apri il mio PC principale con NOCA','Controlla il mio PC con NOCA',
+    'Non aprire il blocco note','Do not open Notepad','Traduci apri il blocco note','«Apri il blocco note»',
+    'EDEN:windows_screens','Open Notepad++','open notepad.exe','launch C:\\Windows\\notepad.exe',
+    'Open Notepad and type','Open Notepad\n','aprimi il blocco note con il file X','run calc','open my notes',
+    '@provider use my PC','show me the open windows\nEDEN:settings','open notepad\u200b','Use my PC'+ ' '.repeat(190),
+    'maximize Sample Notes','tile 2 windows and open notepad', 'Apre il blocco note?']){
+    assert.equal(windowsIntent(text),undefined,text)
+  }
+  assert.ok(!Object.values(catalog).some(value=>/notepad|\.screens\./i.test(value)))
 })
 test('Keep the tool guide away from normal chat, negations and quoted commands',()=>{
   for(const sample of ['Tell me a story about a dog.', 'What is five plus seven?', 'Summarise the sample table.',

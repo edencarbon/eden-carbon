@@ -32,7 +32,7 @@ Type one of these commands on its own. Each opens a screen for you to review. Op
 
 | Command | Destination |
 | --- | --- |
-| `/basalt` | **Connections → Basalt**. If the managed engine is missing, EDEN opens its setup page in **Components**. |
+| `/basalt` | **Connections → Basalt on this PC**. If the managed engine is missing, EDEN opens its setup page in **Components**. |
 | `/team` | **Agents → Team** for an ordered set of steps with GGUF models. |
 | `/parallel` | **Agents → Parallel team** for concurrent roles on managed Basalt. If Basalt is missing, EDEN opens its setup page. |
 | `/jobs` | **Agents → Jobs** for results and pending approvals. Use `/live` for current activity. |
@@ -110,7 +110,7 @@ Scrivi il comando da solo. Si apre la schermata in cui scegliere cosa fare. L’
 
 | Comando | Dove arrivi |
 | --- | --- |
-| `/basalt` | **Connessioni → Basalt**. Se manca il motore gestito, EDEN apre la scheda di installazione in **Componenti**. |
+| `/basalt` | **Connessioni → Basalt sul PC**. Se manca il motore gestito, EDEN apre la scheda di installazione in **Componenti**. |
 | `/squadra` | **Agenti → Squadra** per scegliere l’ordine dei passaggi con modelli GGUF. |
 | `/parallela` | **Agenti → Squadra parallela** per più ruoli simultanei su Basalt gestito. Se manca Basalt, EDEN apre la scheda di installazione. |
 | `/incarichi` | **Agenti → Lavori** per i risultati e le approvazioni in attesa. Per vedere l’attività in corso usa `/live`. |
@@ -125,7 +125,7 @@ Se stai scrivendo un messaggio, premi **Ctrl+K** e digita il comando nella ricer
 
 ### Ottieni un piano scritto
 
-1. In **Connessioni → Basalt** scegli un modello compatibile gestito da EDEN e premi **Avvia e collega Basalt**. Se hai una sessione manuale aperta, finisci il lavoro nei desktop prima di premere **Ferma NOCA**.
+1. In **Strumenti → Modelli e servizi → Connessioni → Basalt sul PC** scegli un modello compatibile gestito da EDEN e premi **Avvia e collega Basalt**. Se hai una sessione manuale aperta, finisci il lavoro nei desktop prima di premere **Ferma NOCA**.
 2. Scrivi `/noca piano`. Se richiesto, scegli **Esamina collegamento → Collega e avvia NOCA**. Controlla il modello e scrivi l’obiettivo.
 3. Premi **Esamina obiettivo**. Rileggi la richiesta e premi **Genera un piano** per inviarla una volta a Basalt tramite il router locale di NOCA. Valuta tu i passaggi proposti. Il modello non vede il desktop e non esegue le azioni.
 

@@ -1,0 +1,88 @@
+/* Decoration stays outside the hit-test and reading layers. */
+.hud-shell { isolation:isolate }
+.eden-field {
+  --field-color:var(--accent,var(--eden-particle,var(--theme-dot,var(--silver))));
+  color:var(--field-color);
+  pointer-events:none;
+  user-select:none;
+  position:relative;
+  contain:paint;
+}
+.eden-field>svg,.eden-field>canvas {
+  position:absolute; inset:0; width:100%; height:100%; display:block; overflow:visible
+}
+.home-wave { position:relative; width:min(100%,110rem); margin-inline:auto }
+.eden-mark {
+  width:min(100%,110rem);
+  margin-inline:auto;
+  height:clamp(7.7rem,14dvh,12.5rem);
+  background:radial-gradient(ellipse 29% 56% at 50% 50%,color-mix(in srgb,currentColor 7.5%,transparent),transparent);
+  mask-image:linear-gradient(to right,transparent,#000 13%,#000 87%,transparent);
+}
+.eden-ribbon {
+  position:fixed;
+  inset-inline:var(--hud-w,0px) 0;
+  top:calc(50dvh - 13vw);
+  height:26vw;
+  z-index:-1;
+  opacity:.25;
+  mask-image:linear-gradient(to right,transparent,#000 9%,transparent 33%,transparent 67%,#000 91%,transparent);
+}
+.view-chat:not(:has(.chat-shelf))>.eden-ribbon { opacity:.3 }
+.view-chat:has(.chat-shelf)>.eden-ribbon {
+  mask-image:linear-gradient(to right,transparent 11%,#000 20%,transparent 29%,transparent 80%,#000 98%,transparent);
+}
+/* Follow the reading column as the user toggles chat history or details.
+   A fixed mask on the viewport alone can leave a moving dot under a glyph. */
+@media (min-width:641px) and (forced-colors:none) {
+  .view-chat:has(>.eden-ribbon) .chat-log .messages:has(>.bubble.assistant) {
+    --reading-shade:color-mix(in srgb,var(--bg) 78%,transparent);
+    background-image:linear-gradient(to right,transparent,var(--reading-shade) 1.5rem,
+      var(--reading-shade) calc(100% - 1.5rem),transparent);
+  }
+}
+@media (max-width:1100px){
+  .eden-ribbon { height:32vw;top:calc(50dvh - 16vw);opacity:.2 }
+}
+@media (max-height:745px){
+  .eden-mark { height:5.7rem;max-width:56rem }
+  .home-wave { max-width:56rem }
+}
+@media (max-width:640px) {
+  .eden-mark { height:6rem }
+  .eden-ribbon { display:none }
+}
+@media (forced-colors:active) { .home-wave,.eden-field { display:none } }
+.backdrop-choice {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.82rem;
+}
+.backdrop-choice>div:first-child { flex:2 1 22rem; display:grid;gap:.56rem }
+.backdrop-choice h3 { font-size:1rem }
+.backdrop-choice [role=group] {
+  display:flex; flex-wrap:wrap; gap:.3rem; padding:.2rem;
+  background:var(--bg); width:fit-content;
+  border-radius:.72rem; border:1px solid var(--line);
+}
+.backdrop-choice .button.plain {
+  justify-content:center; flex:1 1 auto; padding:.42rem .68rem;
+  gap:.38rem; border-radius:.5rem; color:var(--dim)
+}
+.backdrop-choice .button.plain[aria-pressed=true] {
+  color:var(--selection-fg);background:var(--selection-bg);font-weight:600;
+  box-shadow:inset 0 0 0 1px currentColor
+}
+.backdrop-choice small { font-size:.84rem;line-height:1.4 }
+.backdrop-sample {
+  flex:1 1 16rem; position:relative; border-radius:.76rem;
+  border:1px solid var(--line); background:var(--bg);overflow:hidden;
+}
+.backdrop-sample .eden-mark,.backdrop-sample { height:6.25rem }
+@media (forced-colors:active) {
+  .backdrop-choice .button[aria-pressed=true] {text-decoration:underline}
+  .backdrop-choice .button:focus-visible {outline:2px dashed ButtonText;outline-offset:2px}
+  .backdrop-sample {display:none}
+}

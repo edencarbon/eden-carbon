@@ -55,7 +55,9 @@ export function Invite({ invite, origin, panel, busy }: {
   return <Dialog title={tr('Codice di abbinamento')} onClose={cancel}
     footer={<Button disabled={busy} onClick={cancel}>{tr('Ritira codice')}</Button>}>
     <div className="rm-dialog">
-      <p>{tr('Apri questo indirizzo sul dispositivo. Se appare un errore del certificato, fermati.')}</p>
+      <p>{tr(origin.startsWith('https://127.0.0.1:')
+        ? 'Apri l’indirizzo su questo PC. Se appare un errore del certificato, fermati.'
+        : 'Apri questo indirizzo sul dispositivo. Se appare un errore del certificato, fermati.')}</p>
       <code className="rm-address" dir="ltr">{origin}</code>
       <p>{tr('Inserisci il codice nella pagina HTTPS. Tienilo privato. Scade alle {time}.', { time: time(invite.expires) })}</p>
       <output className="rm-code" dir="ltr" aria-label={tr('Codice monouso')}>
@@ -69,7 +71,7 @@ export function Invite({ invite, origin, panel, busy }: {
 function Choices({ device, scopes, select }: { device: Device; scopes: Scope[]; select: (next: Scope[]) => void }) {
   return <>
     <p>{tr('Confronta tutti i 12 caratteri con il dispositivo. Il nome è scelto da chi richiede l’accesso.')}</p>
-    <output className="rm-match" dir="ltr">{comparison(device.id)}</output>
+    <output className="rm-match" dir="ltr" aria-label={tr('Codice di confronto')}>{comparison(device.id)}</output>
     <fieldset className="rm-permissions">
       <legend>{tr('Concedi solo i permessi necessari')}</legend>
       {device.scopes.map(scope => <label key={scope}>

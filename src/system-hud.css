@@ -1,0 +1,148 @@
+/* Match the space available after the rail, regardless of the window zoom. */
+.shell.view-system .system-metrics {
+  container: system / inline-size;
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+  flex: 1 0 auto;
+  grid-template-rows: auto 1fr;
+}
+.shell.view-system .gauges { gap: .75rem; grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.shell.view-system .button.gauge {
+  padding: .92rem 1rem;
+  gap: .6rem;
+  height: auto;
+  min-height: 5.85rem;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.shell.view-system .button.gauge:hover { background:var(--soft) }
+.shell.view-system .button.gauge[aria-pressed=true] {
+  border-color: color-mix(in srgb,var(--selection-fg) 65%,var(--line));
+  background: color-mix(in srgb,var(--selection-bg) 60%,var(--panel));
+  color: var(--ink);
+}
+.shell.view-system .button.gauge > span { font-size:.92rem; color:var(--dim); max-width:100% }
+.shell.view-system .button.gauge[aria-pressed=true] > span { color:var(--selection-fg) }
+.shell.view-system .gauge strong {
+  font-size:clamp(1.12rem,.85rem + .55cqw,1.5rem);
+  font-variant-numeric:tabular-nums;
+  white-space: normal;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+}
+.shell.view-system .button.gauge i {
+  display:flex;
+  height: 1.41rem;
+  width: min(32%,7.4rem);
+  gap: 2px;
+  min-width:46px;
+  overflow: hidden;
+  justify-content:flex-end;
+}
+.shell.view-system .button.gauge i b {background:var(--line); max-width:.29rem}
+.shell.view-system .button.gauge i b.on {background:var(--ink)}
+.shell.view-system .button.gauge[aria-pressed=true] i b.on {background:var(--selection-fg)}
+.shell.view-system .homegrid {
+  grid-template-columns:minmax(0,1.09fr) minmax(0,1fr);
+  min-height:0;
+  margin-top:0;
+  gap:var(--gap);
+}
+.shell.view-system .homegrid .panel { gap:.89rem; padding:var(--pad); min-width:0 }
+.shell.view-system :is(.system-metrics,.windows-memory) h2 { font-size:1.13rem; font-weight:640; line-height:1.32 }
+.shell.view-system .meter-heading { align-items:baseline }
+.shell.view-system .meter-heading h2 { flex:1 1 11rem; flex-wrap:nowrap; align-items:baseline; gap:.5rem }
+.shell.view-system .meter-heading bdi { min-width:0; overflow-wrap:anywhere; text-wrap:pretty }
+.shell.view-system .meter-time { font-variant-numeric:tabular-nums }
+.shell.view-system .meter .chartwrap {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:.52rem;
+  min-height:10.1rem;
+  max-height:23rem;
+  padding-top:.78rem;
+  margin-top:0;
+  color:var(--selection-fg);
+}
+.shell.view-system .meter-plot {
+  position:relative;
+  display:grid;
+  place-items:center;
+  flex:1;
+  min-height:6rem;
+  margin-left:3.2rem;
+}
+.shell.view-system .meter-plot .chart { height:100%; overflow:visible }
+.shell.view-system .meter-plot small {
+  position:relative;
+  text-align:center;
+  text-wrap:balance;
+  color:var(--dim);
+}
+/* The scale belongs to the plot area from y=8 to y=143 in the SVG. */
+.shell.view-system .meter-scale {
+  position:absolute;
+  top:calc(100% * 8 / 156);
+  bottom:calc(100% * 13 / 156);
+  right:calc(100% + .52rem);
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  align-items:flex-end;
+  color:var(--dim);
+  font-size:.8rem;
+  font-variant-numeric:tabular-nums;
+  line-height:0;
+}
+.shell.view-system .meter-summary {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:.25rem .86rem;
+  font-size:.86rem;
+  font-variant-numeric:tabular-nums;
+  color:var(--dim);
+}
+.shell.view-system .meter-summary > span { white-space:nowrap }
+.shell.view-system .meter-summary b { margin-inline-start:.18rem; font-weight:580; color:var(--ink) }
+.shell.view-system .meter .rows { margin-top:auto }
+.shell.view-system .processes .rows { margin:0 }
+.shell.view-system .homegrid .panel .kv { font-size:.95rem; min-height:2.86rem; padding-block:.61rem; gap:.68rem; flex-wrap:wrap }
+.shell.view-system .homegrid .panel .kv > * { min-width:0; overflow-wrap:anywhere }
+.shell.view-system .homegrid .actions { flex-wrap:wrap; gap:.6rem }
+.shell.view-system .homegrid .actions .button { padding:.64rem .8rem; font-size:.94rem; min-height:2.57rem; height:auto }
+.shell.view-system [data-system-service] { gap:.85rem; padding:.9rem var(--pad) }
+@container system (max-width: 68rem) {
+  .shell.view-system .button.gauge { padding:.82rem }
+}
+@container system (54rem < width <= 76rem) or (width <= 39rem) {
+  .shell.view-system .button.gauge > div { flex-direction:column; align-items:stretch }
+  .shell.view-system .button.gauge i { align-self:stretch; width:100%; max-width:none; height:.34rem }
+  .shell.view-system .button.gauge i b { max-width:none }
+}
+@container system (max-width: 54rem) {
+  .shell.view-system .gauges { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .shell.view-system .button.gauge { min-height:5rem; gap:.42rem }
+  .shell.view-system .homegrid { grid-template-columns:minmax(0,1fr) }
+}
+@container system (max-width: 30rem) {
+  .shell.view-system .gauges { gap:.5rem }
+  .shell.view-system .button.gauge { padding:.67rem }
+  .shell.view-system .gauge strong { font-size:1.09rem }
+}
+@media (forced-colors:active) {
+  .shell.view-system .button.gauge[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-4px}
+  /* The browser otherwise paints every segment with the button background. */
+  .shell.view-system .button.gauge i {
+    forced-color-adjust:none;
+    --line:GrayText;
+    --ink:ButtonText;
+    --selection-fg:Highlight;
+  }
+  .shell.view-system .button.gauge i b:not(.on) { align-self:flex-end; height:30% }
+}

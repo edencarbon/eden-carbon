@@ -2,9 +2,52 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { forgetProjectDrafts } from './library/drafts'
 import { Folder, FolderPlus, Trash2, Undo2 } from 'lucide-react'
 import { api, change, date, notify, open } from './client'
-import { Button, Dialog, Empty } from './ui'
+import { Button, Dialog, Empty, SearchBox } from './ui'
 import { tr, spaceName } from './i18n'
 import type { Space } from './types'
+import './spaces-refine.css'
+
+// Match only the displayed names, with the same word and accent rules as the chat project picker.
+export function spaceFilter(query: string) {
+  const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const term = normalize(query).trim()
+  const words = term.split(/\s+/)
+  return {
+    term,
+    matches(name: string) {
+      if (!term) return true
+      const label = normalize(name)
+      return words.every((word) => label.includes(word))
+    },
+  }
+}
+
+type SpaceSearchProps = {
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  shown: number
+  total: number
+}
+export function SpaceSearch({ value, onChange, placeholder, shown, total }: SpaceSearchProps) {
+  return (
+    <div
+      className="space-filter"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !value || e.nativeEvent.isComposing) return
+        e.preventDefault()
+        e.stopPropagation()
+        e.currentTarget.querySelector('input')?.focus()
+        onChange('')
+      }}
+    >
+      <SearchBox value={value} onChange={onChange} placeholder={placeholder} />
+      <small role="status" aria-atomic="true" title={tr('Risultati visualizzati · {shown} su {total}', { shown, total })}>
+        {value.trim() ? tr('{shown} su {total}', { shown, total }) : null}
+      </small>
+    </div>
+  )
+}
 
 interface Overview extends Space {
   digest: string
@@ -138,11 +181,18 @@ function Summary({ item }: { item: Overview }) {
     </div>
   )
 }
-type Props = { action: SpaceAction; show: (next?: SpaceAction) => void; done: (restored?: string) => void }
+type RestoredSpace = Pick<Overview, 'id' | 'projects' | 'archived' | 'removed'>
+type Props = {
+  action: SpaceAction
+  show: (next?: SpaceAction) => void
+  done: (restored?: RestoredSpace) => void
+}
 export function ManageSpace({ action, show, done }: Props) {
   const [rows, set] = useState<Overview[]>(),
     [typed, type] = useState(''),
-    [error, issue] = useState('')
+    [error, issue] = useState(''),
+    [retry, refresh] = useState(0),
+    [query, search] = useState('')
   useEffect(() => {
     let active = true
     const get = async () => {
@@ -160,8 +210,24 @@ export function ManageSpace({ action, show, done }: Props) {
     return () => {
       active = false
     }
-  }, [action])
-  const pending = error ? <p role="alert">{tr(error)}</p> : <p role="status">{tr('Caricamento…')}</p>
+  }, [action, retry])
+  const pending = error ? (
+    <div className="space-summary">
+      <p role="alert">{tr(error)}</p>
+      <Button
+        onClick={() => {
+          issue('')
+          refresh((value) => value + 1)
+        }}
+      >
+        {tr('Riprova')}
+      </Button>
+    </div>
+  ) : (
+    <p role="status">{tr('Caricamento…')}</p>
+  )
+  const filter = spaceFilter(query)
+  const matching = rows?.filter((item) => filter.matches(spaceName(item.name)))
   if (action.type === 'bin')
     return (
       <Dialog
@@ -173,13 +239,22 @@ export function ManageSpace({ action, show, done }: Props) {
           </Button>
         }
       >
-        {!rows ? (
+        {rows && matching && rows.length > 4 && (
+          <SpaceSearch
+            value={query}
+            onChange={search}
+            placeholder={tr('Cerca spazio eliminato…')}
+            shown={matching.length}
+            total={rows.length}
+          />
+        )}
+        {!matching ? (
           pending
-        ) : !rows.length ? (
-          <Empty icon={Folder} title={tr('Nessuno spazio nel cestino')} />
+        ) : !matching.length ? (
+          <Empty icon={Folder} title={tr(filter.term ? 'Nessun risultato' : 'Nessuno spazio nel cestino')} />
         ) : (
-          rows.map((item) => (
-            <div key={item.id} className="space-retired">
+          matching.map((item) => (
+            <article key={item.id} className="space-retired" aria-label={spaceName(item.name)}>
               <Summary item={item} />
               <div className="inline spread wrap">
                 <small>{date(item.stamp!)}</small>
@@ -189,7 +264,7 @@ export function ManageSpace({ action, show, done }: Props) {
                     onClick={async () => {
                       await change('space.restore', { space: item.id, digest: item.digest })
                       notify('Spazio ripristinato')
-                      done(item.id)
+                      done(item)
                     }}
                   >
                     <Undo2 size={17} />
@@ -204,7 +279,7 @@ export function ManageSpace({ action, show, done }: Props) {
                   </Button>
                 </div>
               </div>
-            </div>
+            </article>
           ))
         )}
       </Dialog>

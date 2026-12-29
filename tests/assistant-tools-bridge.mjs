@@ -2,6 +2,8 @@
 // leave this isolated browser context. Nothing reads a file or invokes a tool.
 export const assistantToolsFixture={
   natural:'Show me my models',
+  windows:{computer:'Controlla il mio computer',list:'Mostrami le finestre aperte',
+    maximize:'Massimizza una finestra',notepad:'Apri il blocco note',quote:'«Apri il blocco note»'},
   model:'Fixture local GGUF',
   draft:'Keep my notes open for now.',
   turns:[
@@ -40,6 +42,84 @@ export function assistantToolsBridge({origin,fixture}) {
   const system={gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:200e9,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,fast:2,available:2},at:now,engine:null,engineAvailable:true,adapters:[]}
   let counter=0,snapshots=0,served=0,gesture,navigation,pending,waiting=false,protectFocus=false
+  let pc=false,permit='',lease,pcSeq=1000,noteReview,pcReply='cancelled'
+  const pcEvents=[],display='1'.repeat(64),otherDisplay='2'.repeat(64)
+  // Only a trusted click on the inner review can arm a host operation.
+  // A local text request, list, keyboard focus or arbitrary reply cannot.
+  addEventListener('click',event=>{
+    if(!pc||!event.isTrusted)return
+    const button=event.target.closest?.('button')
+    if(!button)return
+    if(button.matches('[data-chat-tool="open"]')){
+      check(!permit&&!lease&&!pending&&!sent.length,'unexpected tools menu')
+      permit='tools'
+    }
+    if(button.matches('dialog[data-front] button[type=submit]')&&document.querySelector('[data-pc-chat]')){
+      const text=button.textContent.trim()
+      if(text==='Show windows')permit='list'
+      else if(text==='Show available apps')permit='manage'
+      else reject('unrecognised Windows list approval')
+    }
+    if(button.matches('[data-screen="pc-choice"][data-window-action="maximize"]'))permit='maximize'
+    if(button.matches('[data-pc-note-yes]'))permit='notepad'
+  },true)
+  function pcCall(method,a){
+    check(pc&&!sent.length&&!pending,'unexpected host request')
+    const only=keys=>check(exact(a,'project chat'+(keys?' '+keys:'')),'unexpected PC fields')
+    if(method==='desktop.screens.release'){
+      only('session')
+      check(lease&&a.session===lease.session,'unknown PC release')
+      pcEvents.push('release')
+      lease=null
+      if(noteReview){noteReview('revoked');noteReview=undefined}
+      return null
+    }
+    if(method==='desktop.screens.layout'){
+      only('')
+      check(!!document.querySelector('dialog [data-pc-chat]'),'unexpected layout')
+      return [display,otherDisplay].map((id,i)=>({
+        id,number:i+1,x:i*1920,y:0,width:1920,height:1080,primary:!i,current:!i,moveRestricted:false,
+      }))
+    }
+    check(!!document.querySelector('dialog[open] [data-pc-chat]'),'background host request')
+    if(method==='desktop.screens.list'){
+      const action=a.manage===true?'manage':'list'
+      check(!lease&&a.consent===true&&permit===action&&a.display===otherDisplay,'unreviewed window list')
+      only(action==='manage'?'display consent manage':'display consent namesOnly')
+      if(action==='list')check(a.namesOnly===true,'read-only list attempted to request switching')
+      permit=''
+      pcEvents.push(action)
+      const key=id(++pcSeq),session=id(++pcSeq)
+      lease={session,key,action}
+      return {session,windows:[{name:'Sample Notes',key,...(a.manage?{actions:['focus','maximize']}:{})}]}
+    }
+    if(method==='desktop.screens.window'){
+      only('display session target action consent')
+      check(permit==='maximize'&&lease?.action==='manage'&&lease.key===a.target&&a.consent===true&&
+        a.action===permit&&a.display===otherDisplay&&lease.session===a.session,'unreviewed Windows action')
+      permit=''
+      lease=null
+      pcEvents.push('maximize')
+      return {action:'maximize',status:'applied'}
+    }
+    if(method==='desktop.screens.notepad.prepare'){
+      only('')
+      check(!lease&&permit==='notepad','missing explicit Notepad approval')
+      lease={session:id(++pcSeq),action:'notepad'}
+      permit=''
+      pcEvents.push('prepare')
+      return lease.session
+    }
+    if(method==='desktop.screens.notepad'){
+      only('consent session')
+      check(!noteReview&&lease?.action==='notepad'&&lease.session===a.session&&a.consent===true,'invalid Notepad ticket')
+      pcEvents.push(pcReply)
+      if(pcReply==='hold')return new Promise(resolve=>{noteReview=resolve})
+      lease=null
+      return pcReply
+    }
+    reject('unexpected Windows operation '+method)
+  }
 
   function turn({text,tool,markdown}) {
     const seq=state.messages.length+1,created=now+seq*1000
@@ -87,6 +167,10 @@ export function assistantToolsBridge({origin,fixture}) {
     if(!event.isTrusted||event.key!=='Enter'||event.repeat||event.shiftKey||
        !event.target.matches?.('.composer textarea'))return
     const value=event.target.value
+    if(pc){
+      check(Object.values(fixture.windows).includes(value)&&value!==fixture.windows.quote,'unexpected PC input')
+      return
+    }
     if(value===fixture.natural){
       check(!state.models.length&&!sent.length,'direct request must use an empty library')
       navigation='installati'
@@ -127,6 +211,13 @@ export function assistantToolsBridge({origin,fixture}) {
       return state
     }
     check(scoped,'project or chat changed')
+    if(method.startsWith('desktop.'))return pcCall(method,a)
+    if(method==='extension.list'){
+      check(pc&&permit==='tools'&&document.querySelector('dialog[open][data-front] [data-chat-pc]')&&
+        exact(a,'project chat kind activeOnly')&&a.kind==='skill'&&a.activeOnly===true,'unexpected skill lookup')
+      permit=''
+      return []
+    }
     if(method==='noca.status'){
       check(exact(a,'project chat')&&!pending&&fixture.turns[served-1]?.tool==='noca_stop',
         'unexpected NOCA status read')
@@ -136,7 +227,8 @@ export function assistantToolsBridge({origin,fixture}) {
     }
     if(method==='draft'){
       check(exact(a,'project chat text refs')&&Array.isArray(a.refs)&&!a.refs.length&&
-        (a.text===''||a.text===fixture.natural||a.text===fixture.draft||fixture.turns.some(t=>t.text===a.text)),'unexpected draft')
+        (a.text===''||a.text===fixture.natural||a.text===fixture.draft||fixture.turns.some(t=>t.text===a.text)||
+         pc&&Object.values(fixture.windows).includes(a.text)),'unexpected draft')
       thread.draft=a.text
       return null
     }
@@ -165,7 +257,15 @@ export function assistantToolsBridge({origin,fixture}) {
     return {id:pending.job.id,message:pending.answer.id}
   }
   function fixtureCommand(name){
-    if(name==='select'){
+    if(name==='pc-on'||name==='pc-off'){
+      check(!pending&&!sent.length&&!lease&&!permit&&!noteReview&&!thread.draft,'unsafe PC fixture transition')
+      pc=name==='pc-on'
+      state.settings.task=pc?'Codice':'Chat'
+    }else if(name==='pc-opened'||name==='pc-hold'){
+      check(pc&&!lease&&!noteReview,'unexpected Notepad review')
+      pcReply=name==='pc-opened'?'opened':'hold'
+      return
+    }else if(name==='select'){
       check(!state.models.length&&!sent.length&&!pending,'unexpected model selection')
       state.models=[model]
       state.settings.model=model.id
@@ -210,6 +310,6 @@ export function assistantToolsBridge({origin,fixture}) {
   Object.defineProperty(window,'__assistantToolsFixture',{value:fixtureCommand})
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
     faults,calls,sent,served,recent,snapshots,shown:[...shown],model:!!state.models.length,
-    pending:!!pending,armed:!!gesture,draft:thread.draft,
+    pending:!!pending,armed:!!gesture,draft:thread.draft,pcEvents,
   })})
 }

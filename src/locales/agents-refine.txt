@@ -1,0 +1,7 @@
+Gruppo di agenti|Agent group|Grupo de agentes|Groupe d’agents|Agentengruppe
+Tutti gli agenti|All agents|Todos los agentes|Tous les agents|Alle Agenten
+Nessun risultato in questo gruppo.|No results in this group.|No hay resultados en este grupo.|Aucun résultat dans ce groupe.|Keine Treffer in dieser Gruppe.
+Tutti gli agenti integrati sono nascosti.|All built-in agents are hidden.|Todos los agentes integrados están ocultos.|Tous les agents intégrés sont masqués.|Alle integrierten Agenten sind ausgeblendet.
+Agenti visibili · {count}|Visible agents · {count}|Agentes visibles · {count}|Agents visibles · {count}|Sichtbare Agenten · {count}
+Corrispondenze tra i nascosti · {count}|Hidden agents matching your search · {count}|Coincidencias entre los agentes ocultos · {count}|Agents masqués correspondant à la recherche · {count}|Treffer unter ausgeblendeten Agenten · {count}
+Cerca in tutti i gruppi|Search all groups|Buscar en todos los grupos|Rechercher dans tous les groupes|In allen Gruppen suchen

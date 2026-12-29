@@ -413,7 +413,10 @@ fn drive(trial: &mut Trial) -> Result<()> {
     ensure!(entries.len() == 7);
     for item in entries {
         if item["id"] == finished[ROOT]["id"] {
-            ensure!(item == &finished[ROOT], "Coordinator history changed");
+            ensure!(
+                super::same_history_job(item, &finished[ROOT]),
+                "Coordinator history changed"
+            );
         } else {
             ensure!(item["spec"] == json!({"step":item["spec"]["step"]}));
             if item["id"] == finished[ROOT - 1]["id"] {

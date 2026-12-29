@@ -10,7 +10,7 @@ import type { Agent } from './profiles'
 export function BasaltSetup({disabled=false}:{disabled?:boolean}){
   const s = useStateData()
   const first=offerBasalt(s)
-  if(first)return <Button primary disabled={disabled}
+  if(s.managedInstalled&&!managedSession(s))return <Button primary={first} className={first?'':'plain small'} disabled={disabled}
     onClick={()=>open('delegate',{engine:'basalt',setupBasalt:true})}>
     {tr('Collega Basalt')}<ArrowRight size={16} aria-hidden/>
   </Button>
@@ -67,13 +67,14 @@ export function ModelPicker({engine,choose,busy,setBusy,agent,references=0,seque
     }
     choose('gguf')
   }
-  return <div className="agent-model-picker" data-needs-selection={guided&&!selected&&(canUseBasalt||s.models.length>0)||undefined}>
+  return <div className="agent-model-picker" title={selected?items.find(([id])=>id===selected)?.[1]:undefined}
+    data-needs-selection={guided&&!selected&&(canUseBasalt||s.models.length>0)||undefined}>
     {canUseBasalt||s.models.length>0?<Select label={tr('Modello agente')}
       disabled={busy} value={selected} items={items} onChange={pick}/>:
       <Button primary={guided} className={guided?'':'small'} disabled={busy||s.stopped}
         onClick={openHubForTask??(()=>chooseAgentModel(s,sequential))}>{tr('Apri Model Hub')}<ArrowRight size={16} aria-hidden/></Button>}
     {guided?null:references>0&&s.managedInstalled?<small>{tr('I riferimenti richiedono un GGUF. Deselezionali per usare Basalt con il solo testo.')}</small>:
-      !selected?<small>{tr(s.models.length?'Scegli il GGUF da usare nel progetto.':'Scarica o importa un GGUF per iniziare.')}</small>:
+      !selected?<small>{tr(canUseBasalt?'Scegli un modello':s.models.length?'Scegli il GGUF da usare nel progetto.':'Scarica o importa un GGUF per iniziare.')}</small>:
       selected==='basalt'?<small>{tr('Solo testo. Controlla la richiesta prima di avviarla.')}</small>:
       <small>{tr('La scelta del GGUF vale per questo progetto.')}</small>}
   </div>

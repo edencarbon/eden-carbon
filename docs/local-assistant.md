@@ -8,25 +8,39 @@ Open the project you want to use. Managing Basalt from EDEN requires a verified 
 
 The managed engine requires Windows x64 and an NVIDIA Blackwell GPU with Compute 12.0. EDEN checks the hardware when you start the engine.
 
-1. Choose **Agents → Profiles → Install Basalt** or **Components → Engines → Basalt**. Keep **Managed by EDEN** selected for chat, agents and NOCA.
+1. Open **Components → Engines → Basalt**. Keep **Managed by EDEN** selected for chat, agents and NOCA.
 2. Open **Details** to review each file’s size, source, license and SHA-256 hash. The group includes CUDA and FFmpeg libraries. Drivers and model weights are separate. If you already have the original files, select **Import folder**.
 3. Choose **Download and set up**. This authorizes one operation that downloads missing files, verifies the full set and installs Basalt in the current profile. If all the files are present, choose **Verify and install** instead. The engine stays off. You can visit other pages in the same project and chat while setup runs. **Stop** interrupts setup and keeps completed files.
 4. Choose **Manage Basalt**. If the model list is empty, choose **Find Basalt models** with network access enabled. Review the model and its license before downloading.
 
-**Already installed?** Choose **Verify** or **Manage Basalt** even if you deleted the archives. **ZIP only** retrieves the standalone archive for an external server. A manually connected server is available for chat only.
+**Already installed?** Choose **Verify** even if you deleted the archives. Once the engine passes verification, you can open **Manage Basalt**. **ZIP only** retrieves the standalone archive for an external server. A manually connected server is available for chat only.
+
+## If Basalt verification fails
+
+If you see **Model to start** on Home, it identifies the model selected for Basalt. Chat may have a different model selected. If the error concerns the model file, check **Model Hub → Installed** in the current profile. For an engine verification error, follow these steps.
+
+1. Choose **Open Components** or go to **Components → Engines → Basalt**. Select **Managed by EDEN** and choose **Verify**.
+2. **Repair temporary files** appears only if all original engine files pass verification and the only extra files are recognized Python cache files (`.pyc`). If the option is missing, check the verification message and the engine folder.
+3. With Basalt stopped, choose **Repair temporary files → Move and verify**. EDEN moves those files to a separate folder under `Componenti`, then rechecks the engine. The folder name starts with `Basalt-cache-`. EDEN keeps all files, downloads nothing and leaves your models unchanged.
+4. If verification succeeds, choose **Manage Basalt**. Check the project and model, then select **Start and connect Basalt**. The repair leaves the engine stopped.
 
 ## Connect a model
 
-1. On **Home**, choose **Manage Basalt**. Select a model, context length, number of parallel requests and reasoning level. Leave room in video memory for the desktop and any other applications.
-2. Select **Start and connect Basalt**. EDEN verifies the runtime and model and checks memory and GPU temperature. Keep this project open until the status changes to **Chat connected**. If the check fails, close unused GPU workloads or lower the context length or concurrency.
-3. Choose **Open chat**. Try “Give me two ways to organize my study notes.” Review the exact text before sending. You can include up to eight completed messages. The preview shows what the model receives.
-4. To reuse this setup, turn on **Load the model when EDEN opens to this project** in **Manage Basalt**. It uses GPU memory on launch. The option starts off, applies to the selected project, and clears if the launch settings change or automatic loading fails. Restored copies never load automatically.
+1. Open **Tools → Models and services → Connections → Basalt on this PC** and select a model. You can also select a file in **Model Hub → Installed** and choose **Open Basalt setup for this model**. Expand **Reasoning and startup settings** to review the context length, parallel requests and reasoning level.
+   - The **[Mistral 5 Nano MXFP4](MODELS.md#mistral-5-nano-mxfp4-on-windows)** profile is still under validation in the 0.5.16 preview. With Basalt 0.11.0 on Windows, the **GPU + RAM** profile fixes the context at 8K and processes one request at a time. Expand **Memory and model details** to check RAM and VRAM.
+2. Select **Start and connect Basalt**. EDEN verifies the runtime and model and checks memory and GPU temperature. Keep this project open until the status changes to **Chat connected**. If memory is low, close unused apps and refresh Basalt status. For models with adjustable settings, you can also reduce the context length or parallel requests.
+   - During startup, EDEN shows elapsed time and the current phase. The four phases are **Checking the engine**, **Checking the model file**, **Loading the model** and **Waiting for a connection**.
+   - Only the model file check shows a progress bar. It compares actual bytes read with the file size. Once the bar fills, Basalt still needs to load the model and connect.
+3. Choose **Open chat**. Try “Give me two ways to organize my study notes.” Review the exact text before sending. For later requests, **Use chat history** includes recent exchanges that fit the context. The preview shows what the model receives.
+4. To reuse this setup, return to **Connections → Basalt on this PC**. Under **Autostart and more actions**, turn on **Load the model when EDEN opens to this project**. It uses GPU memory on launch. The option starts off, applies to the selected project and turns off if automatic loading fails. Restored copies never load automatically.
 
-**Disconnect chat** keeps the process loaded. **Stop Basalt** frees it and interrupts its active requests. Turn off automatic loading separately to keep the model unloaded at the next launch.
+If a manual launch fails and you see **Auto-start uses the previous settings**, EDEN has kept the settings you already approved. To replace them, load the model with the options you want and turn auto-start back on.
+
+**Disconnect chat** keeps the process loaded. To [free memory](MODELS.md#free-memory-or-delete-a-file) when requests finish, enter `/unload` in Chat and choose **Free VRAM** beside Basalt. **Stop Basalt** interrupts active requests. When you switch models, the same action is labeled **Stop tasks too**. Turn off automatic loading separately to keep the model unloaded at the next launch.
 
 ## Search your project notes
 
-Save a note with some text in the **Library**. Open **Chat → Memory** with a local GGUF or Basalt managed by EDEN. With Basalt connected, you can also open **Memory** beside the shared goal in **Agents → Parallel team**. Enter a question and choose **Search notes**. Keyword search works without any downloads.
+Save a note with some text in **Tools → Notes and research → Library**. Open **Chat → Memory** with a local GGUF or Basalt managed by EDEN. With Basalt connected, you can also open **Memory** beside the shared goal in **Agents → Parallel team**. Enter a question and choose **Search notes**. Keyword search works without any downloads.
 
 Search covers active notes and reports in the current project. It skips archived and excluded items. Open a note and choose **Exclude from memory** to leave it out of searches or **Include in memory** to bring it back.
 
@@ -42,7 +56,7 @@ To clear this project’s index, choose **Semantic index → Delete index** and 
 
 ## Dictate a question
 
-Open **Local voice**, choose dictation or read-aloud, and allow the session. Choose a microphone and headphones. If a device disconnects, reconnect it or pick another device. Windows may ask for permission separately.
+Open **Tools → Agents and tools → Local voice**, choose dictation or read-aloud, and allow the session. Choose a microphone and headphones. If a device disconnects, reconnect it or pick another device. Windows may ask for permission separately.
 
 Start dictation, stop, and correct the text. When using a local GGUF or a Basalt model started by EDEN, select **Send to local chat**. Check the text, chat and model before confirming. Basalt receives only the reviewed text. Audio, attachments and prior messages stay out of this request. If you switch services, review it again. For external services, use the regular chat composer.
 
@@ -56,7 +70,7 @@ Review the selection, enter a question and approve one analysis. For a clip, try
 
 ## Read a screen region
 
-Open **More → Desktop assistant** and follow the [capture and redaction guide](DESKTOP.md). Use Windows OCR for text. For a model analysis, choose **Local vision** and check the components.
+Open **Tools → Agents and tools → Desktop assistant** and follow the [capture and redaction guide](DESKTOP.md). Use Windows OCR for text. For a model analysis, choose **Local vision** and check the components.
 
 - **Describe the image** uses the local vision model and its matching projector. Ask about a specific region.
 - **Detect icons and indicators** returns candidate boxes for interface controls. Check the boxes against the picture. The detector can miss or duplicate controls.
@@ -75,7 +89,7 @@ Find completed replies under **Recent runs**. Pausing or switching chats interru
 
 ## Plan a task with NOCA
 
-Open **Agents → Profiles → NVIDIA NOCA**. Follow **Next step** to prepare the [dedicated Linux environment](NOCA.md) and start a Basalt model in EDEN. Choose **Review connection** and check the model.
+Select **NVIDIA NOCA** in the sidebar. Once chat is connected, you can also choose **Open NOCA** in **Connections → Basalt on this PC**. Follow **Next step** to prepare the [dedicated Linux environment](NOCA.md) and start a Basalt model in EDEN if needed. Choose **Review connection** and check the model.
 
 Only a personal profile without its own installation can request the default environment. Restored copies cannot borrow it. If you see **Use the default profile’s NOCA environment for this session**, check it only if you want to reserve that environment. To create your own instead, choose **Cancel** and open **Components → NVIDIA NOCA**.
 

@@ -13,6 +13,55 @@ fn archive(entries: &[(&str, &[u8])]) -> Result<ZipArchive<File>> {
 }
 
 #[test]
+fn basalt_status_distinguishes_an_incomplete_copy_from_a_resumable_installation() -> Result<()> {
+    let (_temp, app) = crate::voice::isolated_voice_fixture()?;
+    let component = app.root.join("Componenti");
+    let runtime = component.join(BASALT.family);
+    let status = || app.component_action("component.status", &json!({}));
+    assert!(status()?["basaltIssue"].is_null());
+    fs::create_dir_all(&runtime)?;
+    assert_eq!(status()?["basaltIssue"], "incomplete");
+    let verify = json!({"code":"basalt","consent":true});
+    assert!(app.component_action("component.verify", &verify).is_err());
+    assert_eq!(status()?["basaltIssue"], "incomplete");
+    fs::rename(&runtime, component.join("preserved"))?;
+    assert!(status()?["basaltIssue"].is_null());
+    fs::write(component.join(BASALT.manifest), b"non-canonical")?;
+    assert_eq!(status()?["basaltIssue"], "incomplete");
+    assert_eq!(fs::read(component.join(BASALT.manifest))?, b"non-canonical");
+    Ok(())
+}
+
+#[test]
+fn basalt_verification_failure_is_visible_and_foreign_files_remain_untouched() -> Result<()> {
+    let (_temp, app) = crate::voice::isolated_voice_fixture()?;
+    let component = app.root.join("Componenti");
+    let runtime = component.join(BASALT.family);
+    fs::create_dir_all(runtime.join("bin"))?;
+    fs::create_dir_all(runtime.join(".venv/Scripts"))?;
+    fs::write(runtime.join("bin/basalt.exe"), b"fixture")?;
+    fs::write(runtime.join(".venv/Scripts/python.exe"), b"fixture")?;
+    fs::write(component.join(BASALT.manifest), b"{}")?;
+    let extra = runtime.join("notes.txt");
+    fs::write(&extra, b"preserve")?;
+    let args = json!({"code":"basalt", "consent":true});
+    assert!(app.component_action("component.verify", &args).is_err());
+    let status = app.component_action("component.status", &json!({}))?;
+    assert_eq!(status["basaltIssue"], "damaged");
+    let project = setting(&*app.conn()?, "project");
+    let chat = setting(
+        &*app.conn()?,
+        &format!("chat:{}", project.as_str().unwrap()),
+    );
+    let repair =
+        json!({"code":"basalt","consent":true,"project":project,"chat":chat,"repair":"cache"});
+    assert!(app.component_action("component.install", &repair).is_err());
+    assert_eq!(fs::read(extra)?, b"preserve");
+    assert!(app.transfers.lock().unwrap().is_empty());
+    Ok(())
+}
+
+#[test]
 fn manifest_matches_video_runtime_sorted_json() -> Result<()> {
     let files = BTreeMap::from([
         ("é/😀.txt".into(), (12, "second".into())),
@@ -217,8 +266,73 @@ fn approved_archives_install_offline_without_launch() -> Result<()> {
             s.component_action("component.verify", &args)?,
             BASALT.success
         );
+        // Simulate an external invocation leaving interpreter cache files.
+        // The launcher still rejects the complete tree until repair.
+        let base = s.root.join("Componenti");
+        let cache = base.join(BASALT.family).join("serve/__pycache__");
+        fs::create_dir_all(&cache)?;
+        let pyc = cache.join("__init__.cpython-313.pyc");
+        let content = b"\xf3\r\r\n\0\0\0\0fixture bytecode";
+        fs::write(&pyc, content)?;
+        assert!(managed::verify_basalt_bundle(&s.root, &|| true).is_err());
+        assert!(s.component_action("component.verify", &args).is_err());
+        let state = s.component_action("component.status", &json!({}))?;
+        assert_eq!(state["basaltIssue"], "cache");
+        let project = setting(&*s.conn()?, "project");
+        let chat = setting(&*s.conn()?, &format!("chat:{}", project.as_str().unwrap()));
+        let repair =
+            json!({"code":"basalt","consent":true,"project":project,"chat":chat,"repair":"cache"});
+        for (field, value) in [
+            ("project", json!("b".repeat(32))),
+            ("chat", json!("a".repeat(32))),
+            ("consent", json!(false)),
+            ("path", json!("extra")),
+            ("repair", json!("other")),
+        ] {
+            let mut bad = repair.clone();
+            bad[field] = value;
+            assert!(s.component_action("component.install", &bad).is_err());
+            assert_eq!(fs::read(&pyc)?, content);
+        }
+        // A paused operation must not turn a valid cache diagnosis into a
+        // different installation error or move files without another check.
+        s.paused.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(s.component_action("component.install", &repair).is_err());
+        s.paused.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(
+            s.component_action("component.status", &json!({}))?["basaltIssue"],
+            "cache"
+        );
+        assert_eq!(fs::read(&pyc)?, content);
+        assert_eq!(
+            s.component_action("component.install", &repair)?,
+            BASALT.success
+        );
+        assert!(s.component_action("component.install", &repair).is_err());
+        assert!(!pyc.exists());
+        assert!(s.component_action("component.status", &json!({}))?["basaltIssue"].is_null());
+        let backups = fs::read_dir(&base)?
+            .filter_map(|entry| {
+                let path = entry
+                    .ok()?
+                    .path()
+                    .join("serve/__pycache__/__init__.cpython-313.pyc");
+                path.is_file().then_some(path)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(fs::read(&backups[0])?, content);
+        assert_eq!(
+            managed::verify_basalt_bundle(&s.root, &|| true)?.len(),
+            1620
+        );
         assert!(s.component_action("component.install", &args).is_err());
         assert!(!s.managed.busy());
+        // The installer can resume if just the authentic manifest remains.
+        fs::rename(base.join(BASALT.family), base.join("preserved"))?;
+        let resumable = s.component_action("component.status", &json!({}))?;
+        assert!(resumable["basaltIssue"].is_null());
+        assert!(resumable["installed"]["basalt"].is_null());
         Ok(())
     })();
     s.close();

@@ -1,0 +1,7 @@
+Cerca spazio…|Search spaces…|Buscar espacios…|Rechercher un espace…|Bereiche suchen…
+Apri spazio|Open space|Abrir espacio|Ouvrir l’espace|Bereich öffnen
+Anteprime nascoste fuori dallo spazio|Previews hidden outside this space|Vistas previas ocultas fuera del espacio|Aperçus masqués hors de cet espace|Vorschau außerhalb dieses Bereichs ausgeblendet
+Attiva progetto|Set as active project|Activar proyecto|Activer le projet|Projekt aktivieren
+Impossibile aprire il cestino di questo spazio.|Couldn’t open the trash for this space.|No se pudo abrir la papelera de este espacio.|Impossible d’ouvrir la corbeille de cet espace.|Der Papierkorb dieses Bereichs konnte nicht geöffnet werden.
+Cerca spazio eliminato…|Search deleted spaces…|Buscar espacios eliminados…|Rechercher un espace supprimé…|Gelöschte Bereiche suchen…
+Ripristina un progetto per riaprire le sue chat.|Restore a project to reopen its chats.|Restaura un proyecto para volver a abrir sus chats.|Restaurez un projet pour rouvrir ses discussions.|Stelle ein Projekt wieder her, um seine Chats erneut zu öffnen.

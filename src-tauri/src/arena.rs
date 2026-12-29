@@ -22,6 +22,36 @@ fn terminal(job: &Value) -> bool {
     )
 }
 
+// llama.cpp reserves UINT32_MAX (-1) for random sampling. An omitted seed
+// keeps the previous Arena default, while an explicit invalid value is an error.
+fn gguf_seed(entry: &Value) -> Result<u64> {
+    let Some(seed) = entry.get("seed") else {
+        return Ok(42);
+    };
+    seed.as_u64()
+        .filter(|&n| n < u64::from(u32::MAX))
+        .context("Inserisci un seed intero da 0 a 4294967294.")
+}
+
+// Match ConnectionInfo::request. A manual Basalt connection sends "none"
+// explicitly. Only a managed binding can select another effort.
+pub(crate) fn basalt_effort(info: &Value) -> Result<Option<&str>> {
+    if info["engine"] != "Basalt" || info["cloud"] != false {
+        return Ok(None);
+    }
+    if info["managed"] != true {
+        return Ok(Some("none"));
+    }
+    let effort = string(info, "reasoning");
+    ensure!(
+        matches!(effort, "none" | "high")
+            || (info["hybrid"] == true && effort == "max")
+            || (info["hybrid"] != true && effort == "medium"),
+        "Livello di ragionamento non valido"
+    );
+    Ok(Some(effort))
+}
+
 impl Service {
     fn prepare_arena(&self, db: &Connection, p: &str, request: &Value) -> Result<Value> {
         let prompt = required(request, "prompt", 128000)?;
@@ -54,10 +84,11 @@ impl Service {
                 .as_f64()
                 .context("Temperatura mancante")?;
             let mut cfg = json!({"temperature":temperature,"limit":limit,"budget":budget,
-                "context":project["context"],"backend":"auto","model":model,"seed":42});
+                "context":project["context"],"backend":"auto","model":model,"seed":null});
             let mut plan = match string(entry, "source") {
                 "gguf" => {
                     cfg["backend"] = json!(required(entry, "backend", 24)?);
+                    cfg["seed"] = json!(gguf_seed(entry)?);
                     store::validate_options(&cfg)?;
                     let (name, ctx, bytes): (String, i64, i64) = db
                         .query_row(
@@ -78,6 +109,10 @@ impl Service {
                 }
                 "service" => {
                     ensure!(
+                        entry["seed"].is_null(),
+                        "Il seed è disponibile solo per i modelli GGUF."
+                    );
+                    ensure!(
                         !self.offline.load(SeqCst)
                             && info["active"] == true
                             && entry["connection"] == info["id"],
@@ -95,9 +130,18 @@ impl Service {
                     // Each entry has its own share of the room budget. Run the
                     // same provider-specific preflight at preview and submit,
                     // before any entry is enqueued, including local entries.
-                    connectors::reserve(string(&info, "engine"), &text, &cfg, 0)?;
+                    let reserve = connectors::reserve(string(&info, "engine"), &text, &cfg, 0)?;
+                    if let Some(effort) = basalt_effort(&info)? {
+                        ensure!(
+                            info["managed"] != true
+                                || reserve <= info["residentContext"].as_u64().unwrap_or(0),
+                            "Il confronto supera il contesto attivo di Basalt. Riduci il testo, gli allegati o i token per risposta."
+                        );
+                        // Include the effective value in the reviewed plan and
+                        // the persisted settings, independently of later edits.
+                        cfg["reasoning"] = json!(effort);
+                    }
                     requests += 1;
-                    cfg["seed"] = Value::Null;
                     if info["cloud"] == true {
                         cfg["temperature"] = Value::Null;
                     }

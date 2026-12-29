@@ -17,7 +17,27 @@ gateway_ready() {
     noca gateway status -o json | python3 -I -c 'import json,sys; v=json.load(sys.stdin); sys.exit(0 if v["status"]=="connected" and v["version"]=="0.1.4" and v["service_state"]=="running" and v["lifecycle"]=="running" else 1)'
 }
 agent_state() {
-    noca sandbox status eden-carbon -o json | python3 -I -c 'import json,sys; v=json.load(sys.stdin)["sandbox"]; sys.exit(1) if v["name"]!="eden-carbon" or v["agent"]!="noca-agent" or v["openshell_version"]!="v0.1.4" else print(v["state"])'
+    noca sandbox status eden-carbon -o json | python3 -I -c 'import json,sys
+doc=json.load(sys.stdin)
+v=doc.get("sandbox",doc)
+if not isinstance(v,dict) or v.get("name")!="eden-carbon" or v.get("agent")!="noca-agent" or v.get("openshell_version")!="v0.1.4":
+    sys.exit(1)
+print(v["state"])'
+}
+inactive_agent() {
+    # A partially created agent can have an inventory entry but no usable
+    # status record. Accept inactivity only for a gateway-only connection.
+    # This never authorizes provisioning, resuming or marking an agent ready.
+    local running
+    running=$(docker ps --quiet) || return 1
+    [[ -z $running ]] || return 1
+    noca sandbox list -o json | python3 -I -c 'import json,sys
+rows=json.load(sys.stdin)["sandboxes"]
+if not isinstance(rows,list) or len(rows)!=1: sys.exit(1)
+r=rows[0]
+if r.get("name")!="eden-carbon" or r.get("state") not in ("stopped","error","failed"): sys.exit(1)
+if "agent" in r and r["agent"]!="noca-agent": sys.exit(1)
+if "openshell_version" in r and r["openshell_version"]!="v0.1.4": sys.exit(1)'
 }
 agent_ready() {
     docker image inspect "$image" >/dev/null
@@ -81,7 +101,7 @@ case "$2" in
         # A previous forced exit may have left the sandbox alive. Opening
         # the gateway, including on loan, must never request an agent start.
         if noca sandbox status eden-carbon >/dev/null 2>&1; then
-            suspend_agent || { echo EDEN_AGENT_ERROR >&2; exit 1; }
+            suspend_agent || inactive_agent || { echo EDEN_AGENT_ERROR >&2; exit 1; }
         fi
         echo EDEN_GATEWAY
         ;;
@@ -110,7 +130,7 @@ case "$2" in
         # sandbox, image, target or project is deleted during shutdown.
         clean=1
         if gateway_ready && noca sandbox status eden-carbon >/dev/null 2>&1; then
-            suspend_agent || clean=0
+            suspend_agent || { [[ ${3:-} == gateway ]] && inactive_agent; } || clean=0
         elif [[ ${3:-} == agent ]]; then
             clean=0
         fi

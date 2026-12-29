@@ -5,6 +5,7 @@ import {registerHooks} from 'node:module'
 import {test} from 'node:test'
 import {takeControl} from '../src/noca/command.ts'
 import {beforeShortcut,triggerAt} from '../src/triggers.ts'
+import {guideDestination,preferenceLabel,preferenceTarget} from '../src/command-phrases.ts'
 
 const translations=new Map()
 const directory=new URL('../src/locales/',import.meta.url)
@@ -28,7 +29,8 @@ let page={view:'home'}
 export const route={get:()=>page}
 export const go=(...args)=>{
   page={view:args[0],target:args[1]}
-  destinations.push(['view',...args])
+  destinations.push(['view',...args.slice(0,2)])
+  args[2]?.(page)
 }
 export function openNocaPanel(section,slot){
   return section?go('noca',slot===undefined?section:'screens:'+slot):go('noca')
@@ -64,7 +66,8 @@ async function loadCommands(){
 test('Guide and command palette resolve common questions to one safe destination',async()=>{
   const {registry,searchCommands,runCommand,serviceAction}=await loadCommands()
   assert.equal(new Set(registry.map(c=>c.id)).size,registry.length)
-  assert.equal(registry.length,82)
+  assert.equal(registry.length,84)
+  assert.ok(registry.some(c=>c.id==='strumenti'))
   const cases=[
     ['installati',['view','hub','installed'],['/installati','Dove sono i miei modelli?','modelli gia scaricati','My models','installed models','missing model','modelli','Glimmer','Muse-Glimmer']],
     ['modello',['view','hub'],['Model Hub','import gguf','scarica modello']],
@@ -81,6 +84,7 @@ test('Guide and command palette resolve common questions to one safe destination
     ['live',['view','agents','live'],['live view','stato lavori','job queue']],
     ['download',['view','downloads'],['download','svuota cronologia download','cronologia dei download','clear download history','download history','hide from history','elimina file parziale']],
     ['storia',['dialog','history'],['cronologia chat','chat history']],
+    ['trova-chat',['view','chat','find'],['Ctrl+F','F3','find in chat','cerca messaggi']],
   ]
   const buttons={
     libera:['Libera VRAM','Libera RAM'],
@@ -98,6 +102,10 @@ test('Guide and command palette resolve common questions to one safe destination
     for(const [id,,queries] of cases){
       const entry=registry.find(item=>item.id===id)
       assert.ok(entry,id)
+      if(id==='trova-chat'){
+        assert.equal(searchCommands(state,tr(entry.name),true)[0]?.id,id)
+        assert.match(tr(entry.help),/F3/)
+      }
       for(const key of buttons[id]??[]){
         assert.ok(translations.has(entry.help)&&translations.has(key))
         assert.ok(tr(entry.help).includes(tr(key)),id+' / '+column+' / '+tr(key))
@@ -122,6 +130,38 @@ test('Guide and command palette resolve common questions to one safe destination
   }
   assert.deepEqual(destinations,[])
   assert.deepEqual(recents,[])
+})
+
+test('Exact interface labels open the selected control without changing preferences',async()=>{
+  const {searchCommands,runCommand}=await loadCommands()
+  const labels=[
+    ['Tema','ui-theme'],['Colore in evidenza','ui-accent'],['Sfondo EDEN','ui-backdrop'],
+    ['Modalità interfaccia','ui-mode'],['Zoom interfaccia','ui-zoom'],['Lingua','ui-language'],
+    ['Animazioni','ui-motion'],['Onda della Home','ui-wave'],['Area iniziale','ui-start'],['Densità','ui-density'],
+  ]
+  for(column=0;column<5;column++){
+    for(const action of ['Metti in pausa l’onda','Riprendi l’onda']){
+      const query=tr(action)
+      assert.equal(preferenceTarget(query),'ui-wave',query)
+      assert.equal(searchCommands(state,query,true)[0]?.id,'impostazioni',query)
+    }
+    for(const [key,target] of labels){
+      assert.ok(translations.has(key),key)
+      const query='  '+tr(key).toUpperCase()+'? '
+      assert.equal(guideDestination(query),'impostazioni',query)
+      assert.equal(preferenceTarget(query),target,query)
+      assert.equal(preferenceLabel[target],key)
+      const item=searchCommands(state,query,true)[0]
+      assert.equal(item?.id,'impostazioni',query)
+      await runCommand(item,preferenceTarget(query))
+      assert.deepEqual(destinations.splice(0),[['view','settings',target]])
+      assert.deepEqual(recents.splice(0),['impostazioni'])
+    }
+  }
+  for(const query of ['','/theme','my project background','lingua italiana','ui-theme']){
+    assert.equal(preferenceTarget(query),undefined)
+  }
+  column=1
 })
 
 test('Coordinator shortcuts keep explicit goals out of navigation, recents and provider references',async()=>{

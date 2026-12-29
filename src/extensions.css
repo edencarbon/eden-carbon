@@ -1,12 +1,37 @@
+.view-extensions .pagehead { flex-wrap: wrap; gap: .5rem 1rem }
+.view-extensions .pagehead .actions { min-width: 0; max-width: 100% }
+.ex-project {
+  display: flex; align-items: center; gap: .45rem;
+  min-width: 0; max-width: 100%; color: var(--dim); font-size: .88rem;
+}
+.ex-project bdi {
+  min-width: 0; max-width: min(45vw, 22rem); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; color: var(--ink);
+}
+.ex-tabs {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: .35rem; padding-bottom: .65rem; border-bottom: 1px solid var(--subline);
+}
+.ex-tabs .button.plain {
+  min-width: 0; gap: .7rem; text-align: start; padding: .6rem .8rem;
+  border-radius: .55rem; background: transparent; color: var(--dim);
+}
+.ex-tabs .button > svg { flex: none }
+.ex-tabs .button span { display: grid; min-width: 0; gap: .14rem }
+.ex-tabs .button strong { color: var(--ink); font-size: .94rem; font-weight: 580 }
+.ex-tabs .button small { font-size: .84rem; line-height: 1.35; color: var(--dim) }
+.ex-tabs .button.plain[aria-pressed=true] {
+  color: var(--ink); background: var(--soft); box-shadow: inset 0 -2px var(--ink);
+}
 .ex-panel {
   container-type: inline-size;
   display: grid;
   align-content: start;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-  --ex-edge: 1px solid var(--line);
-  --ex-inset: clamp(1rem, 1.65vw, 1.7rem);
-  --ex-split: clamp(0.8rem, 1.38vw, 1.3rem);
+  gap: .95rem;
+  --ex-edge: 1px solid var(--subline);
+  --ex-inset: clamp(.9rem, 1.45vw, 1.3rem);
+  --ex-split: clamp(.75rem, 1.15vw, 1rem);
 }
 .ex-panel :where(h2, h3, p, strong, span, div, small, aside, article, section, summary),
 .ex-plan,
@@ -21,18 +46,16 @@
   font-weight: 625;
   letter-spacing: -0.02em;
 }
-.ex-panel h2 {
-  font-size: 1.4rem;
-}
+.ex-panel h2 { font-size: 1.14rem }
 .ex-panel :where(p, small),
 .ex-plan :where(p, small) {
   color: var(--dim);
-  line-height: 1.5;
+  line-height: 1.45;
   margin: 0;
 }
 .ex-panel small,
 .ex-plan small {
-  font-size: 0.92rem;
+  font-size: .87rem;
 }
 .ex-panel svg,
 .ex-plan svg {
@@ -41,8 +64,10 @@
 .ex-panel .button,
 .ex-plan .button {
   white-space: normal;
-  gap: 0.55rem;
+  gap: .45rem;
+  max-width: 100%;
 }
+.ex-panel .button.small { font-size: .9rem; min-height: 34px; padding: .42rem .76rem }
 .ex-panel .button.icon,
 .ex-plan .button.icon {
   height: 2.28rem;
@@ -52,6 +77,7 @@
   padding: 0.35rem;
   flex: none;
 }
+.ex-next,
 .ex-tools,
 .ex-row,
 .ex-search,
@@ -64,18 +90,18 @@
 .ex-item small {
   display: flex;
   align-items: center;
-  gap: 0.62rem;
+  gap: .55rem;
   flex-wrap: wrap;
 }
 .ex-search {
   flex: 1 1 17rem;
   min-width: 0;
   flex-wrap: nowrap;
-  min-height: 2.68rem;
-  padding: 0.1rem 0.86rem;
+  min-height: 36px;
+  padding: .05rem .7rem;
   background: var(--panel);
-  border: var(--ex-edge);
-  border-radius: 0.72rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
   color: var(--dim);
 }
 .ex-search:focus-within {
@@ -86,7 +112,8 @@
   width: 100%;
   min-width: 0;
   padding: 0.35rem 0;
-  min-height: 2.37rem;
+  min-height: 32px;
+  font-size: .94rem;
   background: transparent;
   outline: 0;
   border: 0;
@@ -94,29 +121,25 @@
 .ex-search .button.icon {
   margin-right: -0.44rem;
 }
-.ex-tools {
-  gap: 0.82rem;
-}
+.ex-tools { gap: .65rem }
 .ex-tools .select {
   width: auto;
   max-width: 100%;
 }
 .ex-tools .select select {
   background: var(--panel);
-  min-height: 2.68rem;
-  padding-block: 0.42rem;
-  font-size: 0.97rem;
+  min-height: 36px;
+  padding-block: .35rem;
+  font-size: .9rem;
+  max-width: 100%;
+  text-overflow: ellipsis;
 }
-.ex-tools .button.small {
-  min-height: 2.68rem;
-}
+.ex-tools .button.small { min-height: 36px }
 .ex-tools .ex-row {
-  gap: 0.64rem;
+  gap: .45rem;
   justify-content: flex-end;
 }
-.ex-tools .question {
-  margin-right: 0.48rem;
-}
+.ex-tools .question { margin-right: .4rem }
 .ex-warning {
   background: var(--soft);
   padding: 0.72rem 1rem;
@@ -127,7 +150,7 @@
 }
 .ex-grid {
   display: grid;
-  grid-template-columns: clamp(20rem, 31%, 33rem) minmax(0, 1fr);
+  grid-template-columns: clamp(17rem, 29%, 27rem) minmax(0, 1fr);
   align-items: start;
   gap: var(--ex-split);
 }
@@ -135,13 +158,17 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  border-radius: 0.86rem;
+  border-radius: .75rem;
   padding: var(--ex-inset);
   gap: var(--ex-split);
 }
 .ex-shelf {
   position: sticky;
-  top: 0.95rem;
+  top: calc(var(--hud-h, 0px) + .8rem);
+}
+.ex-grid > .ex-shelf:only-child {
+  position: static;
+  grid-column: 1 / -1;
 }
 .ex-shelf header,
 .ex-detail header,
@@ -151,54 +178,48 @@
   align-items: flex-start;
   justify-content: space-between;
 }
-.ex-shelf header {
-  padding-bottom: 0.9rem;
-  border-bottom: var(--ex-edge);
-}
-.ex-shelf header h2 {
-  font-size: 1.22rem;
-  margin-bottom: 0.3rem;
-}
+.ex-shelf header { align-items: center; padding-bottom: .6rem; border-bottom: var(--ex-edge) }
+.ex-shelf header h2 { font-size: 1.03rem }
 .ex-shelf header span {
-  font-size: 0.91rem;
+  font-size: .85rem;
   line-height: 1.6;
   color: var(--dim);
 }
 .ex-shelf .ex-list {
   display: flex;
   flex-direction: column;
-  gap: 0.39rem;
+  gap: .18rem;
   max-height: clamp(14rem, 58dvh, 39rem);
   overflow: auto;
-  padding: 0.18rem;
+  padding: .28rem;
   margin-inline: -0.34rem;
 }
 .ex-list .button.ex-item {
   display: flex;
   width: 100%;
-  min-height: 4.15rem;
+  min-height: 3.4rem;
   flex: none;
   justify-content: flex-start;
-  padding: 0.72rem 0.8rem;
-  gap: 0.74rem;
-  text-align: left;
-  border-radius: 0.68rem;
+  padding: .5rem .65rem;
+  gap: .65rem;
+  text-align: start;
+  border-radius: .5rem;
   color: var(--ink);
   border: 1px solid transparent;
 }
 .ex-item > span {
   display: grid;
-  gap: 0.26rem;
+  gap: .12rem;
   flex: 1;
 }
 .ex-item strong {
   display: block;
   font-weight: 570;
   line-height: 1.28;
-  font-size: 0.99rem;
+  font-size: .93rem;
 }
 .ex-item small {
-  font-size: 0.87rem;
+  font-size: .82rem;
   gap: 0.27rem;
 }
 .ex-item > svg {
@@ -208,41 +229,41 @@
   background: var(--soft);
 }
 .ex-list .button.ex-item[aria-pressed='true'] {
-  background: var(--silver);
-  color: var(--inverse);
+  background: var(--selection-bg); color: var(--selection-fg); border-color: currentColor;
 }
-.ex-list .button.ex-item[aria-pressed='true'] :is(svg, small) {
-  color: inherit;
-}
+.ex-list .button.ex-item[aria-pressed='true'] > svg { color: inherit }
+.ex-empty { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; font-size: .9rem }
 .ex-shelf > small {
   border-top: var(--ex-edge);
-  padding-top: 0.91rem;
+  padding-top: .68rem;
 }
-.ex-detail header {
-  gap: 0.89rem;
-}
+.ex-detail header { gap: .65rem }
+.ex-detail header .ex-row:empty { display: none }
+.ex-detail header p { font-size: .94rem }
+.ex-next { justify-content: space-between; gap: .65rem 1rem }
+.ex-next small { flex: 1 1 16rem }
 .ex-detail header > div:first-child {
   flex: 1 1 19rem;
 }
 .ex-detail header h2 {
-  margin: 0.41rem 0 0.53rem;
-  font-size: clamp(1.37rem, 1.6vw, 1.68rem);
+  margin: .25rem 0 .35rem;
+  font-size: 1.22rem;
 }
 .ex-permissions {
   display: flex;
   align-items: flex-start;
-  gap: 0.8rem;
-  padding: 0.9rem 1.05rem;
+  gap: .65rem;
+  padding: .7rem .85rem;
   background: var(--tile);
   border: 1px solid var(--line);
-  border-radius: 0.73rem;
+  border-radius: .6rem;
 }
 .ex-permissions svg {
   margin-top: 0.11rem;
   color: var(--dim);
 }
 .ex-permissions strong {
-  font-size: 0.97rem;
+  font-size: .93rem;
   line-height: 1.45;
   font-weight: 575;
 }
@@ -258,7 +279,7 @@
 .ex-plan {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.91rem;
+  gap: .75rem;
 }
 .ex-instructions strong,
 .ex-out strong {
@@ -280,16 +301,15 @@
   font-size: 1rem;
   line-height: 1.55;
 }
-.ex-details {
-  border-top: var(--ex-edge);
-  padding-top: 1.12rem;
-}
+.ex-details { border-top: var(--ex-edge); padding-top: .72rem }
 .ex-details summary {
   cursor: pointer;
   line-height: 1.45;
-  color: var(--ink);
-  font-weight: 560;
+  color: var(--dim);
+  font-size: .91rem;
+  font-weight: 510;
 }
+.ex-details summary:hover { color: var(--ink) }
 .ex-details[open] summary {
   margin-bottom: 1rem;
 }
@@ -389,6 +409,34 @@
   color: var(--ink);
   border-inline-start: 2px solid var(--edge-strong);
   padding-inline-start: 0.76rem;
+}
+/* The MCP panel owns its active connection count and approval dialogs. */
+.view-extensions .mcp { gap: .8rem; min-width: 0 }
+.view-extensions .mcp :is(.mcp-layout, .mcp-stack, .mcp-panel, .mcp-setup, .mcp-inline, .mcp-catalog, .mcp-tool) { min-width: 0 }
+.view-extensions .mcp :is(.mcp-stack, .mcp-setup, .mcp-layout, .mcp-tool) { gap: .85rem }
+.view-extensions .mcp .mcp-intro { padding-block: 0 .12rem }
+.view-extensions .mcp .mcp-intro h2 { font-size: 1.15rem }
+.view-extensions .mcp .mcp-intro small { color: var(--dim); font-size: .87rem }
+.view-extensions .mcp .mcp-panel { padding: clamp(.9rem, 1.45cqi, 1.3rem) }
+.view-extensions .mcp .mcp-panel h3 { font-size: 1.03rem; margin: 0 }
+.view-extensions .mcp :is(.mcp-mark, .mcp-steps > div > span) { width: 2.2rem }
+.view-extensions .mcp .mcp-steps { gap: 1rem }
+.view-extensions .mcp .mcp-steps p { font-size: .91rem; line-height: 1.45; margin-bottom: 0 }
+.view-extensions .mcp :is(.mcp-servers, .mcp-tools) .button.plain {
+  padding: .5rem .55rem; min-height: 35px; text-align: start; font-size: .91rem;
+}
+.view-extensions .mcp .mcp-servers .button.plain span { min-width: 0 }
+.view-extensions .mcp .mcp-intro .button.small {
+  background: var(--silver); color: var(--inverse); min-height: 35px; font-size: .9rem;
+}
+.view-extensions .mcp .mcp-intro .button.small:enabled:hover { background: var(--emphasis) }
+@media (max-width: 48rem) {
+  .ex-tabs .button.plain { gap: .42rem; padding: .45rem .5rem }
+  .ex-tabs .button small { font-size: .82rem }
+}
+@media (max-width: 33rem) {
+  .ex-tabs .button.plain { flex-direction: column; padding: .5rem .2rem; text-align: center; justify-content: flex-start }
+  .ex-tabs .button strong { font-size: .88rem }
 }
 @container (max-width:69rem) {
   .ex-grid {

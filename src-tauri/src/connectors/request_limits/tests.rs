@@ -133,6 +133,67 @@ fn service_limits_leave_the_gguf_and_its_backup_unchanged() -> Result<()> {
 }
 
 #[test]
+fn managed_chat_effort_belongs_to_one_project_and_package() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let f = Fixture::new(&dir)?;
+    let link = f.attach()?;
+    let update = |conn: &Value, level: &str| {
+        f.app.dispatch("options",&json!({
+        "project":f.project,"chat":f.chat,"value":f.local,"connection":conn["id"],"reasoning":level
+    }))
+    };
+    assert_eq!(link["reasoning"], "none");
+    assert_eq!(link["hybrid"], false);
+    assert!(update(&link, "max").is_err());
+    update(&link, "medium")?;
+    let current = f.app.connection_info(&f.project);
+    assert_eq!(current["reasoning"], "medium");
+    assert_eq!(current["id"], link["id"]);
+    f.check_limits(4096, 512)?;
+    f.detach(&current)?;
+    let restored = f.attach()?;
+    assert_eq!(restored["reasoning"], "medium");
+    assert!(update(&link, "high").is_err());
+    assert_eq!(f.app.connection_info(&f.project)["reasoning"], "medium");
+    f.detach(&restored)?;
+    let model = LocalModel {
+        id: "Synthetic hybrid".into(),
+        generation: new_id(),
+        token: new_id(),
+        port: 31213,
+        pid: 4402,
+    };
+    let plan = json!({"id":"b".repeat(64),"parallel":1,"context":8192,"reasoning":"high"});
+    let attach = || -> Result<Value> {
+        f.app.bind_managed(
+            &*f.app.conn()?,
+            &f.project,
+            &model,
+            "high",
+            8192,
+            plan.clone(),
+            true,
+        )?;
+        Ok(f.app.connection_info(&f.project))
+    };
+    let hybrid = attach()?;
+    assert_eq!(hybrid["hybrid"], true);
+    assert_eq!(hybrid["reasoning"], "high");
+    assert!(update(&hybrid, "medium").is_err());
+    update(&hybrid, "max")?;
+    assert_eq!(f.app.connection_info(&f.project)["reasoning"], "max");
+    let prefs = crate::util::setting(&*f.app.conn()?, "managedBasalt");
+    assert_eq!(prefs, plan);
+    assert!(crate::util::setting(&*f.app.conn()?, &format!("managedAuto:{}", f.project)).is_null());
+    f.detach(&hybrid)?;
+    let next = attach()?;
+    assert_eq!(next["reasoning"], "max");
+    f.detach(&next)?;
+    assert_eq!(f.attach()?["reasoning"], "none");
+    Ok(())
+}
+
+#[test]
 fn a_stale_link_cannot_write_into_local_or_reconnected_settings() -> Result<()> {
     let temp = tempfile::tempdir()?;
     let f = Fixture::new(&temp)?;

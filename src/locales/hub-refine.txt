@@ -1,0 +1,3 @@
+Risultati in Installati|Results in Installed|Resultados en Instalados|Résultats dans Installés|Treffer unter „Installiert“
+Nessun modello consigliato|No recommended models|No hay modelos recomendados|Aucun modèle recommandé|Keine empfohlenen Modelle
+La ricerca riguarda solo il profilo attuale.|Search only covers the current profile.|La búsqueda solo incluye el perfil actual.|La recherche se limite au profil actif.|Die Suche ist auf das aktuelle Profil beschränkt.

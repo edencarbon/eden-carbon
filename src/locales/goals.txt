@@ -24,5 +24,8 @@ Il modello di automazione non è valido.|Invalid automation template.|La plantil
 Rimuovi le credenziali prima di salvare il modello.|Remove credentials before saving the template.|Elimina las credenciales antes de guardar la plantilla.|Retirez les identifiants avant d’enregistrer le modèle.|Entferne Zugangsdaten vor dem Speichern der Vorlage.
 Progetto non disponibile|Project unavailable|Proyecto no disponible|Projet indisponible|Projekt nicht verfügbar
 Bozza troppo lunga|Draft too long|Borrador demasiado largo|Brouillon trop long|Entwurf zu lang
+Bozza non salvata|Draft not saved|Borrador sin guardar|Brouillon non enregistré|Entwurf nicht gespeichert
+Rimuovi alcuni riferimenti|Remove some references|Quita algunas referencias|Retirez quelques références|Entferne einige Verweise
+La bozza è solo in memoria. Copiala prima di ricaricare o chiudere EDEN.|This draft is only in memory. Copy it before reloading or closing EDEN.|El borrador solo está en memoria. Cópialo antes de recargar o cerrar EDEN.|Ce brouillon reste en mémoire uniquement. Copiez-le avant de recharger ou de fermer EDEN.|Dieser Entwurf ist nur im Arbeitsspeicher. Kopiere ihn, bevor du EDEN neu lädst oder schließt.
 
 Salva la bozza prima di continuare.|Save your draft before continuing.|Guarda el borrador antes de continuar.|Enregistrez le brouillon avant de continuer.|Speichere den Entwurf, bevor du fortfährst.

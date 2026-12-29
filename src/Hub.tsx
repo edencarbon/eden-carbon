@@ -3,8 +3,8 @@ import {UseModel,useModelChoice,usePreparation} from './continuity'
 import {continuity} from './continuity/session'
 import {agentVisit,useAgentVisit} from './agents-guide/modelVisit'
 import {useEffect,useRef,useState} from 'react'
-import {Box,Plus,Download,Star,FolderOpen,FilePlus2} from 'lucide-react'
-import {api,change,open,go,getModel,route,snapshot,formatBytes,notify,importProgress,close,telemetry,useStateData,favorite,modal,refresh} from './client'
+import {ArrowRight, Box, Check, ChevronRight, CircleAlert, Download, FolderOpen, HardDrive, Plus, Search, Star} from 'lucide-react'
+import {api,change,open,go,getModel,route,snapshot,formatBytes,statusLabel,notify,importProgress,close,telemetry,useStateData,favorite,modal,refresh} from './client'
 import {MemoryButton} from './model-memory'
 import {RemoveModelButton} from './model-memory/RemoveModel'
 import {Button,Dialog,PageHead,Row,Tabs,Empty,SearchBox} from './ui'
@@ -12,7 +12,8 @@ import CatalogSearch,{CatalogMemory,destination,memoryLabel} from './Catalog'
 import ModelLibrary from './model-library'
 import {useVerification} from './model-library/useVerification'
 import {resolvedFiles,useInventory} from './model-library/checks'
-import {fileIssue,library} from './model-library/logic'
+import {fileIssue,library,matchesModel} from './model-library/logic'
+import {labeledModels} from './model-library/labels'
 import {catalogPreset} from './engineguide/logic'
 import {followBasalt} from './noca/SetupReturn'
 import type {Catalog,Model,Transfer} from './types'
@@ -89,80 +90,178 @@ function registeredFile(t:Transfer) {
    typeof t.meta.file==='string'&&t.meta.file.toLowerCase().endsWith('.gguf')
 }
 function ShowModelFile({id}:{id:string}) {
- return <Button data-guide="gguf-file" onClick={()=>api('download.folder',{id})}><FolderOpen size={17}/>{tr('Mostra file')}</Button>
+ return <Button className="small" data-guide="gguf-file" onClick={()=>api('download.folder',{id})}><FolderOpen size={16}/>{tr('Mostra file')}</Button>
 }
 export default function Hub(){
  const page=route.use(),target=page.target
- const [preset,clearPreset]=useState(()=>catalogPreset(target))
+ const [preset,setPreset]=useState<{format:string;query:string;author?:string}|undefined>(()=>catalogPreset(target))
+ const detail=useRef<HTMLElement>(null)
  const s=useStateData()
  const [tab,T]=useState<string>(()=>preset?'Catalogo online':target==='recommended'?'Consigliati':target==='installed'||target?.startsWith('installed:')||
    library(s).length||!target&&s.personalCount&&!s.personalProfile&&!s.restored?'Installati':'Consigliati')
  const [query,Q]=useState(''),[selection,select]=useState(getModel(s)?.id||s.catalog[0]?.id||'')
- const all=[...s.catalog,...s.models.filter(m=>!s.catalog.some(c=>c.id===m.id))]
- const items=all.filter(x=>(tab==='Consigliati'?'repo'in x:s.favorites?.includes(x.id))&&(x.name+('repo'in x?x.repo+' '+x.license+' '+x.format:x.architecture)).toLowerCase().includes(query.toLowerCase()))
+ const all=labeledModels<Catalog|Model>([...s.catalog,...s.models.filter(m=>!s.catalog.some(c=>c.id===m.id))])
+ const term=query.trim().toLowerCase()
+ const items=all.filter(x=>(tab==='Consigliati'?'repo'in x:s.favorites?.includes(x.id))&&
+   [x.name,'GGUF',...('repo'in x?[x.repo,x.license,x.format,x.file]:[x.architecture])].join(' ').toLowerCase().includes(term))
+ const repositories=tab==='Preferiti'?(s.hubFavorites||[]).filter(repo=>repo.toLowerCase().includes(term)):[]
  const chosen=items.find(m=>m.id===selection)||items[0]
  const data=s.catalog.find(c=>c.id===chosen?.id)||s.transfers.find(t=>t.id===chosen?.id)?.meta
  const local=s.models.find(c=>c.id===chosen?.id)
  const inventory=useInventory(s)
- const problem=local && fileIssue(inventory,local.id)
+ const copies=tab==='Consigliati'||tab==='Preferiti'?library(s,inventory):[]
+ // A repository opens the catalog. Only a row for the same file can replace
+ // its local shortcut, even when both names match the search.
+ const listed=new Set(items.map(item=>item.id))
+ const localMatches=/[\p{L}\p{N}]/u.test(term)?copies.filter(entry=>!listed.has(entry.id)&&matchesModel(entry,term)):[]
+ const noResults=!items.length&&!repositories.length&&!localMatches.length
+ function issueFor(id:string){
+   const copy=copies.find(entry=>entry.id===id)
+   if(!copy)return ''
+   return fileIssue(inventory,id)||(copy.kind==='recover'?'Da recuperare':!copy.model?'File locale':'')
+ }
+ const problem=chosen&&issueFor(chosen.id)
  const verification=useVerification(s,!problem&&(tab==='Consigliati'||tab==='Preferiti')?local:undefined,tab)
  const saved=local&&s.transfers.some(t=>t.id===local.id&&registeredFile(t))
  const transfer=s.transfers.find(t=>t.id===chosen?.id&&['running','checking','paused','queued'].includes(t.state))
- const installed=!s.connection?.active&&getModel(s)?.id===local?.id,hard=s.profile.mode==='advanced'
+ const installed=!!local&&!s.connection?.active&&!s.connection?.pending&&s.settings.model===local.id,hard=s.profile.mode==='advanced'
  const assignment=useAgentVisit()
  const trip=usePreparation()??assignment
  // The palette can target an installed file while another Hub tab is open.
  useEffect(()=>{
    if(target==='installed'||target?.startsWith('installed:')){
-     clearPreset(undefined);T('Installati');Q('')
+     setPreset(undefined);T('Installati');Q('')
    }
    if(target==='recommended'){
-     clearPreset(undefined);T('Consigliati');Q('')
+     setPreset(undefined);T('Consigliati');Q('')
    }
  },[page])
  function showInstalled(id:string){
    const target='installed:'+id
    followBasalt('hub',target)
    if(route.get().view==='hub'&&route.get().target===target){
-     clearPreset(undefined);T('Installati');Q('')
+     setPreset(undefined);T('Installati');Q('')
    }
  }
- return <><PageHead title="Model Hub">{trip?null:hard?<Button onClick={()=>go('bench')}>{tr("Motori e GPU")}</Button>:<Button onClick={()=>go('connections','api')}>{tr('Collega API')}</Button>}<Button onClick={pickModel}><Plus/>{tr("Importa GGUF")}</Button></PageHead>
- {!trip && tab==='Consigliati' && !library(s).length && <div className="inline spread wrap library-profile">
-   <span>{tr(s.restored?'Copia ripristinata':s.personalProfile?'Profilo personale':'Profilo standard')} · {tr('Nessun modello installato')}</span>
-   <div className="actions wrap">
-     {!s.restored&&<Button className="plain small" onClick={()=>open('profiles')}>{tr('Cambia profilo')}</Button>}
-     <Button className="small" onClick={()=>{T('Installati');Q('')}}>{tr('I miei modelli')}</Button>
-   </div>
- </div>}
- {!trip&&!hard&&tab==='Consigliati'&&<p className="easy-guidance">{tr('Scegli un modello, controlla lo spazio necessario e conferma il download. Quando è pronto puoi aprire la chat.')}</p>}
- <Tabs value={tab} items={['Installati','Consigliati','Catalogo online','Preferiti']} onChange={t=>{if(t!=='Catalogo online')clearPreset(undefined);T(t);Q('')}}/>
- {tab==='Catalogo online'?<CatalogSearch preset={preset} onInstalled={showInstalled}/>:tab==='Installati'?<ModelLibrary key={[s.profile.id,s.project,s.chat,target].join('/')} pick={pickModel} recommended={()=>{T('Consigliati');Q('')}}/>:<div className="twocol hub"><section className="panel column">
- <SearchBox placeholder={tr("Cerca modelli…")} value={query} onChange={Q}/>
- <div className="list">{items.map(m=>{
- const info=s.models.find(x=>x.id===m.id)
- const issue=info && fileIssue(inventory,m.id)
- return <div key={m.id} className={'modelitem '+(chosen?.id===m.id?'active':'')}>
- <Button className="plain grow" aria-pressed={chosen?.id===m.id} onClick={()=>select(m.id)}><Box size={29}/><span><strong>{m.name}</strong><small>{'repo'in m?m.repo.split('/')[0]+' · GGUF · '+m.format:m.architecture+' · GGUF'} · {formatBytes(m.bytes)}{issue?' · '+tr(issue):info?tr("· Installato"):''}</small></span></Button>
- <Button className="icon" label={tr("Preferito")} aria-pressed={!!s.favorites?.includes(m.id)} onClick={()=>favorite(m.id)}><Star fill={s.favorites?.includes(m.id)?'currentColor':'none'}/></Button></div>})}
- {!items.length&&<Empty icon={Box} title={query?tr("Nessun modello corrispondente"):tr("Nessun preferito")} action={<Button onClick={()=>{T('Consigliati');Q('')}}>{tr("Vedi i consigliati")}</Button>}/>}</div>
- <div className="muted push">{tr("I modelli restano sul tuo PC.")}</div>
- </section>
- {chosen?<aside className="panel column detail">
- <h2>{chosen.name}</h2><div className="rows">
- <Row label={tr("Origine")}>{local?.source==='Importazione locale'?tr('Importazione locale'):local?.source||data?.repo.split('/')[0]}</Row>
- {hard&&<Row label={tr('Formato')}>GGUF{data?' · '+data.format:''}</Row>}
- <Row label={tr("Licenza")}>{data?.license||tr("Verifica alla fonte")}</Row>
- <Row label={tr("Dimensione")}>{formatBytes(chosen.bytes)}</Row>
- <Row label={tr("RAM stimata")}>{data?.ram?memoryLabel(data.ram):tr("Da misurare")}</Row>
- <Row label={tr("Compatibilità")}>{local?.tested?tr("Provata su questo PC"):data?.verified?tr("Testo · CPU verificato"):tr("Da provare")}</Row>
- </div>{hard&&data&&<div className="mono muted">{data.file}</div>}
- <details><summary>{tr('Integrità e revisione')}</summary><p className="mono">SHA-256 · {chosen.id}</p>{data&&<p className="mono">{data.repo} · {data.revision}</p>}</details>
- {local&&problem?<><p role="status">{tr(problem)}</p>
-   <Button primary data-review-file="" onClick={()=>showInstalled(local.id)}>{tr('Vedi in Installati')}</Button>
- </>:local?<><div className="actions wrap">{saved&&<ShowModelFile id={local.id}/>}{verification.button}
- {!trip&&<><MemoryButton kind="gguf" modelId={local.id}/><RemoveModelButton model={local}/></>}</div>
- <UseModel id={local.id} current={installed} detail/></>:transfer?<Button primary className="push" onClick={()=>go('downloads')}>{tr("Vedi download")}</Button>:s.profile.offline?<Button className="push" onClick={()=>open('profile')}>{tr("Solo locale attivo · Profilo")}</Button>:<Button primary className="push" onClick={()=>open('download',data)}><Download/>{tr("Scarica modello")}</Button>}
- </aside>:<aside className="panel column detail"><h2>{tr("File locali")}</h2><p className="muted">{tr("Puoi importare un singolo GGUF compatibile. Le voci esterne non verificate non vengono eseguite.")}</p><Button className="push" onClick={pickModel}><FilePlus2/> {tr("Importa GGUF")}</Button></aside>}</div>}</>
+ function switchTab(next:string){
+   if(next!=='Catalogo online')setPreset(undefined)
+   T(next)
+   Q('')
+ }
+ function searchOnline(repo?:string){
+   const parts=repo?.split('/')
+   setPreset({format:'',query:parts?.[1]||repo||query.trim(),author:parts?.[1]?parts[0]:''})
+   switchTab('Catalogo online')
+ }
+ function selectItem(id:string,button:HTMLButtonElement){
+   select(id)
+   requestAnimationFrame(()=>{
+     const panel=detail.current,list=panel?.previousElementSibling
+     if(!panel||!list||!button.isConnected||panel.dataset.modelId!==id||
+       panel.getBoundingClientRect().top<list.getBoundingClientRect().bottom)return
+     if(document.activeElement!==button&&document.activeElement!==document.body)return
+     panel.focus({preventScroll:true})
+     if(document.activeElement===panel)panel.scrollIntoView({block:'start'})
+   })
+ }
+ return <>
+   <PageHead title="Model Hub">
+     {!trip&&(hard?<Button onClick={()=>go('bench')}>{tr('Motori e GPU')}</Button>:
+       <Button onClick={()=>go('connections','api')}>{tr('Collega API')}</Button>)}
+     <Button onClick={pickModel}><Plus/>{tr('Importa GGUF')}</Button>
+   </PageHead>
+   <Tabs value={tab} items={['Installati','Consigliati','Catalogo online','Preferiti']} onChange={switchTab}/>
+   {tab==='Catalogo online'?<CatalogSearch preset={preset} onInstalled={showInstalled}/>:
+    tab==='Installati'?<ModelLibrary key={[s.profile.id,s.project,s.chat,target].join('/')} pick={pickModel}
+      recommended={()=>switchTab('Consigliati')}/>:<div className="twocol hub model-browser">
+     <section className="panel column">
+       {!trip&&tab==='Consigliati'&&!copies.length&&<div className="inline spread wrap library-profile">
+         <small>{tr(s.restored?'Copia ripristinata':s.personalProfile?'Profilo personale':'Profilo standard')} · {tr('Nessun modello installato')}</small>
+         <div className="actions wrap">
+           {!s.restored&&<Button className="plain small" onClick={()=>open('profiles')}>{tr('Cambia profilo')}</Button>}
+           <Button className="small" onClick={()=>switchTab('Installati')}>{tr('I miei modelli')}</Button>
+         </div>
+       </div>}
+       <SearchBox placeholder={tr('Cerca modelli…')} value={query} onChange={Q}/>
+       <div className="list">
+         {items.map(m=>{
+           const info=s.models.find(x=>x.id===m.id)
+           const issue=issueFor(m.id)
+           const task=!info&&s.transfers.find(t=>t.id===m.id&&['running','checking','paused','queued'].includes(t.state))
+           const picked=info&&!s.connection?.active&&!s.connection?.pending&&s.settings.model===m.id
+           const Icon=issue?CircleAlert:picked?Check:info?HardDrive:Download
+           return <div key={m.id} className={'modelitem '+(chosen?.id===m.id?'active':'')}>
+             <Button className="plain grow" aria-pressed={chosen?.id===m.id} onClick={e=>selectItem(m.id,e.currentTarget)}>
+               <Box size={19} aria-hidden/>
+               <span className="model-name"><strong><bdi>{m.name}</bdi></strong>
+                 <small>{'repo'in m?m.repo.split('/')[0]+' · GGUF · '+m.format:m.architecture+' · GGUF'} · {formatBytes(m.bytes)}</small>
+               </span>
+               <small className="library-current" data-model-state={issue?'check':picked?'selected':'file'}>
+                 <Icon size={14} aria-hidden/>{issue?tr(issue):picked?tr('Selezionato'):info?
+                   tr(info.source==='Importazione locale'?'File locale':'Scaricato sul PC'):task?statusLabel(task.state):tr('Da scaricare')}
+               </small>
+               <ChevronRight className="library-direction" size={17} aria-hidden/>
+             </Button>
+             <Button className="icon" label={tr('Preferito')} aria-pressed={!!s.favorites?.includes(m.id)} onClick={()=>favorite(m.id)}>
+               <Star fill={s.favorites?.includes(m.id)?'currentColor':'none'}/>
+             </Button>
+           </div>
+         })}
+         {!!localMatches.length&&<div className="saved-repositories">
+           <h3 aria-live="polite">{tr('Risultati in Installati')} · {localMatches.length}</h3>
+           {localMatches.map(entry=><Button key={entry.id} className="plain wrapurl" data-installed-match={entry.id}
+             label={tr('Vedi in Installati')+' · '+entry.name+' · '+entry.format} onClick={()=>showInstalled(entry.id)}>
+             <HardDrive size={16} aria-hidden/><bdi>{entry.name} · {entry.format}</bdi><ArrowRight size={16} aria-hidden/>
+           </Button>)}
+         </div>}
+         {!!repositories.length&&<div className="saved-repositories">
+           <h3>{tr('Repository preferiti')}</h3>
+           {repositories.map(repo=><Button key={repo} className="plain wrapurl" onClick={()=>searchOnline(repo)}>
+             <Star size={16} fill="currentColor" aria-hidden/><bdi>{repo}</bdi><ArrowRight size={16} aria-hidden/>
+           </Button>)}
+         </div>}
+         {noResults&&<Empty icon={Box}
+           title={tr(term?'Nessun modello corrispondente':tab==='Preferiti'?'Nessun preferito':'Nessun modello consigliato')}
+           action={!term&&tab==='Preferiti'?<Button onClick={()=>switchTab('Consigliati')}>{tr('Vedi i consigliati')}</Button>:
+             <Button onClick={()=>searchOnline()}><Search size={16}/>{tr('Cerca nel catalogo online')}</Button>}/>}
+       </div>
+       {(tab==='Consigliati'&&!!items.length||!!localMatches.length&&!s.profile.offline)&&<Button className="small plain model-browse-online" onClick={()=>searchOnline()}>
+         <Search size={16} aria-hidden/>{tr('Cerca nel catalogo online')} <ArrowRight size={16} aria-hidden/>
+       </Button>}
+     </section>
+     {chosen&&<aside ref={detail} className="panel column detail" tabIndex={-1} data-model-id={chosen.id} aria-label={chosen.name}>
+       <h2><bdi>{chosen.name}</bdi></h2>
+       <small className="model-description">GGUF{data?' · '+data.format:''} · {formatBytes(chosen.bytes)}</small>
+       {problem?<>
+         <p role="status">{tr(problem)}</p>
+         <Button primary data-review-file="" onClick={()=>showInstalled(chosen.id)}>{tr('Vedi in Installati')}</Button>
+       </>:local?<>
+         {!trip&&s.connection?.active&&<small>{tr('Scegliendo un GGUF scolleghi la chat da {name}.',{name:s.connection.engine})}</small>}
+         <UseModel id={local.id} current={installed} detail/>
+         {!trip&&<div className="model-unload">
+           <MemoryButton kind="gguf" modelId={local.id}/>
+           <small>{tr('Il file del modello resta sul disco.')}</small>
+         </div>}
+         <div className="actions wrap model-file-tools">
+           {saved&&<ShowModelFile id={local.id}/>}{verification.button}
+           {!trip&&<RemoveModelButton model={local}/>}
+         </div>
+       </>:transfer?<Button primary onClick={()=>go('downloads')}>{tr('Vedi download')} · {statusLabel(transfer.state)}</Button>:
+         s.profile.offline?<Button onClick={()=>open('profile')}>{tr('Solo locale attivo · Profilo')}</Button>:
+         <Button primary disabled={s.stopped||!data} onClick={()=>open('download',data)}><Download size={17}/>{tr('Scarica modello')}</Button>}
+       <div className="rows">
+         <Row label={tr('RAM stimata')}>{data?.ram?memoryLabel(data.ram):tr('Da misurare')}</Row>
+         <Row label={tr('Compatibilità')}>{local?.tested?tr('Provata su questo PC'):data?.verified?tr('Testo · CPU verificato'):tr('Da provare')}</Row>
+         <Row label={tr('Licenza')}>{data?.license||tr('Verifica alla fonte')}</Row>
+       </div>
+       <details key={chosen.id} className="model-tech">
+         <summary>{tr('Integrità e revisione')}</summary>
+         <Row label={tr('Origine')}>{local?.source==='Importazione locale'?tr('Importazione locale'):local?.source||data?.repo}</Row>
+         {data&&<p className="mono">{data.file} · {data.revision}</p>}
+         <p className="mono">SHA-256 · {chosen.id}</p>
+       </details>
+     </aside>}
+   </div>}
+ </>
 }
 export {Downloads} from './Downloads'

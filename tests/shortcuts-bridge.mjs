@@ -1,4 +1,5 @@
-// Runs inside the isolated WebView fixture. No send, connector or guess of a key is permitted.
+// The isolated WebView simulates one local receipt with a fixed attachment.
+// All other submissions and all actual connections are rejected.
 export function shortcutsBridge({origin}) {
   const f={name:'Service shortcuts',other:'Second project'}
   if (location.origin!==origin || window!==window.top) return
@@ -56,7 +57,14 @@ export function shortcutsBridge({origin}) {
   }
 
   const drafts=[],preferences=[],previews=[]
-  let hold=false,release,allowTools=false,allowModel=false
+  let hold=false,release,allowTools=false,allowModel=false,failWrite=false
+  let copied='',denyCopy=false
+  Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{
+    if(denyCopy){denyCopy=false;throw new DOMException('Denied','NotAllowedError')}
+    copied=text
+  }}})
+  let holdReceipt=false,releaseReceipt
+  let holdReferences=false,releaseReferences
   function command(name){
     if(name==='link')state.connection={id:id(1012),active:true,engine:'Anthropic',authenticated:true,
       cloud:true,model:'fixture-dialogue',host:'api.anthropic.com',port:0,latency:1,tested:now,pending:false}
@@ -72,6 +80,29 @@ export function shortcutsBridge({origin}) {
     else if(name==='choose-gguf'){
       check(state.connection?.active&&state.models[0]?.id===model.id&&!allowModel,'unexpected model selection')
       allowModel=true
+      return
+    }
+    else if(name==='hold-receipt'){
+      check(!state.connection&&!holdReceipt&&!releaseReceipt&&!calls.includes('chat.send')&&
+        state.models[0]?.id===model.id&&state.settings.model===model.id,'expected selected fixture model')
+      holdReceipt=true
+      return
+    }
+    else if(name==='release-receipt'){
+      check(!!releaseReceipt,'no pending local receipt')
+      releaseReceipt()
+      releaseReceipt=undefined
+      return
+    }
+    else if(name==='hold-references'){
+      check(state.chat===chat&&!holdReferences&&!releaseReferences,'unexpected preview request')
+      holdReferences=true
+      return
+    }
+    else if(name==='release-references'){
+      check(!!releaseReferences,'no pending preview')
+      releaseReferences()
+      releaseReferences=undefined
       return
     }
     else if(name==='hide-picker'){
@@ -172,6 +203,12 @@ export function shortcutsBridge({origin}) {
       check(priorConnection&&state.managedInstalled&&!state.transfers.length,'expected empty model library')
       state.transfers=[{id:weight.id,meta:weight,state:'done',done:weight.bytes,size:weight.bytes,updated:now}]
     }
+    else if(name==='fixture-ready'||name==='fixture-idle'){
+      check(priorConnection&&state.managedInstalled&&state.transfers[0]?.id===weight.id&&
+        !!state.connection?.managed===(name==='fixture-idle'),'unexpected managed fixture state')
+      state.connection=name==='fixture-ready'?{id:id(1018),engine:'Basalt',managed:true,cloud:false,
+        active:true,pending:false,model:basalt.model,port:basalt.port,residentContext:8192}:null
+    }
     else if(name==='restore-service'){
       check(priorConnection&&state.managedInstalled&&state.transfers[0]?.id===weight.id,'unexpected service restore')
       state.connection=priorConnection
@@ -201,6 +238,30 @@ export function shortcutsBridge({origin}) {
       return
     }
     else if(name==='hold'){hold=true;return}
+    else if(name==='deny-copy'){denyCopy=true;return}
+    else if(/^draft-(it|de|es|fr|en)$/.test(name)){
+      state.profile.locale=name.slice(6)
+      state.projects[0].name='Podcast'
+      thread.title='Scaletta della puntata'
+    }
+    else if(name==='other-profile'){
+      state.profile.id=id(1030)
+      state.chats=[{...thread,draft:'Separate profile',refs:[]}]
+    }
+    else if(name==='restore-profile'){
+      state.profile.id=id(1010)
+      state.chats=[thread]
+    }
+    else if(name==='reject-drafts'){failWrite=true;return}
+    else if(name==='reject-held'){
+      check(!!release,'no held draft')
+      failWrite=true
+      release()
+      release=null
+      failWrite=false
+      return
+    }
+    else if(name==='allow-drafts'){failWrite=false;return}
     else if(name==='release'){
       check(!!release,'no pending write')
       release()
@@ -226,6 +287,9 @@ export function shortcutsBridge({origin}) {
     }
     if(method==='managed.status'){
       check(priorConnection&&state.managedInstalled&&exact(a,'project chat'),'unexpected managed status')
+      if(state.connection?.managed)return {installed:true,state:'ready',ready:true,attached:true,
+        selected:weight.id,model:basalt.model,port:basalt.port,context:8192,parallel:1,reasoning:'high',
+        live:{id:weight.id,generation:id(1019)},choices:[{id:weight.id,name:weight.name,bytes:weight.bytes}]}
       return {installed:true,state:'idle',ready:false,attached:false,choices:state.transfers.length?
         [{id:weight.id,name:weight.name,bytes:weight.bytes}]:[]}
     }
@@ -294,8 +358,28 @@ export function shortcutsBridge({origin}) {
       noca.record={gateway:now}
       return {forced:false}
     }
+    if(method==='references'){
+      check(holdReferences&&state.chat===chat&&exact(a,'project chat refs')&&a.refs.length===1&&
+        a.refs[0].id===id(1014)&&a.refs[0].type==='file'&&a.refs[0].name==='Brief'&&
+        JSON.stringify(a.refs)===JSON.stringify(thread.refs),'unexpected preview content')
+      holdReferences=false
+      return new Promise(resolve=>{releaseReferences=()=>resolve([{name:'Brief',text:'Excerpt for the first chat'}])})
+    }
+    if(method==='chat.send'){
+      check(holdReceipt&&!state.connection&&state.chat===chat&&exact(a,'project chat text refs')&&
+        a.text==='Review attached file '&&a.text===thread.draft&&a.refs.length===1&&
+        a.refs[0].id===id(1014)&&a.refs[0].type==='file'&&a.refs[0].name==='Brief'&&
+        JSON.stringify(a.refs)===JSON.stringify(thread.refs),'unexpected local submission')
+      holdReceipt=false
+      // The queue clears the draft before delivering the receipt to React.
+      thread.draft=''
+      thread.refs=[]
+      return new Promise(resolve=>{releaseReceipt=()=>resolve({id:id(1021),message:id(1022)})})
+    }
     if(method==='draft'){
       check(exact(a,'project chat text refs') && Array.isArray(a.refs),'invalid draft')
+      if(new TextEncoder().encode(a.text).length>256000||new TextEncoder().encode(JSON.stringify(a.refs)).length>20000)
+        throw Error('Bozza troppo lunga')
       drafts.push(a.text)
       const destination=state.chats.find(row=>row.id===a.chat)
       check(!!destination,'unknown fixture chat')
@@ -303,8 +387,12 @@ export function shortcutsBridge({origin}) {
       check(!release,'overlapping writes')
       if(hold){
         hold=false
-        return new Promise(resolve=>{release=()=>{commit();resolve(null)}})
+        return new Promise((resolve,reject)=>{release=()=>{
+          if(failWrite)return reject(Error('Draft storage unavailable'))
+          commit();resolve(null)
+        }})
       }
+      if(failWrite)throw Error('Draft storage unavailable')
       commit()
       return null
     }
@@ -371,5 +459,6 @@ export function shortcutsBridge({origin}) {
 
   Object.defineProperty(window,'__shortcutsCommand',{value:command})
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,calls,drafts,preferences,previews,offline:state.profile.offline,pending:!!release,saved:thread.draft,
+    receiptPending:!!releaseReceipt,referencesPending:!!releaseReferences,copied,
     imagePending:!!finishImage,resizeListeners:resizeListeners().length,running})})
 }

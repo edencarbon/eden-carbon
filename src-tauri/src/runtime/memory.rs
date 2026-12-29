@@ -127,6 +127,19 @@ pub(crate) fn describe(status: &mut Value, args: &Value) {
     }
 }
 
+// Match the host guard in the launcher. Allocation still requires a fresh
+// check because the Windows commit budget can change independently of RAM.
+pub(crate) fn usable_mib() -> Option<u64> {
+    let s = Snapshot::read().ok()?;
+    Some(
+        s.free
+            .ram
+            .min(s.free.commit)
+            .saturating_sub(extra_reserve(s.physical))
+            / (1024 * 1024),
+    )
+}
+
 pub(crate) fn has_room(estimate: u64) -> Result<bool> {
     Ok(Snapshot::read()?.admit(estimate).is_ok())
 }

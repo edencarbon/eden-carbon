@@ -43,6 +43,7 @@ export function pressureBridge({origin}){
         review=true
         return
       case 'local':state.profile.offline=true;state.connection=null;settings.model=model.id;break
+      case 'gpu':case 'no-drive':case 'large-drive':
       case 'ok':case 'ram':case 'commit':case 'both':case 'resident':case 'unconfirmed':case 'stale':case 'invalid':case 'old-context':
         sample=value
         return
@@ -94,10 +95,13 @@ export function pressureBridge({origin}){
       model:model.id,context:4096,backend:'CPU',threads:2,idle:0,pid:1,
       ...(sample==='resident'?{generation:id(400)}:{})
     }:null
-    return {gpu:null,gpuMonitorSuspended:suspended,gpuMonitor:!suspended&&state.profile.gpuMonitor!==false,
+    const gpu=sample==='gpu'?{name:'NVIDIA GeForce Test 9000 – Very Long Graphics Adapter Name · Local Workstation Edition',
+      used:7.75*GiB,total:8*GiB,load:37,driver:'test'}:null
+    return {gpu,gpuMonitorSuspended:suspended,gpuMonitor:!suspended&&state.profile.gpuMonitor!==false,
       cpu:1,threads:2,cores:2,total:32*GiB,used:32*GiB-available,available,
       commitAvailable:sample==='invalid'?null:lowCommit?0:15.5*GiB,commitLimit:48*GiB,memoryCheck,
-      diskFree:200*GiB,diskTotal:500*GiB,threadProfiles:{eco:1,balanced:2,performance:2},
+      diskFree:sample==='no-drive'?null:sample==='large-drive'?804.375*GiB:200*GiB,
+      diskTotal:sample==='large-drive'?1792*GiB:500*GiB,threadProfiles:{eco:1,balanced:2,performance:2},
       at:Date.now()-(sample==='stale'?60000:0),engine,engineAvailable:true,adapters:[],runtime:'llama.cpp'}
   }
   addEventListener('securitypolicyviolation',e=>faults.push('CSP '+e.violatedDirective))

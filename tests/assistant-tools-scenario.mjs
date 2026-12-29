@@ -1,5 +1,7 @@
 import {strict as assert} from 'node:assert'
+import {navigateTo} from './hud-navigation.mjs'
 import {assistantToolsFixture as fixture} from './assistant-tools-bridge.mjs'
+import {windowsChatScenario} from './windows-chat-scenario.mjs'
 
 // Only called by the offline WebView harness with the matching synthetic bridge.
 export async function assistantToolsScenario(page,expect,problems,capture) {
@@ -37,7 +39,8 @@ export async function assistantToolsScenario(page,expect,problems,capture) {
   }
   async function visitChat() {
     await page.setViewportSize({width:1440,height:900})
-    await page.locator('nav.nav button[data-view="chat"]').click()
+    await expect(page.locator('.hud-shell')).toHaveAttribute('data-hud-layout','expanded')
+    await navigateTo(page,'chat')
     await expect(box).toBeVisible()
     await expect(box).toHaveValue('')
     await expect(controls).toHaveCount(0)
@@ -103,6 +106,8 @@ export async function assistantToolsScenario(page,expect,problems,capture) {
   await expect(controls).toHaveCount(0)
   assert.equal((await check(0)).model,false)
 
+  await windowsChatScenario(page,expect,fixture.windows,refresh,()=>check(0),capture)
+
   // With no selection or even a registered model, the default Hub tab
   // would be Recommended. Only an explicit installed-model route qualifies.
   await box.fill(fixture.natural)
@@ -163,6 +168,17 @@ export async function assistantToolsScenario(page,expect,problems,capture) {
 
   // Deliver an asynchronous suggestion while typing. The stop control is a
   // preview only. Refusing must keep the new draft, focus and original chat.
+  // Deliver the previous scroll event between rendering the new controls
+  // and ResizeObserver, even when this headless browser paints very early.
+  await page.evaluate(()=>{
+    const log=document.querySelector('.chat-log .messages')
+    const onExpand=new MutationObserver(()=>{
+      if(!log.querySelector('[data-noca-confirm="stop"]'))return
+      onExpand.disconnect()
+      log.dispatchEvent(new Event('scroll'))
+    })
+    onExpand.observe(log,{childList:true,subtree:true})
+  })
   await send(6,true)
   const stop=proposals.locator('[data-noca-command="stop"]')
   const group=stop.locator('[data-noca-confirm="stop"]')
@@ -178,6 +194,11 @@ export async function assistantToolsScenario(page,expect,problems,capture) {
   seen.push('7/noca_stop')
   await check(7)
   await settle()
+  const log=page.locator('.chat-log .messages')
+  const latest=page.locator('.chat-log .jump-latest')
+  await expect(latest).toHaveCount(0)
+  assert.ok(Math.abs(await log.evaluate(el=>el.scrollHeight-el.scrollTop-el.clientHeight))<2,
+    'Expanding a delayed confirmation detached the conversation from its last row')
   await expect(group).toBeInViewport({ratio:0.98})
   assert.equal(await group.evaluate(el=>{
     const yes=el.querySelector('[data-noca-command-stop]').getBoundingClientRect()
@@ -185,6 +206,26 @@ export async function assistantToolsScenario(page,expect,problems,capture) {
     return Math.abs(yes.top-no.top)<2&&no.right<=yes.left
   }),true,'Both choices must remain on the same row, with No first')
   await capture(page,'chat-eden-tools-noca-consent')
+  // A real upward scroll and a second reflow in the same frame must keep
+  // the reader in place. The editor must retain its draft and focus.
+  const reading=await group.evaluate(el=>{
+    const log=el.closest('.messages')
+    log.scrollTop-=44
+    el.style.paddingBlockStart='3rem'
+    return log.scrollTop
+  })
+  await expect(latest).toBeVisible()
+  await settle()
+  assert.ok(Math.abs(await log.evaluate(el=>el.scrollTop)-reading)<2,'Proposal reflow moved a reader')
+  await expect(box).toBeFocused()
+  await expect(box).toHaveValue(fixture.draft)
+  await group.evaluate(el=>{
+    el.style.removeProperty('padding-block-start')
+    const log=el.closest('.messages')
+    log.scrollTop=log.scrollHeight
+  })
+  await expect(latest).toHaveCount(0)
+  await expect(group).toBeInViewport({ratio:0.98})
   await decline.click()
   await expect(controls).toHaveCount(0)
   await expect(box).toBeFocused()

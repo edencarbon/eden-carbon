@@ -95,7 +95,7 @@ Se manca il file immagini di Qwen, cerca prima `Qwen3VL-4B-Instruct-Q4_K_M.gguf`
 
 ## Read a screenshot
 
-1. Open **More → Desktop assistant**. Choose **Open image** for a local PNG, JPEG or WebP file. You can also focus the paste field and press **Ctrl+V** to paste one image. EDEN has no clipboard monitor.
+1. Open **Tools → Agents and tools → Desktop assistant**. Choose **Open image** for a local PNG, JPEG or WebP file. You can also focus the paste field and press **Ctrl+V** to paste one image. EDEN has no clipboard monitor.
 2. Where available, **Choose a window** opens a confirmation and then the system picker. Choose a window you have permission to capture. Close password fields, private conversations and other sensitive content first. The picker may offer other sources. EDEN rejects entire monitors, browser tabs, streams with audio and sources it cannot identify as one window.
 3. Review the preview. Drag over an area or use **Set area** and enter its pixel coordinates. Use **Crop** to keep an area or **Redact permanently** to cover it with opaque pixels. Repeat as needed. These edits change the working copy only. Clear and reopen the image if you need to start again.
 4. Choose the **Text language**. Review the visible pixels and check the permission box. Choose **Read text on this PC**. Each scan needs its own approval.

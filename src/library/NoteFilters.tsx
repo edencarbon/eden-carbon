@@ -2,6 +2,7 @@ import {useId, useMemo, useState} from 'react'
 import {Check, Tag, X} from 'lucide-react'
 import {regional, tr} from '../i18n'
 import {Button, SearchBox, Select} from '../ui'
+import type {Note} from '../types'
 import {NotePage} from './NotePage'
 import type {NoteFilterState} from './useNoteFilters'
 import './note-filters.css'
@@ -88,11 +89,15 @@ export function NoteTagLine({model, id}: {model: NoteFilterState; id: string}) {
   </span>
 }
 
-export default function NoteFilters({model, currentId}: {model: NoteFilterState; currentId?: string}) {
+export default function NoteFilters({model, hiddenNote, switching, onReset}: {
+  model: NoteFilterState
+  hiddenNote?: Note
+  switching: boolean
+  onReset: () => void
+}) {
   const {query, setQuery, filter, choose, archived, search, tags, activeTag, list} = model
   const panelId = useId()
   const filtered = query.trim() || activeTag || filter !== 'Tutte'
-  const outside = currentId && !list.some(n => n.id === currentId)
   return <div className="note-filters" data-note-filters>
     <SearchBox placeholder={tr(archived ? 'Cerca nei titoli archiviati…' : 'Cerca nelle note…')} value={query} onChange={setQuery}/>
     <div className="nt-tools">
@@ -113,8 +118,13 @@ export default function NoteFilters({model, currentId}: {model: NoteFilterState;
           <Button className="small" onClick={search.retry}>{tr('Riprova')}</Button>
         </>}
         {!!filtered && <small>{tr('Risultati')} · {count(list.length)}</small>}
-        {outside && <small>{tr('La nota aperta è fuori dal filtro.')}</small>}
+        {hiddenNote && <small>{tr('La nota aperta è fuori dal filtro.')}</small>}
       </>}
     </div>
+    {!search.pending && (hiddenNote || (filtered && !list.length)) && (
+      <Button className="small nt-reset" disabled={switching} onClick={onReset}>
+        {hiddenNote ? tr(hiddenNote.archived ? 'Mostra in archivio' : 'Mostra in elenco') : tr('Azzera filtri')}
+      </Button>
+    )}
   </div>
 }

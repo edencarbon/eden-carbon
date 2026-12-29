@@ -1,0 +1,174 @@
+/* The same controls live inside a dialog and the narrower settings pane. */
+.chat-parameters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .82rem;
+  container: parameters / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chat-parameters :is(.field, .select, select, input, textarea, .fieldlabel) { min-width: 0 }
+.chat-parameters .field { gap: .4rem }
+.chat-parameters :is(.fieldlabel, legend) {
+  color: var(--ink);
+  font-size: .95rem;
+  font-weight: 525;
+}
+.chat-parameters :is(input[type="number"], select, textarea) {
+  font-size: .96rem;
+  line-height: 1.4;
+  min-height: 2.55rem;
+}
+.chat-parameters input[type="number"] { font-variant-numeric: tabular-nums }
+.chat-parameters :is(.parameters-main, .parameters-advanced > div) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+  gap: .85rem 1rem;
+}
+.chat-parameters .parameters-main[data-presets] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+.chat-parameters .parameters-main > .field:first-child { overflow-wrap: anywhere }
+@container parameters (min-width:36rem) {
+  .chat-parameters .parameters-main[data-presets] {
+    grid-template-columns: minmax(0,1.52fr) repeat(2,minmax(0,1fr));
+  }
+}
+@media (max-height:960px) {
+  .dialogbody .chat-parameters { gap: .66rem }
+  .dialogbody .parameters-advanced summary { padding-block: .52rem }
+  .dialogbody .parameters-advanced[open] { padding-bottom: .65rem }
+  .dialogbody .chat-parameters textarea { min-height: 3.2rem; padding-block: .4rem }
+}
+.parameters-sizes > span { margin-right: .25rem; color: var(--dim); font-size:.88rem }
+.parameters-sizes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .28rem;
+  margin: 0 0 .6rem;
+}
+.parameters-sizes:empty { display: none }
+.parameters-sizes .button.plain {
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  min-height: 2rem;
+  min-width: 3rem;
+  padding: .25rem .65rem;
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: .58rem;
+  color: var(--dim);
+}
+.parameters-sizes .button.plain:hover { color: var(--ink); background: var(--soft) }
+.parameters-sizes .button.plain[aria-pressed=true] {
+  color: var(--selection-fg);
+  background: var(--selection-bg);
+  border-color: currentColor;
+  font-weight: 600;
+}
+@media (forced-colors:active) {
+  .parameters-sizes .button.plain[aria-pressed=true] { border-color: Highlight; text-decoration: underline }
+}
+.chat-parameters [data-service-limits] strong {
+  display: block;
+  line-height: 1.4;
+  padding-block: .4rem;
+  font-size: .96rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.chat-parameters small { display: block; line-height: 1.45; font-size: .88rem }
+.parameters-scope { display: grid; gap: .15rem }
+.parameters-scope bdi { color: var(--ink); font-weight: 550 }
+.chat-parameters [role="alert"] {
+  background: var(--tile);
+  color: var(--ink);
+  border-inline-start: .22rem solid currentColor;
+  padding: .6rem .8rem;
+  font-weight: 525;
+}
+.chat-parameters input[aria-invalid="true"] { border-color: var(--ink); border-style: dashed }
+.chat-parameters .parameters-effort { display: block; min-inline-size: 0 }
+.parameters-effort legend { padding: 0; margin-bottom: .5rem }
+.parameters-effort > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: .2rem;
+  gap: .2rem;
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  background: var(--darker);
+}
+.parameters-effort label { position: relative; display: grid; cursor: pointer }
+.parameters-effort input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.parameters-effort label span {
+  display: grid;
+  place-items: center;
+  padding: .35rem;
+  min-height: 2.35rem;
+  border-radius: .5rem;
+  font-size: .96rem;
+  text-align: center;
+}
+.parameters-effort label:hover span { background: var(--soft) }
+.parameters-effort input:checked + span { background: var(--silver); color: var(--inverse); font-weight: 600 }
+.parameters-effort input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px }
+.parameters-effort small, .parameters-advanced > small { margin-top: .4rem }
+.parameters-advanced { border-block: 1px solid var(--line) }
+.parameters-advanced[open] { padding-bottom: .85rem }
+.parameters-advanced summary { padding-block: .75rem; color: var(--ink); font-weight: 550; cursor: pointer; font-size: .96rem }
+.parameters-advanced summary::marker { color: var(--dim) }
+.parameters-advanced summary small { margin: .15rem 0 0 1.1rem; font-weight: 400 }
+.parameters-advanced[open] summary small { display: none }
+.chat-parameters .parameters-advanced > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: start;
+}
+.dialogbody .confirmation-details {
+  white-space: pre-line;
+  color: var(--ink);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.project-picker, .project-picker [role="group"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .2rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.project-picker { gap: 1rem }
+.project-picker .searchbox {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--darker);
+}
+.project-picker [role="group"] > small { margin: 0 .65rem .15rem; font-size: .85rem }
+.project-picker .button.listrow {
+  background: transparent;
+  min-height: 2.5rem;
+  scroll-margin-block-start: 3.75rem;
+  padding: .55rem .65rem;
+  font-size: .98rem;
+  gap: .6rem;
+}
+.project-picker .listrow bdi { flex: 1; min-width: 0 }
+.project-picker .listrow svg { flex: none }
+.project-picker .button.listrow[aria-current="true"] { background: var(--soft); font-weight: 600 }
+.project-picker .button.listrow:not(:disabled):hover { background: var(--hover) }
+@media (forced-colors: active) {
+  .parameters-effort input:checked + span { border: 2px solid Highlight }
+  .parameters-effort input:focus-visible + span { outline-color: Highlight }
+}

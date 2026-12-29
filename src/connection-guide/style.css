@@ -1,11 +1,11 @@
 .connection-guide {
-  width: min(100%, 56rem);
-  margin: clamp(.25rem, 3vh, 2.5rem) auto 0;
+  width: min(100%, 52rem);
+  margin: clamp(.25rem, 4vh, 3rem) auto 0;
   display: grid;
   gap: 1rem;
   overflow-wrap: anywhere;
 }
-.connection-guide h2 { margin: 0; width: fit-content }
+.connection-guide h2 { margin: 0; width: fit-content; font-size: 1.15rem }
 .connection-guide .connection-paths {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -24,24 +24,25 @@
   height: auto;
   line-height: 1.4;
   width: 100%;
-  padding: 1.05rem 1.2rem;
+  padding: 1rem;
   color: var(--ink);
   border-radius: 0;
 }
 .connection-paths > li:first-child .connection-option { border-radius: .55rem .55rem 0 0 }
 .connection-paths > li:last-child .connection-option { border-radius: 0 0 .55rem .55rem }
-.connection-paths .button.connection-option:focus-visible {
-  outline: 2px solid var(--graphite-cyan, var(--ink));
+.connection-guide .button:focus-visible {
+  outline: 2px solid var(--ink);
   outline-offset: -3px;
   box-shadow: none;
   background: var(--soft);
 }
 .connection-paths .connection-option > svg:last-child { color: var(--dim) }
-.connection-paths .connection-option strong { display: block; font-size: 1.05rem }
+.connection-paths .connection-option > span { min-width: 0 }
+.connection-paths .connection-option strong { display: block; font-size: 1rem }
 .connection-paths .connection-option small {
   display: block;
   color: var(--dim);
-  font-size: .94rem;
+  font-size: .91rem;
   margin-top: .2rem;
   font-weight: 400;
 }
@@ -52,11 +53,11 @@
 .connection-state > svg { margin-inline-end: .3rem; vertical-align: -.16em }
 .connection-offline { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; color: var(--dim) }
 .connection-offline small { flex: 1 1 14rem; font-size: .92rem }
-.connection-install { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; color:var(--dim) }
-.connection-install small { flex:1 1 16rem; line-height:1.45 }
-.connection-install .button { max-width:100%; white-space:normal }
+.connection-extras { display: flex; flex-wrap: wrap; gap: .3rem; margin-block-start: -.4rem }
+.connection-extras .button { max-width: 100%; white-space: normal; color: var(--dim) }
+.connection-extras .button:hover { color: var(--ink) }
 @media (forced-colors: active) {
-  .connection-paths .button.connection-option:focus-visible { outline-color: Highlight }
+  .connection-guide .button:focus-visible { outline-color: Highlight }
   .connection-paths > li + li { border-color: ButtonText }
 }
 @media (max-width: 580px) {

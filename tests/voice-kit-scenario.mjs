@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {navigateTo} from './hud-navigation.mjs'
 import {visionSetupScenario} from './vision-setup-scenario.mjs'
 
 async function checkTurbo(page,expect,command,report,kit,tiny,search){
@@ -34,8 +35,8 @@ async function checkTurbo(page,expect,command,report,kit,tiny,search){
  await expect(shortcut).toHaveCount(1)
  await expect(kit.locator('[data-turbo-chat]')).toBeEnabled()
  await expect(kit.locator('[data-voice-next]')).toHaveCount(0)
- await expect(optional).toBeDisabled()
  await search.fill('Whisper Tiny')
+ await expect(optional).toBeDisabled()
  await expect(tiny.locator('[data-turbo-chat]')).toBeEnabled()
  await command('defer-turbo')
  await expect.poll(async()=>(await read()).pending).toBe(true)
@@ -43,12 +44,17 @@ async function checkTurbo(page,expect,command,report,kit,tiny,search){
  const pending=await read()
  await command('other-profile')
  await expect.poll(async()=>(await read()).checks).toBeGreaterThan(pending.checks)
+ // A profile change clears the filter. Keep Tiny in view for the late reply.
+ await search.fill('Whisper Tiny')
+ await expect(tiny).toBeVisible()
  await command('release-turbo')
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
  await expect(tiny).toBeVisible()
  await expect(tiny.locator('[data-turbo-ready]')).toHaveCount(0)
  await expect(shortcut).toHaveCount(0)
  await command('reset-turbo')
+ await expect(search).toHaveValue('')
+ await search.fill('Whisper Tiny')
  await expect(tiny.locator('[data-turbo-chat]')).toBeEnabled()
  await search.fill('')
  await expect(kit).toHaveAttribute('data-voice-state','ready')
@@ -119,11 +125,11 @@ export async function voiceKitScenario(page,expect,problems,capture){
  await expect(kit).toContainText('Whisper Large v3 Turbo + Kokoro 82M')
  await expect(kit).toContainText('For German')
  await expect(kit.locator('[data-voice-space]')).toHaveAttribute('data-voice-space',String((200+32)*1024**2+14*1024))
- await expect(tiny).toContainText('lightweight')
  await expect(page.locator('[data-turbo-chat]')).toHaveCount(0)
  await next(false)
  await search.fill('Whisper Tiny')
  await expect(tiny).toBeVisible()
+ await expect(tiny).toContainText('lightweight')
  await expect(kit).toHaveCount(0)
  await search.fill('Kokoro 82M')
  await expect(kit).toBeVisible()
@@ -203,7 +209,7 @@ export async function voiceKitScenario(page,expect,problems,capture){
  // Receipts still advertise both engines. Manual failure must reach Chat
  // even when moving between these two pages unmounts the setup card.
  const rejected=await report()
- await page.locator('nav.nav button[data-view="chat"]').click()
+ await navigateTo(page,'chat')
  await page.locator('[data-chat-voice="idle"] [data-voice="call"]').click()
  const review=page.locator('[data-review-mode="call"]')
  await expect(review.locator('[data-voice-check]')).toBeVisible()
@@ -225,8 +231,10 @@ export async function voiceKitScenario(page,expect,problems,capture){
  await expect(review.locator('[data-voice-check]')).toHaveCount(0)
  await page.keyboard.press('Escape')
  await expect(review).toHaveCount(0)
- await page.locator('nav.nav button[data-view="components"]').click()
+ await navigateTo(page,'components')
  await search.fill('')
+ await page.locator('button.pkg-line[data-group="voice-kit"]').click()
+ await expect(kit).toHaveAttribute('data-voice-state','ready')
  const result=await report()
  assert.deepEqual(result.calls,[...installed,'kokoro-if-sara','component.verify','component.verify','kokoro-if-sara',
   'component.verify','component.verify','component.verify'])

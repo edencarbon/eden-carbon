@@ -20,6 +20,20 @@ test('a NOCA draft only follows review and managed Basalt model routes within it
       assert.equal(basaltStep(from,to,[file]),false)
   }
   for(const to of [library,search])assert.equal(basaltStep(panel,to,[]),true)
+  for(const from of [panel,selected]){
+    assert.equal(basaltStep(from,{view:'noca'},[]),true)
+    // Checking a managed runtime after a failed launch must preserve the
+    // pending plan. Another installation, ZIP or manual server must not.
+    assert.equal(basaltStep(from,setup,[]),true)
+    for(const target of ['basalt-zip','review:basalt','strata',undefined])
+      assert.equal(basaltStep(from,{view:'components',target},[]),false)
+    for(const target of ['screens','screens:1','plan'])
+      assert.equal(basaltStep(from,{view:'noca',target},[]),false)
+  }
+  for(const target of ['Basalt','managed:bad','api',undefined])
+    assert.equal(basaltStep({view:'connections',target},setup,[]),false)
+  for(const from of [setup,review,library,{view:'connections',target:'Basalt'}])
+    assert.equal(basaltStep(from,{view:'noca'},[file]),false)
   for(const to of [{view:'hub'},{view:'hub',target:'Strata'},{view:'downloads'},{view:'connections',target:'api'},found])
     assert.equal(basaltStep(panel,to,[file]),false)
   for(const from of [search,library,found]){

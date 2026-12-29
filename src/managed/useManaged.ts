@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, current, fail, measure, refresh, telemetry, useStateData } from '../client'
+import { api, basaltChecks, current, fail, measure, refresh, telemetry, useStateData } from '../client'
 import { noGguf } from './engineSwitch'
 import { engineOf } from '../model-library/logic'
 import { controls, statusOf, type Options, type Status } from './logic'
+import { operationFailure, operationReason, type Operation, type Reason } from './failure'
 
-type Operation = 'start' | 'attach' | 'stop' | 'detach' | 'autostart'
 type Snapshot = {
   scope: string
   status?: Status
@@ -12,9 +12,12 @@ type Snapshot = {
   reading?: boolean
   stale?: boolean
   error?: string
+  reason?: Reason
 }
 const unavailable = 'Impossibile verificare lo stato di Basalt. Aggiorna prima di riprovare.'
-const failed = 'Operazione Basalt non completata. Verifica lo stato e le risorse del PC.'
+// The sampler and the managed service are shared by Home and Connections.
+// Keep only this timestamp across navigation, never the launch arguments.
+let lastManualStart: number | undefined
 async function readStatus(project: string, chat: string) {
   const raw = await api<{ installed: boolean }>('managed.status', { project, chat })
   const status = statusOf(raw)
@@ -26,6 +29,7 @@ async function readStatus(project: string, chat: string) {
 // triggered by navigation. A later Stop always supersedes a pending start.
 export function useManaged(enabled = true) {
   const s = useStateData()
+  const checkRevision = basaltChecks.use()
   const { project, chat, profile: { id } } = s
   // An owned process may outlive its on-disk component. Keep the release
   // path available while it runs, without enabling a subsequent launch.
@@ -60,8 +64,12 @@ export function useManaged(enabled = true) {
     try {
       const status = await readStatus(project, chat)
       if (serial.current !== order || !matches()) return
-      const link = current().connection
-      if (status?.attached === true && !link?.managed || link?.managed && (!status?.ready || status.attached === false))
+      const { connection: link, managedBusy } = current()
+      // Stop can return while the launch worker is still exiting. The
+      // existing status poll may be the only indication that it finished.
+      const finished = !status?.ready && (status?.state === 'idle' || status?.state === 'error')
+      if (managedBusy && finished || status?.attached === true && !link?.managed ||
+          link?.managed && (!status?.ready || status.attached === false))
         await refresh()
       if (serial.current === order && matches()) set({ scope, status })
     } catch {
@@ -74,7 +82,7 @@ export function useManaged(enabled = true) {
     if (!scope || active.current) return
     observed.current = catalog
     void read()
-  }, [read, scope, catalog, s.stopped, s.paused, s.managedBusy, s.connection?.active, s.connection?.pending, s.connection?.id])
+  }, [read, scope, catalog, checkRevision, s.stopped, s.paused, s.managedBusy, s.connection?.active, s.connection?.pending, s.connection?.id])
   // A transfer can finish while a start or stop is in flight. Defer this
   // read until the action settles and let the native status decide eligibility.
   useEffect(() => {
@@ -110,6 +118,7 @@ export function useManaged(enabled = true) {
     const order = ++serial.current
     const live = () => serial.current === order && matches()
     active.current = op
+    if (op === 'start') lastManualStart = Date.now()
     set({ scope, status, action: op })
     const args = { project, chat }
     try {
@@ -137,7 +146,7 @@ export function useManaged(enabled = true) {
       if (!live()) return
       if (op === 'detach') next = await readStatus(project, chat)
       if (live()) set({ scope, status: next })
-    } catch {
+    } catch (error) {
       if (!live()) return
       // An IPC error need not mean the process failed to start. Re-read,
       // never retry the command. Keep Stop available if the read also fails.
@@ -145,7 +154,7 @@ export function useManaged(enabled = true) {
         await refresh()
         if (!live()) return
         const next = await readStatus(project, chat)
-        if (live()) set({ scope, status: next, error: failed })
+        if (live()) set({ scope, status: next, error: operationFailure(op, error, next, options.id), reason: operationReason(error) })
       } catch {
         if (live()) set({ scope, status, stale: true, error: unavailable })
       }
@@ -153,6 +162,6 @@ export function useManaged(enabled = true) {
       if (serial.current === order) active.current = undefined
     }
   }
-  return { ...data, run, read }
+  return { ...data, startAfter: lastManualStart, run, read }
 }
 export type Managed = ReturnType<typeof useManaged>

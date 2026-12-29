@@ -1,4 +1,5 @@
 import {strict as assert} from 'node:assert'
+import {navigateTo} from './hud-navigation.mjs'
 
 export const fixture={
   title:'Rassegna sintetica',
@@ -27,8 +28,10 @@ export async function contextScenario(page,expect,problems) {
     await frames()
   }
   async function navigation(view) {
-    await page.locator('nav.nav button[data-view="'+view+'"]').click()
-    await expect(page.locator('.shell.view-'+view)).toBeVisible()
+    const {width}=page.viewportSize()
+    await expect(page.locator('.hud-shell')).toHaveAttribute('data-hud-layout',width<820?'drawer':width<1110?'icons':'expanded')
+    await navigateTo(page,view)
+    await expect(page.locator('dialog[open] .hud-rail')).toHaveCount(0)
     await expect(view==='home' ? page.locator('.easy-home') : composer).toBeVisible()
   }
   async function calls(name) {
@@ -91,8 +94,10 @@ export async function contextScenario(page,expect,problems) {
   // Use the full 200-message history. A height change alone sends no new
   // message and must not pull a reader back to the latest reply.
   const historyPane=page.locator('.messages')
+  const jump=button(page.locator('.chat-log'),'Vai all’ultimo messaggio')
   const position=()=>historyPane.evaluate(el=>({
     top:el.scrollTop, width:el.clientWidth, height:el.clientHeight, total:el.scrollHeight,
+    line:el.querySelector('[data-chat-seq="204"]').getBoundingClientRect().top-el.getBoundingClientRect().top,
     gap:el.scrollHeight-el.clientHeight-el.scrollTop, narrow:!!el.closest('.chat-narrow'),
   }))
   await fit(520,940,false)
@@ -105,13 +110,25 @@ export async function contextScenario(page,expect,problems) {
   assert.ok(short.height<tall.height-100 && Math.abs(short.gap)<=2,
     'Keep the latest reply in view after shrinking '+JSON.stringify({tall,short}))
   await historyPane.evaluate(el=>{el.scrollTop-=44})
+  await expect(jump).toBeInViewport({ratio:1})
+  await expect(jump).toBeEnabled()
   await frames()
   const reading=await position()
-  assert.ok(reading.gap>40 && reading.gap<50,JSON.stringify({short,reading}))
+  // The return action reserves a row when visible. The physical gap now
+  // includes that space, so measure the actual displacement of a visible line.
+  assert.ok(Math.abs(short.top-reading.top-44)<=2 && Math.abs(reading.line-short.line-44)<=2,
+    'The return action must not move the text '+JSON.stringify({short,reading}))
+  const transcript=await historyPane.boundingBox(),control=await jump.boundingBox()
+  assert.ok(control.y>=transcript.y+transcript.height-1,'The return action overlaps the last visible line')
   await fit(520,680,false)
   const reduced=await position()
-  assert.ok(reduced.height<short.height && Math.abs(reduced.top-reading.top)<=2,
+  assert.ok(reduced.height<reading.height && Math.abs(reduced.top-reading.top)<=2 && Math.abs(reduced.line-reading.line)<=2,
     'Respect a small intentional scroll up '+JSON.stringify({reading,reduced}))
+  await historyPane.focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(jump).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(historyPane).toBeFocused()
   await historyPane.evaluate(el=>{el.scrollTop=Math.floor(el.scrollHeight/2)})
   await frames()
   const middle=await position()
@@ -122,6 +139,7 @@ export async function contextScenario(page,expect,problems) {
   await historyPane.evaluate(el=>{el.scrollTop=el.scrollHeight})
   await frames()
   const pinned=await position()
+  await expect(jump).toHaveCount(0)
   assert.ok(pinned.narrow && Math.abs(pinned.gap)<=2,JSON.stringify({grown,pinned}))
   await fit(1440,900,false)
   const wide=await position()
@@ -212,10 +230,13 @@ export async function contextScenario(page,expect,problems) {
   await expect(composer).toHaveValue('')
   assert.deepEqual(await calls('chat.new'),[])
 
-  // Return through the application history instead of changing the route from the test.
-  await button(page.locator('.pagehead'),'Cronologia').click()
+  // On desktop the visible chat shelf opens the full history.
+  await button(page.locator('#chat-shelf'),'Tutte le chat').click()
   const history=page.getByRole('dialog',{name:'Cronologia',exact:true})
   await history.locator('button.listrow').filter({hasText:fixture.title}).click()
+  await expect(history).toHaveCount(0)
+  await expect(page.locator('.pagehead h1')).toHaveText(fixture.title)
+  assert.deepEqual(await calls('chat.select'),[2])
   await expect(composer).toHaveValue(fixture.prior)
   await expect(toggle).toContainText(fixture.last)
   await openPanel()

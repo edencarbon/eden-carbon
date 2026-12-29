@@ -1,8 +1,8 @@
 import ComfyPack from './studio/comfypack'
 import {usePreparation} from './continuity'
-import {useCallback,useEffect,useRef,useState} from 'react'
-import {ArrowRight,Check,Download,FolderOpen,LoaderCircle,RefreshCw,ShieldCheck,Square,Trash2} from 'lucide-react'
-import {activeChat,api,change,confirmAction,current,fail,formatBytes,go,notify,open,refresh,route,stopping,telemetry,useStateData} from './client'
+import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode} from 'react'
+import {ArrowLeft,ArrowRight,AudioLines,Boxes,Brain,Check,ChevronRight,CodeXml,Cpu,Download,FileVideo,FolderOpen,Gpu,Layers,LoaderCircle,Monitor,RefreshCw,ScanEye,Server,ShieldAlert,ShieldCheck,Square,Trash2,type LucideIcon} from 'lucide-react'
+import {activeChat,api,basaltChecks,change,confirmAction,current,fail,formatBytes,go,notify,open,refresh,route,stopping,telemetry,useStateData} from './client'
 import {Button,Dialog,PageHead,SearchBox,Tabs} from './ui'
 import {CudaComponents} from './Engines'
 import {NocaComponents} from './setup/NocaComponents'
@@ -14,8 +14,9 @@ import {voiceKit,voiceTitle} from './setup/voice-kit'
 import {VoiceKit,voiceSummary} from './setup/VoiceKit'
 import {useTurboReady} from './setup/useTurboReady'
 import {VisionSetup,visionSummary} from './setup/VisionSetup'
+import {visionProgress} from './setup/vision-live'
 import {useSetup} from './setup/service'
-import {changed as setupChanged,extraction,interruptedGroup,planSetup,reviewScope,runtimes,sameScope,visionBlocked,visionRecovery} from './setup/plan'
+import {busyStates,changed as setupChanged,extraction,interruptedGroup,localPackageChecks,planSetup,reviewScope,runtimes,sameScope,visionBlocked,visionRecovery} from './setup/plan'
 import {componentMatcher,dependencyMatch,setupAliases} from './setup/find'
 import {memoryAccess,memoryRoute,offerMemory} from './recall/access'
 import {Requirements} from './Home'
@@ -30,6 +31,26 @@ const category={
  'Ambienti':['python','torch-cpu','torch-cu130','ffmpeg',voiceKit,'whisper','omnivision','recall-e5'],
  'Motori':['basalt','strata'],
 }
+// Short labels describe what each package adds. The full vendor name,
+// requirements, licence and file list remain in the individual setup.
+const guide:Record<string,{icon:LucideIcon;name:string;use:string}>={
+ Necessari:{icon:Monitor,name:'Requisiti Windows',use:'Visual C++ x64 · WebView2 · OCR'},
+ cuda:{icon:Gpu,name:'CUDA · llama.cpp',use:'Aggiungi il supporto NVIDIA alla chat locale.'},
+ noca:{icon:Boxes,name:'NVIDIA NOCA',use:'Prepara gli agenti e i desktop Linux isolati.'},
+ vision:{icon:ScanEye,name:'Visione locale',use:visionSummary},
+ basalt:{icon:Layers,name:'Basalt',use:'Usa modelli Basalt in chat e con NOCA su NVIDIA Blackwell.'},
+ 'basalt-zip':{icon:Layers,name:'Basalt · ZIP',use:'Per un server esterno. Estrai lo ZIP e configura Basalt separatamente.'},
+ strata:{icon:Server,name:'Strata',use:'Installa Strata in Windows e collega il server locale.'},
+ [voiceKit]:{icon:AudioLines,name:'Dettatura e lettura',use:'Detta i messaggi con Whisper Turbo e ascolta le risposte con Kokoro.'},
+ whisper:{icon:AudioLines,name:'Whisper Tiny',use:'Usa la dettatura leggera senza scaricare voci.'},
+ 'whisper-engine':{icon:AudioLines,name:'Motore Whisper',use:'Whisper Turbo è sul PC. Basta ripristinare il motore condiviso. Il modello Tiny è facoltativo.'},
+ omnivision:{icon:ScanEye,name:'OmniVision-2 · OmniParser',use:'Riconosci pulsanti e icone. Il modello si sceglie in Visione locale.'},
+ 'recall-e5':{icon:Brain,name:'Memoria del progetto',use:'Trova le note pertinenti in chat con Multilingual E5.'},
+ ffmpeg:{icon:FileVideo,name:'FFmpeg',use:'Strumenti per leggere e convertire audio e video.'},
+ python:{icon:CodeXml,name:'Python',use:'Interprete separato per EDEN. PyTorch include già Python.'},
+ 'torch-cpu':{icon:Cpu,name:'PyTorch · CPU',use:'Per calcoli su CPU. Include Python e tutte le librerie richieste.'},
+ 'torch-cu130':{icon:Gpu,name:'PyTorch · CUDA 13.0',use:'Calcoli su GPU NVIDIA. Include Python, richiede un driver compatibile con CUDA 13.0.'}
+}
 const descriptions:Record<string,string>={
  python:'Interprete separato per EDEN. PyTorch include già Python.',
  'torch-cpu':'Per calcoli su CPU. Include Python e tutte le librerie richieste.',
@@ -40,22 +61,71 @@ const descriptions:Record<string,string>={
  ffmpeg:'Strumenti per leggere e convertire audio e video.',
  noca:'Ubuntu, NVIDIA NOCA e Cosign per una distribuzione WSL2 riservata a EDEN.'
 }
-export function useInventory(){
- const profile=useStateData().profile.id,task=useSetup()
+export function useInventory({pauseWhenIdle=false}={}){
+ const s=useStateData(),profile=s.profile.id,task=useSetup()
  const [record,set]=useState<{profile:string;inv:Inventory}>()
  const inv=record?.profile===profile?record.inv:undefined
- const load=useCallback(async()=>{
-  const next=await api<Inventory>('component.status')
-  if(current()?.profile.id===profile)set({profile,inv:next})
+ // A slow poll started before a verification must not undo the fresh result.
+ const issued=useRef(0),pending=useRef(0)
+ const applied=useRef<{order:number;profile:string;inv:Inventory}|undefined>(undefined)
+ const read=useCallback(async()=>{
+  const order=++issued.current
+  pending.current=order
+  const next=await api<Inventory>('component.status').finally(()=>{
+   if(pending.current===order)pending.current=0
+  })
+  if(current()?.profile.id!==profile)return
+  const latest=applied.current
+  if(latest&&order<latest.order)return latest.profile===profile?latest.inv:undefined
+  applied.current={order,profile,inv:next}
+  set(applied.current)
+  return next
  },[profile])
- useEffect(()=>{load().catch(fail);const t=window.setInterval(()=>load().catch(()=>{}),inv?.stage?700:3500);return ()=>clearInterval(t)},[load,!!inv?.stage,task?.finished])
- return {inv,load}
+ const load=useCallback(async()=>{await read()},[read])
+ // Initial, manual, and post-operation reads always take precedence over a tick.
+ useEffect(()=>{void load().catch(fail)},[load,task?.finished])
+ const stage=!!inv?.stage
+ const passive=pauseWhenIdle&&!stage&&!(task&&!task.finished)&&!s.transfers.some(t=>busyStates.includes(t.state))
+ useEffect(()=>{
+  let timer:number|undefined
+  const pause=()=>{window.clearInterval(timer);timer=undefined}
+  const idle=()=>passive&&(document.hidden||!document.hasFocus())
+  const poll=()=>{
+   if(idle())return pause()
+   if(!pending.current)void load().catch(()=>{})
+  }
+  const sync=()=>{
+   if(idle())return pause()
+   if(timer!==undefined)return
+   timer=window.setInterval(poll,stage?700:3500)
+   poll()
+  }
+  // WebView2 can remain visible on a second monitor after losing focus.
+  // Visibility and focus may arrive together. Resume with one fresh read.
+  if(!idle())timer=window.setInterval(poll,stage?700:3500)
+  if(passive){
+   window.addEventListener('blur',pause)
+   window.addEventListener('focus',sync)
+   document.addEventListener('visibilitychange',sync)
+  }
+  return ()=>{
+   pause()
+   window.removeEventListener('blur',pause)
+   window.removeEventListener('focus',sync)
+   document.removeEventListener('visibilitychange',sync)
+  }
+ },[load,passive,stage])
+ return {inv,load,read}
 }
 type InventoryState=ReturnType<typeof useInventory>
-export function InstallBar({status}:{status:InventoryState}){
+export function InstallBar({status,localMaintenance=false}:{status:InventoryState;localMaintenance?:boolean}){
  const s=useStateData(),task=useSetup(),stage=task&&!task.finished?'':status.inv?.stage
  return <>{stage&&<div className="inline callout wrap" role="status"><LoaderCircle className="spin"/><span className="grow">{tr('Operazione in corso')} · {stage}</span><Button onClick={()=>api('component.stop')}><Square size={16}/>{tr('Interrompi')}</Button></div>}
- {(s.profile.offline||s.stopped)&&<div className="callout inline wrap"><span className="grow">{tr(s.profile.offline?'Solo locale attivo. Importa una cartella o abilita la rete dal profilo.':'Arresto globale attivo')}</span>{s.profile.offline&&<Button onClick={()=>open('profile')}>{tr('Profilo')}</Button>}</div>}</>
+ {s.stopped?<div className="callout inline wrap" role="status">{tr('Arresto globale attivo')}</div>:
+  s.profile.offline&&!localMaintenance&&<div className="callout inline wrap">
+   <span className="grow">{tr('Solo locale attivo. Importa una cartella o abilita la rete dal profilo.')}</span>
+   <Button onClick={()=>open('profile')}>{tr('Profilo')}</Button>
+  </div>}</>
 }
 async function revealStrata(id:string){
  try{await api('download.folder',{id})}
@@ -102,6 +172,60 @@ function MemoryAction(){
   <Button primary data-memory-next={destination} disabled={index&&(s.paused||s.stopped||!!activeChat(s))} onClick={follow}>
    {tr(label)}<ArrowRight size={17}/>
   </Button>
+ </>
+}
+function BasaltRepair({disabled,read,hash,repair}:{
+ disabled:boolean;read:InventoryState['read'];hash?:string;repair:()=>Promise<void>
+}){
+ const s=useStateData(),scope={profile:s.profile.id,project:s.project,chat:s.chat}
+ const [review,show]=useState(false),[checking,wait]=useState(false)
+ const request=useRef(0),description=useId()
+ const title=tr('Ripara file temporanei')
+ function close(){
+  request.current++
+  show(false)
+  wait(false)
+ }
+ useLayoutEffect(()=>{
+  if(disabled)close()
+  return ()=>{request.current++}
+ },[disabled])
+ async function confirm(actions:Element|null){
+  if(disabled||checking||!review||!sameScope(current(),scope))return
+  const order=++request.current,page=route.get()
+  wait(true)
+  // A review is valid only for this copy and this dialog. Never turn
+  // an outdated approval into an installation or a different repair.
+  const next=await read().catch(()=>undefined)
+  if(order!==request.current)return
+  close()
+  const state=current()
+  if(page!==route.get()||!sameScope(state,scope))return
+  if(state.paused||state.stopped||state.managedBusy||stopping.get()||next?.stage||
+     next?.basaltIssue!=='cache'||next.installed.basalt?.hash!==hash){
+   notify(setupChanged,true)
+   return
+  }
+  await repair()
+  // The dialog opener disappears after a successful repair. Keep keyboard
+  // focus in this card unless the user has already moved elsewhere.
+  requestAnimationFrame(()=>{
+   if(!actions?.isConnected||page!==route.get()||!sameScope(current(),scope)||
+      document.hidden||!document.hasFocus()||document.activeElement!==document.body||document.querySelector('dialog[open]'))return
+   actions.querySelector<HTMLButtonElement>(':scope > [data-basalt-setup]:enabled, :scope > [data-basalt-repair]:enabled')?.focus()
+  })
+ }
+ return <>
+  <Button primary data-basalt-repair="" aria-haspopup="dialog" disabled={disabled||checking} onClick={()=>show(true)}>
+   <RefreshCw size={17} aria-hidden/>{title}
+  </Button>
+  {review&&<Dialog title={title} describedBy={description} newNoticesOnly onClose={close} footer={<>
+   <Button data-focus="" onClick={close}>{tr('Annulla')}</Button>
+   <Button primary disabled={disabled||checking} onClick={e=>confirm(e.currentTarget.closest('.pkg-actions'))}>{tr('Sposta e verifica')}</Button>
+  </>}>
+   <p id={description}>{tr('EDEN sposta solo i file .pyc riconosciuti in una cartella separata fuori da Basalt, poi verifica di nuovo tutti i file del motore.')}</p>
+   <p>{tr('I file vengono conservati. EDEN non scarica nulla e non modifica i modelli.')}</p>
+  </Dialog>}
  </>
 }
 type VisionIssue=NonNullable<Inventory['visionIssue']>
@@ -169,37 +293,115 @@ function ReviewRequest({take,inspect}:{take:()=>boolean;inspect:()=>void}){
  useEffect(()=>{if(take())inspect()},[take,inspect])
  return null
 }
-export function PackageGroup({status,code,compact=false,turbo,takeReview}:{status:InventoryState;code:string;compact?:boolean;turbo?:'hint'|'action';takeReview?:()=>boolean}){
+// Use the same two archive receipts as the CUDA detail page. Only the
+// explicit device check in that page can tell whether a GPU is usable.
+function cudaOverview(s:ReturnType<typeof useStateData>,inv:Inventory|undefined,preparing?:string){
+ if(preparing==='cuda')return tr('Configurazione in corso')
+ if(!inv)return
+ const cuda=inv.cuda
+ if(!cuda)return tr('Stato non disponibile')
+ if(cuda.cudaIncomplete)return tr('Da ripristinare')
+ if(cuda.cuda)return tr('Librerie presenti')
+ if(inv.stage)return
+ try{
+  const {files,bytes,online}=planSetup('cuda',{s,inv,cuda})
+  if(!online)return tr('File verificati · da installare')
+  if(files.some(f=>f.receipt&&busyStates.includes(f.receipt.state)))return tr('Download in corso')
+  if(files.some(f=>!f.ready&&f.receipt?.state==='done'))return tr('Da ripristinare')
+  if(!bytes||files.some(f=>f.receipt?.state==='error'))return tr('Da verificare')
+  if(files.some(f=>f.receipt?.state==='paused'))return tr('In pausa')
+  return tr('Da scaricare · {size}',{size:formatBytes(bytes)})
+ }catch{
+  return tr('Da verificare')
+ }
+}
+function PackageLine({code,state,open,progress,variant}:{code:string;state?:string;open:()=>void;progress?:number;variant?:'whisper-engine'|'basalt-zip'}){
+ const {icon:Icon,name,use}=guide[variant||code]
+ const shortcut=['cuda','noca','Necessari','vision'].includes(code)
+ return <Button className="pkg-line" onClick={open} data-group={shortcut?undefined:code}
+   data-setup-windows={code==='Necessari'?'':undefined} data-setup-vision={code==='vision'?'':undefined}>
+  <Icon size={20} aria-hidden/>
+  <span className="pkg-line-copy"><strong>{tr(name)}</strong><small>{tr(use)}</small></span>
+  {state&&<span className="pkg-line-state">{state}
+   {progress!==undefined&&<progress aria-label={tr('Download')} max={1} value={progress}/>}
+  </span>}
+  <ChevronRight size={17} aria-hidden/>
+ </Button>
+}
+const noSubscription=()=>()=>{}
+const noSample=()=>undefined
+const latestSample=()=>telemetry.get().at(-1)
+export function PackageGroup({status,code,compact=false,turbo,takeReview,overview,basaltMode}:{
+ status:InventoryState;code:string;compact?:boolean;turbo?:'hint'|'action';takeReview?:()=>boolean
+ overview?:(state:string,progress?:number)=>ReactNode
+ basaltMode?:{zip:boolean;choose:(zip:boolean)=>void}
+}){
  const s=useStateData(),{inv,load}=status
  const [review,set]=useState<string|null>(null),[busy,start]=useState(false)
- const task=useSetup()
- const [zipOnly,chooseZip]=useState(false)
- const sys=telemetry.use().at(-1)
+ const task=useSetup(),halt=stopping.use()>0
+ // List rows only use receipts and transfer progress. Disk and GPU readings
+ // belong to the detail panel and the explicit setup review.
+ const rowOnly=overview&&!takeReview
+ const sys=useSyncExternalStore(rowOnly?noSubscription:telemetry.subscribe,rowOnly?noSample:latestSample)
  const issue=code==='omnivision'&&inv?visionRecovery(inv):undefined
  const [failedVision,markVision]=useState<string>()
  const visionKey=code==='omnivision'&&inv?.installed.omnivision?
   JSON.stringify([s.profile.id,s.project,s.chat,inv.installed.omnivision.hash]):undefined
  const failedCheck=!!visionKey&&failedVision===visionKey
+ // Moving a runtime out of or back into Components changes the inventory
+ // before the main snapshot. Reconcile once, leaving partial copies alone.
+ const runtimeChanged=code==='basalt'&&!!inv&&!inv.stage&&!busy&&!inv.basaltIssue&&
+   !!s.managedInstalled!==!!inv.installed.basalt
+ useEffect(()=>{if(runtimeChanged)void refresh().catch(()=>{})},[runtimeChanged,s.profile.id])
  useEffect(()=>{markVision(undefined)},[visionKey])
  useEffect(()=>{if(issue)set(null)},[issue])
  if(!inv)return <LoaderCircle className="spin"/>
  const locked=!!inv.stage||busy||s.stopped||s.paused||!!(task&&!task.finished)
+ if(issue&&overview)return overview(tr(issue==='script'?'Da ripristinare':'Da verificare'))
  if(issue)return <VisionRecovery key={JSON.stringify([s.profile.id,s.project,s.chat,issue])} issue={issue} load={load} locked={locked}/>
- const basalt=code==='basalt', archive=basalt&&zipOnly, managed=basalt&&!archive
+ const basalt=code==='basalt', archive=basalt&&!!basaltMode?.zip, managed=basalt&&!archive
  const vision=code==='omnivision',privateRuntime=managed||vision
  const whisperIssue=code==='whisper'?inv.whisperRepair:undefined
  const engineOnly=!!whisperIssue
  const group=packageState(inv,code,s.transfers,archive||engineOnly?'archive':'group')
  const pin=inv.items.find(x=>x.code===code)
- if(!group||!pin)return null
+ if(!group||!pin)return compact||overview?null:<p role="status">{tr('Dati del componente incompleti. Aggiorna l’elenco per riprovare.')}</p>
  const engine=engineForPackage(code)
  const strata=code==='strata'
  const record=strata||archive?undefined:inv.installed[code]
- const installed=!!record||managed&&!!s.managedInstalled
+ const scope={profile:s.profile.id,project:s.project,chat:s.chat}
+ const basaltKey=managed?JSON.stringify([scope,record?.hash]):undefined
+ const basaltIssue=managed?inv.basaltIssue:undefined
+ const basaltLabel=basaltIssue==='incomplete'?'Da verificare':'Verifica non riuscita'
+ const installed=!!record||managed&&(!!s.managedInstalled||!!basaltIssue)
+ const basaltHelp=basaltIssue==='incomplete'?
+   'L’installazione di Basalt è incompleta. Controlla la cartella Componenti, poi ripeti la verifica.':
+   basaltIssue==='cache'?
+   'File temporanei di Python bloccano Basalt. Puoi spostarli e verificare di nuovo il motore.':
+   basaltIssue?'Verifica i file di Basalt prima di riprovare. Se il problema persiste, controlla la cartella del motore.':
+   'Per usare Basalt scegli un modello in Connessioni. Puoi verificare il motore anche senza gli archivi.'
  const {files,missing,running,retry,done,size}=group
  const blocked=group.blocked||whisperIssue==='blocked'
- const unpack=installed||archive||!runtimes.includes(code)?0:extraction[code]||0
+ const needsInstall=!installed&&!archive&&runtimes.includes(code)
+ const unpack=needsInstall?extraction[code]||0:0
+ const filesLabel=needsInstall?'File verificati · da installare':'File verificati'
  const required=size-done+unpack
+ if(overview&&!takeReview){
+  // Installer receipts and checked archives are not running engines.
+  const c=s.connection
+  const linked=strata&&c?.engine==='Strata'&&!c.cloud&&!c.pending&&c.tested>0
+  const currentSetup=task&&!task.finished&&sameScope(s,task.plan.scope)&&task.plan.code===(archive?'basalt-zip':code)
+  const state=currentSetup?tr('Configurazione in corso'):
+    linked?tr(c.active?'Chat collegata':'Prova riuscita'):
+    basaltIssue?tr(basaltLabel):installed?tr('Installato'):blocked?tr('Da verificare'):
+    running?tr('In corso'):!archive&&interruptedGroup(s,task)===code?tr('Rivedi installazione'):
+    retry||whisperIssue?tr('Da ripristinare'):
+    !missing.length?tr(strata?'Installer scaricato':filesLabel):
+    turbo&&code==='whisper'?tr('Tiny facoltativo'):
+    done>=size?tr('Da verificare'):
+    tr('Da scaricare · {size}',{size:formatBytes(size-done)})
+  return overview(state,!installed&&!linked&&missing.length&&size>done&&(running||done>0)?done/size:undefined)
+ }
  const minimum=unpack>0&&<small data-setup-space={required} data-basalt-space={managed?required:undefined} data-vision-space={vision?required:undefined}>
    {tr('Spazio libero richiesto')} · {needed(required)}
  </small>
@@ -215,7 +417,13 @@ export function PackageGroup({status,code,compact=false,turbo,takeReview}:{statu
  // Tiny file paired with Whisper. They are never dependencies of an engine.
  const weight=code==='whisper'||code==='recall-e5'
  const weightBlocked=locked||running||s.profile.offline||sys?.diskFree!=null&&sys.diskFree<size-done
- const weightLabel=tr(turbo?'Scarica Whisper Tiny':retry?'Scarica di nuovo':'Scarica')+' · '+formatBytes(size-done)
+ const awaitingCheck=!installed&&!running&&!blocked&&!!missing.length&&done===size
+ const canCheckLocal=awaitingCheck&&localPackageChecks(s,inv).some(({pin})=>missing.some(file=>file.id===pin.id))
+ const weightLabel=done>=size?tr(running?'In corso':'Riprendi'):
+   tr(turbo?'Scarica Whisper Tiny':retry?'Scarica di nuovo':'Scarica')+' · '+formatBytes(size-done)
+ const canReviewWhisper=code==='whisper'&&runnable&&!weightBlocked
+ const tinyFilesReady=code==='whisper'&&!engineOnly&&!turbo&&group.complete&&
+   files.some(f=>f.pin.code==='whisper')&&files.some(f=>f.pin.code==='whisper-tiny')
  async function queueWeights(){
   if(!inv||!weight||weightBlocked||!runnable||!review||changed)return
   const plan=planSetup(engineOnly?'whisper-engine':code,{s,inv,diskFree:sys?.diskFree})
@@ -247,6 +455,27 @@ export function PackageGroup({status,code,compact=false,turbo,takeReview}:{statu
  }
  const warning=blocked?tr('Controlla i file indicati nei dettagli. EDEN non sovrascrive i file diversi o non accessibili.')
    :retry?tr('Mancano file già scaricati. Scarica solo quelli mancanti oppure importa la cartella.'):''
+ async function verifyBasalt(repair=false){
+   const state=current()
+   if(!managed||locked||!sameScope(state,scope)||state.paused||state.stopped||stopping.get()||
+      repair&&(basaltIssue!=='cache'||state.managedBusy))return
+   start(true)
+   try{
+    const args={code:'basalt',consent:true,project:state.project,chat:state.chat}
+    const outcome=await (repair?change('component.install',{...args,repair:'cache'}):change('component.verify',args))
+      .then(()=>'done',error=>(error instanceof Error?error.message:error)==='Verifica interrotta'?'interrupted':'failed')
+    if(current()?.profile.id===scope.profile)basaltChecks.set(basaltChecks.get()+1)
+    if(!sameScope(current(),scope))return
+    // The local inventory is authoritative even when the reply is lost.
+    // Never use a receipt or a success string alone as proof of integrity.
+    const latest=await status.read().catch(()=>undefined)
+    if(!sameScope(current(),scope))return
+    if(outcome==='interrupted')notify('Verifica interrotta',true)
+    else if(!latest)notify('Stato non disponibile',true)
+    else if(outcome==='done'&&latest.installed.basalt&&!latest.basaltIssue)notify('Componente verificato')
+    else if(repair||!latest.basaltIssue)notify('Verifica non riuscita',true)
+   }finally{start(false)}
+ }
  async function run(method:string){
    start(true)
    try{
@@ -262,29 +491,36 @@ export function PackageGroup({status,code,compact=false,turbo,takeReview}:{statu
    }finally{start(false);await load()}
  }
  return <article className={compact?'pkg-inline':'pkg panel column'} data-group={code}
-   data-whisper-repair={whisperIssue} data-basalt-mode={basalt?(archive?'archive':'managed'):undefined}>
+   data-whisper-repair={whisperIssue} data-basalt-mode={basalt?(archive?'archive':'managed'):undefined}
+   data-basalt-issue={basaltIssue}>
  {takeReview&&runnable&&!running&&<ReviewRequest take={takeReview} inspect={inspect}/>}
  <div className="inline spread wrap"><h3>{title}</h3><span className="pkg-size">
-   {failedCheck?tr('Da verificare'):installed?<>{!vision&&<Check size={17}/>}{tr('Installato')}{privateRuntime&&record?.version?' · '+record.version:''}</>:missing.length?formatBytes(turbo?size-done:size):
-     strata?<><Download size={17}/>{tr('Installer scaricato')}</>:<><ShieldCheck size={17}/>{tr('File verificati')}</>}
+   {managed&&installed&&busy?tr('Verifica in corso'):basaltIssue?<><ShieldAlert size={17} aria-hidden/>{tr(basaltLabel)}</>:
+    failedCheck||awaitingCheck?tr('Da verificare'):installed?<>{!vision&&<Check size={17}/>}{tr('Installato')}{privateRuntime&&record?.version?' · '+record.version:''}</>:missing.length?formatBytes(turbo?size-done:size):
+     strata?<><Download size={17}/>{tr('Installer scaricato')}</>:<><ShieldCheck size={17}/>{tr(filesLabel)}</>}
  </span></div>
  {basalt&&<>
    <div role="group" aria-label="Basalt" className="tabs pkg-basalt-options">
      <Button aria-pressed={managed} className={managed?'selected':''} disabled={busy}
-       onClick={()=>chooseZip(false)}>{tr('Gestito da EDEN')}</Button>
+       onClick={()=>basaltMode?.choose(false)}>{tr('Gestito da EDEN')}</Button>
      <Button aria-pressed={archive} className={archive?'selected':''} disabled={busy}
-       onClick={()=>chooseZip(true)}>{tr('Solo ZIP')}</Button>
+       onClick={()=>basaltMode?.choose(true)}>{tr('Solo ZIP')}</Button>
    </div>
-   <p>{tr(archive?'Per un server esterno. Estrai lo ZIP e configura Basalt separatamente.':
-     installed?'Per usare Basalt scegli un modello in Connessioni. Puoi verificare il motore anche senza gli archivi.':
+   <p role={managed&&installed?'status':undefined} className={basaltIssue?'pkg-basalt-help':undefined}>
+     {tr(archive?'Per un server esterno. Estrai lo ZIP e configura Basalt separatamente.':
+     installed&&busy?'Verifica in corso…':installed?basaltHelp:
      'Per chat, agenti e NOCA. EDEN prepara il motore con le librerie CUDA. Driver e modelli sono separati.')}</p>
-   {s.paused&&<small role="status">{tr('Riprendi la coda prima di avviare o collegare Basalt.')}</small>}
+   {s.paused&&<small role="status">{tr(basaltIssue?'Riprendi la coda prima di iniziare':'Riprendi la coda prima di avviare o collegare Basalt.')}</small>}
+   {basaltIssue==='cache'&&s.managedBusy&&<small role="status">{tr('Ferma Basalt prima di spostare i file temporanei.')}</small>}
+   {basaltIssue==='incomplete'&&<small>{tr('Per reinstallare, sposta al sicuro la cartella {folder} e il file {manifest}, se presenti, poi premi Aggiorna.',
+     {folder:'Basalt-0.11.0',manifest:'Basalt-0.11.0.manifest.json'})}</small>}
  </>}
  {failedCheck&&<><p role="status">{tr(visionBlocked)}</p><VisionManualHelp/></>}
  {turbo?<p data-turbo-ready="" role={turbo==='action'?'status':undefined}>{tr(turbo==='action'?
    'Whisper Turbo è disponibile. In chat scegli «Detta». Whisper Tiny è facoltativo.':
    'Whisper Tiny è un’alternativa leggera e facoltativa a Turbo.')}</p>:
- !failedCheck&&!compact&&!strata&&!basalt&&<p className="muted">{tr(engineOnly?
+ !failedCheck&&!compact&&!strata&&!basalt&&<p className="muted">{tr(tinyFilesReady?
+   'In Chat scegli «Detta». EDEN chiede il consenso prima di attivare il microfono.':engineOnly?
    'Whisper Turbo è sul PC. Basta ripristinare il motore condiviso. Il modello Tiny è facoltativo.':vision&&installed?
    'Apri Visione locale per controllare i componenti e scegliere una sola immagine da analizzare.':
    descriptions[code]||'Pacchetto ufficiale per la GPU indicata. Estrai e avvia separatamente.')}</p>}
@@ -303,25 +539,41 @@ export function PackageGroup({status,code,compact=false,turbo,takeReview}:{statu
  </section>}
  {record?.result&&!privateRuntime&&<small>{record.result}</small>}
  {!installed&&warning&&<p role="status" className="callout">{warning}</p>}
- {runnable&&!running&&<small>{tr('Controlla le licenze in Dettagli prima di procedere.')}</small>}
- {!!done&&!installed&&!!missing.length&&!turbo&&<div><progress value={done} max={size}/><small>{formatBytes(done)} / {formatBytes(size)}</small></div>}
+ {canCheckLocal&&<small><strong>{tr('Verifica pacchetti')}</strong> · {tr('Controlla il file sul PC e recupera un trasferimento completo senza scaricarlo di nuovo.')}</small>}
+ {runnable&&!running&&<small>{tr(canReviewWhisper?
+   'Controlla i file e le licenze. Il download parte solo dopo la conferma.':
+   'Controlla le licenze in Dettagli prima di procedere.')}</small>}
+ {!!done&&!installed&&!!missing.length&&!turbo&&!awaitingCheck&&<div><progress value={done} max={size}/><small>{formatBytes(done)} / {formatBytes(size)}</small></div>}
  <div className="pkg-actions inline wrap">
  {turbo==='action'&&<Button primary data-turbo-chat="" disabled={locked} onClick={()=>go('chat')}>
    {tr('Apri chat')}<ArrowRight size={17}/></Button>}
- {privateRuntime&&installed?<>{failedCheck?
-   <Button disabled={locked} onClick={()=>api('component.folder',{code,consent:true})}><FolderOpen size={17}/>{tr('Apri cartella')}</Button>:vision?
-   <Button primary data-vision-next="" disabled={locked} onClick={()=>go('desktop','vision:hud')}>
-    {tr('Visione locale')}<ArrowRight size={17}/></Button>:
-   <Button primary data-basalt-setup="" disabled={busy} onClick={()=>followBasalt('connections','managed')}>
+ {managed&&installed?<>{basaltIssue==='cache'?
+   <BasaltRepair key={basaltKey} disabled={locked||halt||!!s.managedBusy} read={status.read} hash={record?.hash}
+     repair={()=>verifyBasalt(true)}/>:
+   !basaltIssue&&<Button primary data-basalt-setup="" disabled={busy} onClick={()=>followBasalt('connections','managed')}>
     {tr('Gestisci Basalt')}<ArrowRight size={17}/></Button>}
+   <Button primary={!!basaltIssue&&basaltIssue!=='cache'} disabled={locked||halt} onClick={()=>verifyBasalt()}>
+    <ShieldCheck size={17} aria-hidden/>{tr('Verifica')}</Button></>
+ :vision&&installed?<>{failedCheck?
+   <Button disabled={locked} onClick={()=>api('component.folder',{code,consent:true})}><FolderOpen size={17}/>{tr('Apri cartella')}</Button>:
+   <Button primary data-vision-next="" disabled={locked} onClick={()=>go('desktop','vision:hud')}>
+    {tr('Visione locale')}<ArrowRight size={17}/></Button>}
    <Button disabled={locked} onClick={()=>run('verify')}><ShieldCheck size={17}/>{tr('Verifica')}</Button></>
  :record?<><Button primary disabled={locked} onClick={()=>run('verify')}><ShieldCheck size={17}/>{tr('Verifica')}</Button><Button label={tr('Apri cartella')} onClick={()=>api('component.folder',{code,consent:true})}><FolderOpen size={18}/></Button><Button label={tr('Rimuovi componente')} disabled={locked} onClick={()=>confirmAction(tr('Rimuovi componente'),title+' · '+tr('I pacchetti scaricati rimangono disponibili.'),tr('Rimuovi'),()=>run('remove'))}><Trash2 size={17}/></Button></>
  :running?<Button onClick={()=>go('downloads')}>{tr('Vedi download')}<ArrowRight size={17}/></Button>
  :blocked&&engineOnly?<Button disabled={locked} onClick={()=>api('component.folder',{code,consent:true})}><FolderOpen size={17}/>{tr('Apri cartella')}</Button>
  :blocked?<Button disabled={locked} onClick={load}><RefreshCw size={17}/>{tr('Aggiorna')}</Button>
- :runnable?weight?<Button primary={!turbo} disabled={weightBlocked} onClick={inspect}><Download size={17}/>{weightLabel}</Button>:
+ :runnable?weight?<Button primary={!turbo} disabled={weightBlocked} onClick={inspect} aria-haspopup="dialog"
+    hint={canReviewWhisper?tr('Rivedi download'):undefined} data-weight-review={code==='whisper'?code:undefined}>
+    <Download size={17}/>{awaitingCheck?tr('Rivedi download'):weightLabel}{canReviewWhisper&&'…'}
+   </Button>:
    <SetupAction {...setup}/>
- :code==='whisper'?<Button primary onClick={()=>go('voice')}>{tr('Voce locale')}<ArrowRight size={17}/></Button>
+ :code==='whisper'?<>
+   {tinyFilesReady&&<Button primary data-tiny-chat="" disabled={locked} onClick={()=>go('chat')}>
+     {tr('Apri chat')}<ArrowRight size={17}/>
+   </Button>}
+   <Button primary={!tinyFilesReady&&turbo!=='action'} onClick={()=>go('voice')}>{tr('Voce locale')}<ArrowRight size={17}/></Button>
+  </>
  :code==='recall-e5'?<><MemoryAction/><Button onClick={()=>api('download.folder',{id:pin.id})}><FolderOpen size={17}/>{tr('Mostra file')}</Button></>
  :code==='noca'?(!missing.length&&<span className="muted">{tr('Pronto per la configurazione')}</span>)
  :strata?<Button primary data-strata-reveal="" disabled={locked||s.paused} onClick={()=>revealStrata(pin.id)}>
@@ -331,7 +583,11 @@ export function PackageGroup({status,code,compact=false,turbo,takeReview}:{statu
  {!installed&&!blocked&&!running&&!!missing.length&&
    <Button disabled={locked} onClick={()=>run('import')}><FolderOpen size={17}/>{tr('Importa cartella')}</Button>}
  {archive&&<Button data-connect-engine="Basalt" onClick={()=>go('connections','Basalt')}>{tr('Collega server esterno')}</Button>}
- <Button className="plain" onClick={inspect}>{tr('Dettagli')}</Button>
+ {!canReviewWhisper&&<Button className="plain" aria-haspopup="dialog" onClick={inspect}>{tr('Dettagli')}</Button>}
+ {managed&&installed&&<Button data-basalt-folder="" className="plain small" style={{flexBasis:'auto'}} disabled={locked}
+   onClick={()=>api('component.folder',{code:'basalt',consent:true})}>
+   <FolderOpen size={17} aria-hidden/>{tr(basaltIssue==='incomplete'?'Apri cartella Componenti':'Mostra Basalt in Esplora file')}
+ </Button>}
  </div>
  {strata&&<StrataConnection/>}
  {review!==null&&<Dialog title={basalt?title+' · '+tr(archive?'Solo ZIP':'Gestito da EDEN'):title}
@@ -343,9 +599,12 @@ export function PackageGroup({status,code,compact=false,turbo,takeReview}:{statu
     <SetupAction {...setup} reviewed onBegin={()=>set(null)}/>)}
  </>}>
  {privateRuntime&&installed?<div className="pkg-receipt">
-   <p>{tr(vision?descriptions.omnivision:'Per usare Basalt scegli un modello in Connessioni. Puoi verificare il motore anche senza gli archivi.')}</p>
+   <p>{tr(vision?descriptions.omnivision:basaltHelp)}</p>
    {record?.version&&<strong>{vision?'ONNX Runtime':'Basalt'} · {record.version}</strong>}
-   {record?.hash&&<code>SHA-256 · {record.hash}</code>}
+   {/* The Basalt receipt contains EDEN's expected manifest digest even
+       when the installed files have not passed the integrity check. */}
+   {record?.hash&&<code>{managed?tr('SHA-256 previsto del manifesto'):'SHA-256'} · {record.hash}</code>}
+   {managed&&record?.hash&&<small>{tr('Questo valore identifica il manifesto distribuito con EDEN. Usa Verifica per controllare i file installati.')}</small>}
  </div>:<>
  {privateRuntime&&<p>{tr('EDEN verifica ogni SHA-256 e installa il motore nel profilo solo dopo la tua conferma. Nessun driver, download di modelli o avvio automatico.')}</p>}
  {archive&&<p>{tr('Per un server esterno. Estrai lo ZIP e configura Basalt separatamente.')}</p>}
@@ -363,7 +622,7 @@ export function PackageGroup({status,code,compact=false,turbo,takeReview}:{statu
  </>}</Dialog>}</article>
 }
 export default function Packages(){
- const status=useInventory(),page=route.use(),task=useSetup(),s=useStateData()
+ const status=useInventory({pauseWhenIdle:true}),page=route.use(),task=useSetup(),s=useStateData()
  const handled=useRef<typeof page|null>(null)
  const requested=page.target?.startsWith('review:')?page.target.slice(7):page.target,inv=status.inv
  const review=page.target?.startsWith('review:')&&requested===interruptedGroup(s,task)?requested:undefined
@@ -377,18 +636,27 @@ export default function Packages(){
    task.plan.files.some(f=>f.pin.code===requested)&&task.plan.code!=='basalt-zip'?
    task.plan.code:undefined
  const target=requested&&(['ubuntu','cosign','noca-agent','noca-repair'].includes(requested)?'noca':
-   requested==='voice'?voiceKit:requested==='whisper-tiny'?'whisper':requested==='basalt-zip'?'basalt':
+   requested==='voice'?voiceKit:requested==='whisper-tiny'||requested==='whisper-engine'?'whisper':requested==='basalt-zip'?'basalt':
    all.includes(requested)?requested:parent||all.find(key=>inv?.groups[key]?.includes(requested))||requested)
  const trip=usePreparation()
  const port=trip && trip.kind!=='routine' ? trip.port : undefined
  const tabs=['Tutti',...Object.keys(category),'Necessari']
- const [query,search]=useState('')
- useEffect(()=>search(''),[page])
+ // Only explicit catalogue navigation carries the current list and ZIP choice.
+ // External links start fresh, including NOCA's managed Basalt setup. Consent
+ // and review dialogs always belong to their original package and page.
+ type Filter={tab:string;query:string}
+ const [browse,setBrowse]=useState<{page:typeof page;scope:string;query:string;zip:boolean;back?:Filter}>()
+ const scope=JSON.stringify([s.profile.id,s.project,s.chat])
+ const local=browse?.page===page&&browse.scope===scope?browse:undefined
+ const query=local?.query??'',zip=local?.zip??(requested==='basalt-zip'),back=local?.back
+ const search=(value:string)=>setBrowse({page,scope,query:value,zip,back})
+ const basaltMode={zip,choose:(value:boolean)=>setBrowse({page,scope,query,zip:value,back})}
  const text=query.trim().toLowerCase()
  const matches=componentMatcher(text)
  const destination=Object.entries(category).find(([,v])=>v.includes(target||''))?.[0]
  const special=!text&&(target==='cuda'||target==='noca'||target==='vision')?target:''
- const tab=text?'Tutti':destination||(target&&tabs.includes(target)?target:'Tutti')
+ const categoryTab=target&&target!=='Necessari'&&tabs.includes(target)?target:'Tutti'
+ const tab=text?'Tutti':destination||(target==='Necessari'?target:categoryTab)
  const group=tab==='Tutti'?all:category[tab as keyof typeof category]||[]
  const ordered=target&&group.includes(target)?[target,...group.filter(code=>code!==target)]:group
  const direct=ordered.filter(code=>{
@@ -398,44 +666,91 @@ export default function Packages(){
     code==='whisper'?[setupAliases.whisper,tr('Voce locale'),tr('Riconoscimento audio locale')].join(' '):
     code==='omnivision'?[setupAliases.vision,tr('Visione locale'),tr('Rileva icone e indicatori')].join(' '):
     code==='recall-e5'?[setupAliases.memory,tr('Memoria del progetto'),tr('Indice semantico')].join(' '):''
-  return matches(code,pin?.name,pin?.repo,pin?.revision,pin?.file,tags,tr(descriptions[code]||''))
+  return matches(code,pin?.name,pin?.repo,pin?.revision,pin?.file,tags,tr(descriptions[code]||''),tr(guide[code].name),tr(guide[code].use))
  })
- const cuda=matches(setupAliases.cuda),noca=matches(setupAliases.noca,tr('Desktop virtuali facoltativi'),tr('Abilita virtualizzazione')),
-   vision=matches(setupAliases.imageModels,tr('Visione locale'),tr(visionSummary),tr('Descrivi l’immagine'),tr('Rileva icone e indicatori')),
-   comfy=matches(setupAliases.comfy,tr('Studio creativo'),tr('Immagine'),'Video'),
-   requirements=!!text&&matches(setupAliases.windows,tr('Requisiti Windows'),tr('Necessari'),tr('Ripara i prerequisiti'),tr('Driver e lingue di Windows'))
+ const cuda=tab!=='Ambienti'&&matches(setupAliases.cuda,tr(guide.cuda.use)),
+   noca=tab!=='Motori'&&matches(setupAliases.noca,tr(guide.noca.use),tr('Desktop virtuali facoltativi'),tr('Abilita virtualizzazione')),
+   vision=tab!=='Motori'&&matches(setupAliases.imageModels,tr('Visione locale'),tr(visionSummary),tr('Descrivi l’immagine'),tr('Rileva icone e indicatori')),
+   comfy=tab!=='Ambienti'&&matches(setupAliases.comfy,tr('Studio creativo'),tr('Immagine'),'Video'),
+   requirements=tab==='Tutti'&&matches(setupAliases.windows,tr('Requisiti Windows'),tr('Necessari'),tr('Ripara i prerequisiti'),tr('Driver e lingue di Windows'))
  // A search for FFmpeg should return its own tool first. Library names
  // without a separate installer instead lead to the relevant bundles.
- const shortcuts=cuda||noca||comfy||requirements||vision
- const sections=direct.length||shortcuts?direct:ordered.filter(code=>dependencyMatch(inv,code,matches))
+ const focused=!text&&target&&all.includes(target)?target:undefined
+ const subpage=!!(focused||special||tab==='Necessari')
+ const shortcuts=!subpage&&(cuda||noca||comfy||requirements||vision)
+ const sections=focused?[focused]:direct.length||shortcuts?direct:ordered.filter(code=>dependencyMatch(inv,code,matches))
  const firstAudio=sections.find(code=>code==='whisper'||code===voiceKit)
  const turbo=useTurboReady(!special&&firstAudio?inv:undefined,task)
  const inKit=firstAudio===voiceKit&&!!inv?.groups[voiceKit]&&!inv.voiceIssue
- const pick=(key:string)=>go('components',key)
+ function navigate(key:string,value:string,previous?:Filter){
+  go('components',key)
+  const next=route.get()
+  if(next!==page&&next.view==='components'&&next.target===key)
+    setBrowse({page:next,scope,query:value,zip,back:previous})
+ }
+ const pick=(key:string)=>navigate(key,'',tabs.includes(key)&&key!=='Necessari'?undefined:{tab:categoryTab,query})
+ const returnTab=back?.tab||categoryTab
+ const returnToList=()=>navigate(returnTab,back?.query||'')
+ const detail=!!focused||!!text&&sections.length===1&&!shortcuts
+ const localMaintenance=detail&&sections[0]==='basalt'&&!zip&&
+  !!(s.managedInstalled||inv?.installed.basalt||inv?.basaltIssue)
+ const renderPackage=(code:string)=>{
+  const variant=code==='whisper'&&inv?.whisperRepair?'whisper-engine':code==='basalt'&&zip?'basalt-zip':undefined
+  const overview=detail?undefined:(state:string,progress?:number)=>
+    <PackageLine code={code} state={state} progress={progress} variant={variant} open={()=>pick(code)}/>
+  return code===voiceKit?
+    inv&&<VoiceKit key={code} inv={inv} load={status.load} turbo={turbo&&inKit} overview={overview}/>:
+    <PackageGroup key={review===code?'review:'+code:code} status={status} code={code} overview={overview} basaltMode={basaltMode}
+      takeReview={focused&&review===code?takeReview:undefined} turbo={turbo&&code==='whisper'?(inKit?'hint':'action'):undefined}/>
+ }
+ const isFeature=(code:string):boolean=>code===voiceKit||code==='recall-e5'
+ const features=sections.filter(isFeature)
+ const tools=sections.filter(code=>!isFeature(code))
+ const preparing=task&&!task.finished&&sameScope(s,task.plan.scope)?task.plan.code:undefined
+ const nocaFiles=shortcuts&&noca&&inv?packageState(inv,'noca',s.transfers):undefined
+ const nocaState=preparing?.startsWith('noca')?'Configurazione in corso':
+   nocaFiles?.running?'Download in corso':nocaFiles?.blocked?'Archivi da verificare':
+   nocaFiles?.retry?'Archivi mancanti':nocaFiles?.complete?'Archivi pronti':undefined
+ // A model download is never proof that both vision tools are operational.
+ const visionStages=shortcuts&&vision?(['qwen','omni'] as const).map(engine=>visionProgress(engine,s.transfers).stage):[]
+ const visionState=visionStages.some(stage=>stage==='running'||stage==='checking'||stage==='queued')?'In corso':
+   visionStages.includes('paused')?'In pausa':visionStages.includes('error')?'Da verificare':undefined
  return <><PageHead title={tr('Componenti')}><Button onClick={()=>go('downloads')}><Download size={18}/>{tr('Download')}</Button>
  {inv&&<LocalPackages inv={inv} load={status.load}/>}
  {(!special||!inv)&&<Button className="icon" label={tr('Aggiorna')} onClick={status.load}><RefreshCw size={17}/></Button>}</PageHead>
  <div className="pkg-toolbar">
-  <Tabs items={tabs} value={special?'':tab} onChange={pick}/>
+  {subpage||detail?<Button className="plain" onClick={returnToList}><ArrowLeft size={17} aria-hidden/>{tr(back?.query||returnTab!=='Tutti'?'Indietro':'Tutti i componenti')}</Button>:
+   <Tabs items={tabs} value={tab} onChange={pick}/>}
   <SearchBox value={query} onChange={search} placeholder={tr('Cerca componenti')}/>
  </div>
- {shortcuts&&<div className="pkg-shortcuts">
- {requirements&&<Button data-setup-windows="" onClick={()=>pick('Necessari')}><span><strong>{tr('Requisiti Windows')}</strong><small>Visual C++ x64 · WebView2 · OCR</small></span><ArrowRight/></Button>}
- {cuda&&<Button aria-pressed={special==='cuda'} onClick={()=>pick('cuda')}><span><strong>CUDA · llama.cpp</strong><small>{tr('Aggiungi il supporto NVIDIA alla chat locale.')}</small></span><ArrowRight/></Button>}
- {noca&&<Button aria-pressed={special==='noca'} onClick={()=>pick('noca')}><span><strong>NVIDIA NOCA</strong><small>{tr('Configura Ubuntu, Docker e OpenShell in un ambiente WSL2 dedicato.')}</small></span><ArrowRight/></Button>}
- {vision&&<Button aria-pressed={special==='vision'} data-setup-vision="" onClick={()=>pick('vision')}><span><strong>{tr('Visione locale')}</strong><small>{tr(visionSummary)}</small></span><ArrowRight/></Button>}
- {comfy&&<ComfyPack shortcut key={target?.startsWith('comfypack:')?target:'pack'} port={port} selected={target?.startsWith('comfypack:') ? target.slice(10) : undefined}/>}
- </div>}
- <InstallBar status={status}/>
+ <InstallBar status={status} localMaintenance={localMaintenance}/>
  {special?(!inv?<p role="status">{tr('Verifica in corso')}</p>:special==='cuda'?<CudaComponents inventory={inv} reload={status.load}/>:
   special==='vision'?<VisionSetup inv={inv}/>:
   <NocaComponents inventory={inv}><PackageGroup status={status} code="noca" compact/></NocaComponents>):
- tab==='Necessari'?<Requirements/>:<>
+ tab==='Necessari'?<Requirements/>:<div className="pkg-browser">
+ {!inv&&<p role="status">{tr('Verifica in corso')}</p>}
+ {detail?<div className="pkg-grid pkg-focus">{inv&&sections.map(renderPackage)}</div>:<>
  {!text&&<p className="muted">{tr(tab==='Motori'?'Puoi installare Basalt in EDEN. Per Strata usa il programma di installazione di Windows.':'Per la chat GGUF bastano i componenti inclusi. Scegli solo gli strumenti che vuoi usare.')}</p>}
- {text&&!sections.length&&!shortcuts&&<p role="status">{tr('Nessun componente trovato.')}</p>}
- <div className="pkg-grid">{sections.map(code=>code===voiceKit?
-   inv&&<VoiceKit key={code} inv={inv} load={status.load} turbo={turbo&&inKit}/>:
-   <PackageGroup key={review===code?'review:'+code:code} status={status} code={code}
-     takeReview={review===code?takeReview:undefined} turbo={turbo&&code==='whisper'?(inKit?'hint':'action'):undefined}/>)}</div></>}
+ {inv&&text&&!sections.length&&!shortcuts&&<p role="status">{tr('Nessun componente trovato.')}</p>}
+ {(shortcuts||!!features.length)&&<section>
+  <h2>{tr('Funzioni aggiuntive')}</h2>
+  <div className="pkg-grid pkg-shortcuts">
+   {shortcuts&&cuda&&<PackageLine code="cuda" open={()=>pick('cuda')} state={cudaOverview(s,inv,preparing)}/>}
+   {shortcuts&&noca&&<PackageLine code="noca" open={()=>pick('noca')} state={nocaState&&tr(nocaState)}/>}
+   {shortcuts&&vision&&<PackageLine code="vision" open={()=>pick('vision')} state={visionState&&tr(visionState)}/>}
+   {inv&&features.map(renderPackage)}
+   {shortcuts&&comfy&&<div className="pkg-comfy"><FileVideo size={20} aria-hidden/>
+    <ComfyPack shortcut key={target?.startsWith('comfypack:')?target:'pack'} port={port}
+     selected={!local&&target?.startsWith('comfypack:')?target.slice(10):undefined}/>
+   </div>}
+   {shortcuts&&requirements&&<PackageLine code="Necessari" open={()=>pick('Necessari')}/>}
+  </div>
+ </section>}
+ {inv&&!!tools.length&&<section>
+  <h2>{tr('Motori e librerie')}</h2>
+  <div className="pkg-grid">{tools.map(renderPackage)}</div>
+ </section>}
+ </>}
+ </div>}
  </>
 }

@@ -1,0 +1,4 @@
+File verificati · da installare|Files verified · not installed|Archivos verificados · sin instalar|Fichiers vérifiés · à installer|Dateien geprüft · noch nicht installiert
+Archivi da verificare|Check archives|Archivos por verificar|Archives à vérifier|Archive prüfen
+Archivi mancanti|Missing archives|Faltan archivos|Archives manquantes|Fehlende Archive
+Le librerie CUDA sono incomplete. Rimuovi il modulo e reinstallalo. EDEN conserva gli archivi scaricati.|The CUDA libraries are incomplete. Remove the module and reinstall it. EDEN keeps the downloaded archives.|Las bibliotecas CUDA están incompletas. Quita el módulo y vuelve a instalarlo. EDEN conserva los archivos descargados.|Les bibliothèques CUDA sont incomplètes. Retirez le module et réinstallez-le. EDEN conserve les archives téléchargées.|Die CUDA-Bibliotheken sind unvollständig. Entferne das Modul und installiere es erneut. EDEN behält die heruntergeladenen Archive.

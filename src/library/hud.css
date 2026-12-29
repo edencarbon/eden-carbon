@@ -1,0 +1,380 @@
+/* Use the available content column, including after a sidebar or zoom change. */
+:is(.view-library, .view-reports, .view-search) .content > .pagehead,
+:is(.view-library, .view-reports, .view-search) .pagehead > .actions {
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
+}
+.view-library .pagehead .button.library-link {
+  color: var(--dim);
+}
+.library-nav,
+.library-destinations,
+.library-index-title,
+.library-index-tools,
+.library-modes {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: .45rem;
+}
+.library-nav {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-bottom: .65rem;
+  border-bottom: 1px solid var(--line);
+  gap: .5rem 1rem;
+}
+.library-destinations {
+  gap: .25rem;
+  flex-wrap: wrap;
+}
+.library-nav .button.plain {
+  min-height: 2.32rem;
+  border-radius: .52rem;
+  color: var(--dim);
+  padding: .42rem .74rem;
+  font-size: .96rem;
+}
+.library-nav .button.plain[aria-current] {
+  background: var(--selection-bg, var(--hover));
+  color: var(--selection-fg, var(--ink));
+  font-weight: 560;
+}
+.library-nav .library-project {
+  min-width: 0;
+  max-width: min(100%, 32rem);
+}
+.library-nav .library-project span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-body,
+.library-search {
+  min-width: 0;
+  container: documents / inline-size;
+}
+.library-body .button.library-toggle {
+  display: none;
+}
+.library-body .noteslayout {
+  grid-template-columns: clamp(16rem, 26%, 23rem) minmax(0, 1fr);
+  gap: 1rem;
+}
+.library-body .noteslayout > .panel.column {
+  min-width: 0;
+  padding: .95rem;
+  gap: .82rem;
+}
+.library-body .noteslayout > aside {
+  max-height: max(28rem, 100dvh - 16rem);
+}
+.library-index-title h2,
+.library-results h2 {
+  display: flex;
+  align-items: baseline;
+  gap: .55rem;
+  margin-right: auto;
+  font-size: 1.07rem;
+}
+.library-index-title small,
+.library-results h2 small {
+  color: var(--dim);
+  font-size: .88rem;
+  font-weight: 480;
+  font-variant-numeric: tabular-nums;
+}
+.library-body .button.icon {
+  padding: .35rem;
+  min-width: 2.1rem;
+  min-height: 2.1rem;
+}
+.library-body .button.icon svg {
+  width: 1.12rem;
+  height: 1.12rem;
+}
+.library-body .button[aria-busy=true] > .spin + svg {
+  display: none;
+}
+.library-body .button.icon[aria-pressed=true] {
+  color: var(--selection-fg, var(--ink));
+}
+.library-body .note-filters {
+  gap: .56rem;
+  min-height: 0;
+  overflow: auto;
+  flex: 0 1 auto;
+  padding: .16rem;
+}
+.library-body .searchbox,
+.library-body .select,
+.library-body .select select,
+.library-body .nt-tools .button {
+  min-width: 0;
+  min-height: 2.36rem;
+  font-size: .93rem;
+}
+.library-body .select select {
+  padding-block: .4rem;
+}
+.library-body .searchbox input {
+  min-width: 0;
+  min-height: 2.12rem;
+  font-size: .93rem;
+}
+.library-body .noteslayout .notelist {
+  flex: 1 1 auto;
+  gap: .22rem;
+  min-width: 0;
+  min-height: 8rem;
+  max-height: none;
+  scroll-padding: .35rem;
+}
+.library-body .notelist:has(.note-pages) {
+  scroll-padding-top: 3.2rem;
+}
+.library-body .notelist .button.listrow {
+  padding: .65rem .7rem;
+  border-radius: .5rem;
+  gap: .25rem;
+  line-height: 1.38;
+  background: transparent;
+  border-color: transparent;
+  font-size: .98rem;
+}
+.library-body .notelist .button.listrow:hover {
+  background: var(--soft);
+}
+.library-body .notelist .button.listrow.selected {
+  background: var(--selection-bg, var(--hover));
+  color: var(--selection-fg, var(--ink));
+}
+.library-body .notelist .button:focus-visible,
+.library-body .note-filters .button:focus-visible {
+  outline-offset: -2px;
+}
+.library-body .notelist small {
+  color: var(--dim);
+  font-size: .86rem;
+}
+.library-body .notelist .empty {
+  padding: 1rem .5rem;
+  gap: .55rem;
+  font-size: .94rem;
+}
+.library-body .notelist .empty h3 {
+  font-size: 1.06rem;
+}
+.library-index-tools {
+  border-top: 1px solid var(--line);
+  padding-top: .6rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.library-index-tools .button.plain,
+.library-body .minipanels .button.plain {
+  color: var(--dim);
+}
+.library-body .notehead {
+  gap: .32rem;
+  min-width: 0;
+}
+.library-body .notehead input {
+  min-width: 0;
+  padding-inline: .34rem;
+  font-size: 1.23rem;
+  font-weight: 595;
+}
+.library-body .notehead .button.primary {
+  min-height: 2.34rem;
+  margin-left: .25rem;
+  padding: .5rem .85rem;
+  font-size: .95rem;
+}
+.library-modes {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.library-modes > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.library-modes .tabs {
+  gap: .18rem;
+}
+.library-modes .tabs .button {
+  padding: .38rem .66rem;
+  min-height: 2.18rem;
+  font-size: .93rem;
+}
+.library-modes small,
+.library-body article > small {
+  color: var(--dim);
+  font-size: .91rem;
+}
+.library-body .editorContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 16rem;
+  min-width: 0;
+  gap: .8rem;
+  overflow: visible;
+}
+.library-body .editorContent > * {
+  min-width: 0;
+}
+.library-body .cm-editor,
+.library-body .editorContent .markdown {
+  min-height: 16rem;
+  height: 100%;
+}
+.library-body .cm-scroller,
+.library-body .editorContent .markdown {
+  max-height: max(16rem, 100dvh - 26rem);
+  scroll-padding: .75rem;
+  line-height: 1.6;
+}
+.library-body .editorContent .markdown {
+  overflow-wrap: anywhere;
+  padding: .75rem;
+}
+.library-body .minipanels {
+  flex-wrap: wrap;
+  gap: .34rem;
+  border-top: 1px solid var(--line);
+  padding-top: .76rem;
+}
+.library-body .minipanels .button {
+  white-space: normal;
+  min-width: 0;
+  padding: .36rem .62rem;
+  font-size: .91rem;
+}
+.library-source-status,
+.library-limit {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: .42rem .75rem;
+  padding: .2rem .4rem .42rem;
+  color: var(--dim);
+}
+.library-source-status small,
+.library-limit small {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  font-size: .91rem;
+}
+.library-limit .button.small {
+  min-height: 2rem;
+  padding: .36rem .65rem;
+}
+.library-search {
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+}
+.library-search > .searchbox {
+  min-height: 3.15rem;
+  background: var(--panel);
+}
+.library-search > .searchbox input {
+  min-width: 0;
+}
+.library-search > small,
+.library-search > p {
+  color: var(--dim);
+}
+.library-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 1.3rem;
+}
+.library-results h2 {
+  padding: .65rem .35rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: .5rem;
+}
+.library-results .button.listrow {
+  align-items: flex-start;
+  background: transparent;
+  border-radius: .6rem;
+  padding: .86rem .55rem;
+  font-size: .99rem;
+  line-height: 1.45;
+}
+.library-results .button.listrow:hover {
+  background: var(--soft);
+}
+.library-results .button.listrow svg {
+  margin-top: .14rem;
+  color: var(--dim);
+}
+.library-results .listrow span {
+  display: grid;
+  gap: .3rem;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.library-results .listrow small {
+  font-size: .92rem;
+  color: var(--dim);
+}
+@container documents (min-width: 69rem) {
+  .library-body .editorContent:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container documents (max-width: 52rem) {
+  .library-body .noteslayout,
+  .library-results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library-body .button.library-toggle {
+    display: flex;
+    margin-bottom: .55rem;
+    color: var(--dim);
+    font-size: .95rem;
+  }
+  .library-body .noteslayout > aside[data-folded] {
+    display: none;
+  }
+  .library-body .noteslayout > aside {
+    max-height: none;
+  }
+  .library-body .noteslayout .notelist {
+    max-height: 12.8rem;
+    min-height: 4.5rem;
+  }
+  .library-body .note-filters {
+    overflow: visible;
+  }
+}
+@container documents (max-width: 35rem) {
+  .library-body .notehead {
+    flex-wrap: wrap;
+  }
+  .library-body .notehead input {
+    flex: 1 0 100%;
+  }
+  .library-body .notehead .button.primary {
+    margin-left: auto;
+  }
+  .library-body .noteslayout > .panel.column {
+    padding: .78rem;
+    gap: .65rem;
+  }
+}
+@media (max-width: 540px) {
+  .library-nav .button.plain {
+    padding-inline: .5rem;
+  }
+  .library-destinations .button svg {
+    display: none;
+  }
+}

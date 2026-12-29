@@ -1,9 +1,10 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { confirmAction, current, go, modal, open, route, snapshot, stopping, useStateData } from '../client'
 import { tr } from '../i18n'
 import type { Ref, State } from '../types'
-import { Button } from '../ui'
+import { Button, Select } from '../ui'
 import { chooseAgentModel } from './modelVisit'
+import { agentLabel, agents, type Agent } from './profiles'
 
 // Only an explicit setup trip can park an assignment. Keep the references,
 // never the underlying files. Neither text nor refs go to the Hub or a URL.
@@ -35,7 +36,7 @@ function park(task:Pending){
   listeners.forEach(fn=>fn())
 }
 
-export function setupElsewhere(s:State,agent:string,prompt:string,priority:string,where:'models'|'connection'|'gguf',refs:Ref[]=[]){
+export function setupElsewhere(s:State,agent:string,prompt:string,priority:string,where:'models'|'connection'|'gguf'|'parallel',refs:Ref[]=[]){
   const scope=identity(s)
   if(!available(scope))return
   const previous=pending
@@ -48,7 +49,8 @@ export function setupElsewhere(s:State,agent:string,prompt:string,priority:strin
     if(where==='connection'){
       const link=current().connection
       go('connections',link?.managed?'managed':link?.cloud?'api':'local')
-    }else if(where==='models')go('hub','Basalt')
+    }else if(where==='parallel')go('agents','parallel')
+    else if(where==='models')go('hub','Basalt')
     else chooseAgentModel(current(),false,()=>{
       if(task)restoreAssignment(task)
       else if(available(scope))open('delegate',{agent,priority,engine:'gguf'})
@@ -66,23 +68,37 @@ export function setupElsewhere(s:State,agent:string,prompt:string,priority:strin
     })
 }
 
-function restoreAssignment(task:Pending){
+function restoreAssignment(task:Pending,agent=task.agent){
   if(task!==pending||!available(task.scope))return
+  // Returning from model setup can also take this path. Keep the draft
+  // parked until the user explicitly picks an available replacement.
+  if(!agents(current()).some(a=>a.id===agent))return
   clear()
-  open('delegate',{agent:task.agent,prompt:task.prompt,priority:task.priority,refs:task.refs,
+  open('delegate',{agent,prompt:task.prompt,priority:task.priority,refs:task.refs,
     engine:task.gguf?'gguf':undefined})
 }
 
 export function ResumeAssignment({children,busy}:{children:ReactNode;busy:boolean}){
   const s=useStateData(),task=useSyncExternalStore(subscribe,read,()=>undefined)
   if(!task||task.scope!==identity(s))return <>{children}</>
+  return <ParkedAssignment key={task.agent} task={task} all={agents(s)} busy={busy}/>
+}
+
+function ParkedAssignment({task,all,busy}:{task:Pending;all:Agent[];busy:boolean}){
+  const [replacement,select]=useState('')
+  const missing=!all.some(a=>a.id===task.agent)
+  const chosen=missing?(all.find(a=>a.id===replacement)?.id??''):task.agent
   return <section className="agent-parked inline spread wrap" data-agent="parked">
     <div><h2>{tr('Bozza')}</h2>
-      <small>{tr(task.refs.length?'Incarico in sospeso con riferimenti al progetto.':'Hai un obiettivo in sospeso in questa chat.')}</small>
+      {missing?<div className="agent-model-picker">
+        <small role="status">{tr('L’agente della bozza non è più disponibile. Scegli un altro agente per riprendere l’incarico.')}</small>
+        <Select label={tr('Scegli un agente')} value={chosen} disabled={busy} onChange={select}
+          items={[['',tr('Scegli un agente')],...all.map(a=>[a.id,agentLabel(a)] as [string,string])]}/>
+      </div>:<small>{tr(task.refs.length?'Incarico in sospeso con riferimenti al progetto.':'Hai un obiettivo in sospeso in questa chat.')}</small>}
     </div>
     <div className="actions wrap">
-      <Button primary disabled={busy} onClick={()=>restoreAssignment(task)}>{tr('Riprendi incarico')}</Button>
-      <Button className="plain small" disabled={busy} onClick={clear}>{tr('Scarta bozza')}</Button>
+      <Button primary disabled={busy||!chosen} onClick={()=>restoreAssignment(task,chosen)}>{tr('Riprendi incarico')}</Button>
+      <Button className="plain small" disabled={busy} onClick={()=>{if(task===pending)clear()}}>{tr('Scarta bozza')}</Button>
     </div>
   </section>
 }

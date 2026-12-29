@@ -6,7 +6,7 @@ For a running tool server, see [Connect an MCP server](MCP.md). The MCP panel ha
 
 ## Try a local example
 
-1. Open **Plugins and skills** in EDEN and choose **Plugins**. Select **Unique lines** in the local catalog or import [unique-lines.json](extensions/unique-lines.json).
+1. Open **Tools → Agents and tools → Plugins & skills → Plugins**. Select **Unique lines** in the local catalog or import [unique-lines.json](extensions/unique-lines.json).
 2. Review the content, identity, version, declared license and permission. Install the package in its disabled state.
 3. Choose **Enable extension** and approve its single permission for the active project.
 4. Type three lines containing `A`, `B` and `A`. **Process text** returns two lines containing `A` and `B`. The plugin only receives what you entered.

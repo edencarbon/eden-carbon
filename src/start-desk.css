@@ -1,87 +1,347 @@
-/* One launch surface for both modes. Keep the primary action and project stable. */
-.view-home .content {padding-block:clamp(.8rem, 2.4vh, 2rem) 1.5rem}
-.easy-home.start-desk {gap:clamp(1.05rem,2.1vh,1.9rem); padding-block:0; justify-content:flex-start}
-.start-desk .goal.panel {padding:clamp(1.05rem,1.55vw,1.65rem); gap:.95rem; grid-template-columns:minmax(0,1fr)}
-.start-desk .goal-top h2 {font-size:clamp(1.15rem,1.35vw,1.6rem); font-weight:550; letter-spacing:-.02em}
-.start-desk .goal-field {align-items:center; padding:.52rem .68rem}
-.start-desk .goal-field textarea {font-size:1.09rem; font-weight:400; line-height:1.48}
-.start-desk .goal-modes {gap:.36rem}
-.start-desk .goal-modes .button {
-  min-height:2.55rem;
-  padding:.42rem .82rem;
-  border-radius:.58rem;
-  gap:.52rem;
-  color:var(--dim);
-  justify-content:center;
-  line-height:1.25;
+/* One entry point in both modes. Keep the primary action in place as help,
+   model status and recents appear, even in a short desktop window. */
+.view-home .content { padding-block: .9rem 1.5rem }
+.easy-home.start-desk {
+  --start-control: 2.4rem;
+  --start-delete: 2.08rem;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  container: start / inline-size;
 }
-.start-desk .goal-modes .button[aria-pressed=true],
-.start-desk .goal-modes .button[aria-pressed=true]:not(:disabled):hover {
-  color:var(--ink);
-  background:var(--hover);
-  box-shadow:inset 0 0 0 1px var(--over);
+.start-context, .start-controls, .start-welcome, .goal-top, .goal-modes,
+.goal-submit, .goal-info, .goal-tool, .easy-links, .easy-recents header, .recent-actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
-.start-desk .goal-modes .button:focus-visible {outline-offset:-2px;box-shadow:none}
-.start-desk .goal-info {min-height:1.32rem}
-.start-desk .goal-info small {font-size:.92rem}
-.start-desk .goal-setup {gap:.6rem 1rem}
-.start-desk .easy-columns {align-items:stretch;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:clamp(1.4rem,3vw,3.8rem)}
-.start-desk .easy-columns h2 {font-weight:620;font-size:1.22rem}
-.start-desk .start-heading {gap:.4rem;flex-wrap:wrap}
-.start-desk .start-heading .button,.start-desk .empty-recents .button {border:0; background:transparent;padding:.34rem .45rem; color:var(--dim); min-height:2.35rem; font-size:.94rem; gap:.45rem}
-.start-desk .start-heading .button:hover,.start-desk .empty-recents .button:hover {background:var(--hover);color:var(--ink)}
-.start-desk .easy-links>div {gap:.68rem; grid-auto-rows:minmax(5.25rem,1fr)}
-.start-desk .easy-links>div>.button {font-size:1.02rem; font-weight:570;gap:.88rem; padding:1rem 1.08rem; background:var(--panel); line-height:1.3}
-.start-desk .easy-links>div>.button:hover {background:var(--soft);border-color:var(--quiet)}
-.start-desk .easy-links>div>.button>svg:first-child {color:var(--silver); flex:none}
-.start-desk .easy-links>div>.button>svg:last-child {width:15px;flex:none; color:var(--dim)}
-.start-desk .easy-links>div>.button span {display:grid;min-width:0;gap:.34rem}
-.start-desk .easy-links>div>.button small {font-size:.9rem; color:var(--dim); font-weight:400; line-height:1.28}
-.start-desk .easy-recents .empty-recents {padding:1.15rem 1rem; gap:1.2rem}
-.start-desk .empty-recents .button {margin-top:.45rem; margin-inline-start:-.45rem;color:var(--ink)}
-.start-extras {display:flex;flex-wrap:wrap;gap:.15rem .8rem;align-items:center; margin-top:-.6rem}
-.start-extras .button {font-size:.93rem;gap:.5rem;color:var(--dim);padding:.55rem .5rem;min-height:2.3rem}
-.start-extras .button:hover {color:var(--ink)}
-.start-desk .config.panel {padding-block:.8rem}
-.resource-strip .gauges {gap:.8rem}
-.resource-strip .button.gauge {height:auto;min-height:4.15rem;padding:.7rem 1rem;gap:.3rem; background:var(--panel)}
-.resource-strip .button.gauge:hover {background:var(--soft)}
-.resource-strip .gauge strong {font-size:1.1rem; letter-spacing:0;font-weight:580}
-.resource-strip .gauge>span {font-size:.92rem}
-.resource-strip .gauge i {height:1.16rem;gap:.16rem;align-self:center}
-.resource-strip .gauge b {max-width:.22rem}
-.start-desk .managed-home {padding:.95rem 1.15rem; background:transparent}
-.start-desk .managed-home h2 {font-weight:580;font-size:1.04rem;letter-spacing:-.01em;line-height:1.38}
-.start-desk .managed-home .managed-actions {gap:.55rem}
-.start-desk .managed-home .managed-actions .button {min-height:2.42rem;font-size:.95rem; padding:.54rem .86rem}
-.start-desk .managed-home .managed-actions .managed-state {font-size:.92rem}
-.start-desk .managed-home .managed-summary>div>small {font-size:.91rem}
-@media(min-width:1040px){
-  .start-desk .goal-compact .goal-top:has(+.goal-field) {justify-content:flex-start}
-  .start-desk .goal-compact .goal-field textarea {min-height:3rem;padding-block:.72rem}
+.start-context, .easy-recents header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .42rem;
 }
-@media(max-width:1060px) {
-  .start-desk .easy-links>div>.button {padding:.95rem;gap:.8rem}
-  .start-desk .easy-links>div>.button>svg:last-child{display:none}
+.start-controls { flex-wrap: wrap; gap: .25rem; margin-inline-start: auto }
+.start-desk :is(.start-context,.goal-top,.easy-links,.recent-actions) .button.plain {
+  min-height: var(--start-control);
+  font-size: .9rem;
+  line-height: 1.3;
+  font-weight: 480;
+  padding: .38rem .66rem;
+  color: var(--hud-muted);
+  gap: .46rem;
+  border-radius: .58rem;
 }
-@media(max-width:910px){
-  .start-desk .easy-columns {grid-template-columns:minmax(0,1fr);gap:1.35rem}
-  .start-desk .goal-top {gap:.7rem}
-  .start-desk .easy-links>div,.start-desk .empty-recents,.start-desk .easy-recents>.button:first-of-type {margin-top:.7rem}
-  .resource-strip .gauges {grid-template-columns:repeat(2,minmax(0,1fr))}
+.start-desk :is(.start-context,.goal-top,.easy-links,.recent-actions) .button.plain:hover:enabled {
+  background: var(--soft);
+  color: var(--ink);
 }
-@media(max-width:590px) {
-  .start-desk .easy-links>div {grid-template-columns:minmax(0,1fr); grid-auto-rows:minmax(4.5rem,auto)}
-  .start-desk .easy-links>div>.button>svg:last-child{display:block}
-  .start-desk .goal.panel {padding:.9rem}
-  .start-desk .goal-info .goal-model {max-width:100%}
-  .start-desk .goal-info .goal-model span {overflow:hidden;white-space:nowrap; text-overflow:ellipsis}
-  .start-desk .goal-field {align-items:stretch;flex-direction:column; gap:.4rem; padding:.55rem}
-  .start-desk .goal-field textarea {flex:1 0 auto;min-height:4.8rem}
-  .start-desk .goal-modes .button {font-size:.95rem;min-height:2.25rem;gap:.42rem;padding:.32rem .62rem}
-  .resource-strip .gauge i {display:none}
+.start-desk .project-shortcut {
+  min-width: 0;
+  max-width: min(100%, 32rem);
 }
-@media(max-width:350px) {.resource-strip .gauges {grid-template-columns:1fr}}
-@media(forced-colors:active){
+.start-desk .project-shortcut bdi,
+.start-desk .recent-work bdi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.start-desk :is(.project-shortcut,.goal-top,.easy-links,.recent-work,.goal-next) svg { flex: none }
+
+/* Reserve the same space on both sides when the rail can be toggled.
+   Anchor the top to the viewport so a new hint never nudges the editor. */
+.start-stage {
+  --start-inset: var(--hud-w);
+  --start-space: 11.5rem;
+  min-width: 0;
+  margin-inline: calc(var(--start-inset) - var(--hud-w)) var(--start-inset);
+  margin-block: clamp(0px, 34dvh - var(--start-space), 25dvh) auto;
+}
+@media (min-width: 1110px) {
+  .start-stage { --start-inset: var(--hud-expanded-w) }
+}
+.start-stage:has(.easy-recents) { --start-space: 15rem }
+.start-stage:not(:has(.eden-mark)) { padding-block-start: clamp(2rem, 9dvh, 7rem) }
+.start-work {
+  width: min(100%, clamp(56rem, 55vw, 60rem));
+  margin-inline: auto;
+  min-width: 0;
+}
+.start-welcome {
+  justify-content: center;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  gap: .65rem;
+  margin: 0 auto clamp(1.35rem, 3.2dvh, 2.25rem);
+  font-size: clamp(1.65rem, 1rem + 1.15vw, 2.25rem);
+  font-weight: 580;
+  line-height: 1.25;
+  letter-spacing: -.037em;
+}
+.start-welcome svg { flex: none; color: var(--accent) }
+.start-desk .goal { min-width: 0 }
+.start-desk .goal-top {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .62rem;
+  margin-bottom: .75rem;
+}
+.start-desk .goal-modes {
+  gap: .18rem;
+  flex-wrap: wrap;
+  padding: .2rem;
+  background: var(--hud-surface);
+  border: 1px solid var(--subline);
+  border-radius: .85rem;
+}
+.start-desk .goal-modes .button.plain {
+  justify-content: center;
+  font-size: .93rem;
+  padding-inline: .84rem;
+}
+.start-desk .goal-modes .button.plain[aria-pressed=true],
+.start-desk .goal-modes .button.plain[aria-pressed=true]:hover:enabled {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 15%, transparent);
+}
+.start-desk .goal-modes .button:focus-visible { outline-offset: -2px }
+.start-desk .goal-box {
+  overflow-wrap: anywhere;
+  border-radius: 1.3rem;
+  background: var(--hud-surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 40px rgb(0 0 0 / .06);
+}
+.start-desk .goal-field {
+  min-width: 0;
+  border-radius: inherit;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: .85rem;
+  margin: -1px;
+}
+.start-desk .goal-field:focus-within {
+  border-color: color-mix(in srgb, var(--accent, var(--ink)) 66%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, var(--ink)) 7%, transparent);
+}
+.start-desk .goal-field > textarea {
+  display: block;
+  line-height: 1.52;
+  font-size: 1.08rem;
+  width: 100%;
+  min-height: clamp(4rem, 7.8dvh, 6.2rem);
+  max-height: clamp(6rem, 26dvh, 15rem);
+  field-sizing: content;
+  resize: vertical;
+  outline: 0;
+  background: transparent;
+  border: 0;
+  border-radius: .45rem;
+  padding: .42rem .52rem .68rem;
+  color: var(--ink);
+}
+@supports (field-sizing: content) {
+  .start-desk .goal-field > textarea { resize: none }
+}
+.start-desk .goal-submit {
+  justify-content: space-between;
+  gap: .6rem;
+  margin-top: .55rem;
+}
+.goal-submit > .hud-config { width: auto; flex: 1 1 0; min-width: 0 }
+.goal-submit .hud-config-row .button.hud-picker {
+  border: 1px solid var(--subline);
+  background: var(--soft);
+  border-radius: .68rem;
+  max-width: min(100%, 31rem);
+  padding: .48rem .7rem;
+  min-height: max(2.6rem, var(--start-control));
+}
+.goal-submit .hud-config-row .button.hud-picker:hover:enabled { background: var(--hover) }
+.start-stage .goal-box:has([data-managed=home]) [data-planned] :is(.hud-model-status, .hud-model-source) { display:none }
+.goal-submit .goal-next {
+  flex: 0 0 auto;
+  max-width: 60%;
+  padding: .55rem 1.05rem;
+  min-height: max(2.6rem, var(--start-control));
+  border-radius: .68rem;
+  margin-inline-start: auto;
+  font-size: .94rem;
+  font-weight: 560;
+  gap: .6rem;
+}
+.goal-submit .goal-next:only-child { max-width: 100% }
+.goal-tool { gap: .42rem; color: var(--dim); font-size: .86rem; padding-inline-start: .4rem }
+.start-desk .goal-info {
+  flex-wrap: wrap;
+  gap: .38rem .65rem;
+  padding: .58rem 1.18rem;
+}
+.start-desk .goal-info:not(:has(>small:not(:empty),.button,[data-goal-count])) { display: none }
+.goal-info [data-goal-count] {
+  color:var(--dim); margin-inline-start:auto; font-size:.84rem;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.goal-box:has(textarea[aria-invalid=true]) .goal-info :is([data-goal-count],small) {
+  color:var(--ink); font-weight:550;
+}
+.goal-info > small {
+  color: var(--dim);
+  font-size: .855rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  flex: 1 1 18rem;
+}
+.goal-info > small:empty { display: none }
+.goal-info > small strong { display: block; color: var(--silver); font-weight: 480 }
+.goal-info > .button { font-size: .86rem; padding: .2rem .4rem; min-height: 1.95rem }
+.start-stage .goal-box > :is(.managed-home,.goal-setup) {
+  margin: 0;
+  border-top: 1px solid var(--subline);
+  padding: .7rem 1rem;
+}
+.start-desk .goal-setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .42rem .65rem;
+}
+.start-desk .goal-setup :is(.actions, .inline) { min-width: 0; flex-wrap: wrap }
+.start-desk .goal-setup .button { min-height: var(--start-control); padding: .45rem .7rem; font-size: .875rem }
+.start-desk .goal-setup > small { color: var(--dim); flex-basis: 100%; line-height: 1.45 }
+.start-stage .managed-home .managed-summary { gap:.45rem }
+.start-stage .managed-home[data-condensed] .managed-summary>div:first-child { flex:0 1 auto }
+.start-stage .managed-home[data-condensed] .managed-summary:has(details[open])>div:first-child {flex-basis:100%}
+.start-stage .managed-home .managed-actions { flex:1 1 auto;gap:.45rem;justify-content:flex-end }
+.start-stage .managed-home .managed-actions .button { min-height:2.19rem; border-radius:.6rem; padding:.46rem .8rem }
+.start-stage .managed-home .managed-actions [data-managed=manage]:not(.primary) {
+  padding:.38rem;
+  background:transparent;
+  color:var(--hud-muted);
+  width:2.2rem;
+  flex:0 0 2.2rem;
+}
+.start-stage .managed-home .managed-actions [data-managed=manage]:not(.primary):hover { background:var(--soft);color:var(--ink) }
+.start-stage .managed-home .managed-actions [data-managed=manage]:not(.primary) span { display:none }
+.start-stage .managed-home[data-condensed] .managed-state { margin-inline-end:auto }
+.start-stage .managed-home .managed-state { font-size:.84rem; font-weight:430 }
+.start-stage .managed-home .managed-summary-details summary h2 { font-size:.9rem; font-weight:580 }
+
+.start-desk .easy-links {
+  margin-top: 1rem;
+  flex-wrap: wrap;
+  gap: .55rem;
+  justify-content: center;
+}
+.start-desk .easy-links .button.plain {
+  justify-content: center;
+  padding-inline: .8rem;
+  gap: .54rem;
+  border: 1px solid var(--subline);
+  border-radius: .7rem;
+}
+.start-desk .easy-recents {
+  margin-top: clamp(1.65rem, 4dvh, 3rem);
+  min-width: 0;
+}
+.start-desk .easy-recents header {
+  row-gap: .2rem;
+  padding: 0 0 .4rem .7rem;
+  border-bottom: 1px solid var(--subline);
+}
+.start-desk .easy-recents h2 { font-size: 1rem; letter-spacing: -.012em; font-weight: 580 }
+.start-desk .recent-actions { flex-wrap: wrap; gap: .22rem }
+.start-desk .easy-recents ul { list-style: none; margin: 0; padding: 0 }
+.start-desk .easy-recents li + li { border-top: 1px solid var(--subline) }
+.easy-recents .recent-note { padding-inline-end: calc(var(--start-delete) + .15rem) }
+.start-desk .recent-work.button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  text-align: start;
+  align-items: center;
+  width: 100%;
+  gap: .78rem;
+  color: var(--hud-muted);
+  min-height: max(3.1rem, var(--start-control));
+  font-size: .95rem;
+  padding: .52rem .7rem;
+  border-radius: .5rem;
+}
+.start-desk .recent-work small { font-size: .84rem; color: var(--dim); font-variant-numeric: tabular-nums }
+@container start (max-width: 44rem) {
+  .start-context { align-items: flex-start }
+  .start-desk .project-shortcut { max-width: 100% }
+  .start-desk .goal-top .button.plain { padding-inline: .5rem; gap: .36rem }
+  .start-desk .easy-links { gap: .4rem }
+  .start-desk .easy-links .button.plain { padding-inline: .48rem; gap: .32rem }
+}
+@container start (max-width: 39rem) {
+  .start-context, .start-stage { --start-control: 44px }
+  .start-context { row-gap: 0 }
+  .start-desk .start-stage { --start-space: 19rem; --start-delete: 44px }
+  .start-welcome { gap: .55rem; margin-bottom: 1.1rem }
+  .start-welcome svg { width: 1.5rem; height: 1.5rem }
+  .start-desk .goal-top { gap: .2rem; margin-bottom: .55rem }
+  .start-desk .goal-modes .button.plain { white-space: normal; padding-inline: .33rem }
+  .start-desk .goal-field { padding: .62rem }
+  .start-stage .goal-box > :is(.managed-home,.goal-setup) { padding: .75rem }
+  .start-stage .managed-home .managed-actions { flex-basis: 100% }
+  .start-stage .managed-home .managed-actions .button { flex: 1 1 auto }
+  .start-stage .managed-home[data-condensed] .managed-state { flex-basis: 100% }
+  .start-desk .easy-links, .start-desk .goal-setup .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .start-desk :is(.easy-links,.goal-setup .actions) > .button:last-child:nth-child(odd) { grid-column: 1 / -1 }
+  .start-desk .goal-setup .actions { align-items: stretch }
+  .start-desk .goal-setup .actions .button { justify-content: center; padding-inline: .5rem }
+  .start-desk .goal-setup .actions .button.plain { border: 1px solid var(--line) }
+  .start-desk .goal-setup .inline { width: 100% }
+  .start-desk .goal-setup .inline .button { margin-inline-start: auto }
+  .start-desk .easy-recents header { padding-inline-start: .4rem }
+  .start-desk .recent-actions .button.plain { padding-inline: .4rem }
+  .start-desk .recent-work.button {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .14rem .64rem;
+    padding-inline: .4rem;
+  }
+  .start-desk .recent-work svg:first-child { grid-row: span 2 }
+  .start-desk .recent-work svg:last-child { display: none }
+  .start-desk .recent-work small { grid-column: 2 }
+  .start-desk .chat-list-item > .button.delete-chat-action {
+    width: var(--start-delete);
+    min-height: var(--start-delete);
+  }
+}
+@container start (max-width: 32rem) {
+  .start-desk .goal-top { flex-direction: column; align-items: stretch; margin-bottom: .28rem }
+  .start-desk .goal-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .start-desk .goal-coordinate { align-self: center }
+  .start-desk .goal-submit { flex-wrap: wrap }
+  .goal-submit > .hud-config { flex-basis: 100% }
+  .goal-submit .hud-config-row > .hud-model, .goal-submit .hud-config-row .button.hud-picker {
+    width: 100%;
+    max-width: 100%;
+  }
+  .goal-submit .hud-model-label { flex: 1 }
+  .goal-submit .goal-next { width: 100%; max-width: 100% }
+}
+@container start (max-width: 22rem) {
+  .start-desk .goal-tool, .start-desk .goal-modes svg { display: none }
+}
+@media (max-height: 745px) {
+  .start-stage { margin-top: max(0px, 30dvh - var(--start-space)) }
+  .start-welcome { font-size: 1.66rem; margin-bottom: .95rem }
+  .start-desk .easy-recents { margin-top: 1.14rem }
+}
+@media (forced-colors: active) {
   .goal-field:focus-within,.composer:focus-within,.searchbox:focus-within {outline:2px solid Highlight !important}
+  .start-desk .goal-modes .button[aria-pressed=true] { outline: 1px solid Highlight; outline-offset: -1px }
 }

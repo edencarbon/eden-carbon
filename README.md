@@ -2,13 +2,15 @@
 
 **[Build on Windows](docs/BUILD.md)** · [Version history](CHANGELOG.md#version-history) · [Italiano](README.it.md) · [Privacy](PRIVACY.md) · [License](LICENSE)
 
-[First steps](docs/FIRST-STEPS.md) · [Chat, profiles and memory](docs/CHAT-AND-PROFILES.md) · [Voice and vision](docs/VOICE-AND-VISION.md) · [First project](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[First steps](docs/FIRST-STEPS.md) · [Controls and shortcuts](docs/HUD.md#english) · [Chat, profiles and memory](docs/CHAT-AND-PROFILES.md) · [Voice and vision](docs/VOICE-AND-VISION.md) · [First project](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 EDEN Carbon brings models, agents and project tools into one Windows x64 app. Give it a goal, review the steps and let local agents turn your notes into a plan. You can also chat offline with a GGUF model, connect an API or generate images and short clips through a separate local ComfyUI service.
 
-> **[Download the Windows x64 preview 0.5.11](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.11/EDEN-Carbon-Setup-0.5.11-x64.exe)** · [Release notes and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.11)
+> **[Download the Windows x64 preview 0.5.16](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.16/EDEN-Carbon-Setup-0.5.16-x64.exe)** · [Release notes and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16)
 >
 > **Unsigned test installer.** Windows may display a warning. [Check the file before running it](docs/FAQ.md#where-is-the-windows-installer) and back up your projects. Choose and download model weights separately after reviewing their licenses.
+
+[What’s new in 0.5.16](CHANGELOG.md#0516) · [Controls and keyboard shortcuts](docs/HUD.md#english) · [First steps](docs/FIRST-STEPS.md)
 
 ## Find your starting point
 
@@ -38,7 +40,7 @@ EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY
 3. Pick the local model. Send a short message. Stop generation from Chat or use **Ctrl+Shift+X** to stop active work. A global stop can be resumed from the controls.
 4. Save a reply as a note. Open **Library** to edit Markdown, search and create links such as `[[Project outline]]`. Projects have separate conversations, notes and settings.
 
-**Ctrl+K** finds commands, chats, projects and models in the current profile. Select a model to open its details without starting it. **Ctrl+,** opens settings. **Ctrl++**, **Ctrl+−** and **Ctrl+0** adjust or reset zoom. You can also use Ctrl and the mouse wheel, drag the window edges or use the window controls. **F11** toggles full screen. **Esc** exits full screen when no other overlay is active. Light, dark and Windows themes are available.
+**Ctrl+K** finds commands, chats, projects and models in the current profile. Select a model to open its details without starting it. **Ctrl+,** opens settings. **Ctrl++**, **Ctrl+−** and **Ctrl+0** adjust or reset zoom. You can also use Ctrl and the mouse wheel, drag the window edges or use the window controls. **F11** toggles full screen. **Esc** exits full screen when no other overlay is active. Choose from 12 themes at first launch, including an option that follows Windows. To change themes or pause the Home wave, open **Settings → General → Appearance**. **F1** opens help even during setup.
 
 ## Open tools from Chat
 

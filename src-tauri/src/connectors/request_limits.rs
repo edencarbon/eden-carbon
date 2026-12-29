@@ -38,7 +38,9 @@ impl Service {
         a: &Value,
     ) -> Result<Value> {
         ensure!(
-            a.as_object().is_some_and(|o| o.len() == 4)
+            a.as_object()
+                .is_some_and(|o| o.len() == 4 + usize::from(o.contains_key("reasoning"))
+                    && o.contains_key("value"))
                 && p == id(a, "project")?
                 && setting(&tx, "project") == p
                 && setting(&tx, &format!("chat:{p}")) == id(a, "chat")?,
@@ -70,7 +72,22 @@ impl Service {
         if next != local {
             set(&tx, &format!("options:{p}"), &next)?;
         }
+        // A reviewed chat request is bound to the exact effort. A regular
+        // limit save can still proceed when the effort has not changed.
+        let mut new_effort = None;
+        if let Some(level) = a.get("reasoning") {
+            let level = level.as_str().context(CHANGED)?;
+            let binding = link.managed.as_ref().context(CHANGED)?;
+            if binding.reasoning != level {
+                checks::require_idle(&tx, p, &link.id)?;
+                binding.save_effort(&tx, p, level)?;
+                new_effort = Some(level.to_owned());
+            }
+        }
         tx.commit()?;
+        if let (Some(level), Some(binding)) = (new_effort, link.managed.as_mut()) {
+            binding.reasoning = level;
+        }
         link.request_limits = Some([ctx, limit]);
         Ok(json!({}))
     }

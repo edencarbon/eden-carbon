@@ -1,0 +1,181 @@
+/* Keep the first-run controls independent from the pickers in Settings. */
+.setup.onboarding-hud {
+  container: intro / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  align-items: start;
+  gap: 1.15rem;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.onboarding-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .4rem 1rem;
+  flex-wrap: wrap;
+}
+.onboarding-heading h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.25;
+}
+.onboarding-heading small { font-variant-numeric: tabular-nums }
+dialog footer fieldset:has(.onboarding-help) {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: clamp(.35rem, 1.6vw, .75rem);
+}
+dialog footer fieldset:has(.onboarding-help) .button.plain { flex: none }
+.onboarding-help ~ .button:last-child { text-wrap: balance }
+@media (max-width: 24rem) {
+  dialog footer fieldset:has(.onboarding-help) .button {
+    padding-inline: .33rem;
+    gap: .3rem;
+  }
+}
+@media (max-width: 22rem) {
+  dialog footer .button.onboarding-help:has(+ .plain) {
+    flex-direction: column;
+    gap: .12rem;
+  }
+}
+.button.plain.onboarding-help {
+  margin-inline-end: auto;
+  min-height: 2.6rem;
+  gap: .45rem;
+  padding-inline: .35rem;
+  color: var(--dim);
+}
+.onboarding-help kbd {
+  font: inherit;
+  font-size: .82rem;
+  line-height: 1.35;
+  padding-inline: .32rem;
+  border: 1px solid var(--line);
+  border-radius: .32rem;
+  background: var(--tile);
+}
+.onboarding-pair, .onboarding-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem 1.4rem;
+}
+.onboarding-pair > label, .onboarding-pair h3 {
+  margin: 0;
+  color: var(--dim);
+  font-size: .95rem;
+  font-weight: 500;
+  line-height: 1.35;
+  min-width: 0;
+}
+.onboarding-pair h3 { margin-bottom: .55rem }
+.onboarding-pair :is(.languagegrid, .theme-options .themegrid) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: .4rem;
+}
+.onboarding-pair :is(.languagegrid, .themegrid) > .button {
+  min-height: 2.8rem;
+  font-size: 1rem;
+  padding: .5rem .85rem;
+  justify-content: flex-start;
+  gap: .7rem;
+  text-align: left;
+  flex-wrap: nowrap;
+}
+.onboarding-pair .langflag { width: 1.65rem; height: 1.1rem }
+@container intro (width > 38rem) {
+  .onboarding-pair:has(.theme-gallery) {
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  }
+  .onboarding-pair > div:has(.languagegrid) {
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+  .onboarding-pair .languagegrid { grid-auto-rows: 1fr }
+}
+@container intro (28rem <= width <= 38rem) {
+  .onboarding-pair .theme-options .themegrid.theme-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .onboarding-pair .theme-options .themegrid.theme-gallery > .button {
+    grid-template-columns: 2.4rem minmax(0, 1fr);
+    min-height: 44px;
+    padding-inline: .4rem;
+  }
+}
+.onboarding-pair .mode-switch { width: 100% }
+.onboarding-pair .mode-switch .button.plain {
+  flex: 1;
+  white-space: normal;
+  min-width: 0;
+  padding-inline: .35rem;
+}
+.onboarding-pair input { min-width: 0; min-height: 2.85rem }
+.onboarding-hud small { font-size: .88rem; line-height: 1.4 }
+.onboarding-tip {
+  display: flex;
+  gap: .55rem;
+  align-items: center;
+  grid-column: 1 / -1;
+}
+.onboarding-hud svg { flex: none }
+.onboarding-hud .onboarding-goal {
+  min-height: 3rem;
+  font-weight: 600;
+  justify-content: space-between;
+  text-align: left;
+}
+.onboarding-shortcuts { gap: .55rem }
+.onboarding-shortcuts .button {
+  background: var(--tile);
+  border: 1px solid var(--line);
+  text-align: left;
+  padding: .8rem;
+  gap: .7rem;
+  justify-content: flex-start;
+  font-size: .98rem;
+  font-weight: 550;
+}
+.onboarding-shortcuts .button small {
+  display: block;
+  margin-top: .15rem;
+  font-weight: 400;
+}
+@container intro (max-width: 32rem) {
+  .onboarding-pair { column-gap: .85rem }
+  .onboarding-pair:has(.mode-switch), .onboarding-shortcuts { grid-template-columns: minmax(0, 1fr) }
+  .onboarding-pair :is(.languagegrid, .themegrid) > .button { padding-inline: .5rem; gap: .45rem }
+}
+@container intro (max-width: 24rem) {
+  .onboarding-pair { grid-template-columns: minmax(0, 1fr) }
+  .onboarding-pair .theme-options .themegrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)) }
+}
+/* Leave a usable first row above the fixed actions on short windows. */
+@media (max-height: 700px) {
+  .intro-shell dialog:has(.onboarding-hud) :is(header, footer) { padding-block: .55rem }
+  .intro-shell .dialogbody:has(.onboarding-hud) { padding-block: .75rem }
+  .setup.onboarding-hud { gap: .8rem }
+}
+@media (max-height: 470px) {
+  .intro-shell dialog:has(.onboarding-hud) :is(header, footer) { padding-block: .32rem }
+  .intro-shell .dialogbody:has(.onboarding-hud) { padding-block: .5rem }
+  .setup.onboarding-hud { gap: .55rem }
+  .onboarding-heading { row-gap: .2rem }
+  .onboarding-heading h1 { font-size: 1.15rem }
+  .onboarding-pair h3 { margin-bottom: .35rem }
+}
+.onboarding-profile-notice {
+  display:flex;
+  align-items:center;
+  gap:.65rem;
+  padding:.78rem;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:var(--soft);
+  flex-wrap:wrap;
+  font-size:.94rem;
+}
+.onboarding-profile-notice > span { flex:1 1 17rem; min-width:0 }

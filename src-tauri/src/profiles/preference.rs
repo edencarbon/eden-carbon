@@ -73,6 +73,60 @@ fn pin_base(base: &Path) -> Result<Vec<File>> {
         .collect()
 }
 
+// Keep an explicitly selected database in place until the service owns it.
+// A fresh workspace must atomically claim a new directory. Neither operation
+// may initialize a missing or empty archive from an ordinary shortcut.
+pub(super) fn pin_named(
+    base: &Path,
+    destination: &Path,
+    create: bool,
+) -> Result<Vec<File>> {
+    let owner = destination
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|id| super::valid_id(id))
+        .context(UNAVAILABLE)?;
+    let dir = base.join("Profili");
+    ensure!(destination == dir.join(owner), UNAVAILABLE);
+    if create && absent(base) {
+        std::fs::create_dir_all(base)?;
+    }
+    let mut keep = pin_base(base)?;
+    if create && absent(&dir) {
+        std::fs::create_dir(&dir)?;
+    }
+    keep.push(pin(&dir, true)?);
+    if create {
+        std::fs::create_dir(destination)?;
+    }
+    keep.push(pin(destination, true)?);
+    if create {
+        return Ok(keep);
+    }
+    let root = destination.join("Dati");
+    keep.push(pin(&root, true)?);
+    let path = root.join("carbon.sqlite");
+    let store = pin(&path, false)?;
+    ensure!(store.metadata()?.len() > 0, UNAVAILABLE);
+    keep.push(store);
+    // Installed profiles without a registration marker can predate the
+    // profile picker. Confirm the store itself, not just the marker.
+    let candidate = Choice { id: None, root };
+    ensure!(candidate.checked(), UNAVAILABLE);
+    let db = rusqlite::Connection::open_with_flags(
+        path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )?;
+    db.pragma_update(None, "trusted_schema", false)?;
+    ensure!(crate::util::setting(&db, "profile").is_object(), UNAVAILABLE);
+    let mismatch: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM settings WHERE key='setupOwner' AND value IS NOT ?1)",
+        [serde_json::to_string(owner)?],
+        |row| row.get(0),
+    )?;
+    ensure!(!mismatch, UNAVAILABLE);
+    Ok(keep)
+}
+
 fn verify<'a>(
     base: &Path,
     entries: &'a [Choice],

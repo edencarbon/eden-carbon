@@ -61,9 +61,16 @@ export function recoverMedia(card:Card|undefined, project:string, catalog:Catalo
     seeds:entries.map(entry=>entry?.initialSeed)}
 }
 
-// Inspect only on a manual tab change. The two formats have independent
-// drafts, and a random seed is part of the baseline until the user edits it.
+// When leaving the editor, protect both formats. A random seed is part
+// of the baseline until the user edits it.
 export type StudioExit = 'draft'|'preview'|'inspect'|'run'|'save'
+export const studioExitWarning:Record<StudioExit,string>={
+  draft:'Uscendo perderai le bozze di immagini e video, inclusi i prompt e le impostazioni.',
+  preview:'Perderai le bozze e l’anteprima. Salva il risultato prima di uscire. Le copie già salvate restano sul PC.',
+  inspect:'La verifica del modello si interromperà e perderai le bozze.',
+  run:'Perderai le bozze e il risultato. Il lavoro potrebbe continuare in ComfyUI.',
+  save:'Perderai le bozze e l’anteprima. Il salvataggio è in corso. Controlla la cartella di destinazione prima di riprovare.',
+}
 export function generationExit(state:ReturnType<Session['get']>, initial:Draft[], forms:Draft[],
   port:string):StudioExit|undefined {
   if (state.job) return state.job.method

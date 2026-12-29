@@ -161,7 +161,7 @@ impl Service {
         }
         tx.execute(
             "DELETE FROM settings
-             WHERE (key='managedBasalt' OR key GLOB 'managedAuto:*')
+             WHERE (key='managedBasalt' OR key GLOB 'managedAuto:*' OR key GLOB 'managedEffort:*')
                AND CASE WHEN json_valid(value) THEN json_extract(value,'$.id') END=?1",
             [mid],
         )?;

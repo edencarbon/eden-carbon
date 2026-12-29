@@ -41,6 +41,66 @@
   --tone-light: #982553;
   --wash-light: #ffebf2;
 }
+:root[data-accent="iris"], .accent-choice[data-swatch="iris"] {
+  --tone-dark: #a8b5ff;
+  --wash-dark: #23284c;
+  --tone-light: #393eaa;
+  --wash-light: #eaecff;
+}
+:root[data-accent="sky"], .accent-choice[data-swatch="sky"] {
+  --tone-dark: #79baff;
+  --wash-dark: #162e4b;
+  --tone-light: #1852a9;
+  --wash-light: #e5f0ff;
+}
+:root[data-accent="cyan"], .accent-choice[data-swatch="cyan"] {
+  --tone-dark: #4ce6ed;
+  --wash-dark: #0d3439;
+  --tone-light: #00636d;
+  --wash-light: #dcf8fa;
+}
+:root[data-accent="jade"], .accent-choice[data-swatch="jade"] {
+  --tone-dark: #42d4ac;
+  --wash-dark: #10332d;
+  --tone-light: #004a43;
+  --wash-light: #def7ee;
+}
+:root[data-accent="lime"], .accent-choice[data-swatch="lime"] {
+  --tone-dark: #b7e669;
+  --wash-dark: #293615;
+  --tone-light: #436308;
+  --wash-light: #eef7d9;
+}
+:root[data-accent="lemon"], .accent-choice[data-swatch="lemon"] {
+  --tone-dark: #ffe45e;
+  --wash-dark: #373013;
+  --tone-light: #6f5700;
+  --wash-light: #fff6cf;
+}
+:root[data-accent="coral"], .accent-choice[data-swatch="coral"] {
+  --tone-dark: #ffa381;
+  --wash-dark: #40271e;
+  --tone-light: #a33523;
+  --wash-light: #ffebe3;
+}
+:root[data-accent="crimson"], .accent-choice[data-swatch="crimson"] {
+  --tone-dark: #ff97a3;
+  --wash-dark: #41212a;
+  --tone-light: #a41635;
+  --wash-light: #ffe9ed;
+}
+:root[data-accent="orchid"], .accent-choice[data-swatch="orchid"] {
+  --tone-dark: #f1a8ff;
+  --wash-dark: #3d2143;
+  --tone-light: #892090;
+  --wash-light: #f9e8fc;
+}
+:root[data-accent="peach"], .accent-choice[data-swatch="peach"] {
+  --tone-dark: #ffd0ad;
+  --wash-dark: #3a291f;
+  --tone-light: #7b493a;
+  --wash-light: #fff0e7;
+}
 
 @media (forced-colors: none) {
   :root[data-theme][data-accent] {
@@ -97,6 +157,7 @@
 }
 
 .accent-picker {
+  display: block;
   border: 0;
   padding: 0;
   margin: 0;
@@ -113,22 +174,14 @@
 }
 .accent-strip {
   display: grid;
-  gap: .5rem;
-  grid-template-columns: repeat(6,minmax(0,1fr));
-}
-@container accent-picker (max-width: 55rem) {
-  .accent-strip { grid-template-columns: repeat(3,minmax(0,1fr)); }
-}
-@container accent-picker (max-width: 27rem) {
-  .accent-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
-}
-@container accent-picker (max-width: 17rem) {
-  .accent-strip { grid-template-columns: minmax(0,1fr); }
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .42rem;
 }
 .accent-choice {
   display: grid;
   position: relative;
   gap: 0;
+  container: accent-choice / inline-size;
   --dot-color: var(--tone-dark);
 }
 :root[data-theme="light"] .accent-choice { --dot-color: var(--tone-light); }
@@ -141,23 +194,44 @@
   min-height: 0;
   width: 100%;
   height: 100%;
+  scroll-margin-block: .5rem;
   cursor: pointer;
   opacity: 0;
 }
 .accent-chip {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: .52rem;
-  padding: .5rem .55rem;
-  min-height: 2.6rem;
+  justify-content: flex-start;
+  gap: .5rem;
+  padding: .4rem .6rem;
+  min-height: max(44px, 2.6rem);
   color: var(--ink);
   background: var(--tile);
   border: 1px solid var(--line);
-  border-radius: .6rem;
-  line-height: 1.3;
-  font-size: .94rem;
+  border-radius: .55rem;
+  line-height: 1.25;
+  font-size: .9rem;
+}
+.accent-name {
+  min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+@container accent-picker (min-width: 49rem) {
+  .accent-strip { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+@container accent-picker (max-width: 22rem) {
+  .accent-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Stack the name below the swatch when a cell is too narrow for both. */
+@container accent-choice (max-width: 8rem) {
+  .accent-chip {
+    flex-direction: column;
+    justify-content: center;
+    gap: .3rem;
+    padding: .45rem .2rem;
+    text-align: center;
+    font-size: .875rem;
+  }
 }
 .accent-choice input:hover + .accent-chip { background: var(--hover); }
 .accent-choice input:checked + .accent-chip {
@@ -188,4 +262,10 @@
   }
   .accent-choice input:focus-visible + .accent-chip { outline-color: Highlight; }
   .accent-dot { border: 1px solid CanvasText; }
+  .accent-choice input:checked + .accent-chip .accent-dot {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
 }

@@ -5,6 +5,8 @@ import { tr } from '../i18n'
 import { Button } from '../ui'
 import type { Language } from './signal'
 
+export const voiceInventoryError = 'Impossibile verificare le voci locali. Riprova per aggiornare l’elenco.'
+
 type Props = {
   language: Language
   inputMissing: boolean
@@ -45,9 +47,15 @@ export function VoiceSetup({language, inputMissing, readerMissing, whisperRepair
         <FolderHeart size={16} aria-hidden/>{tr('Cambia profilo')}
       </Button>
     </div>}
-    {windowsOnly && <small role="status" data-voice-windows="">
-      <Languages size={16} aria-hidden/> {tr('Per ascoltare le risposte in tedesco, aggiungi una voce tedesca nelle impostazioni vocali di Windows o cambia lingua.')}
-    </small>}
+    {windowsOnly && <>
+      <small role="status" data-voice-windows="">
+        {tr('Per ascoltare le risposte in tedesco, aggiungi una voce tedesca nelle impostazioni vocali di Windows o cambia lingua.')}
+      </small>
+      <Button className="small" data-voice-windows-guide="" disabled={disabled}
+        onClick={() => showPackage('Necessari')}>
+        <Languages size={16} aria-hidden/>{tr('Driver e lingue di Windows')}
+      </Button>
+    </>}
     {inputMissing && whisperRepair && <small>{tr('Whisper Turbo è sul PC. Controlla il motore prima di scaricare un altro modello.')}</small>}
     {inputMissing && <Button primary={light||!!whisperRepair} className="small" data-voice-light="" disabled={disabled}
       onClick={() => showPackage('whisper')}>

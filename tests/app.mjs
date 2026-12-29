@@ -1,4 +1,5 @@
 import {chromium} from '@playwright/test'
+import {navigateTo} from './hud-navigation.mjs'
 import {spawn,execFileSync} from 'node:child_process'
 import {existsSync,readFileSync,mkdirSync,writeFileSync,statSync,appendFileSync} from 'node:fs'
 import {resolve,dirname,join} from 'node:path'
@@ -9,7 +10,8 @@ import assert from 'node:assert/strict'
 export const qa=resolve('.local/qa')
 mkdirSync(qa,{recursive:true})
 const runId=join(qa,'profile.id')
-if(!existsSync(runId)||process.argv.includes('--fresh')){
+let initialize=!existsSync(runId)||process.argv.includes('--fresh')
+if(initialize){
  const id=randomUUID().replaceAll('-','')
  writeFileSync(runId,id);appendFileSync(join(qa,'owned-profiles.txt'),id+'\n')
 }
@@ -27,7 +29,9 @@ export async function launch(copy){
  const errors=[],external=[]
  const start=Date.now()
  const web=join(qa,'wv-'+profile+(copy?'-'+copy:''))
- const proc=spawn(exe,['--profile-id',profile,...(copy?['--restore-id',copy]:[])],{cwd:dirname(exe),windowsHide:true,stdio:'ignore',env:{...process.env,WEBVIEW2_USER_DATA_FOLDER:web,...installed?{WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port}:{}}})
+ if(copy&&initialize)throw Error('Open the isolated profile before restoring a copy')
+ const scope=initialize?'--new-isolated-profile':'--profile-id'
+ const proc=spawn(exe,[scope,profile,...(copy?['--restore-id',copy]:[])],{cwd:dirname(exe),windowsHide:true,stdio:'ignore',env:{...process.env,WEBVIEW2_USER_DATA_FOLDER:web,...installed?{WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port}:{}}})
  assert.ok(Number.isInteger(proc.pid)&&proc.pid>0)
  let browser,page,cdp
  async function close(){
@@ -69,11 +73,12 @@ export async function launch(copy){
  const shot=async(name)=>{await page.evaluate(()=>document.fonts.ready);await delay(220);await page.screenshot({path:join(qa,name+'.png'),animations:'disabled',timeout:9000})}
  const btn=(name,root=page)=>root.getByRole('button',{name,exact:true})
  const click=async(name,root)=>btn(name,root).click()
- const tab=async view=>{const item=page.locator('button[data-view="'+view+'"]');if(!await item.isVisible())await click('Altro');if(!await item.isVisible()&&await page.locator('.advanced-nav>summary').isVisible())await page.locator('.advanced-nav>summary').click();await item.click();await page.locator('.view-'+view).waitFor()}
+ const tab=view=>navigateTo(page,view)
  const pick=()=>cmd(proc.pid,'pick',resolve(process.env.EDEN_TEST_MODEL||'.local/test-models/qwen2.5-0.5b-instruct-q4_k_m.gguf'))
  await page.locator('.shell,.splash p').first().waitFor({timeout:15000})
  if(!await page.locator('.shell').isVisible())throw Error('Boot failed: '+await page.locator('.splash p').innerText())
- if(!existsSync(data))throw Error('Unexpected data profile')
+ if(!existsSync(join(data,'carbon.sqlite')))throw Error('Unexpected data profile')
+ initialize=false
  console.log(installed?'Installed':'Instrumented','window ready in',Date.now()-start,'ms')
  if(!process.argv.includes('--languages')&&await page.getByRole('button',{name:'Italiano',exact:true}).isVisible()){
    await click('Italiano');await click('Continua');await btn('Salta per ora').waitFor()

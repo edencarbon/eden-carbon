@@ -148,6 +148,34 @@ fn accent_is_optional_validated_and_scoped_across_restarts() -> Result<()> {
     Ok(())
 }
 #[test]
+fn home_wave_pause_is_local_to_the_profile_and_validated_on_save() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let s = open(&d);
+    let mut profile = s.snapshot()?["profile"].clone();
+    assert!(profile.get("wavePaused").is_none());
+    profile["motion"] = json!(true);
+    profile["wavePaused"] = json!(true);
+    s.dispatch("profile", &json!({"value":profile}))?;
+    drop_service(s);
+    let s = open(&d);
+    assert_eq!(s.snapshot()?["profile"], profile);
+    for bad in [Value::Null, json!(1), json!("false"), json!([])] {
+        let mut next = profile.clone();
+        next["wavePaused"] = bad;
+        assert!(s.dispatch("profile", &json!({"value":next})).is_err());
+        assert_eq!(s.snapshot()?["profile"], profile);
+    }
+    profile["wavePaused"] = json!(false);
+    s.dispatch("profile", &json!({"value":profile}))?;
+    assert_eq!(s.snapshot()?["profile"], profile);
+    drop_service(s);
+    let other = tempfile::tempdir()?;
+    let s = open(&other);
+    assert!(s.snapshot()?["profile"].get("wavePaused").is_none());
+    drop_service(s);
+    Ok(())
+}
+#[test]
 fn disable_periodic_gpu_readings_across_restarts() -> Result<()> {
     let d = tempfile::tempdir()?;
     let s = open(&d);
@@ -210,10 +238,75 @@ fn startup_projects_and_drafts() -> Result<()> {
     assert_eq!(saved["profile"]["name"], "Clio");
     assert_eq!(saved["profile"]["id"], st["profile"]["id"]);
     assert_eq!(saved["chats"][0]["draft"], "Caffè e tè");
+    assert_eq!(saved["chats"][0]["hasDraft"], true);
     assert_eq!(saved["project"], *p);
     drop_service(b);
     Ok(())
 }
+#[test]
+fn older_active_assignments_stay_reachable_outside_recent_history() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let app = open(&dir);
+    let initial = app.snapshot()?;
+    let project = string(&initial, "project");
+    let db = app.conn()?;
+    db.execute(
+        "WITH RECURSIVE items(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM items WHERE n<153)
+         INSERT INTO jobs(id,project,kind,title,status,priority,created,modified,spec)
+         SELECT 'item-'||n, ?, CASE n WHEN 1 THEN 'routine' ELSE 'agent' END, 'Task',
+                CASE WHEN n IN (1,2,153) THEN 'paused' ELSE 'done' END,
+                1, n, n, '{}' FROM items",
+        [project],
+    )?;
+    drop(db);
+    let current = app.snapshot()?;
+    let jobs = current["jobs"].as_array().unwrap();
+    assert_eq!(jobs.len(), 152);
+    assert_eq!(jobs[0]["id"], "item-153");
+    assert_eq!(jobs[149]["id"], "item-4");
+    assert_eq!(jobs[150]["id"], "item-2");
+    assert_eq!(jobs[151]["id"], "item-1");
+    assert!(!jobs.iter().any(|job| job["id"] == "item-3"));
+    drop_service(app);
+    Ok(())
+}
+
+#[test]
+fn inactive_chats_expose_only_the_draft_marker() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let app = open(&dir);
+    let initial = app.snapshot()?;
+    let project = &initial["project"];
+    let first = &initial["chat"];
+    app.store("chat.new", &json!({"project":project,"chat":first}))?;
+    for (text, refs, expected) in [
+        ("Appunti in corso", json!([]), true),
+        ("", json!([{"id":"local","name":"Appunti.txt"}]), true),
+        (" \t\r\n", json!([]), false),
+        ("\u{00a0}\u{2009}\u{202f}\u{3000}\u{feff}", json!([]), false),
+        ("\u{00a0}一\u{00a0}", json!([]), true),
+        ("", json!([]), false),
+    ] {
+        app.store(
+            "draft",
+            &json!({"project":project,"chat":first,"text":text,"refs":refs}),
+        )?;
+        let current = app.snapshot()?;
+        assert_ne!(current["chat"], *first);
+        let row = current["chats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == *first)
+            .unwrap();
+        assert_eq!(row["hasDraft"], expected);
+        assert_eq!(row["draft"], "");
+        assert_eq!(row["refs"], json!([]));
+    }
+    drop_service(app);
+    Ok(())
+}
+
 #[test]
 fn notes_are_scoped_versioned_and_searchable() -> Result<()> {
     let d = tempfile::tempdir()?;

@@ -1,6 +1,6 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useId,useRef,useState} from 'react'
 import {ArrowRight,Check,LockKeyhole,Cloud,ShieldCheck,Unplug} from 'lucide-react'
-import {api,change,go,refresh,useStateData,open,inProgress,current,route} from './client'
+import {api,change,go,refresh,useStateData,open,inProgress,current,modal,route} from './client'
 import {Button,Select,Row} from './ui'
 import {tr} from './i18n'
 import {CredentialActions,useCredentials} from './cloud/Credentials'
@@ -14,6 +14,7 @@ const providers=[
 ]
 export default function CloudSetup(){
  const s=useStateData(),info=s.connection
+ const chatStatus=useId()
  const [choice,choose]=useState(info?.engine||'Anthropic'),[model,M]=useState(''),[agreed,agree]=useState(false),[busy,B]=useState(false),[error,E]=useState('')
  const input=useRef<HTMLInputElement>(null),cancelled=useRef(false)
  const provider=providers.find(p=>p.engine===(info?.engine||choice))||providers[0]
@@ -28,7 +29,7 @@ export default function CloudSetup(){
  const destination=azure&&okResource?name+'.openai.azure.com':provider.host
  const vault=useCredentials(scope,okResource&&(!info||!!info.cloud))
  const useSaved=reuse&&vault.saved===true
- const [filter,search]=useState('')
+ const [filter,search]=useState(''),[applying,setApplying]=useState(false)
  const list=info?.models||[]
  const query=filter.trim().toLowerCase().split(/\s+/).filter(Boolean)
  const visible=query.length?list.filter(id=>query.every(q=>id.toLowerCase().includes(q))):list
@@ -61,9 +62,18 @@ export default function CloudSetup(){
   finally{try{await refresh()}finally{B(false)}}
  }
  async function use(){
-  if(!info||!selected||blocked||(!same&&inFlight))return
-  if(!same)await change('connection.use',{project:s.project,id:info.id,model:selected,consent:true})
-  if(current().project===s.project&&route.get().view==='connections')go('chat')
+  const origin=route.get()
+  if(!info||!selected||blocked||applying||(!same&&inFlight)||origin.view!=='connections')return
+  setApplying(true)
+  try{
+   // Activating a different model rotates the session ID. A late reply must
+   // never pull the user out of another tab, dialog or conversation.
+   const session=same?info:await change<{id:string}>('connection.use',{project:s.project,id:info.id,model:selected,consent:true})
+   const now=current(),link=now.connection
+   if(route.get()!==origin||modal.get().length||now.profile.id!==s.profile.id||now.project!==s.project||now.chat!==s.chat)return
+   if(!link?.cloud||!link.active||link.pending||link.id!==session.id||link.model!==selected)return
+   go('chat')
+  }finally{setApplying(false)}
  }
  const disable=async()=>{cancelled.current=true;reset();await change('connection.disable',{project:s.project,id:info?.id})}
  return <div className="twocol enginesplit cloudsetup">
@@ -79,7 +89,16 @@ export default function CloudSetup(){
   {resource&&!okResource&&<small role="alert">{tr('Nome risorsa Azure non valido. Usa solo il nome prima di .openai.azure.com.')}</small>}
   {deployment&&!okDeployment&&<small role="alert">{tr('Nome del deployment Azure non valido.')}</small>}
  </div>}
- {blocked?<div className="column"><p>{tr('Le connessioni sono sospese.')}</p><Button onClick={()=>open('profile')}>{tr('Profilo locale')}</Button></div>:!info&&!busy?<div className="column">
+ {blocked?<div className="column" role="status">
+   <p>{tr('Le connessioni sono sospese.')}</p>
+   {(s.stopped||s.paused)&&<small>{tr(s.stopped?'Arresto globale attivo. Riattiva la coda per proseguire.':'La coda è in pausa. Riattivala per proseguire.')}</small>}
+   {s.profile.offline&&<div className="inline spread wrap">
+     <small>{tr('Disattiva «Solo locale» per collegare un’API cloud.')}</small>
+     <Button className="small" onClick={()=>go('settings','network')}>
+       {tr('Impostazioni')} · {tr('Connessioni')}<ArrowRight size={15} aria-hidden/>
+     </Button>
+   </div>}
+ </div>:!info&&!busy?<div className="column">
  {vault.saved&&<label className="check"><input type="checkbox" data-vault="reuse" checked={useSaved} onChange={e=>{reset();setReuse(e.target.checked)}}/>{tr('Usa la chiave salvata per questo progetto')}</label>}
  {!useSaved&&<><label>{tr('Chiave API')}<input type="password" autoComplete="off" spellCheck={false} ref={input} placeholder={tr('Incolla la chiave qui')} maxLength={4096}/></label>
  <small>{tr('La chiave resta in memoria fino alla disconnessione o alla chiusura. EDEN non la salva nei progetti.')}</small></>}
@@ -88,13 +107,23 @@ export default function CloudSetup(){
  <p>{tr('Questa operazione invia la chiave al fornitore per elencare i modelli. Nessun messaggio viene inviato.')}</p>
  <Button primary disabled={!agreed||!okResource||!okDeployment} onClick={connect}>{tr(azure?'Verifica accesso':'Carica modelli')}<ArrowRight size={17}/></Button>
  </div>:busy||info?.pending?<p role="status">{tr('Lettura del catalogo…')}</p>:<>
- <div className="inline wrap"><ShieldCheck size={19}/><strong>{tr('Catalogo ricevuto')}</strong><small>{info?.models?.length} · {info?.latency} ms</small></div>
- {list.length>10&&<label>{tr('Cerca nel catalogo API')}<input type="search" autoComplete="off" spellCheck={false} value={filter} onChange={e=>search(e.target.value)}/></label>}
- <label>{tr('Modello')}<Select label={tr('Modello API')} disabled={!visible.length}
+ <div className="inline wrap"><ShieldCheck size={19}/><strong>{tr(azure?'Accesso al catalogo verificato':'Catalogo ricevuto')}</strong><small>{!azure&&list.length+' · '}{info?.latency} ms</small></div>
+ {list.length>10&&<label>{tr('Cerca nel catalogo API')}<input type="search" autoComplete="off" spellCheck={false} disabled={applying} value={filter} onChange={e=>search(e.target.value)}/></label>}
+ <label>{tr(azure?'Nome del deployment':'Modello')}<Select label={tr('Modello API')} disabled={applying||!visible.length}
   items={selected?visible:[['',tr(visible.length?'Scegli un modello':'Nessun risultato')],...visible]} value={selected} onChange={M}/></label>
+ <div className="cloud-model-summary">
+   <div id={chatStatus} role="status" aria-atomic="true" data-cloud-chat={info?.active?'active':'inactive'}>
+     {selected&&!same&&<div><span>{tr(azure?'Deployment selezionato':'Modello selezionato')}</span> <bdi>{selected}</bdi></div>}
+     {!selected&&<span>{tr(visible.length?'Scegli un modello dai risultati.':'Nessun modello corrispondente')}</span>}
+     {info?.active
+       ?<div><span>{tr(azure?'Deployment attivo in chat':'Modello attivo in chat')}</span> <bdi>{info.model}</bdi></div>
+       :<span>{tr('La chat non usa ancora questo servizio.')}</span>}
+   </div>
+   {info?.active&&!same&&<Button className="plain small" disabled={applying} onClick={()=>{search('');M(info.model)}}>{tr('Torna al modello attivo')}</Button>}
+ </div>
  <small>{tr('Il fornitore confermerà la compatibilità con la chat alla prima richiesta. Potrebbero esserci costi.')}</small>
  {inFlight&&!same&&<small role="status">{tr('Completa o interrompi le richieste del servizio prima di cambiare modello')}</small>}
- <Button primary disabled={!selected||(!same&&inFlight)} onClick={use}>{same?tr('Apri chat'):tr('Usa nella chat')}<ArrowRight size={17}/></Button>
+ <Button primary aria-describedby={chatStatus} disabled={!selected||(!same&&inFlight)} onClick={use}>{same?tr('Apri chat'):tr('Usa nella chat')}<ArrowRight size={17}/></Button>
  </>}
  {error&&<div role="alert" className="callout">{tr(error)}</div>}
  {!busy&&!info?.pending&&<CredentialActions key={vault.tag+':'+(info?.id||'')} credentials={vault} host={destination}

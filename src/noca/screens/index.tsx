@@ -4,27 +4,29 @@ import { go, useStateData } from '../../client'
 import { tr } from '../../i18n'
 import { Button, Dialog } from '../../ui'
 import { SetupAction } from '../../setup/SetupAction'
+import { DockerDesktopHelp } from '../DockerDesktopHelp'
 import { useLaunch } from './useLaunch'
 import { isSlot, slots, valid, type Scope } from './protocol'
 import { useDesktops, type Job } from './useDesktops'
 import { Console } from './Console'
 import './style.css'
 
-type Props = {active:boolean; selected?:number}
+type Selection = (slot?:number)=>void
+type Props = {active:boolean; selected?:number; onSelection?:Selection}
 type Desk = ReturnType<typeof useDesktops>
 
-export function VirtualScreens({selected,active}:Props) {
-  return <Scoped selected={isSlot(selected)?selected:undefined} active={active} location="noca"/>
+export function VirtualScreens({selected,active,onSelection}:Props) {
+  return <Scoped selected={isSlot(selected)?selected:undefined} active={active} location="noca" onSelection={onSelection}/>
 }
 export function VirtualSetup({disabled=false}:{disabled?:boolean}={}) {
   return <Scoped active={!disabled} location="components"/>
 }
-function Scoped({selected,active,location}:Props & {location:Scope['location']}) {
+function Scoped({selected,active,location,onSelection}:Props & {location:Scope['location']}) {
   const {profile,project,chat,paused,stopped}=useStateData()
   const scope={profile:profile.id,project,chat,location}
   const blocked=profile.offline?'offline':paused||stopped?'paused':undefined
   const key=JSON.stringify([scope,profile.locale,blocked,active,selected])
-  return <Deck key={key} scope={scope} active={active} blocked={blocked} selected={selected}/>
+  return <Deck key={key} scope={scope} active={active} blocked={blocked} selected={selected} onSelection={onSelection}/>
 }
 function explanation() {
   return tr('Otto desktop Linux temporanei in contenitori Docker. Condividono il kernel WSL e non accedono alla rete o ai file Windows. Sono separati dagli agenti NVIDIA e dalle VM esterne.')
@@ -61,7 +63,7 @@ function Review({desk,job}:{desk:Desk; job:Job}) {
   </Dialog>
 }
 
-function Deck({scope,active,selected,blocked}:Props & {scope:Scope;blocked?:'paused'|'offline'}) {
+function Deck({scope,active,selected,blocked,onSelection}:Props & {scope:Scope;blocked?:'paused'|'offline'}) {
   const setup=scope.location==='components'
   const desk=useDesktops(scope,!setup&&active&&!blocked)
   const [slot,choose]=useState(selected)
@@ -73,6 +75,12 @@ function Deck({scope,active,selected,blocked}:Props & {scope:Scope;blocked?:'pau
   const running=status?.running??[]
   const ready=!blocked&&!unavailable&&status?.installed
   const startHere=!setup&&active&&status&&!status.busy&&(!status.available||!status.installed)
+  // The header can return to the selected number after setup. It must not
+  // carry the launch choice, a preview, or permission to send input.
+  const wall=ready&&!setup&&!pending
+  useLayoutEffect(()=>{
+    if(!wall)onSelection?.(slot)
+  },[wall,onSelection,slot])
   const prepare=<div className="nvs-toolbar">
     <p>{download()}</p>
     <Button primary data-virtual="prepare" disabled={locked} onClick={()=>desk.request('prepare')}>
@@ -81,8 +89,11 @@ function Deck({scope,active,selected,blocked}:Props & {scope:Scope;blocked?:'pau
   return <section className={'nvs'+(setup?' nvs-setup':'')} data-virtual={setup?'setup':'deck'}>
     <div className="nvs-toolbar">
       <h2><Monitor size={21}/>{tr('Desktop Linux temporanei')}</h2>
-      {ready&&<span className="nvs-count">{tr('{n} di 8 attivi',{n:running.length})}</span>}
-      {ready&&!setup&&<span className="nvs-count nvs-manual">{tr('Controllo manuale · Nessun agente collegato')}</span>}
+      {!blocked&&active&&!pending&&!locked&&status&&<span className="nvs-count nvs-readiness" data-virtual="readiness" role="status">
+        {!status.available?tr('Sessione NOCA non attiva'):!status.installed?tr('Desktop da preparare'):
+          <>{tr('Desktop preparati')} · {tr('{n} di 8 attivi',{n:running.length})}</>}
+      </span>}
+      {!setup&&<span className="nvs-count nvs-manual">{tr('Controllo manuale · Nessun agente collegato')}</span>}
       {!blocked&&active&&!pending&&(!setup||status)&&<Button label={tr('Aggiorna')} className="icon"
         data-virtual="refresh" disabled={loading||!!work} onClick={()=>desk.refresh()}><RefreshCw size={17}/></Button>}
     </div>
@@ -97,6 +108,7 @@ function Deck({scope,active,selected,blocked}:Props & {scope:Scope;blocked?:'pau
     </div>:blocked==='paused'?<p>{tr('Riprendi EDEN prima di usare i desktop Linux.')}</p>:
       !setup&&pending?<p role="status">{tr('Operazione in corso')}</p>:
       startHere?<div className="nvs-first">
+        {!locked&&<small>{tr('La griglia degli 8 desktop Linux è disponibile dopo la preparazione. Per le finestre di Windows scegli «{pc}».',{pc:tr('Questo PC')})}</small>}
         <label className="nvs-target">
           <span>{tr('Desktop da avviare dopo la preparazione')}</span>
           <select data-virtual="target" disabled={locked} value={slot??''}
@@ -115,7 +127,9 @@ function Deck({scope,active,selected,blocked}:Props & {scope:Scope;blocked?:'pau
           <SetupAction code="noca" options={{desktops:image,agent:false}} disabled={locked} onComplete={()=>desk.refresh()}/>
         </>:prepare}
       </div>:
-      unavailable?<div className="nvs-toolbar"><p>{tr('Avvia la sessione WSL di NOCA per accedere ai desktop.')}</p>
+      unavailable?<div className="nvs-toolbar"><p>{tr(!active?
+        'Controlla i requisiti di Windows e lo stato di NOCA prima di aprire i desktop.':
+        'Avvia la sessione WSL di NOCA per accedere ai desktop.')}</p>
         <Button data-virtual="setup-noca" onClick={()=>go('noca')}>{tr('Configurazione NOCA')}<ArrowRight size={16}/></Button></div>:
       !status?<>{setup&&<Button data-virtual="check" disabled={locked} onClick={()=>desk.refresh()}>{tr('Verifica disponibilità')}</Button>}</>:
       !status.installed?prepare:null}
@@ -123,18 +137,20 @@ function Deck({scope,active,selected,blocked}:Props & {scope:Scope;blocked?:'pau
     {locked&&<p role="status">{loading?tr('Verifica in corso'):work?.action==='start'?
       tr('Avvio del desktop {n}…',{n:work.slots[0]}):work?.action==='prepare'?
       tr('Preparazione dei desktop in corso…'):tr('Operazione in corso')}</p>}
-    {ready&&!setup&&!pending&&<Wall desk={desk} selected={slot} running={running}/>}
+    {wall&&<Wall desk={desk} selected={slot} running={running} onSelection={onSelection}/>}
+    {!blocked&&!pending&&(unavailable||problem&&!ready)&&<DockerDesktopHelp/>}
     {desk.review&&<Review desk={desk} job={desk.review}/>}
   </section>
 }
 
-function Wall({desk,running,selected}:{desk:Desk; running:number[]; selected?:number}) {
+function Wall({desk,running,selected,onSelection}:{desk:Desk; running:number[]; selected?:number; onSelection?:Selection}) {
   const [detail,choose]=useState(selected)
   const root=useRef<HTMLDivElement>(null)
   const previous=useRef<number|undefined>(undefined)
   const {locked,request,feed}=desk
   const missing=slots.filter(n=>!running.includes(n))
   const viewing=feed.viewing.length>0
+  useLayoutEffect(()=>onSelection?.(detail),[detail,onSelection])
   const failed=()=>{
     feed.clear()
     desk.warn('Anteprima interrotta. Aggiorna lo stato dei desktop e riprova.')
@@ -191,8 +207,9 @@ function Wall({desk,running,selected}:{desk:Desk; running:number[]; selected?:nu
         <Button data-virtual="stop-all" disabled={locked||!running.length}
           onClick={()=>request('stopAll',running)}><Square size={16}/>{tr('Ferma tutti i desktop')}</Button>
       </div>
-      <p className="nvs-instructions">{tr(viewing?'Le anteprime si aggiornano a turno, circa ogni 8 secondi. Seleziona un desktop per controllarlo.':
-        'Avvia un desktop e scegli di mostrarlo. Puoi poi attivare mouse e tastiera.')}</p>
+      <p className="nvs-instructions">{viewing?tr('Le anteprime si aggiornano a turno, circa ogni 8 secondi. Seleziona un desktop per controllarlo.'):
+        running.length?tr('Scegli «{previews}» per vedere insieme i desktop attivi, oppure aprine uno dalla griglia.',{previews:tr('Mostra anteprime')}):
+        tr('Avvia un desktop e scegli di mostrarlo. Puoi poi attivare mouse e tastiera.')}</p>
       </div>
       <div className="nvs-tiles">
         {slots.map(n=>{

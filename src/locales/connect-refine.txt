@@ -1,0 +1,6 @@
+Catalogo pronto. Chat da collegare.|Catalog ready. Chat not connected yet.|Catálogo listo. Falta conectar el chat.|Catalogue prêt. Discussion à connecter.|Katalog bereit. Chat noch nicht verbunden.
+Modello selezionato|Selected model|Modelo seleccionado|Modèle sélectionné|Ausgewähltes Modell
+Deployment selezionato|Selected deployment|Implementación seleccionada|Déploiement sélectionné|Ausgewählte Bereitstellung
+Deployment attivo in chat|Active chat deployment|Implementación activa en el chat|Déploiement actif dans la discussion|Aktive Bereitstellung im Chat
+Scegli un modello dai risultati.|Choose a model from the results.|Elige un modelo de los resultados.|Choisissez un modèle dans les résultats.|Wähle ein Modell aus den Suchergebnissen.
+La chat non usa ancora questo servizio.|Chat is not using this service yet.|El chat aún no usa este servicio.|La discussion n’utilise pas encore ce service.|Der Chat verwendet diesen Dienst noch nicht.

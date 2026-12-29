@@ -1,0 +1,369 @@
+/* One title row, one set of destinations. The webview scales the entire
+   interface, so a change of window size must not cancel the user's zoom. */
+:root:has(.hud-shell) {
+  font-size:clamp(14.5px,calc(13px + .12vw * var(--native-zoom)),15.75px);
+  --hud-h:clamp(48px,3.35rem,54px);
+  --hud-surface:color-mix(in srgb,var(--panel) 67%,var(--bg));
+  --hud-line:color-mix(in srgb,var(--subline) 75%,transparent);
+  --hud-action:color-mix(in srgb,var(--soft) 80%,var(--panel));
+  --hud-muted:color-mix(in srgb,var(--ink) 24%,var(--dim));
+  scroll-padding-top:calc(var(--hud-h) + .75rem);
+}
+.shell.hud-shell {
+  --hud-expanded-w:clamp(205px,14.4rem,232px);
+  --hud-w:var(--hud-expanded-w);
+  --radius:.82rem;
+  --gap:1.04rem;
+  --pad:clamp(1rem,1.31vw,1.46rem);
+  --edge:clamp(14px,1.85vw,38px);
+  padding-inline-start:var(--hud-w);
+  width:100%;
+  max-width:none;
+}
+.shell.hud-shell[data-hud-layout=icons] { --hud-w:58px }
+.shell.hud-shell[data-hud-layout=drawer] { --hud-w:0px; --gap:.82rem; --pad:1rem }
+.shell.hud-shell:not(.view-chat) .content>.pagehead h1 {
+  letter-spacing:-.036em;
+  font-size:clamp(1.48rem,1.2rem + .6vw,1.88rem);
+  font-weight:645;
+}
+.shell.hud-shell .pagehead>.actions { gap:.54rem }
+.shell.hud-shell .content>.pagehead .actions>.button:not(.icon) {
+  font-size:.93rem;
+  min-height:2.32rem;
+  padding:.48rem .91rem;
+  border-radius:.58rem;
+}
+
+/* The free space in this row is draggable. Caption buttons retain their
+   own Windows hit targets and are not part of the navigation grid. */
+.shell.hud-shell .topbar.hud-titlebar[data-tauri-drag-region] {
+  --edge-end:calc(var(--caption-width) + 10px);
+  margin-inline-start:calc(0px - var(--hud-w));
+  display:grid;
+  position:sticky;
+  inset-block-start:0;
+  z-index:20;
+  flex:none;
+  grid-template-columns:minmax(max-content,1fr) minmax(0, min(30vw,37rem)) minmax(max-content,1fr);
+  grid-template-rows:1fr;
+  align-items:center;
+  gap:clamp(.65rem,1.15vw,1.45rem);
+  padding:0 var(--edge-end) 0 11px;
+  height:var(--hud-h);
+  min-height:var(--hud-h);
+  border-bottom:1px solid var(--hud-line);
+  background:var(--hud-surface);
+}
+.window-fullscreen .shell.hud-shell .topbar.hud-titlebar[data-tauri-drag-region] { --edge-end:12px }
+.shell.hud-shell .hud-titlebar[data-tauri-drag-region]>.win-caption { height:100% }
+.hud-titlebar :is(.hud-title,.hud-actions,.hud-queue) { display:flex; align-items:center; gap:.28rem }
+.hud-titlebar .hud-actions { justify-content:flex-end; gap:.5rem }
+.hud-titlebar .hud-title { justify-self:start; width:max-content; gap:.42rem }
+/* The rail toggle and the brand keep their own boxes when the workspace changes width. */
+.hud-titlebar .hud-title>.button { flex:none }
+.hud-titlebar [data-hud-toggle]>svg { width:18px; height:18px }
+.hud-titlebar .hud-brand>svg { width:23px; height:23px }
+.hud-titlebar .button.plain.hud-icon,
+.hud-titlebar .hud-queue .button.plain {
+  width:34px;
+  height:34px;
+  min-height:0;
+  justify-content:center;
+  padding:0;
+  border-radius:.52rem;
+  color:var(--hud-muted);
+}
+.hud-titlebar .hud-queue { gap:0; border-inline-start:1px solid var(--line); padding-inline-start:.26rem }
+.hud-titlebar .hud-queue .button.plain { width:32px; height:30px; color:var(--ink) }
+.hud-titlebar .hud-queue .button[aria-busy=true] svg:not(.spin) { display:none }
+.hud-titlebar .button.plain.hud-brand {
+  font-size:1.06rem;
+  letter-spacing:-.031em;
+  font-weight:665;
+  gap:.58rem;
+  border-radius:.52rem;
+  padding:.25rem .4rem;
+  white-space:nowrap;
+}
+.hud-titlebar .button.plain.hud-search {
+  align-self:center;
+  min-width:0;
+  width:100%;
+  padding:.32rem .56rem .32rem .72rem;
+  border:1px solid var(--hud-line);
+  border-radius:.62rem;
+  background:var(--bg);
+  color:var(--dim);
+  gap:.62rem;
+  font-size:.915rem;
+  font-weight:425;
+  min-height:2.14rem;
+}
+.hud-titlebar .hud-search span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.hud-titlebar .hud-search kbd {
+  margin-inline-start:auto;
+  font:500 .75rem/1.26 Inter,sans-serif;
+  letter-spacing:.01em;
+  white-space:nowrap;
+  border:1px solid var(--hud-line);
+  border-radius:.32rem;
+  padding:.11rem .32rem;
+  color:var(--dim);
+}
+.hud-titlebar .hud-actions .button.plain.hud-source {
+  color:var(--hud-muted);
+  font-size:.855rem;
+  font-weight:475;
+  gap:.45rem;
+  white-space:nowrap;
+  padding-inline:.42rem;
+  max-width:9rem;
+  overflow:hidden;
+}
+.hud-source span { overflow:hidden; text-overflow:ellipsis }
+.hud-source i { flex:none; width:.47rem; height:.47rem; border-radius:50%; background:var(--selection-fg) }
+.hud-titlebar .mode-switch { border-color:var(--hud-line); padding:.15rem; border-radius:.57rem; gap:.05rem }
+.shell .topbar.hud-titlebar .mode-switch .button.plain {
+  min-height:1.78rem;
+  border-radius:.39rem;
+  font-size:.843rem;
+  padding:.31rem .61rem;
+  min-width:0;
+  letter-spacing:-.006em;
+}
+.hud-titlebar .mode-switch .button.plain svg { width:.86rem; height:.86rem }
+.hud-titlebar .zoom-display { border:none; padding:0 }
+.hud-titlebar .zoom-display>.button.icon { display:none }
+.hud-titlebar .zoom-display .button.plain.zoom-toggle {
+  justify-content:center;
+  height:2.1rem;
+  min-height:0;
+  color:var(--hud-muted);
+  padding:.25rem .42rem;
+  font-size:.86rem;
+  font-weight:515;
+  border-radius:.5rem;
+}
+.hud-titlebar .hud-actions :is(.button.hud-icon,.button.hud-source,.button.zoom-toggle):hover,
+.hud-titlebar .hud-title .button:hover { color:var(--ink); background:var(--soft) }
+.hud-titlebar .button.plain.hud-search:hover { background:var(--hud-action); color:var(--ink); border-color:var(--line) }
+
+/* Keep an identical navigation order across modes. Only the labels fold
+   on a narrow screen. Each button also has an accessible name and title. */
+.hud-rail {
+  --hud-link-height:2.49rem;
+  --hud-icon-column:40px;
+  display:flex;
+  flex-direction:column;
+  gap:.74rem;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--line) transparent;
+  background:var(--hud-surface);
+}
+.hud-shell>.hud-rail {
+  position:fixed;
+  inset:var(--hud-h) auto 0 0;
+  width:var(--hud-w);
+  border-inline-end:1px solid var(--hud-line);
+  z-index:15;
+  /* The 8px inset and the 40px column put each icon on the toggle's 28px axis. */
+  padding:.85rem 8px .68rem;
+}
+.hud-rail-set { display:flex; flex-direction:column; gap:.18rem; flex:none }
+.hud-rail-set+.hud-rail-set { border-top:1px solid var(--hud-line); padding-block-start:.74rem }
+.hud-rail .hud-utilities { margin-block-start:auto }
+.hud-rail .button.plain.hud-link,
+.hud-rail .button.plain.hud-profile {
+  position:relative;
+  flex:none;
+  display:grid;
+  grid-template-columns:var(--hud-icon-column) minmax(0,1fr) auto;
+  align-items:center;
+  padding:0 .72rem 0 0;
+  width:100%;
+  height:var(--hud-link-height);
+  gap:0;
+  border-radius:.56rem;
+  background:transparent;
+  font-size:.955rem;
+  font-weight:480;
+  line-height:1.33;
+  letter-spacing:-.012em;
+  color:var(--hud-muted);
+  text-align:start;
+}
+.hud-rail .button.plain.hud-link>svg:not(.hud-more) {
+  justify-self:center;
+  width:18px;
+  height:18px;
+  stroke-width:1.72;
+  color:var(--dim);
+}
+.hud-rail .hud-link>span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.hud-rail .button.plain:is(.hud-link,.hud-profile):focus-visible { outline-offset:-2px }
+.hud-rail .button.plain:is(.hud-link,.hud-profile):hover:not(:disabled) { background:var(--hud-action); color:var(--ink) }
+.hud-rail .button.plain.hud-link:is([aria-current=page],[data-selected=true]),
+.hud-rail .button.plain.hud-link:is([aria-current=page],[data-selected=true]):hover {
+  background:color-mix(in srgb,var(--selection-bg) 82%,var(--hud-surface));
+  color:var(--selection-fg);
+  font-weight:610;
+}
+.hud-rail .button.plain.hud-link:is([aria-current=page],[data-selected=true],:hover)>svg { color:currentColor }
+.hud-rail .button.hud-link[aria-current=page]::before,
+.hud-rail .button.hud-link[data-selected=true]::before {
+  content:"";
+  position:absolute;
+  inset-block:0;
+  margin-block:auto;
+  inset-inline-start:0;
+  width:3px;
+  height:1rem;
+  border-radius:3px;
+  background:currentColor;
+}
+.hud-rail .hud-more,.hud-rail .hud-badge,.hud-profile>svg { margin-inline-start:.45rem }
+.hud-badge {
+  font-weight:650;
+  font-size:.76rem;
+  min-width:1.36rem;
+  padding:.13rem .29rem;
+  border-radius:.55rem;
+  text-align:center;
+  color:var(--inverse);
+  background:var(--silver);
+  font-variant-numeric:tabular-nums;
+}
+.hud-rail .hud-subview {
+  margin-inline:calc(var(--hud-icon-column) / 2) .48rem;
+  padding:.38rem 0 .38rem 1.12rem;
+  border-inline-start:1px solid var(--line);
+  font-size:.87rem;
+  color:var(--dim);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.hud-rail .button.plain.hud-profile { height:3.45rem }
+.hud-profile>.avatar { justify-self:center; width:1.99rem; height:1.99rem; font-size:.86rem; font-weight:650 }
+.hud-profile>span:not(.avatar),.hud-directory-results .button span { display:grid; gap:.1rem; text-align:start }
+.hud-profile>span:not(.avatar) { padding-inline-start:.36rem }
+.hud-profile strong,.hud-profile small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.hud-profile strong { font-weight:600; color:var(--ink) }
+.hud-profile small { font-size:.8rem }
+.hud-rail[data-compact=true] { padding-inline-end:0 }
+.hud-rail[data-compact=true] .hud-rail-set { max-width:var(--hud-icon-column) }
+.hud-rail[data-compact=true] .button.plain:is(.hud-profile,.hud-link) {
+  grid-template-columns:var(--hud-icon-column);
+  max-width:var(--hud-icon-column);
+  padding-inline-end:0;
+}
+/* Keep the tool's caption row in the scroll height, even in a short window. */
+.hud-rail[data-compact=true] .hud-subview { visibility:hidden; margin-inline:0; padding-inline:0 }
+.hud-rail[data-compact=true] .hud-link>span,
+.hud-rail[data-compact=true] .hud-link>.hud-more { display:none }
+.hud-rail[data-compact=true] .hud-badge {
+  position:absolute;
+  top:0;
+  right:0;
+  font-size:.67rem;
+  padding:.04rem .23rem;
+  min-width:1rem;
+  box-shadow:0 0 0 2px var(--hud-surface);
+}
+.hud-rail[data-drawer=true] { background:transparent; overflow:visible; gap:.54rem }
+.hud-rail[data-drawer=true] .mode-switch .button { flex:1 }
+.hud-rail[data-drawer=true] .hud-rail-set+.hud-rail-set { padding-block-start:.54rem }
+dialog:has(.hud-rail[data-drawer]) { width:min(22rem,calc(100vw - 1.4rem)) }
+dialog:has(.hud-rail[data-drawer]) .dialogbody { padding:.76rem }
+
+/* A searchable list of destinations fits in a single native dialog. */
+dialog:has(.hud-directory) { width:min(51rem,calc(100vw - 1.4rem)) }
+dialog:has(:is(.hud-directory,.hud-rail)) header { padding:.8rem 1.06rem; border-bottom:0 }
+dialog:has(:is(.hud-directory,.hud-rail)) header h2 { font-size:1.29rem; font-weight:640 }
+dialog:has(.hud-directory) .dialogbody { padding:0 1.1rem 1.1rem }
+.hud-directory { display:grid; gap:.98rem }
+.hud-directory-count { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.hud-directory[data-filtered]:has(.searchbox input:focus) .hud-directory-results > .button:first-child {
+  box-shadow:inset 3px 0 0 var(--selection-fg);
+}
+.hud-directory-body { display:grid; grid-template-columns:minmax(0,31%) minmax(0,1fr); align-items:start; gap:1rem }
+.hud-directory-tabs,.hud-directory-results { display:grid; align-content:start; gap:.22rem }
+.hud-directory-results {
+  padding-inline-start:.84rem;
+  border-inline-start:1px solid var(--hud-line);
+  min-height:min(24rem,54dvh);
+  max-height:54dvh;
+  overflow-y:auto;
+  scroll-padding:6px;
+}
+.hud-directory .button.plain {
+  gap:.76rem;
+  border-radius:.62rem;
+  min-height:2.64rem;
+  padding:.55rem .68rem;
+  text-align:start;
+  font-size:.945rem;
+  color:var(--hud-muted);
+  outline-offset:-2px;
+}
+.hud-directory .button.plain:hover { background:var(--hud-action) }
+.hud-directory .button.plain:is([aria-pressed=true],[aria-current=page]) { color:var(--selection-fg); background:var(--selection-bg) }
+.hud-directory .button.plain:is([aria-pressed=true],[aria-current=page]) strong { color:inherit }
+.hud-directory .button.plain[aria-pressed=true] { font-weight:590 }
+.hud-directory-results .button strong { color:var(--ink); font-size:.985rem; font-weight:580 }
+.hud-directory-results .button small { font-size:.873rem; line-height:1.35 }
+.hud-directory-results .button span { gap:.2rem }
+.hud-directory-results .button>svg:last-child { margin-inline-start:auto; color:var(--dim) }
+.hud-directory-results p { padding:.7rem; color:var(--dim) }
+@media (max-width:1399px) {
+  .shell.hud-shell .topbar.hud-titlebar[data-tauri-drag-region] { grid-template-columns:minmax(max-content,1fr) minmax(0,27vw) max-content }
+}
+@media (max-width:1179px) {
+  .hud-titlebar .hud-actions .button.plain.hud-source { display:none }
+  .hud-titlebar .hud-actions { gap:.26rem }
+  .shell.hud-shell .topbar.hud-titlebar[data-tauri-drag-region] { grid-template-columns: max-content minmax(2.2rem,1fr) max-content }
+  .hud-titlebar .button.plain.hud-search { max-width:28rem; justify-self:center }
+}
+@media (max-width:1109px) {
+  .hud-titlebar .hud-actions .button.plain.hud-help { display:none }
+}
+@media (max-width:939px) {
+  .hud-titlebar .button.plain.hud-brand span,.hud-titlebar .hud-search kbd { display:none }
+}
+@media (max-width:819px) {
+  .hud-titlebar .hud-actions .mode-compact { display:none }
+  .hud-titlebar .button.plain.hud-brand span { display:block }
+  .hud-titlebar .hud-actions { gap:.16rem }
+
+  .hud-titlebar .button.plain.hud-search { max-width:21rem }
+}
+@media (max-width:819px), (max-height:500px) {
+  .shell.hud-shell .popup.view-menu { position:fixed; top:calc(var(--hud-h) + .44rem); right:.64rem; max-height:calc(100dvh - var(--hud-h) - 1.12rem) }
+}
+@media (max-width:649px) {
+  .hud-titlebar .button.plain.hud-brand span { display:none }
+  .shell.hud-shell .topbar.hud-titlebar[data-tauri-drag-region] { padding-inline-start:5px; gap:.46rem }
+  .hud-titlebar .hud-title { gap:.08rem }
+  .hud-directory-body { grid-template-columns:minmax(0,1fr); gap:.65rem }
+  .hud-directory-tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .hud-directory-tabs .button.plain { font-size:.89rem; padding:.41rem; gap:.5rem }
+  .hud-directory-results { border:0; padding:0; min-height:0; max-height:none; overflow:visible }
+}
+@media (max-width:480px) {
+  .hud-titlebar .button.plain.hud-search { padding:.38rem; justify-content:center; width:2.22rem; justify-self:start; background:none; border:none }
+  .hud-titlebar .hud-search span,.hud-titlebar[data-has-queue] .button.plain.hud-brand { display:none }
+  .hud-titlebar .hud-queue { padding:0; border:none }
+  .hud-directory-tabs .button.plain svg { display:none }
+}
+@media (max-height:700px) {
+  .hud-shell>.hud-rail { padding-block:.5rem; gap:.5rem }
+  .hud-rail .hud-rail-set+.hud-rail-set { padding-block-start:.5rem }
+  .hud-rail { --hud-link-height:2.24rem }
+}
+@media (forced-colors:active) {
+  .hud-shell .mode-switch .button[aria-pressed=true],.hud-rail .button[aria-current=page],.hud-directory .button[aria-pressed=true] { outline:2px solid Highlight; outline-offset:-2px }
+  .hud-shell .mode-switch .button:focus-visible,.hud-rail .button:focus-visible,.hud-directory .button:focus-visible { outline:2px dashed ButtonText }
+}

@@ -2,7 +2,7 @@ import { labeledModels } from './model-library/labels'
 import { FlowResults } from './toolbridge'
 import { FileOutput } from 'lucide-react'
 import { tr, language } from './i18n'
-import { WindowButtons } from './WindowButtons'
+
 import { memo, useEffect, useMemo, useRef, useState, createContext, useContext } from 'react'
 import { ReactFlow, Position, Handle, Background, MiniMap, BaseEdge, getBezierPath } from '@xyflow/react'
 import type { NodeProps, EdgeProps, Edge, ReactFlowInstance, Connection } from '@xyflow/react'
@@ -34,7 +34,7 @@ import {
   Route,
   Star,
 } from 'lucide-react'
-import { Button, Mark, Row, Select } from './ui'
+import { Button, Row, Select } from './ui'
 import {
   useStateData,
   go,
@@ -174,6 +174,7 @@ const help = () =>
     ),
   ].join(' ')
 type Pending = 'run' | 'simulate' | 'files' | 'list' | 'results' | ''
+const blankTemplate = templates.indexOf('Tela vuota')
 export default function Nodes() {
   const s = useStateData()
   return <Editor key={s.project} />
@@ -182,25 +183,30 @@ function Editor() {
   const s = useStateData(),
     saved = listObjects<Graph>(s, 'flow'),
     r = route.use()
-  const [{ initial, initialGraph, error }] = useState(() => {
-    const initial = saved.find((x) => x.id === r.target) || saved[0]
+  const [{ initial, initialGraph, initialName, error }] = useState(() => {
+    // An explicit new or missing document must never inherit the id of the
+    // most recent flow. Its first edit would otherwise overwrite that flow.
+    const initial = r.target ? saved.find((x) => x.id === r.target) : saved[0]
+    const preset = r.target && !initial ? blankTemplate : 0
     try {
       return {
         initial,
-        initialGraph: initial ? readGraph(initial.data) : template(0, s.settings.context),
-        error: '',
+        initialGraph: initial ? readGraph(initial.data) : template(preset, s.settings.context),
+        initialName: initial?.name || templates[preset],
+        error: r.target && r.target !== 'new' && !initial ? 'Flusso non trovato in questo progetto.' : '',
       }
     } catch {
       return {
         initial: undefined,
         initialGraph: template(0, s.settings.context),
+        initialName: templates[0],
         error: 'Flusso non leggibile. È stato aperto un modello separato.',
       }
     }
   })
   const [defaultName, setDefaultName] = useState(!initial)
   const [g, G] = useState<Graph>(initialGraph),
-    [name, N] = useState(initial?.name || templates[0]),
+    [name, N] = useState(initialName),
     [tab, T] = useState(templates.indexOf(name)),
     [sel, S] = useState('05'),
     [q, Q] = useState(''),
@@ -277,13 +283,17 @@ function Editor() {
       clearTimeout(timer)
     }
   }, [instance])
+  const currentKey = () => JSON.stringify([current.current.name.trim(), serialize(current.current.g)])
   function save(force = false) {
     const data = serialize(current.current.g),
       name = current.current.name.trim()
     const key = JSON.stringify([name, data]),
       target = doc.current
     if (!name) return Promise.reject(Error(tr('Nome del flusso mancante')))
-    if (!force && last.current === key) return saving.current
+    if (!force && last.current === key)
+      return saving.current.then(() => {
+        if (doc.current === target && last.current === key && currentKey() === key) D(false)
+      })
     last.current = key
     const task = saving.current
       .catch(() => {})
@@ -299,7 +309,7 @@ function Editor() {
         if (
           doc.current === target &&
           last.current === key &&
-          JSON.stringify([current.current.name.trim(), serialize(current.current.g)]) === key
+          currentKey() === key
         )
           D(false)
         await refresh().catch(fail)
@@ -349,7 +359,18 @@ function Editor() {
   }
   async function start(i: number, item?: typeof initial, imported?: Graph) {
     const before = doc.current
-    if (dirty) await save()
+    if (dirty) {
+      const source = route.get()
+      const expected = currentKey()
+      await save()
+      if (before !== doc.current || route.get() !== source) return
+      // The canvas and name field remain editable during an asynchronous
+      // save. Keep edits made in that interval instead of replacing them.
+      if (currentKey() !== expected) {
+        notify('Il flusso è cambiato durante il salvataggio. Riprova ad aprire il nuovo flusso.', true)
+        return
+      }
+    }
     // Re-opening the active flow while autosave was pending must use the latest
     // revision, not the snapshot held by the button that started this request.
     if (before !== doc.current) return
@@ -370,6 +391,8 @@ function Editor() {
     redo.current = []
     setDefaultName(!item)
     L('')
+    Q('')
+    setCategory('')
     G(graph)
     T(i)
     S(i === 1 ? '02' : i === 2 ? '04' : i === 3 ? '02' : '05')
@@ -380,6 +403,22 @@ function Editor() {
     D(!!imported)
     refit()
   }
+  // Ctrl+K can request another flow while this editor is already mounted.
+  // Consume each navigation once, including repeated "new" commands, and
+  // use the same save barrier as the template and file pickers.
+  const previousPage = useRef(r)
+  useEffect(() => {
+    if (previousPage.current === r) return
+    previousPage.current = r
+    if (r.view !== 'nodes' || !r.target) return
+    if (r.target === 'new') {
+      void start(blankTemplate).catch(fail)
+      return
+    }
+    const item = saved.find((x) => x.id === r.target)
+    if (item) void start(-1, item).catch(fail)
+    else notify('Flusso non trovato in questo progetto.', true)
+  }, [r])
   function remove(ids: string[], edges: string[] = []) {
     edit({
       ...g,
@@ -445,7 +484,8 @@ function Editor() {
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (modal.get().length || panel || /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement)?.tagName))
+      if (e.defaultPrevented || e.isComposing || modal.get().length || panel ||
+          document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement)?.tagName))
         return
       if (e.ctrlKey && ['z', 'y', 's'].includes(e.key.toLowerCase())) {
         e.preventDefault()
@@ -488,20 +528,16 @@ function Editor() {
   const toggle = (which: string) => L(side === which ? '' : which)
   return (
     <div className={'studioNodes ' + (full ? 'fullscreen ' : '') + side}>
-      <header className="nodebar" data-tauri-drag-region>
-        <Button className="brand plain" label={tr('Home')} onClick={() => go('home')}>
-          <Mark size={26} />
-          <b>EDEN Carbon</b>
-          <span>/ {tr('Nodi')}</span>
-        </Button>
-        <div className="templateTabs" data-tauri-drag-region>
+      <header className="nodebar">
+        <h1 className="nodebar-title">{tr('Studio nodi')}</h1>
+        <div className="templateTabs">
           {templates.slice(0, 3).map((t, i) => (
             <Button key={t} primary={i === tab} onClick={() => start(i)}>
               {tr(t)}
             </Button>
           ))}
         </div>
-        <div className="actions" data-tauri-drag-region>
+        <div className="actions">
           <Button label={undoLabel} disabled={!undo.current.length} onClick={() => rewind()}>
             <Undo2 size={17} />
             <span>{undoLabel}</span>
@@ -518,7 +554,7 @@ function Editor() {
             <span className="nodeActionLabel">{tr('Simula flusso')}</span>
           </Button>
         </div>
-        <WindowButtons />
+
       </header>
       <div className="nodegrid">
         <aside className="nodeLib">
@@ -705,6 +741,21 @@ function Editor() {
               )}
             </ReactFlow>
           </Info.Provider>
+          {!g.nodes.length && (
+            <div className="nodes-starter">
+              <div>
+                <p>{tr('Collega una richiesta al modello e scegli dove leggere la risposta.')}</p>
+                <div className="actions wrap">
+                  <Button primary onClick={() => add('input')}>
+                    <Plus size={16} aria-hidden />{tr('Aggiungi richiesta')}
+                  </Button>
+                  <Button onClick={() => start(templates.indexOf('Generazione diretta'))}>
+                    {tr('Apri esempio collegato')}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="flowtools">
             {[
               [ZoomIn, 'Ingrandisci', () => instance?.zoomIn()],
@@ -809,7 +860,10 @@ function Editor() {
                   ))
                 )}
                 {chosen === 'tool' && selected.data.value === 'OmniParser' && (
-                  <small>{tr('Solo simulazione · componente assente')}</small>
+                  <small>{tr('In Studio nodi OmniParser è disponibile solo in simulazione.')}</small>
+                )}
+                {chosen === 'agent' && ['Visione', 'Coordinatore'].includes(selected.data.value) && (
+                  <small>{tr('Questo ruolo è disponibile solo in simulazione. Scegli un agente testuale.')}</small>
                 )}
               </div>
               <div className="list">
@@ -888,7 +942,7 @@ function Editor() {
           disabled={dirty || s.paused || s.stopped} onClick={() => P('results')}>
           <FileOutput size={17} />
         </Button>
-        <Button label={tr('Lavori')} onClick={() => go('agents')}>
+        <Button label={tr('Lavori')} onClick={() => go('agents', 'jobs')}>
           <FolderClock size={17} />
           <span>{tr('Lavori')}</span>
         </Button>

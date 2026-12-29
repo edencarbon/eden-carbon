@@ -1,4 +1,4 @@
-.pkg-grid,.pkg-shortcuts,.setup-noca{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);align-items:stretch}
+.setup-noca{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);align-items:stretch}
 .pkg-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; justify-content: space-between }
 .pkg-toolbar .tabs { min-width: 0; flex-wrap: wrap }
 .pkg-toolbar .searchbox { width: min(100%,24rem); min-width: 0 }
@@ -7,12 +7,75 @@
 .local-package-checks .grow { min-width: 0; flex: 1 1 13rem; overflow-wrap: anywhere }
 .local-package-checks small { display: block; color: var(--dim); margin-top: .2rem }
 .local-package-checks .button { max-width: 100%; white-space: normal }
-.pkg-shortcuts { grid-template-columns: repeat(auto-fit,minmax(min(18rem,100%),1fr)); gap: .85rem }
-.pkg-shortcuts > .button.cpk-shortcut { grid-column: auto }
-.pkg-shortcuts > .button[aria-pressed=true] { border-color: var(--dim); background: var(--tile) }
-.pkg-shortcuts > .button > span { min-width: 0; overflow-wrap: anywhere }
-.pkg-shortcuts > .button strong { color: var(--ink) }
-.pkg-shortcuts > .button small { line-height: 1.4 }
+.pkg-browser {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 1.15rem;
+  container-type: inline-size;
+}
+.pkg-browser > p { margin: 0; line-height: 1.45; font-size: .95rem }
+.pkg-browser > section > h2 { margin: 0 0 .55rem; font-size: 1.04rem; line-height: 1.4; font-weight: 600 }
+.pkg-grid { display: grid; grid-template-columns: minmax(0,1fr); min-width: 0 }
+.pkg-grid:not(.pkg-focus) { background: var(--panel); border: 1px solid var(--line); border-radius: .82rem }
+.pkg-grid > * + * { border-top: 1px solid var(--line) }
+.pkg-grid :is(.button.pkg-line, .button.cpk-shortcut) {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: .9rem;
+  min-width: 0;
+  width: 100%;
+  padding: .72rem 1rem;
+  height: auto;
+  text-align: start;
+  white-space: normal;
+  background: transparent;
+  border-radius: 0;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.pkg-grid > .button.pkg-line:first-child { border-start-start-radius: .8rem; border-start-end-radius: .8rem }
+.pkg-grid > .button.pkg-line:last-child, .pkg-comfy:last-child > .cpk-shortcut { border-end-start-radius: .8rem; border-end-end-radius: .8rem }
+.pkg-grid :is(.button.pkg-line, .button.cpk-shortcut):hover { background: var(--tile) }
+.pkg-grid :is(.button.pkg-line, .button.cpk-shortcut):focus-visible { outline: 2px solid var(--ink); outline-offset: -3px }
+.pkg-line > svg, .pkg-comfy > svg, .pkg-comfy > .cpk-shortcut > svg { flex: none; color: var(--dim) }
+.pkg-line-copy, .pkg-comfy > .cpk-shortcut > span { display: grid; flex: 1; min-width: 0; gap: .16rem; overflow-wrap: anywhere }
+.pkg-line-copy strong, .pkg-comfy > .cpk-shortcut strong { font-size: 1rem; line-height: 1.38; color: var(--ink); font-weight: 590 }
+.pkg-line-copy small, .pkg-comfy > .cpk-shortcut small { font-size: .89rem; font-weight: 400; line-height: 1.42; color: var(--dim) }
+.pkg-line-state {
+  display: grid;
+  justify-items: end;
+  gap: .35rem;
+  min-width: 0;
+  max-width: 38%;
+  text-align: end;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+.pkg-line-state progress { height: .35rem; width: min(8rem,100%); accent-color: var(--ink) }
+.pkg-comfy { position: relative; min-width: 0 }
+.pkg-comfy > svg { position: absolute; inset-inline-start: 1rem; top: 50%; transform: translateY(-50%); pointer-events: none }
+.pkg-grid .pkg-comfy > .button.cpk-shortcut { padding-inline-start: calc(1.9rem + 20px) }
+.pkg-grid .pkg-comfy > .button.cpk-shortcut > svg { width: 17px; height: 17px }
+.pkg-focus .pkg.panel { gap: .82rem }
+.pkg-focus .pkg-basalt-options { width: min(100%,29rem) }
+.pkg-focus .pkg-actions { margin-top: .15rem; padding-top: .8rem; border-top: 1px solid var(--line) }
+.pkg-focus .engine-hint { color: var(--dim); font-size: .92rem }
+@container (max-width: 42rem) {
+  .pkg-grid .button.pkg-line {
+    display: grid;
+    grid-template-columns: 20px minmax(0,1fr) 17px;
+    gap: .32rem .7rem;
+    padding: .78rem;
+  }
+  .pkg-line > svg:first-child { align-self: start }
+  .pkg-line-state { grid-column: 2; grid-row: 2; max-width: none; text-align: start; justify-items: start }
+  .pkg-line > svg:last-child { grid-column: 3; grid-row: 1 }
+  .pkg-comfy > svg { inset-inline-start: .78rem; top: .78rem; transform: none }
+  .pkg-grid .pkg-comfy > .button.cpk-shortcut { padding: .78rem .78rem .78rem calc(1.48rem + 20px); gap: .7rem }
+}
 .pkg-requirements > .panel { min-width: 0; overflow-wrap: anywhere }
 .pkg-requirements h3 { margin-bottom: .45rem }
 .pkg-requirements .kv { white-space: normal; gap: .75rem; align-items: center }
@@ -45,9 +108,6 @@
   .view-components .pkg-actions .button.primary { flex-basis: 100% }
   .view-components .pkg dialog footer fieldset { width: 100% }
 }
-.pkg-shortcuts>.button{justify-content:space-between;text-align:left;padding:1.28rem 1.5rem;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);white-space:normal;gap:1rem}
-.pkg-shortcuts>.button:hover{background:var(--tile);border-color:var(--quiet)}
-.pkg-shortcuts span{display:grid;gap:.45rem}.pkg-shortcuts strong{font-size:1.2rem}.pkg-shortcuts small{font-weight:400}
 .pkg.panel{gap:1rem;min-width:0}.pkg p,.pkg-inline p,.noca-grid p,.pkg-list p{margin:0;line-height:1.5}.pkg h3,.pkg-inline h3{margin:0;font-size:1.18rem;overflow-wrap:anywhere}
 .pkg-size{color:var(--dim);display:flex;align-items:center;gap:.42rem;font-size:.95rem;font-variant-numeric:tabular-nums}
 .pkg-actions{margin-top:auto;padding-top:.45rem}
@@ -63,6 +123,8 @@
 }
 .pkg-basalt-options.tabs .button { padding: .55rem .65rem; line-height: 1.35 }
 .pkg[data-basalt-mode] { overflow-wrap: anywhere }
+.pkg[data-basalt-issue] .pkg-size { color:var(--ink); font-weight:550 }
+.pkg .pkg-basalt-help { padding:.7rem .85rem; background:var(--tile); border-radius:.65rem; color:var(--ink) }
 .pkg[data-basalt-mode] .button { min-width: 0; max-width: 100%; white-space: normal; height: auto }
 .pkg[data-basalt-mode] .pkg-actions { gap: .55rem }
 .pkg[data-basalt-mode] .engine-hint { line-height: 1.55 }
@@ -72,8 +134,8 @@
 .pkg-receipt { display: grid; gap: .85rem; min-width: 0 }
 .pkg-receipt code { color: var(--dim); overflow-wrap: anywhere; font-size: .9rem }
 @media(max-width:500px){
-  .pkg[data-basalt-mode] .pkg-actions .button { flex: 1 1 8rem }
-  .pkg[data-basalt-mode] .pkg-actions .button.primary { flex-basis: 100% }
+  .pkg[data-basalt-mode] .pkg-actions > .button { flex: 1 1 8rem }
+  .pkg[data-basalt-mode] .pkg-actions > .button.primary { flex-basis: 100% }
   .pkg[data-basalt-mode] dialog footer fieldset { width: 100% }
   .pkg[data-basalt-mode] dialog footer .button { flex: 1 1 7rem }
 }
@@ -90,6 +152,6 @@
 .noca-grid .noca-divider{border-top:1px solid var(--line);padding-top:1rem}
 .noca-warning{padding:1rem;border:1px solid var(--quiet);border-radius:.7rem;background:var(--tile);line-height:1.5}
 @media(max-width:980px){.noca-grid{grid-template-columns:1fr}}
-@media(max-width:850px){.pkg-grid,.pkg-shortcuts{grid-template-columns:1fr}.pkg-shortcuts>.button{padding:1rem}.noca-grid .panel,.pkg.panel{padding:1rem}}
+@media(max-width:850px){.noca-grid .panel,.pkg.panel{padding:1rem}}
 
 .noca-install{border-top:1px solid var(--line);padding-top:.9rem}.noca-install summary{cursor:pointer;line-height:1.55}.noca-install>.column{gap:.9rem;margin-top:1rem}

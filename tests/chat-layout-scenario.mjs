@@ -7,27 +7,46 @@ export async function chatLayoutScenario(page,expect,problems,capture){
   const toolbar=page.locator('.chat-heading')
   const expand=toolbar.locator('[data-chat-focus]')
   const toggle=toolbar.locator('[data-chat-shelf-toggle]')
-  const nav=page.locator('.shell>.nav')
+  const shell=page.locator('.hud-shell.view-chat')
+  const nav=page.locator('.hud-shell > nav.hud-rail')
+  const railToggle=page.locator('[data-hud-toggle]')
+  const mode=page.locator('.hud-titlebar .mode-switch [aria-pressed=true]')
   const report=()=>page.evaluate(()=>window.__isolatedReport())
   const ready=()=>page.evaluate(async()=>{
     await document.fonts.ready
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   })
-  async function fit(width,height){
+  async function expectRail(layout){
+    await expect(shell).toHaveAttribute('data-hud-layout',layout)
+    await expect(railToggle).toHaveAttribute('aria-expanded',String(layout==='expanded'))
+    if(layout==='drawer')await expect(nav).toHaveCount(0)
+    else {
+      await expect(nav).toBeVisible()
+      await expect(nav).toHaveAttribute('data-compact',String(layout==='icons'))
+      await expect(nav.locator('[data-view=chat]')).toHaveAttribute('aria-current','page')
+    }
+  }
+  async function fit(width,height,layout=width<820?'drawer':width<1110?'icons':'expanded'){
     await page.setViewportSize({width,height})
+    await expectRail(layout)
     await ready()
     const result=await page.evaluate(()=>{
-      const visible='.content,.chat-heading,.nav,.topbar,.chat-shelf,.chat-options,.conversation,.thread,.composer,.chat-launchers,.chat-ident,.pagehead,.actions,.summarybar'
+      const visible='.content,.chat-heading,.hud-rail,.hud-titlebar,.chat-shelf,.chat-options,.conversation,.thread,.composer,.chat-launchers,.chat-ident,.pagehead,.actions,.hud-config-row,.hud-config-fields'
       const items=Array.from(document.querySelectorAll(visible)).filter(e=>e.clientWidth>0)
       const overflow=items.filter(e=>e.scrollWidth-e.clientWidth>1).map(e=>[e.className,e.scrollWidth,e.clientWidth])
+      const shortTargets=Array.from(document.querySelectorAll('.answer-actions button,.composer button,.composer .chat-memory')).filter(b=>{
+        const {width,height}=b.getBoundingClientRect()
+        return width&&height&&Math.min(width,height)<31.5
+      }).map(b=>b.getAttribute('aria-label')??b.textContent)
       const messages=document.querySelector('.messages')
       const box=messages.getBoundingClientRect()
       const edit=document.querySelector('.composer').getBoundingClientRect()
       const bottomGap=messages.scrollHeight-messages.clientHeight-messages.scrollTop
-      return {overflow,width:Math.floor(box.width),height:Math.floor(box.height),bottomGap,
+      return {overflow,shortTargets,width:Math.floor(box.width),height:Math.floor(box.height),bottomGap,
         bottom:Math.round(edit.bottom),editorWidth:Math.round(edit.width)}
     })
     assert.deepEqual(result.overflow,[],JSON.stringify({width,height,...result}))
+    assert.deepEqual(result.shortTargets,[],'Reply and composer actions too small at '+width+'×'+height)
     await expect(composer).toBeInViewport({ratio:.99})
     await expect(box).toBeInViewport({ratio:.99})
     assert.ok(result.height>90,'No usable transcript at '+width+'×'+height+': '+JSON.stringify(result))
@@ -38,6 +57,41 @@ export async function chatLayoutScenario(page,expect,problems,capture){
     await expect(page.locator('html')).toHaveAttribute('lang',lang)
     await ready()
   }
+  // Measure the actual line breaks of the long, plain-text answer. Opening
+  // more space for the editor should not turn prose into a screen-wide line.
+  async function longestLine(){
+    return page.locator('.bubble.assistant .markdown p').first().evaluate(p=>{
+      const text=p.firstChild
+      if(!(text instanceof Text)||text.length<100)throw Error('Missing long reply in chat fixture')
+      const range=document.createRange(),lines=new Map()
+      for(let i=0;i<text.length;i++){
+        range.setStart(text,i)
+        range.setEnd(text,i+1)
+        const top=range.getBoundingClientRect().top
+        lines.set(top,(lines.get(top)??0)+1)
+      }
+      return Math.max(...lines.values())
+    })
+  }
+  async function stableCopyAction(){
+    // Hold only the synthetic write, never access the system clipboard.
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        writeText:()=>new Promise(resolve=>{window.__finishChatCopy=resolve})
+      }})
+    })
+    const copy=page.locator('.answer-actions').last().getByRole('button',{name:'Copia',exact:true})
+    const measure=()=>copy.evaluate(button=>[button.offsetWidth,button.nextElementSibling.offsetLeft,button.parentElement.offsetHeight])
+    const before=await measure()
+    try {
+      await copy.click()
+      await expect(copy).toHaveAttribute('aria-busy','true')
+      assert.deepEqual(await measure(),before,'Waiting for the clipboard must not move nearby actions')
+    } finally {
+      await page.evaluate(()=>{window.__finishChatCopy?.();delete window.__finishChatCopy;delete navigator.clipboard})
+    }
+    await expect(copy).toBeEnabled()
+  }
   await expect(shelf).toBeVisible()
   await expect(page.locator('.bubble')).toHaveCount(4)
   await expect(page.locator('.resizebar')).toHaveCount(0)
@@ -47,14 +101,31 @@ export async function chatLayoutScenario(page,expect,problems,capture){
   await capture(page,'chat-layout-normal')
   assert.ok(normal.width>=880&&normal.height>=400,JSON.stringify(normal))
   const filter=shelf.getByRole('textbox',{name:'Filtra le chat'})
-  await expect(page.locator('.topbar .mode-switch [aria-pressed=true]')).toHaveAttribute('title',/Sistema in Altro/)
+  await expect(mode).toHaveAttribute('title',/delega attività agli agenti dalla chat/)
+  await railToggle.press('Enter')
+  await expectRail('icons')
   for(const scope of ['other-profile','original-scope','other-project','original-scope']){
     await filter.fill('filter from previous scope')
     await page.evaluate(name=>window.__layoutVariant(name),scope)
     await expect(filter).toHaveValue('')
     await expect(filter).not.toBeFocused()
+    await expectRail(scope==='other-profile'?'expanded':'icons')
     await ready()
   }
+  await box.press('Control+Shift+f')
+  await expectRail('drawer')
+  await box.press('Control+Shift+f')
+  await expectRail('icons')
+  await fit(760,740)
+  await fit(1440,900,'icons')
+  await railToggle.press('Enter')
+  await expectRail('expanded')
+  // The vertical rail frees width. Open the parameters to measure the
+  // additional transcript height available when focus hides those controls.
+  const parameters=toolbar.locator('.hud-config-toggle')
+  await parameters.click()
+  await expect(toolbar.locator('.hud-config-fields')).toBeVisible()
+  const withParameters=await fit(1440,900)
   const draft='Domani registro alle 10.'
   await box.fill(draft)
   await box.press('Control+Shift+f')
@@ -63,13 +134,59 @@ export async function chatLayoutScenario(page,expect,problems,capture){
   await expect(shelf).toHaveCount(0)
   await expect(box).toBeFocused()
   await expect(box).toHaveValue(draft)
-  const focused=await fit(1440,900)
-  assert.ok(focused.width>normal.width && focused.height>normal.height+60,JSON.stringify({normal,focused}))
+  const focused=await fit(1440,900,'drawer')
+  const focusLine=await longestLine()
+  assert.ok(focused.width>normal.width+60 && focused.editorWidth>normal.editorWidth+60 &&
+    focused.height>=normal.height-1 && focused.height>withParameters.height+60,JSON.stringify({normal,withParameters,focused}))
   await capture(page,'chat-layout-focus')
+  const more=toolbar.getByRole('button',{name:'Opzioni della chat',exact:true})
+  const expandedOptions=page.getByRole('dialog',{name:'Opzioni della chat',exact:true})
+  const chooseModel=expandedOptions.getByRole('button',{name:'Scegli modello',exact:true})
+  const selectDialog=page.getByRole('dialog',{name:'Scegli modello',exact:true})
+  async function focusModels(){
+    await more.press('Enter')
+    await expect(chooseModel).toBeVisible()
+    await chooseModel.press('Enter')
+    await expect(expandedOptions).toHaveCount(0)
+    await expect(selectDialog).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+  }
+  await focusModels()
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+  assert.equal((await report()).calls.filter(v=>v==='model.use').length,0)
+  await page.setViewportSize({width:390,height:785})
+  await focusModels()
+  await expect(selectDialog).toBeInViewport({ratio:.99})
+  await capture(page,'chat-focus-models')
+  await selectDialog.getByRole('button',{name:/Modello da studio/}).click()
+  await expect(selectDialog).toHaveCount(0)
+  await expect(expand).toHaveAttribute('aria-pressed','true')
+  await expect(more).toBeFocused()
+  await expect(box).toHaveValue(draft)
+  assert.equal((await report()).activeModel,'b'.repeat(64))
+  await focusModels()
+  await selectDialog.getByRole('button',{name:/Qwen3-VL 4B/}).click()
+  await expect(selectDialog).toHaveCount(0)
+  assert.equal((await report()).activeModel,'a'.repeat(64))
+  assert.equal((await report()).calls.filter(v=>v==='model.use').length,2)
+  await page.setViewportSize({width:1440,height:900})
+  await ready()
+  await more.press('Enter')
+  await expect(expandedOptions.getByRole('button',{name:'Nuova chat',exact:true})).toBeVisible()
+  await expect(expandedOptions.getByRole('button',{name:'Elimina chat',exact:true})).toBeVisible()
+  await expandedOptions.getByRole('button',{name:'Cronologia',exact:true}).click()
+  await expect(page.getByRole('dialog',{name:'Cronologia',exact:true})).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(expand).toHaveAttribute('aria-pressed','true')
+  await expect(box).toHaveValue(draft)
   console.log('Transcript at 1440 × 900',JSON.stringify({normal,focused}))
   await expand.click()
+  await expectRail('expanded')
   await expect(nav).toBeVisible()
   await expect(shelf).toBeVisible()
+  await expect(toolbar.locator('.hud-config-fields')).toBeVisible()
+  await parameters.click()
   await toggle.click()
   await expect(shelf).toHaveCount(0)
   await toggle.click()
@@ -115,6 +232,9 @@ export async function chatLayoutScenario(page,expect,problems,capture){
   await expect(box).toHaveValue(draft)
   await filter.press('Escape')
   await toolbar.getByRole('button',{name:'Mostra dettagli',exact:true}).click()
+  // The details panel does not automatically hide the project history.
+  await expect(shelf).toBeVisible()
+  await toggle.click()
   await expect(shelf).toHaveCount(0)
   const drag=page.locator('.resizebar')
   await expect(drag).toHaveAttribute('aria-valuenow','30')
@@ -167,20 +287,39 @@ export async function chatLayoutScenario(page,expect,problems,capture){
   await drag.press('ArrowLeft')
   await expect.poll(async()=>(await report()).layout.panel).toBe(32)
   await fit(1680,960)
+  await expect(shelf).toHaveCount(0)
+  await toggle.click()
   await expect(shelf).toBeVisible()
   await capture(page,'chat-layout-details')
   await toolbar.getByRole('button',{name:'Nascondi dettagli',exact:true}).click()
   await expect(drag).toHaveCount(0)
   await fit(2560,1440)
   await capture(page,'chat-layout-wide')
+  const wideLine=await longestLine()
   await fit(1280,720)
   await fit(1024,680)
   await fit(900,760)
+  await fit(820,740)
   await fit(520,740)
   await capture(page,'chat-layout-narrow')
+  await fit(390,720)
+  await capture(page,'chat-layout-small')
+  assert.ok(Math.max(wideLine,focusLine)<=86,JSON.stringify({wideLine,focusLine}))
+  await expect(composer.locator('[data-voice="dictate"] span')).toBeVisible()
+  await expect(composer.locator('[data-voice="call"] span')).toBeVisible()
+  // The compact editor has two action rows, even when voice styles load last.
+  const rows=await composer.evaluate(root=>{
+    const center=selector=>{
+      const {top,height}=root.querySelector(selector).getBoundingClientRect()
+      return top+height/2
+    }
+    return {attach:center('[data-chat-attach]'),memory:center('.chat-memory-row'),call:center('[data-voice="call"]'),send:center('.send-direct')}
+  })
+  assert.ok(Math.abs(rows.attach-rows.memory)<1&&Math.abs(rows.call-rows.send)<1&&rows.call>rows.attach,JSON.stringify(rows))
+  console.log('Reply line lengths and compact editor rows',JSON.stringify({wideLine,focusLine,rows}))
   await variant('light','en')
-  await expect(page.locator('.topbar .mode-switch [aria-pressed=true]')).toHaveAttribute('title',/Open More/)
   await fit(1440,900)
+  await expect(mode).toHaveAttribute('title',/Open Tools/)
   await expect(page.locator('.easy-bar')).toBeVisible()
   await capture(page,'chat-layout-light')
   // The essential HUD used to clamp both views to 67rem on large windows.
@@ -190,7 +329,7 @@ export async function chatLayoutScenario(page,expect,problems,capture){
   await box.press('Control+Shift+f')
   await expect(expand).toHaveAttribute('aria-pressed','true')
   await expect(shelf).toHaveCount(0)
-  const expanded=await fit(1920,1080)
+  const expanded=await fit(1920,1080,'drawer')
   assert.ok(expanded.width>essential.width+60 && expanded.editorWidth>essential.editorWidth+60,
     JSON.stringify({essential,expanded}))
   await expect(box).toBeFocused()
@@ -212,7 +351,7 @@ export async function chatLayoutScenario(page,expect,problems,capture){
   await expect(box).toHaveValue(draft)
   // A shortcut zoom is live. A later Save must merge the local name into
   // the latest profile even when the zoom write has not yet been acknowledged.
-  await page.locator('.topbar .button.profile').click()
+  await nav.locator('.hud-profile').click()
   const dialog=page.locator('dialog[open][data-front]')
   const name=dialog.locator('input[data-focus]')
   const zoom=dialog.locator('input[type=range]')
@@ -239,5 +378,22 @@ export async function chatLayoutScenario(page,expect,problems,capture){
   assert.equal(calls.filter(v=>v==='chat.select').length,2)
   assert.ok(calls.includes('draft'))
   assert.ok(!calls.includes('chat.send'))
-  console.log('PASS project chat history, focus, details, layout, draft and five languages')
+  // Both panels remember the user’s choice even if a narrow layout
+  // temporarily replaces them with the navigation / history buttons.
+  await toggle.click()
+  await expect(shelf).toHaveCount(0)
+  await railToggle.press('Enter')
+  await expectRail('icons')
+  await page.reload({waitUntil:'domcontentloaded'})
+  await expectRail('icons')
+  await expect(toggle).toHaveAttribute('aria-expanded','false')
+  await expect(shelf).toHaveCount(0)
+  await toggle.click()
+  await expect(shelf).toBeVisible()
+  await railToggle.press('Enter')
+  await expectRail('expanded')
+  await fit(390,720)
+  await stableCopyAction()
+  assert.deepEqual([...(await report()).faults,...problems],[])
+  console.log('PASS project chat history, sidebar preference, focus, details, layout, draft and five languages')
 }

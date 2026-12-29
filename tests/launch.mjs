@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { installerFor, compareInstaller, canReadInstaller } from '../src/updates/installer.ts'
 import { firstScreen, checkUpdatesOnLaunch, launchUpdate } from '../src/launch/start.ts'
 import { contextHistory, metricHistory, fixedPoints } from '../src/launch/metrics.ts'
-import { commandRoute, draftShortcut, createHandoff, fits, suggested, destinationText, generationPage } from '../src/launch/intent.ts'
-import {serviceShortcut,triggerAt} from '../src/triggers.ts'
+import { commandRoute, draftShortcut, createHandoff, draftLength, fits, suggested, destinationText, generationPage } from '../src/launch/intent.ts'
+import {serviceShortcut,triggerAt,referenceShortcut} from '../src/triggers.ts'
 import {canLeaveForCoordination, prepareCoordination, protectPlan} from '../src/launch/coordination.ts'
 import {cardRoute,nocaCommand,nocaSuggestions,offerControl,takeControl} from '../src/noca/command.ts'
 
@@ -184,6 +184,28 @@ test('Light start leaves preferences untouched and skips automatic update traffi
   assert.equal(state.update.auto,true)
 })
 
+test('Chat offers an inline reference only at the end of its token',()=>{
+  assert.equal(triggerAt('Hello @provider',15)?.mode,'@')
+  const file='Review @Brief tomorrow'
+  assert.equal(triggerAt(file,file.indexOf('ief')),null)
+  assert.equal(triggerAt(file,file.indexOf(' tomorrow'))?.search,'Brief')
+  assert.equal(triggerAt('Review @ next',8)?.search,'')
+})
+
+test('Inserting a reference keeps selected text and never starts inside a word or code',()=>{
+  const phrase='Review tomorrow'
+  for(const [text,start,end] of [[phrase,0,0],[phrase,3,3],[phrase,0,phrase.length],[phrase,6,6],
+    [phrase,phrase.length,phrase.length],['> Review',7,7],['`a + b`',4,4],['',0,0]]){
+    const ref=referenceShortcut(text,start,end)
+    const query=triggerAt(ref.value,ref.offset)
+    assert.equal(query?.mode,'@')
+    assert.equal(query?.search,'')
+    assert.equal(ref.before+ref.after,text)
+    assert.equal(ref.value.slice(0,ref.offset-1).trimEnd(),ref.before.trimEnd())
+    assert.equal(ref.value.slice(ref.offset).trimStart(),ref.after.trimStart())
+  }
+})
+
 test('NOCA parses only an explicit first command and never reinterprets goal text',()=>{
   assert.deepEqual(nocaCommand(' /NOCA '),{kind:'open'})
   for(const text of ['spiega /noca stop','/noca/path','> /noca','\u0060/noca status\u0060','https://test/noca','/nocache']){
@@ -208,7 +230,6 @@ test('NOCA parses only an explicit first command and never reinterprets goal tex
   for(const sentence of ['Please explain /noca','This is a quote\n/stop','See /setup','> /noca','\u0060/stop']){
     assert.equal(triggerAt(sentence,sentence.length),null)
   }
-  assert.equal(triggerAt('Hello @provider',15)?.mode,'@')
   assert.deepEqual(nocaSuggestions('/noca st'),['status','start','stop'])
   assert.equal(triggerAt(' /noca avv',10)?.search,'noca avv')
   for(const [word,id] of Object.entries({setup:'componenti',components:'componenti',schermi:'schermi',screens:'schermi',help:'aiuto',team:'squadra',models:'installati',agents:'agente',plugins:'plugin'})){
@@ -317,6 +338,10 @@ test('input limits match the destination and preserve Unicode', () => {
   assert.ok(fits('automations', 'ü'.repeat(4000)))
   assert.ok(!fits('automations', 'ü'.repeat(4001)))
   assert.ok(!fits('chat', 'a'.repeat(20001)))
+  assert.deepEqual(draftLength('chat','🌍'),{count:2,max:20000,unit:''})
+  assert.deepEqual(draftLength('image','🌍'),{count:1,max:700,unit:''})
+  assert.deepEqual(draftLength('automations',' è '),{count:2,max:8000,unit:'B'})
+  assert.deepEqual(draftLength('automations',' è ',true),{count:4,max:4000,unit:'B'})
 })
 test('generation is the default Studio view and the editors cannot claim its session', () => {
   for (const target of [undefined, 'generation', 'generate-video', 'generate-image']) {
@@ -372,9 +397,52 @@ test('previous measurements keep their height and sampling distance when a spike
   assert.deepEqual(metricHistory([{cpu:15,gpu},{cpu:10}],0),[10])
   assert.deepEqual(metricHistory([{cpu:80},{cpu:null},{cpu:5}],0),[5])
 })
+test('drive usage keeps a full drive distinct from missing or invalid space readings', () => {
+  const drive=diskFree=>({diskFree,diskTotal:500})
+  assert.deepEqual(metricHistory([drive(500),drive(200),drive(0)],2),[0,60,100])
+  for (const free of [null,undefined,-1,501,Infinity]) {
+    assert.deepEqual(metricHistory([drive(200),drive(free)],2),[])
+    assert.deepEqual(metricHistory([drive(200),drive(free),drive(250)],2),[50])
+  }
+})
+test('missing GPU utilization never falls back to CPU activity or creates a false zero', () => {
+  const sample=load=>({cpu:81,gpu:{name:'Synthetic GPU',load}})
+  assert.deepEqual(metricHistory([sample(0)],0),[0])
+  for(const load of [null,undefined,NaN,101,-1]) {
+    assert.deepEqual(metricHistory([sample(21),sample(load),sample(49)],0),[49])
+  }
+})
+test('unknown memory counters do not create samples',()=>{
+  for (const used of [null,-1,33,Infinity]) {
+    assert.deepEqual(metricHistory([{used,total:32}],1),[])
+    assert.deepEqual(metricHistory([{gpu:{name:'GPU',used,total:32}}],1),[])
+    assert.deepEqual(metricHistory([{gpu:{name:'GPU'},used,total:32}],2),[])
+  }
+})
+test('a resumed sampler starts a new trace instead of drawing over a suspension',()=>{
+  assert.deepEqual(metricHistory([
+    {cpu:11,at:1_000}, {cpu:23,at:3_000}, {cpu:73,at:63_000}, {cpu:0,at:65_000},
+  ],0),[73,0])
+  // Two missed sampling periods expire the previous reading, even if the
+  // next measurement arrives exactly at the expiry deadline.
+  assert.deepEqual(metricHistory([{cpu:11,at:1_000},{cpu:0,at:5_000}],0),[0])
+})
+test('RAM history stays tied to RAM when the card changes position',()=>{
+  const cpu={used:8,total:32,diskFree:200,diskTotal:500}
+  const gpu={...cpu,used:16,gpu:{name:'Example',used:7,total:8,load:33}}
+  assert.deepEqual(metricHistory([cpu,gpu],2),[25,50])
+  assert.deepEqual(metricHistory([gpu,cpu],1),[50,25])
+  assert.deepEqual(metricHistory([cpu,gpu],1),[87.5])
+  assert.deepEqual(metricHistory([gpu,cpu],2),[60])
+})
 test('completed context samples never borrow a later setting or a user draft', () => {
  const reply={role:'assistant',status:'done',meta:{total:1024,context:4096}}
  const rows=[reply,{...reply,status:'queued'},{...reply,role:'user'},{...reply,meta:{total:512}},
     {...reply,meta:{total:512,context:8192}}]
  assert.deepEqual(contextHistory(rows),[{used:1024,limit:4096,percent:25},{used:512,limit:8192,percent:6.25}])
+})
+test('a missing or malformed token count does not hide the last usable reply',()=>{
+  const samples=[{total:128,context:1024},null,undefined,{total:3.5,context:512},{total:1,context:0.1}]
+  const replies=samples.map(meta=>({role:'assistant',status:'done',meta}))
+  assert.deepEqual(contextHistory(replies),[{used:128,limit:1024,percent:12.5}])
 })

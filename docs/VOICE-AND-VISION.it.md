@@ -1,6 +1,8 @@
-# Voce, visione e schermi in EDEN Carbon 0.5.11
+# Voce, visione e schermi in EDEN Carbon 0.5.16
 
 [English](VOICE-AND-VISION.md) · [Primi passi](FIRST-STEPS.it.md) · [Chat e profili](CHAT-AND-PROFILES.it.md)
+
+> [Anteprima Windows x64 e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) · L’installer è senza firma digitale.
 
 In **Chat** digita `/voce` per aprire **Voce locale**, `/visione` per un’immagine o `/noca pc` per Windows. Premi **Invio**. Aprire una pagina non avvia download, registrazioni o catture dello schermo. Per una conversazione a voce scegli **Chiamata** in Chat.
 
@@ -62,11 +64,11 @@ GGUF usa il contesto della chat. Basalt riceve solo l’ultima frase. EDEN conse
 
 Per risposte a voce più brevi o più lunghe, modifica il limite di risposta in **Chat** prima della chiamata. Con Basalt puoi scegliere il contesto per richiesta e il limite di risposta per la sola connessione attiva. Salva un preset per riutilizzarli in futuro. Quando scolleghi Basalt ritrovi i limiti del GGUF. Entrambi usano il budget di token residuo della chat.
 
-**Token insufficienti?** Prova una nuova chat. In modalità **Avanzata** apri **Impostazioni → Chat e risposte**, aumenta il **Budget** o riduci il **Limite risposta** e premi **Applica**.
+**Token insufficienti?** Prova una nuova chat. Apri **Impostazioni → Chat e risposte → Impostazioni avanzate**, riduci il **Limite risposta** e premi **Applica**.
 
 ## Analizza una sola immagine
 
-In **Chat → +** scegli un’azione e premi **Apri immagine**. Ritaglia l’immagine o copri i dettagli sensibili prima di proseguire. L’immagine resta fuori dalla conversazione.
+In **Chat** premi **Allega file** (+), scegli un’azione e premi **Apri immagine**. Ritaglia l’immagine o copri i dettagli sensibili prima di proseguire. L’immagine resta fuori dalla conversazione.
 
 | Azione | Passaggio successivo |
 | --- | --- |

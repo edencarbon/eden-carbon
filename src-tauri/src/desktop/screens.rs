@@ -230,9 +230,14 @@ impl Service {
                 return Ok(self.desktop.window_actions.audit(p, ch));
             }
             "desktop.screens.window" => return control::run(self, a, p, ch),
+            "desktop.screens.notepad.prepare" => return control::notepad::prepare(self, a, p, ch),
+            "desktop.screens.notepad" => return control::notepad::run(self, a, p, ch),
             "desktop.screens.layout" => fields(a, &[])?,
             "desktop.screens.list" if a["manage"] == true => {
                 fields(a, &["display", "consent", "manage"])?
+            }
+            "desktop.screens.list" if a["namesOnly"] == true => {
+                fields(a, &["display", "consent", "namesOnly"])?
             }
             "desktop.screens.place" | "desktop.screens.list" => fields(a, &["display", "consent"])?,
             "desktop.screens.focus" => fields(a, &["display", "session", "target", "consent"])?,
@@ -291,6 +296,12 @@ impl Service {
             let db = self.conn()?;
             scope(&db, p, ch)?;
             self.desktop_live()?;
+            if a["namesOnly"] == true {
+                self.desktop
+                    .window_actions
+                    .names_only(&self.desktop, version)?;
+                return Ok(reply);
+            }
             self.desktop.window_actions.publish(
                 &self.desktop,
                 version,

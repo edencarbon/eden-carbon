@@ -18,10 +18,16 @@ export function ModelSetup(props: Props) {
   const profile = s.restored ? 'Copia ripristinata' : s.personalProfile ? 'Profilo personale' : 'Profilo standard'
   const home = props.place === 'home'
   const compact = props.place === 'thread'
+  const previous = pendingSwitch(s)
+  // The composer already offers to reopen the exact Basalt package. Do not
+  // put another setup panel below the last message of an existing thread.
+  // Keep the recovery options if the weights or profile have changed.
+  if (compact && !s.connection && s.managedInstalled && previous?.managed &&
+      s.transfers.some(t => (!previous.model || t.id === previous.model) && engineOf(t) === 'Basalt')) return null
   const installed = hasChatWeights(s)
   const recover = installed ? [] : library(s).filter(entry => entry.kind === 'recover')
   const candidate = recover.length === 1 ? recover[0].id : undefined
-  const basalt = !home && !s.connection && s.managedInstalled && !pendingSwitch(s)?.managed &&
+  const basalt = !home && !s.connection && s.managedInstalled && !previous?.managed &&
     s.transfers.some(t => engineOf(t) === 'Basalt')
   const elsewhere = !s.restored && !s.personalProfile && !!s.personalCount
   const showHub = !compact && !installed && !recover.length && !elsewhere
@@ -40,7 +46,7 @@ export function ModelSetup(props: Props) {
       </small>}
       <div className="actions wrap" style={align}>
         <Button primary className={compact ? 'small' : undefined} data-existing-model="" onClick={() => go('hub', candidate ? 'installed:' + candidate : 'installed')}>
-          <Folder size={17} aria-hidden/>{tr('Ho già un modello')}
+          <Folder size={17} aria-hidden/>{tr(installed ? 'I miei modelli' : 'Ho già un modello')}
         </Button>
         {basalt && <Button className={compact ? 'small' : undefined} data-chat-basalt="" onClick={() => go('connections', 'managed')}>
           {tr('Gestisci Basalt')}

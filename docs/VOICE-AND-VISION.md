@@ -1,6 +1,8 @@
-# Voice, vision and screens in EDEN Carbon 0.5.11
+# Voice, vision and screens in EDEN Carbon 0.5.16
 
 [Italiano](VOICE-AND-VISION.it.md) · [First steps](FIRST-STEPS.md) · [Chat and profiles](CHAT-AND-PROFILES.md)
+
+> [Windows x64 preview and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) · The installer is unsigned.
 
 In **Chat**, type `/voice` for **Local voice**, `/vision` for an image or `/noca pc` for Windows. Press **Enter**. Opening a page leaves downloads, the microphone and screen capture off. To speak with a model, choose **Call** in Chat.
 
@@ -62,11 +64,11 @@ GGUF uses the chat context. Basalt receives only the latest phrase. EDEN keeps t
 
 For longer or shorter spoken replies, change the response limit in **Chat** before starting the call. [Basalt uses the limits for its connection](FAQ.md#can-i-give-a-service-a-bigger-context-than-my-gguf). Your GGUF keeps its own limits. Both use the chat's remaining token budget.
 
-**Out of tokens?** Try a new chat. In **Advanced** mode, open **Settings → Chat and responses** to raise **Budget** or lower **Response limit**, then choose **Apply**.
+**Out of tokens?** Try a new chat. Open **Settings → Chat and responses → Advanced settings**, lower **Response limit** and choose **Apply**.
 
 ## Analyse one image
 
-From **Chat → +**, choose a task and select **Open image**. Crop the image or cover sensitive details before continuing. The image stays out of the conversation.
+In **Chat**, select **Attach file** (+). Choose a task, then select **Open image**. Crop the image or cover sensitive details before continuing. The image stays out of the conversation.
 
 | Task | What happens next |
 | --- | --- |

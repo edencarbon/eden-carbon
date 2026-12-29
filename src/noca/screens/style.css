@@ -43,6 +43,16 @@
 .nvs .nvs-image small { display: block; margin-block-start: .25rem }
 .nvs .nvs-toolbar :is(p,h2,h3) { flex: 1 1 14rem }
 .nvs .nvs-count { font-variant-numeric: tabular-nums }
+.nvs .nvs-readiness {
+  min-width: 0;
+  padding: .2rem .55rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--tile);
+  color: var(--ink);
+  font-size: .88rem;
+}
+.nvs .nvs-first > small { color: var(--dim); line-height: 1.45 }
 .nvs .nvs-toolbar > div, .nvs .button {
   min-width: 0;
   max-width: 100%;
@@ -54,7 +64,7 @@
 .nvs .nvs-wall { padding-block-start: .85rem; border-block-start: 1px solid var(--line) }
 .nvs .nvs-tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0,1fr));
+  grid-template-columns: repeat(2, minmax(0,1fr));
   gap: clamp(.65rem,1.3cqw,1.2rem);
 }
 .nvs .nvs-tile {
@@ -146,24 +156,23 @@
   .nvs[data-virtual="deck"] > .nvs-info p { text-align: start; clear: both }
   .nvs[data-virtual="deck"] > *:not(:first-child):not(.nvs-info) { clear: both }
 }
-@container (min-width: 66.01rem) {
+/* Keep two rows of previews when the expanded sidebar leaves room for
+   four tiles of about 14rem each, including the gaps between tiles. */
+@container (min-width: 58rem) {
   .nvs .nvs-overview { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.15rem }
   .nvs .nvs-instructions { flex: 1 1 18rem; margin: 0; font-size: .9rem }
-  .nvs .nvs-tiles { gap: .75rem }
+  .nvs .nvs-tiles { grid-template-columns: repeat(4,minmax(0,1fr)); gap: .75rem }
   .nvs .nvs-tile { gap: .45rem; padding: .7rem }
   .nvs .nvs-tile-screen { max-height: max(6.25rem,calc(50dvh - 20rem)); aspect-ratio: 8/5 }
   .nvs .nvs-tile-actions .button { min-height: 2.1rem }
 }
 @media (max-height: 825px) {
   .nvs:not(.nvs-setup) { margin-block: .4rem }
-  @container (min-width: 66.01rem) {
+  @container (min-width: 58rem) {
     .nvs .nvs-tiles { gap: .5rem; margin-block-start: .65rem }
     .nvs .nvs-tile { gap: .3rem; padding: .5rem }
     .nvs .nvs-wall { padding-block-start: .5rem; margin-block-start: .45rem }
   }
-}
-@container (max-width: 66rem) {
-  .nvs .nvs-tiles { grid-template-columns: repeat(2,minmax(0,1fr)) }
 }
 @container (max-width: 34rem) {
   .nvs .nvs-tiles { grid-template-columns: minmax(0,1fr) }

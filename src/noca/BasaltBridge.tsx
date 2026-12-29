@@ -9,6 +9,7 @@ import {Expiry} from './ModelChecks'
 import {missingEnvironment,useReview} from './useReview'
 
 type Props={
+  guided?:boolean
   service:Managed
   bridge?:BasaltLink
   owned:boolean
@@ -55,7 +56,7 @@ function ConfirmBridge({offer,discard,accept}:{
   </Dialog>
 }
 
-export function BasaltBridge({service,bridge,owned,connected,connecting,blocked,onConnect,mayBorrow,onMissing,onManage}:Props){
+export function BasaltBridge({service,bridge,owned,connected,connecting,blocked,onConnect,mayBorrow,onMissing,onManage,guided=false}:Props){
   const inChat=route.use().view==='chat'
   const target=basaltTarget(service.status)
   const enabled=!!target&&!blocked&&!connecting&&!owned&&!bridge&&!service.stale
@@ -71,9 +72,8 @@ export function BasaltBridge({service,bridge,owned,connected,connecting,blocked,
     if(offer)await onConnect(offer)
   }
 
-  return <section className="panel column noca-proof" data-step="basalt">
-    <h2>{tr('Basalt per NOCA')}</h2>
-    {bridge?<>{connected?<div className="noca-check-results">
+  const canReview=!bridge&&!connecting&&!owned&&target&&!service.stale
+  const details=bridge?<>{connected?<div className="noca-check-results">
       <span className="inline"><Check aria-hidden size={16}/>{tr('Collegamento temporaneo attivo')}</span>
       <dl>
         <div><dt>Basalt · Windows</dt><dd>127.0.0.1:{bridge.port}</dd></div>
@@ -84,13 +84,14 @@ export function BasaltBridge({service,bridge,owned,connected,connecting,blocked,
     </div>:<p className="noca-warning" role="alert">{tr('Collegamento privato a NOCA non disponibile. Ferma NOCA e riprova.')}</p>}
       <p>{tr('Ferma NOCA per chiudere il collegamento. Il modello Windows resterà attivo.')}</p>
     </>:<>
-      <p className="muted">{tr('Usa un unico modello Windows per pianificare un incarico o provarne le capacità. Serve un ambiente NOCA già installato.')}</p>
+      {(!guided||!canReview)&&<p className="muted">{tr('Usa un unico modello Windows per pianificare un incarico o provarne le capacità. Serve un ambiente NOCA già installato.')}</p>}
       {connecting?<p role="status">{tr(inChat?
         'Collegamento a Basalt in corso. Per arrestare tutto usa Ctrl+K e cerca /stop. La conferma interrompe anche gli altri lavori e mette in pausa i download.':
         'Collegamento a Basalt in corso. Puoi interromperlo con Ferma NOCA.')}</p>
       :owned?<small>{tr('Ferma la sessione NOCA prima di riavviare.')}</small>
-      :target&&!service.stale?<div className="noca-check-results">
-        <dl><div><dt>127.0.0.1:{target.port}</dt><dd>{target.model}</dd></div></dl>
+      :target&&!service.stale?<div className={guided?'noca-bridge-ready':'noca-check-results'}>
+        {guided?<div><strong>{tr('Basalt per NOCA')}</strong><small><bdi>{target.model}</bdi></small></div>:
+          <dl><div><dt>127.0.0.1:{target.port}</dt><dd>{target.model}</dd></div></dl>}
         <Button data-noca="preview-basalt" primary disabled={!enabled||review.reading} onClick={review.review}>
           <Link2 aria-hidden size={16}/>{tr('Esamina collegamento')}
         </Button>
@@ -107,6 +108,17 @@ export function BasaltBridge({service,bridge,owned,connected,connecting,blocked,
           </Button>
         </div>
       </div>}
+    </>
+  // The guided view already explains startup and offers the next action.
+  // Keep the model visible and retain all connection details on demand.
+  const secondary=guided&&!canReview&&(!bridge||connected)
+  return <section className={'panel column noca-proof'+(secondary?' noca-bridge-details':'')} data-step="basalt">
+    {secondary?<details className="noca-log">
+      <summary>{tr('Dettagli di Basalt')}{connected&&bridge&&<bdi>{bridge.model}</bdi>}</summary>
+      <div className="column">{details}</div>
+    </details>:<>
+      {(!guided||!canReview)&&<h2>{tr('Basalt per NOCA')}</h2>}
+      {details}
     </>}
     {review.error&&<p role="alert" className="noca-warning">{tr(review.error)}</p>}
     {review.offer&&<ConfirmBridge key={review.offer.ticket} offer={review.offer} discard={review.discard} accept={accept}/>}

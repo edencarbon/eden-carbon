@@ -23,6 +23,19 @@ export function agents(s:State):Agent[] {
 
 export const agentLabel = (a:Agent)=>a.rev?a.name:tr(a.name)
 export const description = (a:Agent)=>a.rev?a.instructions:tr(a.instructions)
+
+// Explanations belong to the UI. Keep the saved instructions and the
+// context submitted to the managed runtime independent of this copy.
+const hints:Record<string,string> = {
+  A01:'Divide un obiettivo in passaggi e li mette in ordine.',
+  A02:'Confronta le fonti che gli fornisci e segnala i dubbi.',
+  A03:'Rivede il codice che incolli e propone correzioni.',
+  A04:'Commenta un’interfaccia che descrivi a parole.',
+  A05:'Ricontrolla i calcoli e le conclusioni.',
+  A06:'Trasforma gli appunti in una guida o in un report.'
+}
+export const roleHint = (a:Agent)=>!a.rev&&hints[a.id]?tr(hints[a.id]):description(a)
+
 export function example(a:Agent){
   if(a.rev)return ''
   const prompt = base[Number(a.id.slice(1))-1]?.[2]

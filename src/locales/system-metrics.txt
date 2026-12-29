@@ -1,0 +1,6 @@
+Disco · spazio usato|Disk · space used|Disco · espacio usado|Disque · espace utilisé|Laufwerk · belegter Platz
+VRAM usata|VRAM used|VRAM usada|VRAM utilisée|Belegter VRAM
+Campioni|Samples|Muestras|Échantillons|Messwerte
+Media|Average|Media|Moyenne|Durchschnitt
+Misura scaduta. In attesa di nuovi dati.|Reading expired. Waiting for new data.|Medición caducada. Esperando nuevos datos.|Mesure expirée. En attente de nouvelles données.|Messwert veraltet. Warten auf neue Daten.
+In attesa della prima risposta con conteggio dei token|Waiting for the first reply with a token count|Esperando la primera respuesta con recuento de tokens|En attente de la première réponse avec un décompte de jetons|Warten auf die erste Antwort mit Tokenanzahl

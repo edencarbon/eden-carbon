@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { ArrowRight, Clapperboard, Dices, Image, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
 import { initialText } from '../../launch/open'
 import { useSetupSource } from '../../continuity'
 import { continuity, generationExit, mediaCard, recoverMedia } from '../../continuity/session'
 import { api, formatBytes, go, notify, open, route, useStateData } from '../../client'
 import { regional, tr } from '../../i18n'
-import { useSetup } from '../../setup/service'
+import { useFfmpeg } from '../useFfmpeg'
 import { Button, Dialog, Select } from '../../ui'
 import { generating } from './handoff'
 import { errorText, Session } from './session'
@@ -27,10 +27,6 @@ const phases: Record<Stage, string> = {
   frames: 'Lettura dei fotogrammi',
   save: 'Esportazione in corso',
   open: 'Preparazione anteprima',
-}
-type ComponentStatus = {
-  installed: { ffmpeg?: unknown }
-  items: { code: string; license: string; bytes: number }[]
 }
 function Pending({ session, managed }: { session: Session; managed: boolean }) {
   const { job } = session.get()
@@ -61,40 +57,50 @@ function Prompt({ value, change, video, negative = false }: {
 }) {
   const max = negative ? 350 : 700
   const count = length(value)
+  const countId = useId()
+  const label = tr(negative ? 'Prompt negativo' : video
+    ? 'Descrivi la scena e il movimento del soggetto o della camera.'
+    : 'Descrivi il soggetto, la luce e lo stile dell’immagine.')
   const hint = negative ? 'Elementi da evitare, se presenti' : video ?
     'Una barca di carta scivola sulla superficie di un lago al tramonto. La camera la segue.' :
     'Una casa di vetro immersa nella nebbia, luce soffusa del mattino, fotografia analogica'
   return <label className="gen-prompt">
-    <span>{tr(negative ? 'Prompt negativo' : 'Prompt')}<small>{count} / {max}</small></span>
+    <span className={negative ? undefined : 'gen-title'}>
+      {label}<small id={countId}>{count} / {max}</small>
+    </span>
     <textarea rows={negative ? 2 : 4} dir="auto" spellCheck={false} autoComplete="off" maxLength={max * 2}
-      value={value} aria-invalid={count > max} placeholder={tr(hint)}
+      value={value} aria-label={label} aria-describedby={countId} aria-invalid={count > max} placeholder={tr(hint)}
       onChange={event => change(event.currentTarget.value)}/>
   </label>
 }
-function Controls({ recipe, value, patch, advanced }: {
-  recipe: Recipe; value: Draft; patch: (update: Partial<Draft>) => void; advanced: boolean
+function Controls({ recipe, value, patch }: {
+  recipe: Recipe; value: Draft; patch: (update: Partial<Draft>) => void
 }) {
   const video = recipe.fps > 0
   return <>
     <Prompt value={value.prompt} video={video} change={prompt => patch({ prompt })}/>
-    <div className="gen-inputs">
+    <div className="gen-inputs gen-format">
       <div>
         <span>{tr('Formato')}</span>
         <Select label={tr('Formato')} value={dimension(value.width, value.height)}
-          items={recipe.sizes.map(([width, height]) => dimension(width, height))}
+          items={recipe.sizes.map<[string, string]>(([width, height]) => {
+            const orientation = tr(width === height ? 'Quadrato' : width > height ? 'Orizzontale' : 'Verticale')
+            const size = dimension(width, height)
+            return [size, orientation + ' · ' + size]
+          })}
           onChange={text => {
             const size = recipe.sizes.find(([w, h]) => dimension(w, h) === text)
             if (size) patch({ width: size[0], height: size[1] })
           }}/>
       </div>
       {video && <div>
-        <span>{tr('Fotogrammi')}</span>
-        <Select label={tr('Fotogrammi')} value={String(value.frames)}
-          items={recipe.frames.map(n => [String(n), duration(n, recipe.fps)])}
+        <span>{tr('Durata')}</span>
+        <Select label={tr('Durata')} value={String(value.frames)}
+          items={recipe.frames.map(n => [String(n), duration(n, recipe.fps, false)])}
           onChange={n => patch({ frames: Number(n) })}/>
       </div>}
     </div>
-    <details className="gen-tuning" key={recipe.recipe} open={advanced || undefined}>
+    <details className="gen-tuning" key={recipe.recipe}>
       <summary><SlidersHorizontal size={16}/> {tr('Parametri di generazione')}</summary>
       <div className="gen-controls">
         <Prompt value={value.negative} negative video={video} change={negative => patch({ negative })}/>
@@ -121,12 +127,14 @@ function Controls({ recipe, value, patch, advanced }: {
   </>
 }
 
-function Workspace({ catalog, project, components, installing, advanced, blocked, offline }: {
-  catalog: Catalog; project: string; components?: ComponentStatus; advanced: boolean; blocked: string
-  installing: boolean; offline: boolean
+function Workspace({ catalog, project, blocked, offline }: {
+  catalog: Catalog; project: string; blocked: string; offline: boolean
 }) {
-  const ffmpeg = !!components?.installed?.ffmpeg
-  const info = components?.items?.find(item => item.code === 'ffmpeg')
+  const { phase, info, recheck } = useFfmpeg(project)
+  const ffmpeg = phase === 'ready'
+  const ffmpegNotice = phase === 'installing' ? 'Installazione di FFmpeg in corso. Puoi comunque salvare i fotogrammi in ZIP.' :
+    phase === 'checking' ? 'Verifica di FFmpeg' :
+    phase === 'unknown' ? 'Stato di FFmpeg non disponibile. Puoi comunque salvare i fotogrammi in ZIP.' : ''
   const [session] = useState(() => new Session(project, api, () => generating(project)))
   const { job, check, result, error, notice } = useSyncExternalStore(session.subscribe, session.get)
   const page = route.use()
@@ -205,11 +213,12 @@ function Workspace({ catalog, project, components, installing, advanced, blocked
               }}><Icon size={18}/>{tr(item.fps ? 'Video' : 'Immagine')}</Button>
           })}
         </div>
-        <div className="gen-bar">
+        <Controls recipe={recipe} value={value} patch={patch}/>
+        <div className="gen-bar gen-recipe">
+          <span>{tr(check || result ? 'Modello' : 'Modello richiesto')}</span>
           <h3>{recipe.name}</h3>
           <span>{formatBytes(modelBytes(recipe))}</span>
         </div>
-        <Controls recipe={recipe} value={value} patch={patch} advanced={advanced}/>
       </fieldset>
       <div className="gen-submit">
         {portable.failure && <>
@@ -228,7 +237,11 @@ function Workspace({ catalog, project, components, installing, advanced, blocked
           <Button onClick={() => show('remove')}>{tr('Nuova generazione')}</Button> :
           check ? <>
             <div className="gen-check">
-              <ShieldCheck size={18}/><span>ComfyUI · 127.0.0.1:{check.port}</span>
+              <ShieldCheck size={18} aria-hidden/>
+              <span role="status">
+                {tr('Modello verificato')}
+                {!managed && <small>ComfyUI · 127.0.0.1:{check.port}</small>}
+              </span>
               <Button className="plain small" onClick={session.clear}>{tr('Disconnetti')}</Button>
             </div>
             <Button primary disabled={!!blocked || !valid.ok} onClick={() => show('review')}>
@@ -246,17 +259,22 @@ function Workspace({ catalog, project, components, installing, advanced, blocked
               blocked={!!blocked || portable.other || !!portable.failure}
               launch={() => show('launch')} setup={() => show('setup')}/>}
             {!valid.ok && !!value.prompt && <small role="status">{tr(valid.reason)}</small>}
-            {video && !ffmpeg && !installing && <div className="gen-ffmpeg">
-              <small>{tr('Puoi salvare i fotogrammi in ZIP. Per WebM installa FFmpeg prima di iniziare.')}
-                {info && <><br/>{formatBytes(info.bytes)} · {info.license}</>}
-              </small>
-              <Button className="small" onClick={() => go('components', 'ffmpeg')}>{tr('Installa FFmpeg')}</Button>
-            </div>}
           </>}
+        {video && !ffmpeg && !job && !result && <div className="gen-ffmpeg">
+          <small>{tr(ffmpegNotice || 'Puoi salvare i fotogrammi in ZIP. Per WebM installa FFmpeg prima di iniziare.')}
+            {info && <><br/>{formatBytes(info.bytes)} · {info.license}</>}
+          </small>
+          {(phase === 'missing' || phase === 'unknown') &&
+            <Button className="small" onClick={() => go('components', 'ffmpeg')}>
+              {tr(phase === 'missing' ? 'Installa FFmpeg' : 'Apri Componenti')}
+            </Button>}
+        </div>}
+        {video && !job && phase === 'unknown' &&
+          <Button className="small" onClick={recheck}>{tr('Ricontrolla FFmpeg')}</Button>}
       </div>
     </section>
     {result && !blocked
-      ? <Output key={result.result} session={session} project={project} result={result} ffmpeg={ffmpeg}
+      ? <Output key={result.result} session={session} project={project} result={result} ffmpeg={ffmpeg} ffmpegNotice={ffmpegNotice}
           busy={!!job || modal === 'remove'} remove={() => show('remove')}/>
       : <Placeholder recipe={recipe} draft={value}/>}
     {modal === 'remove' && result && !job &&
@@ -282,11 +300,7 @@ function Workspace({ catalog, project, components, installing, advanced, blocked
 
 export default function Generation() {
   const state = useStateData()
-  const task = useSetup()
-  const profile = state.profile.id
-  const installing = task?.plan.code === 'ffmpeg' && task.plan.scope.profile === profile && !task.finished
   const [catalog, load] = useState<Catalog>()
-  const [record, available] = useState<{ profile: string; status: ComponentStatus }>()
   const [failure, fail] = useState('')
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -298,21 +312,11 @@ export default function Generation() {
     }).catch(error => { if (current) fail(errorText(error)) })
     return () => { current = false }
   }, [state.project, attempt])
-  // Setup continues after leaving Components. Read the actual inventory
-  // on either outcome without reloading recipes or replacing the preview.
-  useEffect(() => {
-    if (installing) { available(undefined); return }
-    let current = true
-    void api<ComponentStatus>('component.status', { project: state.project })
-      .then(status => { if (current) available({ profile, status }) })
-      .catch(() => { if (current) available(undefined) })
-    return () => { current = false }
-  }, [profile, state.project, attempt, installing])
   if (failure) return <div className="gen-loading"><Warning message={failure}/>
     <Button onClick={() => retry(n => n + 1)}>{tr('Riprova')}</Button></div>
   if (!catalog) return <div role="status">{tr('Apertura…')}</div>
-  return <Workspace key={state.project} project={state.project} catalog={catalog} installing={installing}
-    components={!installing && record?.profile === profile ? record.status : undefined}
-    advanced={state.profile.mode === 'advanced'} blocked={forbidden(state)}
-    offline={state.profile.offline && !state.stopped && !state.paused}/>
+  return <div className="gen-layout">
+    <Workspace key={state.project} project={state.project} catalog={catalog}
+      blocked={forbidden(state)} offline={state.profile.offline && !state.stopped && !state.paused}/>
+  </div>
 }

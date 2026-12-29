@@ -148,7 +148,9 @@ export default function TeamBoard({ agents, panel }: Props) {
   }
   const locked = !!job || !!current?.error || waiting
   const minimum = jobs.size ? team?.data.teamBudget ?? 1 : 1
-  const canSave = enabled(plan) && steps.every(x => names.has(x.agent)) && !current?.error
+  // Recorded steps are locked and use the settings saved with their job.
+  // Copies have no job history, so every step in a copy still needs a profile.
+  const canSave = enabled(plan) && steps.every(x => jobs.has(x.id) || names.has(x.agent)) && !current?.error
     && (plan.teamBudget === undefined || plan.teamBudget >= minimum)
   const copy = () => edit({ name: tr('{name} · copia', { name: active.name }).slice(0, 48),
     data: { ...plan, teamBudget: plan.teamBudget ?? s.settings.budget } })

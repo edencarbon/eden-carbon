@@ -3,7 +3,7 @@ import { BookOpenText, ChevronRight, Clipboard, Scale, Shield } from 'lucide-rea
 import { Button, Dialog, SearchBox } from './ui'
 import { api, notify } from './client'
 import { language, tr } from './i18n'
-import { RichText } from './Chat'
+import { RichText } from './chat-layout/RichText'
 import readme from '../README.md?raw'
 import readmeIt from '../README.it.md?raw'
 import privacy from '../PRIVACY.md?raw'
@@ -147,7 +147,7 @@ function Doc({ name, close }: { name: Key; close: () => void }) {
       title={tr(title)}
       onClose={close}
       footer={
-        <Button data-focus onClick={close}>
+        <Button data-focus={name === 'guide' ? undefined : true} onClick={close}>
           {tr('Chiudi')}
         </Button>
       }
@@ -155,11 +155,25 @@ function Doc({ name, close }: { name: Key; close: () => void }) {
       <div className="reference-body">
         {name === 'guide' && (
           <>
-            <div className="inline">
-              <Button className="small" primary={!italian} onClick={() => select(false)}>
+            <div className="inline" role="group" aria-label={tr('Lingua')}>
+              <Button
+                className="small"
+                lang="en"
+                aria-pressed={!italian}
+                data-focus={!italian || undefined}
+                primary={!italian}
+                onClick={() => select(false)}
+              >
                 English
               </Button>
-              <Button className="small" primary={italian} onClick={() => select(true)}>
+              <Button
+                className="small"
+                lang="it"
+                aria-pressed={italian}
+                data-focus={italian || undefined}
+                primary={italian}
+                onClick={() => select(true)}
+              >
                 Italiano
               </Button>
             </div>

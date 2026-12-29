@@ -1,0 +1,14 @@
+Onda della Home|Home wave|Onda de inicio|Vague de l’accueil|Welle auf der Startseite
+La pausa ferma solo il logo e i punti della Home.|Pausing stops only the logo and dots on Home.|La pausa solo detiene el logotipo y los puntos de la pantalla de inicio.|La pause fige uniquement le logo et les points de l’accueil.|Die Pause hält nur das Logo und die Punkte auf der Startseite an.
+L’onda richiede lo sfondo interattivo e le animazioni attive.|The wave needs the interactive background and animations turned on.|La onda requiere el fondo interactivo y las animaciones activadas.|La vague nécessite un arrière-plan interactif et des animations activées.|Die Welle benötigt einen interaktiven Hintergrund und aktivierte Animationen.
+Interattivo|Interactive|Interactivo|Interactif|Interaktiv
+Statico|Still|Estático|Statique|Statisch
+Spento|Off|Apagado|Désactivé|Aus
+Sfondo EDEN|EDEN background|Fondo EDEN|Arrière-plan EDEN|EDEN-Hintergrund
+Solo il colore del tema.|Use the theme background only.|Solo el color del tema.|Utilise uniquement la couleur du thème.|Nur die Hintergrundfarbe des Designs.
+Il logo e i punti restano fermi.|The logo and dots stay still.|El logotipo y los puntos permanecen fijos.|Le logo et les points restent immobiles.|Logo und Punkte bleiben unbewegt.
+Muovi il puntatore sui punti per spostarli.|Move your pointer over the dots to scatter them.|Mueve el puntero sobre los puntos para desplazarlos.|Passez le pointeur sur les points pour les déplacer.|Bewege den Zeiger über die Punkte, um sie zu verschieben.
+I punti restano fermi finché le animazioni sono disattivate.|The dots stay still while animations are off.|Los puntos permanecen fijos mientras las animaciones estén desactivadas.|Les points restent immobiles lorsque les animations sont désactivées.|Die Punkte bleiben bei deaktivierten Animationen unbewegt.
+Sfondo non disponibile|Background unavailable|Fondo no disponible|Arrière-plan indisponible|Hintergrund nicht verfügbar
+Riprendi l’onda|Resume wave|Reanudar la onda|Relancer la vague|Welle fortsetzen
+Metti in pausa l’onda|Pause wave|Pausar la onda|Mettre la vague en pause|Welle pausieren

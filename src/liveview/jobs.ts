@@ -1,4 +1,4 @@
-import type {Job, Message} from '../types'
+import type {Job, Message, State} from '../types'
 
 export type Entry = {status:string; at:number; info:string}
 export type JobAction = 'start' | 'pause' | 'cancel'
@@ -46,6 +46,9 @@ export function linked(job:Job) {
 export function isVoiceTurn(job:Job) {
   return job.spec?.voiceCall === true
 }
+export function canRepeat(job:Job) {
+  return job.kind !== 'routine' && !job.chatDeleted && !linked(job) && !isVoiceTurn(job)
+}
 export function bench(job:Job) {
   return job.kind === 'benchmark' || job.kind === 'servicebench'
 }
@@ -53,7 +56,7 @@ export function bench(job:Job) {
 // The service checks ownership, live status and attempt count again in job.action.
 export function actions(job:Job, stopped:boolean):JobAction[] {
   const out:JobAction[] = []
-  if (job.kind !== 'routine' && !linked(job) && !isVoiceTurn(job)) {
+  if (canRepeat(job)) {
     if (!stopped && job.attempt < 3 && ['draft','paused','interrupted','error'].includes(job.status)) out.push('start')
     if (!stopped && ['running','queued'].includes(job.status)) out.push('pause')
   }
@@ -63,7 +66,14 @@ export function actions(job:Job, stopped:boolean):JobAction[] {
 
 export function sameTarget(project:string, selected:Job, activeProject:string, current?:Job) {
   return !!current && project === activeProject && selected.id === current.id &&
-    selected.attempt === current.attempt && selected.status === current.status
+    selected.attempt === current.attempt && selected.status === current.status &&
+    !!selected.chatDeleted === !!current.chatDeleted
+}
+
+export function allowedNow(owner:State, job:Job, state:State|null, action:JobAction) {
+  const target = state?.jobs.find(row => row.id === job.id)
+  return !!state && state.profile.id === owner.profile.id && !!target &&
+    sameTarget(owner.project,job,state.project,target) && actions(target,state.stopped).includes(action)
 }
 
 export function timestamp(n:number) {

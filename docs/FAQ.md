@@ -20,7 +20,7 @@ The built-in comparison supports files up to **128 MiB**. Use the manual check f
 
 ### Check a file manually
 
-1. Open PowerShell in the folder containing both downloads. For version 0.5.11, run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\EDEN-Carbon-Setup-0.5.11-x64.exe'`. For another version, use its exact filename. This command only reads the file.
+1. Open PowerShell in the folder containing both downloads. For version 0.5.16, run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\EDEN-Carbon-Setup-0.5.16-x64.exe'`. For another version, use its exact filename. This command only reads the file.
 2. Compare all 64 hexadecimal characters with the line for that filename in `SHA256SUMS.txt` and the release notes. Letter case does not matter. **Stop if a reference is missing, the values differ or you have doubts about the source.**
 3. Installation is a separate step. Save your work, back up your projects and close EDEN before starting the verified installer yourself. Check the file again if it changes.
 
@@ -40,7 +40,7 @@ La verifica integrata funziona con file fino a **128 MiB**. Per file più grandi
 
 ### Controllo manuale
 
-1. Apri PowerShell nella cartella dei due file scaricati. Per la versione 0.5.11 esegui `Get-FileHash -Algorithm SHA256 -LiteralPath '.\EDEN-Carbon-Setup-0.5.11-x64.exe'`. Per un’altra versione usa il nome esatto del relativo file. Il comando legge soltanto il file.
+1. Apri PowerShell nella cartella dei due file scaricati. Per la versione 0.5.16 esegui `Get-FileHash -Algorithm SHA256 -LiteralPath '.\EDEN-Carbon-Setup-0.5.16-x64.exe'`. Per un’altra versione usa il nome esatto del relativo file. Il comando legge soltanto il file.
 2. Confronta tutti i 64 caratteri esadecimali con la riga dello stesso file in `SHA256SUMS.txt` e con le note della versione. Maiuscole e minuscole sono equivalenti. **Fermati se manca un riferimento, i valori differiscono o hai dubbi sull’origine del file.**
 3. L’installazione è un passaggio separato. Salva il lavoro, esegui una copia di sicurezza dei progetti e chiudi EDEN prima di avviare il Setup verificato. Se il file cambia, ripeti il controllo.
 
@@ -58,7 +58,7 @@ For offline use, enable **Local only** in your profile after obtaining the files
 
 ## Can I give a service a bigger context than my GGUF?
 
-Yes. Connect the service, open **Chat**, then choose the context and response limit. The settings panel shows which model will use them. With Basalt, the context per request must fit the window of the running model. Reducing the context from the menu can lower the response limit too. The menu shows the new maximum before you select it.
+Yes. Connect the service and open **Chat → Parameters → Project settings → Advanced settings**. Choose the context and response limit, then select **Apply**. The settings panel shows which model will use them. With Basalt, the context per request must fit the window of the running model. Reducing the context from the menu can lower the response limit too. The menu shows the new maximum before you select it.
 
 The two limits apply to that connection. Save a preset to reuse them later. Disconnecting or switching to a different API model clears the override and restores the local defaults, capped by the new service's window if known. Your GGUF keeps its original limits. The project's token budget still applies to the whole chat. A token budget does not set a spending limit with the provider.
 
@@ -72,11 +72,11 @@ EDEN checks available memory and the Windows commit limit before launching a loc
 
 The check allows for model size, context and a reserve for the rest of the PC. EDEN also samples memory while loading and between streamed chunks. It can stop its own local server if the reserve disappears. These checks are estimates. Other programs, GPU memory, external services and periods without a response can affect the result.
 
-In **Advanced** mode, open **Engines and GPU** and compare the devices available on your machine with the same model, prompt and context. Measurements describe that workload. For an existing Basalt, Strata or Ollama service, check the endpoint and model in **Connections**.
+Open **Tools → Models and services → Engines and GPU → Comparison**. Compare devices with the same model, prompt and context. Measurements describe that workload. For an existing Basalt, Strata or Ollama service, check the endpoint and model in **Home → Connections → Manual server**.
 
 ## Can I pause GPU monitoring?
 
-In **Settings → Engines and components** turn **GPU monitoring** off. Home and System continue to show CPU and memory.
+In **Settings → Engines and components** turn **GPU monitoring** off. To see CPU and memory readings, open **Tools → System** and select **System**.
 
 For one launch in your usual profile, choose [EDEN Carbon (Light)](CHAT-AND-PROFILES.md#open-eden-without-starting-a-model) or run `& ".\EDEN Carbon.exe" --light` in PowerShell from the application folder. The older `--no-gpu-monitor` option on its own opens the standard profile and may still start a model. Neither option changes your preferences.
 
@@ -84,7 +84,7 @@ The setting controls periodic queries for GPU statistics. Engine discovery, benc
 
 ## How can I try an automation without sharing my files?
 
-Use the [sample meeting note](AUTOMATIONS.md). Save the note, choose **Automate**, set a goal and check **Preview and costs**. Select **Save the result as a new note** only if you want to keep a separate result. Review each step before starting the sequence.
+Use the [sample meeting note](AUTOMATIONS.md). Save the note, choose **Automate** and set a goal. Select **Save the result as a new note** only if you want to keep a separate result. Choose **Review plan** and check each step before starting the sequence.
 
 If **Suggest steps with local AI** is unavailable, enter a goal, select an installed local model and check whether work is paused or stopped. Asking for a suggestion sends the goal to a local coordinator. Review the suggested steps before approving a run. You can also write the steps yourself.
 
@@ -105,7 +105,7 @@ If **Suggest steps with local AI** is unavailable, enter a goal, select an insta
 
 Open **Spaces** to select a project. Check its archive or trash if an item is missing. To recover a removed space, open **Deleted spaces**. Before a permanent deletion, confirm you have the right backup and a copy of any external media you still need.
 
-Use **More → Backup** to create a project archive. Use **Library → Folders** for a readable exchange of notes and supported attachments. An export can include material excluded from AI memory. The workspace and these copies are unencrypted. Store them privately and keep separate copies of external files.
+Use **Tools → System → Backup** to create a project archive. Use **Tools → Notes and research → Library → Folders** for a readable exchange of notes and supported attachments. An export can include material excluded from AI memory. The workspace and these copies are unencrypted. Store them privately and keep separate copies of external files.
 
 ## How do I report a problem?
 

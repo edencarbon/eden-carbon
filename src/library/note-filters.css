@@ -60,6 +60,12 @@
 .nt-choice > span:nth-child(2) { color: var(--dim); flex: none }
 .nt-notice, .nt-guide[open] { display: grid; gap: .45rem }
 .nt-notice small { color: var(--slate) }
+.note-filters .button.nt-reset {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .nt-guide { font-size: .93rem; color: var(--slate) }
 .nt-panel .nt-guide > summary { color: var(--slate); margin: 0 }
 .nt-guide > p { margin: .55rem 0 }

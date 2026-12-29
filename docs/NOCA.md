@@ -10,7 +10,7 @@ EDEN runs [NVIDIA-Labs Open Computer Agent (NOCA)](https://github.com/NVIDIA/NOC
 
 You can also use [one agent](AGENTS-GUIDE.md), [several roles sharing a model](local-assistant.md#compare-answers-from-several-roles) or [automations](AUTOMATIONS.md) without NOCA.
 
-Enter `/noca status` in **Chat** to check the session without starting it. Enter `/noca help` to choose an example and edit it in the chat box. For the full page, enter `/noca` or open **Agents → Profiles → NVIDIA NOCA**. Follow **Next step**. If the environment is already installed, you can go straight to [Basalt for NOCA](#basalt-for-noca-on-windows) or [a temporary desktop](NOCA-CONTROLS.md#use-a-temporary-linux-desktop).
+Enter `/noca status` in **Chat** to check the session without starting it. Enter `/noca help` to choose an example and edit it in the chat box. For the full page, enter `/noca` or select **NVIDIA NOCA** in the sidebar. Follow **Next step**. If the environment is already installed, you can go straight to [Basalt for NOCA](#basalt-for-noca-on-windows) or [a temporary desktop](NOCA-CONTROLS.md#use-a-temporary-linux-desktop).
 
 ## Prepare the workspace
 
@@ -44,7 +44,7 @@ Choose **Basalt for NOCA** to write plans with a Windows model managed by EDEN. 
 
 ### Basalt for NOCA on Windows
 
-1. If your model is already running, skip to step 2. Otherwise choose **Manage Basalt**. In **Connections → Basalt**, choose a compatible model and select **Start and connect Basalt**. If the list is empty, choose **Find Basalt models** and review a compatible download first. Press **Ctrl+K**, search for **NVIDIA NOCA** and select **Refresh**. Opening the NOCA page does not load a model.
+1. If your model is already running, skip to step 2. Otherwise choose **Manage Basalt**. In **Connections → Basalt on this PC**, choose a compatible model and select **Start and connect Basalt**. If the list is empty, choose **Find Basalt models** and review a compatible download first. Press **Ctrl+K**, search for **NVIDIA NOCA** and select **Refresh**. Opening the NOCA page does not load a model.
 2. If a manual Linux session is open, finish any desktop work and select **Stop NOCA**. Under **Next step**, select **View connection**, then **Review connection**. Check the Windows loopback port and the model ID. Both NOCA roles use this model.
 
    A personal profile without its own installation may offer **Use the default profile’s NOCA environment for this session**. Select it only if you want to reserve that environment until you stop NOCA. EDEN checks availability after you confirm. The profiles keep separate databases. The default profile and restored copies cannot borrow an environment.

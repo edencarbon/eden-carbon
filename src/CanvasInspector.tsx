@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronRight, CopyPlus, ExternalLink, RotateCcw, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronRight, CopyPlus, ExternalLink, List, Minus, RotateCcw, Trash2 } from 'lucide-react'
 import { Button, Select } from './ui'
 import { tr } from './i18n'
 import { content, innerCards, limits, type Board, type Card, type Line } from './canvasData'
@@ -62,19 +62,19 @@ export function Inspector({
   const others = entries.filter((x) => x.card.id !== card?.id)
   const links = board.edges.filter((l) => l.fromNode === card?.id || l.toNode === card?.id)
   const directions = [
-    ['→', '→'],
-    ['←', '←'],
-    ['↔', '↔'],
-    ['—', '—'],
+    ['→', '→  ' + tr('Verso la seconda scheda')],
+    ['←', '←  ' + tr('Verso la prima scheda')],
+    ['↔', '↔  ' + tr('Entrambe le direzioni')],
+    ['—', '—  ' + tr('Senza frecce')],
   ] as [string, string][]
   const end = line?.fromEnd === 'arrow' ? (line.toEnd === 'none' ? '←' : '↔') : line?.toEnd === 'none' ? '—' : '→'
   return (
-    <aside className="panel cv-inspector">
+    <aside className="panel cv-inspector" id="cv-inspector" aria-label={tr(card || line ? 'Proprietà' : 'Indice')}>
       <div className="inline spread">
         <h2>{tr(card ? kinds[card.type] : line ? 'Collegamento' : 'Indice')}</h2>
         {card || line ? (
-          <Button className="icon" label={tr('Mostra indice')} onClick={() => pick('', 'card')}>
-            <X />
+          <Button className="small plain cv-show-index" label={tr('Mostra indice')} onClick={() => pick('', 'card')}>
+            <List size={16} aria-hidden />{tr('Indice')}
           </Button>
         ) : (
           <small>{entries.length}</small>
@@ -109,7 +109,8 @@ export function Inspector({
                 className="cv-editor"
                 rows={card.type === 'text' ? 6 : 2}
                 spellCheck={card.type === 'text'}
-                placeholder={tr('Scrivi nella scheda…')}
+                placeholder={card.type === 'link' ? 'https://…' : tr(card.type === 'group' ? 'Nome gruppo'
+                  : card.type === 'file' ? 'Percorso nel documento' : 'Scrivi nella scheda…')}
                 value={value}
                 maxLength={card.type === 'text' ? limits.text : card.type === 'link' ? 8192 : 4096}
                 onChange={(e) => {
@@ -138,7 +139,8 @@ export function Inspector({
                 ')'}
             </small>
           )}
-          <div className="cv-size">
+          <details className="cv-size">
+            <summary>{tr('Dimensioni scheda')} <span>{card.width} × {card.height}</span></summary>
             {(['width', 'height'] as const).map((field) => (
               <label key={card.id + field + card[field]}>
                 {tr(field === 'width' ? 'Larghezza' : 'Altezza')}
@@ -161,29 +163,36 @@ export function Inspector({
                 />
               </label>
             ))}
-          </div>
+          </details>
           <Swatches color={card.color} change={(color) => cardEdit({ ...card, color })} />
           <div className="cv-connections">
             <h3>
               {tr('Collegamenti')} <small>{links.length}</small>
             </h3>
-            <Select
+            {others.length ? <Select
               label={tr('Collega a…')}
               value=""
               onChange={(v) => v && linkTo(v)}
-              disabled={!others.length || board.edges.length >= limits.edges}
+              disabled={board.edges.length >= limits.edges}
               items={[
                 ['', tr('Collega a…')],
                 ...others.map((x) => [x.card.id, name(x.card.id)] as [string, string]),
               ]}
-            />
-            {links.map((edge) => (
-              <Button className="cv-list-item" key={edge.id} onClick={() => pick(edge.id, 'line')}>
-                <ArrowRight size={17} />
-                <span>{edge.label || name(edge.fromNode === card.id ? edge.toNode : edge.fromNode)}</span>
-                <ChevronRight size={15} />
-              </Button>
-            ))}
+            /> : <small>{tr('Aggiungi una seconda scheda per creare un collegamento.')}</small>}
+            {links.map((edge) => {
+              const from = edge.fromNode === card.id
+              const toward = from ? edge.fromEnd === 'arrow' : edge.toEnd !== 'none'
+              const away = from ? edge.toEnd !== 'none' : edge.fromEnd === 'arrow'
+              const Arrow = toward ? (away ? ArrowLeftRight : ArrowLeft) : away ? ArrowRight : Minus
+              const other = name(from ? edge.toNode : edge.fromNode)
+              return (
+                <Button className="cv-list-item" key={edge.id} title={other} onClick={() => pick(edge.id, 'line')}>
+                  <Arrow size={17} aria-hidden />
+                  <span>{edge.label || other}</span>
+                  <ChevronRight size={15} aria-hidden />
+                </Button>
+              )
+            })}
           </div>
         </>
       ) : line ? (
@@ -218,24 +227,18 @@ export function Inspector({
         </>
       ) : (
         <>
-          {entries.length > 0 ? (
-            <div className="cv-index">
-              {entries.map((x) => {
-                const Icon = icons[x.card.type]
-                return (
-                  <Button key={x.card.id} className="cv-list-item" onClick={() => pick(x.card.id, 'card')}>
-                    <Icon size={17} />
-                    <span>{name(x.card.id)}</span>
-                    <ChevronRight size={15} />
-                  </Button>
-                )
-              })}
-            </div>
-          ) : (
-            <p className="muted">
-              {tr('Ogni Canvas appartiene al progetto aperto. Le note originali restano nella Biblioteca.')}
-            </p>
-          )}
+          <div className="cv-index">
+            {entries.map((x) => {
+              const Icon = icons[x.card.type]
+              return (
+                <Button key={x.card.id} className="cv-list-item" title={heading(x)} onClick={() => pick(x.card.id, 'card')}>
+                  <Icon size={17} aria-hidden />
+                  <span>{name(x.card.id)}</span>
+                  <ChevronRight size={15} aria-hidden />
+                </Button>
+              )
+            })}
+          </div>
           <p className="cv-hint">
             {tr('Seleziona una scheda per modificarla o usa la rotella per ingrandire la tela.')}
           </p>

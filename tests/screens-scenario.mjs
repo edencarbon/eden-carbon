@@ -1,11 +1,12 @@
 import {strict as assert} from 'node:assert'
+import {navigateTo} from './hud-navigation.mjs'
 
 // For the offline isolated-ui runner only. Never invoke an unguarded picker.
 export async function screensScenario(page,expect,problems,capture){
   const screen=key=>page.locator('[data-screen="'+key+'"]')
   const display=n=>page.locator('[data-screen-select="'+n+'"]')
   const dialog=page.locator('dialog[open]')
-  const home=page.locator('button[data-view=home]')
+  const home=()=>navigateTo(page,'home')
   const enter=page.locator('.easy-links').getByRole('button',{name:'Screens',exact:true})
   const map=screen('map'),video=screen('view'),start=screen('start'),stop=screen('stop')
   const windows=screen('windows'),focus=screen('focus'),place=screen('place')
@@ -224,7 +225,7 @@ export async function screensScenario(page,expect,problems,capture){
     await switchApp.click()
     await expect.poll(async()=>(await report()).delayed).toBe(true)
     if(destination==='exit'){
-      await home.click()
+      await home()
       await expect(enter).toBeVisible()
     }else{
       await command('pause')
@@ -300,7 +301,7 @@ export async function screensScenario(page,expect,problems,capture){
   }
 
   await expect(enter).toBeVisible()
-  await expect(enter.locator('small')).toHaveText('View a screen or switch to an app')
+  await expect(enter).toHaveAccessibleDescription('View a screen or switch to an app')
   assert.equal((await check()).calls.some(m=>m.startsWith('desktop.')),false)
   await open()
   await expect(display(1)).toHaveAttribute('aria-pressed','true')
@@ -484,7 +485,7 @@ export async function screensScenario(page,expect,problems,capture){
   await replacePreview('original')
   await replacePreview('reopen')
   await sharing('window')
-  await home.click()
+  await home()
   await expect(enter).toBeVisible()
   await stopped()
 
@@ -615,7 +616,7 @@ export async function screensScenario(page,expect,problems,capture){
   await expect(page.locator('[data-desk-screens]')).toBeEnabled()
   await expect(picture).toHaveCount(0)
   assert.equal((await stopped()).created,watching.created,'Restoring must not recover a frame or start a stream')
-  await home.click()
+  await home()
   await open()
   await page.locator('.screen-desk .pagehead').getByRole('button',{name:'Desktop assistant',exact:true}).click()
   await expect(page.locator('.desk-root')).toBeVisible()
@@ -625,11 +626,11 @@ export async function screensScenario(page,expect,problems,capture){
   // This PC is navigation only. No desktop grants, frames or audit records
   // are requested by the shortcut. Neither the app name nor the target key
   // comes from the user's command or is written to the chat.
-  await home.click()
+  await home()
   await command('en')
   await fit(1366,840)
   const beforePc=await check()
-  await page.locator('nav [data-view="chat"]').click()
+  await navigateTo(page,'chat')
   const composer=page.locator('.view-chat .composer textarea')
   await expect(composer).toHaveValue(beforePc.draft)
   await composer.fill('/noca pc Sample Notes')
@@ -643,7 +644,7 @@ export async function screensScenario(page,expect,problems,capture){
   await expect(organize).toBeEnabled()
   await expect(apps).toHaveCount(0)
   await check()
-  await home.click()
+  await home()
   await expect(enter).toBeVisible()
   await page.keyboard.press('Control+k')
   const pc=dialog.locator('.palette').getByRole('combobox')
@@ -731,7 +732,7 @@ export async function screensScenario(page,expect,problems,capture){
     if(end==='escape')await page.keyboard.press('Escape')
     if(end==='pause')await command('pause')
     if(end==='minimize')await command('pc-minimize')
-    if(end==='leave')await home.click()
+    if(end==='leave')await home()
     await expect.poll(async()=>(await report()).pcRevoked).toBe(true)
     if(end==='button'||end==='escape'){
       await expect(screen('pc-pending')).toContainText('Cancellation requested')

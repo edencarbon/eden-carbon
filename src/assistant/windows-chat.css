@@ -1,0 +1,27 @@
+.windows-chat,
+.windows-chat .screen-board,
+.windows-chat .pc-note,
+.windows-chat .pc-routes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .8rem;
+  overflow-wrap: anywhere;
+}
+.windows-chat :is(p,h3) { margin: 0; line-height: 1.45 }
+.windows-chat :is(.pc-local,.pc-note h3,[data-screen="listed"] li) {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+.windows-chat small { display: block; color: var(--dim); line-height: 1.45 }
+.windows-chat svg { flex: none }
+.windows-chat .screen-devices.panel { padding: .8rem; gap: .65rem }
+.windows-chat .screen-devices h2 { font-size: 1.06rem }
+.windows-chat .screen-switch { grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)) }
+.windows-chat .screen-switch .button { min-height: 3.25rem; padding: .5rem; gap: .5rem }
+.windows-chat .button { white-space: normal; min-width: 0; max-width: 100%; line-height: 1.35 }
+.windows-chat [data-screen="listed"] { display: grid; gap: .5rem; list-style: none; margin: 0; padding: 0 }
+.windows-chat .pc-routes { gap: .15rem }
+.windows-chat .pc-routes>.button { text-align: left; justify-content: flex-start; padding: .55rem .65rem; gap: .8rem }
+.windows-chat .pc-routes span { flex: 1; min-width: 0 }
+.windows-chat .pc-note>.button { justify-self: start }

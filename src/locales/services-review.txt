@@ -1,0 +1,3 @@
+Accesso al catalogo verificato|Catalog access verified|Acceso al catálogo verificado|Accès au catalogue vérifié|Zugriff auf den Katalog bestätigt
+Modello attivo in chat|Active chat model|Modelo activo en el chat|Modèle actif dans la discussion|Aktives Chatmodell
+Torna al modello attivo|Back to active model|Volver al modelo activo|Revenir au modèle actif|Zurück zum aktiven Modell

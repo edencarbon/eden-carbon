@@ -1,4 +1,6 @@
 import type { Note } from '../types'
+import {forgetHomeDrafts} from '../launch/homeDraft.ts'
+import {forgetChatDrafts} from '../chat-layout/draftBuffer.ts'
 
 export type NoteDraft = {
   title:string
@@ -71,7 +73,31 @@ export function noteDrafts(project:string,reports:boolean) {
   return {get,ids,last,put,remove}
 }
 
+// Library includes reports. Reopen an existing report draft from either view
+// without migrating it or merging two independently edited, pre-existing drafts.
+// A blank new note and a blank new report still have distinct draft slots.
+export function editorDrafts(project: string, reports: boolean) {
+  const local = noteDrafts(project, reports)
+  const other = noteDrafts(project, !reports)
+  const shared = other.ids()
+  shared.delete('new')
+  for (const id of local.ids()) shared.delete(id)
+  const owner = (id: string) => shared.has(id) ? other : local
+  return {
+    last: local.last,
+    ids: () => new Set([...local.ids(), ...shared]),
+    get: (id: string) => owner(id).get(id),
+    put: (draft: Parameters<typeof local.put>[0]) => owner(draft.doc?.id || 'new').put(draft),
+    remove(id: string) {
+      owner(id).remove(id)
+      shared.delete(id)
+    },
+  }
+}
+
 export function forgetProjectDrafts(project:string) {
+  forgetHomeDrafts(project)
+  forgetChatDrafts(project)
   const prefix='eden.draft.'+project+'.'
   try {
     for(let i=sessionStorage.length-1;i>=0;i--) {

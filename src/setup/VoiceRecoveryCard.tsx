@@ -4,7 +4,7 @@ import {api,change,current,formatBytes,go,notify,route,stopping,telemetry,useSta
 import {tr} from '../i18n'
 import type {Inventory} from '../package-state'
 import {Button,Dialog} from '../ui'
-import {changed,invalid,sameScope} from './plan'
+import {changed,invalid,localPackageChecks,sameScope} from './plan'
 import {setupError} from './service'
 import {voiceKit,voiceRecovery,voiceRestored,type VoiceRecovery} from './voice-kit'
 import {canFetchVoiceArchive,voiceArchive} from './voice-recheck'
@@ -16,6 +16,8 @@ export function VoiceRecoveryCard({recovery,inv,locked,load}:Props){
  const s=useStateData()
  const free=telemetry.use().at(-1)?.diskFree
  const archive=recovery.kind==='archive'?voiceArchive(inv,s):undefined
+ const resume=archive?.remaining===0
+ const canCheckLocal=resume&&localPackageChecks(s,inv).some(({pin})=>pin.id===archive.pin.id)
  const canFetch=canFetchVoiceArchive(archive,s,free)
  const unavailable=tr(s.profile.offline?'Solo locale attivo':free==null?'Verifica in corso':'Spazio insufficiente')
  const scope={profile:s.profile.id,project:s.project,chat:s.chat}
@@ -32,7 +34,7 @@ export function VoiceRecoveryCard({recovery,inv,locked,load}:Props){
   recovery.kind==='archive'?tr('Per ripristinare python.exe, importa la cartella che contiene {file}.',{file:recovery.file}):
   tr('Manca {file}. EDEN può ripristinarlo dai file locali dopo aver controllato il motore.',{file:recovery.file})
  const title=tr('Ripara il motore vocale')
- const archiveTitle=tr('Scarica ZIP di Python')
+ const archiveTitle=resume?tr('Riprendi')+' · Python (ZIP)':tr('Scarica ZIP di Python')
  async function download(){
   if(disabled||!canFetch||!archive||approval!==archive.key||!sameScope(current(),scope))return
   const serial=++request.current
@@ -80,6 +82,7 @@ export function VoiceRecoveryCard({recovery,inv,locked,load}:Props){
   </div>
   <strong>CarbonVoice-1</strong>
   <p role="status">{details}</p>
+  {canCheckLocal&&<small><strong>{tr('Verifica pacchetti')}</strong> · {tr('Controlla il file sul PC e recupera un trasferimento completo senza scaricarlo di nuovo.')}</small>}
   {archive&&!archive.busy&&!canFetch&&!locked&&
    <small role="status">{unavailable}</small>}
   <div className="pkg-actions inline wrap">
@@ -87,7 +90,7 @@ export function VoiceRecoveryCard({recovery,inv,locked,load}:Props){
    {archive?.busy?<Button onClick={()=>go('downloads')}>{tr('Vedi download')}<ArrowRight size={17}/></Button>:
     recovery.kind==='archive'&&<>
      {archive&&<Button primary data-voice-archive="" disabled={disabled||!canFetch} onClick={()=>approve(archive.key)}>
-      <Download size={17}/>{archiveTitle} · {formatBytes(archive.remaining)}
+      <Download size={17}/>{archiveTitle}{!resume&&' · '+formatBytes(archive.remaining)}
      </Button>}
      <Button primary={!canFetch} disabled={disabled} onClick={proceed}><FolderOpen size={17}/>{tr('Importa cartella')}</Button>
     </>}
@@ -99,7 +102,7 @@ export function VoiceRecoveryCard({recovery,inv,locked,load}:Props){
   {archive&&approval===archive.key&&<Dialog title={archiveTitle}
    onClose={()=>{request.current++;approve(undefined);wait(false)}} footer={<>
     <Button disabled={busy} onClick={()=>approve(undefined)}>{tr('Annulla')}</Button>
-    <Button primary data-voice-archive-confirm="" disabled={disabled||!canFetch} onClick={download}>{tr('Scarica')}</Button>
+    <Button primary data-voice-archive-confirm="" disabled={disabled||!canFetch} onClick={download}>{tr(resume?'Riprendi':'Scarica')}</Button>
    </>}>
    <p>{tr('EDEN scarica solo lo ZIP. Al termine scegli «Ripara il motore vocale» per recuperare python.exe.')}</p>
    <div className="pkg-receipt">

@@ -1,9 +1,10 @@
 import {nocaControls,type NocaStatus} from '../noca-state.ts'
-import {packageProblem,type CudaInventory,type Inventory,type PackageIssues} from '../package-state.ts'
+import {isPackageHash,packageReceipt,type CudaInventory,type Inventory,type PackageIssues} from '../package-state.ts'
 import type {Catalog,State,Transfer} from '../types'
 import {voiceAssets,voiceBlocked,voiceKit,voiceParts,voiceRuntime,voiceTitle} from './voice-kit.ts'
 
 export type {CudaInventory}
+export {busyStates} from '../package-state.ts'
 export type SetupInput={s:State;inv:Inventory;cuda?:CudaInventory;noca?:NocaStatus;diskFree?:number}
 export type SetupMethod='component.install'|'cuda.install'|'noca.setup'|'noca.start'|'noca.agent'|'noca.desktop'|'files'
 export type NocaOptions=Readonly<{desktops:boolean;agent:boolean;launch?:number}>
@@ -31,7 +32,6 @@ export const windows='WSL2 non pronto. Controlla la virtualizzazione e il riavvi
 const stopFirst='Ferma la sessione NOCA prima di riavviare.'
 export const stopDesktops='Termina prima il lavoro sui desktop Linux e fermali per continuare.'
 const installed='Componente già installato'
-const hash=/^[a-f0-9]{64}$/
 export const runtimes=['python','torch-cpu','torch-cu130','ffmpeg','basalt','omnivision',voiceKit]
 const torch=['python','filelock','typing-extensions','setuptools','sympy','networkx','jinja2','fsspec','mpmath','markupsafe']
 const parts:Record<string,string[]>={
@@ -60,7 +60,6 @@ const reserve:Record<string,number>={
  noca:4*1024**3,'noca-agent':4*1024**3,'noca-repair':4*1024**3,
 }
 export const optionSpace=({desktops,agent}:NocaOptions)=>((desktops?3:0)+(agent?4:0))*1024**3
-export const busyStates=['queued','running','checking']
 export function requireSetup(ok:unknown,reason=invalid):asserts ok{
  if(!ok)throw Error(reason)
 }
@@ -100,25 +99,9 @@ export function desktopSession(n:NocaStatus){
 // Keep the receipts, staging group, and source covered by this one click
 // separate from search results, local models and unrelated downloads.
 function fileFor(pin:Catalog,s:State,issues?:PackageIssues):SetupFile{
- requireSetup(typeof pin?.id==='string'&&hash.test(pin.id)&&Number.isSafeInteger(pin.bytes)&&pin.bytes>0&&
-  !!pin.file&&!!pin.revision&&!!pin.repo&&!!pin.license&&!!pin.url&&!pin.external&&!pin.weightkit&&
-  (pin.component==='cuda'||pin.component==='package'&&!!pin.code&&!!pin.source))
- const matches=s.transfers.filter(t=>t.id===pin.id)
- requireSetup(matches.length<2)
- const t:Transfer|undefined=matches[0]
- if(!t)return {pin,ready:false,remaining:pin.bytes}
- const m=t.meta
- requireSetup(m?.id===pin.id&&m.component===pin.component&&m.revision===pin.revision&&m.bytes===pin.bytes&&
-   m.repo===pin.repo&&m.file===pin.file&&m.license===pin.license&&m.url===pin.url&&
-   (pin.component==='cuda'||m.source===pin.source)&&!m.external&&!m.weightkit&&
-   (m.code===pin.code||pin.component==='cuda'&&pin.code==='basalt-cuda'&&m.code===undefined)&&
-   t.size===pin.bytes&&Number.isSafeInteger(t.done)&&t.done>=0&&t.done<=pin.bytes&&Number.isSafeInteger(t.updated)&&
-   [...busyStates,'paused','error','cancelled','removed','done'].includes(t.state))
- const problem=packageProblem(pin,t,issues)
+ const {receipt,ready,remaining,problem}=packageReceipt(pin,s.transfers,issues)
  requireSetup(problem!=='blocked')
- const ready=t.state==='done'&&!problem
- const partial=busyStates.includes(t.state)||t.state==='paused'||t.state==='error'
- return {pin,receipt:t,ready,remaining:ready?0:partial?pin.bytes-t.done:pin.bytes}
+ return receipt?{pin,receipt,ready,remaining}:{pin,ready,remaining}
 }
 
 // These links only choose a card. Never reconstruct a group from history
@@ -251,10 +234,10 @@ export function planSetup(code:string,{s,inv,cuda,noca,diskFree}:SetupInput,opti
 }
 
 export function completed(plan:SetupPlan,{inv,s,cuda,noca}:SetupInput){
- if(plan.method==='cuda.install')return cuda?.cuda===true
+ if(plan.method==='cuda.install')return cuda?.cuda===true&&!cuda.cudaIncomplete
  if(plan.method==='component.install'){
   const result=inv.installed[plan.code]
-  if(!result?.hash||!hash.test(result.hash))return false
+  if(!result?.hash||!isPackageHash(result.hash))return false
   // Legacy OmniVision copies are still usable, but an unversioned receipt
   // cannot confirm a new installation of the pinned ONNX runtime.
   if(plan.code==='omnivision')return inv.visionIssue===undefined&&result.version===plan.files.find(f=>f.pin.code==='omnivision')?.pin.revision

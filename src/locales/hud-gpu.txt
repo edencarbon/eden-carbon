@@ -1,0 +1,7 @@
+GPU e requisiti|GPU and requirements|GPU y requisitos|GPU et prérequis|GPU und Voraussetzungen
+Dati delle schede video non disponibili.|Graphics card details unavailable.|Datos de las tarjetas gráficas no disponibles.|Informations sur les cartes graphiques indisponibles.|Informationen zu Grafikkarten nicht verfügbar.
+GGUF in memoria|Loaded GGUF|GGUF en memoria|GGUF en mémoire|Geladenes GGUF
+Per usare una GPU serve un driver compatibile. Puoi scegliere i dispositivi rilevati da llama.cpp.|A GPU needs a compatible driver. Choose from the devices detected by llama.cpp.|La GPU requiere un controlador compatible. Elige entre los dispositivos detectados por llama.cpp.|Le GPU nécessite un pilote compatible. Choisissez parmi les appareils détectés par llama.cpp.|Eine GPU braucht einen kompatiblen Treiber. Wähle aus den Geräten, die llama.cpp erkannt hat.
+Dettagli del rilevamento|Detection details|Detalles de detección|Détails de la détection|Details zur Erkennung
+Altri motori|Other engines|Otros motores|Autres moteurs|Weitere Engines
+Riduci il contesto GGUF prima di cambiare dispositivo.|Reduce the GGUF context before switching devices.|Reduce el contexto GGUF antes de cambiar de dispositivo.|Réduisez le contexte GGUF avant de changer d’appareil.|Reduziere den GGUF-Kontext vor dem Gerätewechsel.

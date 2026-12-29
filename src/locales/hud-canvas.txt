@@ -1,0 +1,9 @@
+Strumenti del Canvas|Canvas tools|Herramientas del lienzo|Outils du canevas|Leinwandwerkzeuge
+Nascondi pannello del Canvas|Hide canvas panel|Ocultar panel del lienzo|Masquer le panneau du canevas|Leinwandbereich ausblenden
+Mostra pannello del Canvas|Show canvas panel|Mostrar panel del lienzo|Afficher le panneau du canevas|Leinwandbereich einblenden
+Dimensioni scheda|Card size|Tamaño de la tarjeta|Taille de la carte|Kartengröße
+Aggiungi una seconda scheda per creare un collegamento.|Add a second card to connect the two.|Añade otra tarjeta para conectarlas.|Ajoutez une deuxième carte pour les relier.|Füge eine zweite Karte hinzu, um beide zu verbinden.
+Verso la seconda scheda|To the second card|Hacia la segunda tarjeta|Vers la deuxième carte|Zur zweiten Karte
+Verso la prima scheda|To the first card|Hacia la primera tarjeta|Vers la première carte|Zur ersten Karte
+Entrambe le direzioni|Both directions|Ambas direcciones|Dans les deux sens|Beide Richtungen
+Senza frecce|No arrows|Sin flechas|Sans flèches|Ohne Pfeile

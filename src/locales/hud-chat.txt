@@ -1,0 +1,12 @@
+Opzioni della chat|Chat options|Opciones del chat|Options de la discussion|Chat-Optionen
+Usa la cronologia|Use chat history|Usar el historial|Utiliser l’historique|Chatverlauf verwenden
+Strumenti|Tools|Herramientas|Outils|Werkzeuge
+Vai all’ultimo messaggio|Jump to the latest message|Ir al último mensaje|Aller au dernier message|Zur letzten Nachricht springen
+Carica messaggi precedenti|Load earlier messages|Cargar mensajes anteriores|Charger les messages précédents|Ältere Nachrichten laden
+Carica messaggi intermedi|Load messages in between|Cargar mensajes intermedios|Charger les messages intermédiaires|Dazwischenliegende Nachrichten laden
+I messaggi precedenti si aprono solo per la lettura. Non vengono inviati al modello.|Loading earlier messages for reading does not send them to the model.|Cargar mensajes anteriores para leerlos no los envía al modelo.|Charger les messages précédents pour les lire ne les envoie pas au modèle.|Das Laden früherer Nachrichten zum Lesen sendet sie nicht an das Modell.
+Cronologia non disponibile. Riapri la chat e riprova.|History unavailable. Reopen the chat and try again.|El historial no está disponible. Vuelve a abrir el chat e inténtalo de nuevo.|Historique indisponible. Rouvrez la discussion et réessayez.|Verlauf nicht verfügbar. Öffne den Chat erneut und versuche es noch einmal.
+Messaggi precedenti caricati. Scorri verso l’alto.|Earlier messages loaded. Scroll up to read them.|Mensajes anteriores cargados. Desplázate hacia arriba para leerlos.|Messages précédents chargés. Faites défiler vers le haut pour les lire.|Ältere Nachrichten geladen. Scrolle nach oben, um sie zu lesen.
+Il messaggio cercato non è più disponibile.|This message is no longer available.|El mensaje que buscas ya no está disponible.|Le message recherché n’est plus disponible.|Die gesuchte Nachricht ist nicht mehr verfügbar.
+Cerca di nuovo|Search again|Buscar de nuevo|Relancer la recherche|Erneut suchen
+Cronologia della chat aggiornata.|Chat history updated.|Historial del chat actualizado.|Historique de la discussion mis à jour.|Chatverlauf aktualisiert.

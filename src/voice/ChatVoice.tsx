@@ -10,7 +10,7 @@ import { confirmLocalChoice } from '../model-memory/chatChoice'
 import { pendingSwitch } from '../model-memory/chatSession'
 import { Conversation, type Activity, type Phase } from './Conversation'
 import { openVoiceModelRoute, voiceModelRoute } from './modelRoute'
-import { VoiceCheckHint, VoiceSetup } from './VoiceSetup'
+import { VoiceCheckHint, VoiceSetup, voiceInventoryError } from './VoiceSetup'
 import { canUseSpeech, needsVoiceCheck, reviewedSpeech } from '../setup/voice-recheck'
 import { SpeechControls, useSpeechOutput } from './SpeechControls'
 import { useVoiceUpdate } from './useVoiceUpdate'
@@ -84,9 +84,10 @@ function Controls({ s, stage, blocked, empty, prepare, onDictate, onActiveChange
   const [live, setLive] = useState<Live>()
   const [preparing, setPreparing] = useState(false)
   const [needsSetup, setup] = useState<{
-    mode: VoiceMode; language: Language; destination: NonNullable<ReturnType<typeof setupDestination>>
+    mode: VoiceMode; language: Language; destination: NonNullable<ReturnType<typeof setupDestination>>; retry: boolean
   }>()
   const owner = useRef<Conversation | undefined>(undefined)
+  const pauseHint = useId()
   const actions = useRef<HTMLDivElement>(null)
   const endButton = useRef<HTMLDivElement>(null)
   const lastAction = useRef<HTMLElement | null>(null)
@@ -106,7 +107,8 @@ function Controls({ s, stage, blocked, empty, prepare, onDictate, onActiveChange
   const { readers, reader, rate, volume, change } = useSpeechOutput(s.profile.id, settings.language, call ? inventory : undefined)
   const dictation = inventory.engines.find((e) => e.id === settings.recognizer)?.name ||
     (settings.recognizer === 'whisper' ? 'Whisper Tiny' : '')
-  const missingSetup = !!review?.error || !!review?.inventory && (!settings.recognizer || call && !reader)
+  const missingSetup = !!review?.inventory && (!settings.recognizer || call && !reader)
+  const setupLabel = tr(needsSetup?.retry ? 'Aggiorna voci' : 'Configura voce')
   const localModel = callTarget(s)
   const awaitingChoice = call && !!s.previousManaged && !s.connection?.active
   const nextModel = call && !localModel ? voiceModelRoute(s) : undefined
@@ -150,7 +152,7 @@ function Controls({ s, stage, blocked, empty, prepare, onDictate, onActiveChange
     const {mode, language, inventory} = review
     const destination = review.error ? 'review' : inventory &&
       (needsVoiceCheck(s.profile.id) ? 'voice' : setupDestination(mode, inventory, language))
-    setup(destination ? {mode, language, destination} : undefined)
+    setup(destination ? {mode, language, destination, retry: !!review.error} : undefined)
   }, [review, s.profile.id])
   function configure() {
     if (!needsSetup || !mounted.current || review || owner.current || route.get() !== page) return
@@ -284,21 +286,23 @@ function Controls({ s, stage, blocked, empty, prepare, onDictate, onActiveChange
     const afterReply = live.muted && (speaking || live.phase === 'thinking')
     const muteLabel = tr(listening ? 'Spegni microfono' : live.phase === 'decoding' ? 'Scarta frase e silenzia' : 'Tieni spento il microfono')
     const Icon = listening ? Mic : speaking ? Volume2 : MicOff
+    const presence = !s.messages.length ? stage.current : null
     return <div data-chat-voice="live" data-phase={live.phase} role="group"
       onKeyDownCapture={ignoreRepeat}
+      aria-describedby={presence && listening ? pauseHint : undefined}
       aria-label={tr(isCall ? 'Chiamata' : 'Detta')}>
-      {!s.messages.length && stage.current && createPortal(
+      {presence && createPortal(
         <div className="cv-presence" data-voice-presence={live.phase}>
-          <div className="cv-voice-symbol">
+          <div className="cv-voice-symbol" aria-hidden="true">
             <span style={{ transform: 'scale(' + (1.3 + .55 * (listening ? Math.min(1, live.level) : 0)) + ')' }}/>
             <span style={{ transform: 'scale(' + (1.16 + .22 * (listening ? Math.min(1, live.level) : 0)) + ')' }}/>
             <Icon size={34} strokeWidth={1.6} aria-hidden/>
           </div>
           <h3>{tr(listening ? 'Parla pure' : phases[live.phase])}</h3>
-          {listening && <p>{tr(isCall ? 'Fai una pausa per ricevere la risposta.' :
+          {listening && <p id={pauseHint}>{tr(isCall ? 'Fai una pausa per ricevere la risposta.' :
             'Fai una pausa per trascrivere la frase nella bozza.')}</p>}
           <small><kbd>Esc</kbd> {tr(isCall ? 'Termina chiamata' : 'Annulla')}</small>
-        </div>, stage.current)}
+        </div>, presence)}
       {live.caption && <CallCaption text={live.caption} onFocus={node => { lastAction.current = node }}/>}
       <div className="cv-status">
         <Icon size={19} aria-hidden/>
@@ -348,8 +352,8 @@ function Controls({ s, stage, blocked, empty, prepare, onDictate, onActiveChange
   return <>
     <div data-chat-voice="idle" ref={actions} role="group" onKeyDownCapture={ignoreRepeat} aria-label={tr('Voce locale')}>
       {needsSetup && <Button className="plain" data-voice="configure" data-voice-config-for={needsSetup.destination}
-        disabled={unavailable} label={tr('Configura voce')} onClick={configure}>
-        <SlidersHorizontal size={17} aria-hidden/><span>{tr('Configura voce')}</span>
+        disabled={unavailable} label={setupLabel} onClick={configure}>
+        <SlidersHorizontal size={17} aria-hidden/><span>{setupLabel}</span>
       </Button>}
       <Button className="plain" data-voice="dictate" aria-haspopup="dialog" disabled={unavailable}
         label={tr('Detta')} onClick={() => inspect('dictate')}><Mic size={17} aria-hidden/><span>{tr('Detta')}</span></Button>
@@ -359,7 +363,7 @@ function Controls({ s, stage, blocked, empty, prepare, onDictate, onActiveChange
     {review && page === review.page && <Dialog title={tr(call ? 'Chiamata locale' : 'Dettatura nella chat')} onClose={dismiss}
       footer={<>
         <Button data-focus="" onClick={dismiss}>{tr('Annulla')}</Button>
-        {review.error ? <Button primary data-voice-setup="" onClick={() =>
+        {review.error ? <Button primary data-voice-retry="" onClick={() =>
           readInventory({...review,error:false,inventory:undefined})}>{tr('Riprova')}</Button> :
           changed && localModel ?
             <Button primary data-voice-recheck="" disabled={preparing} onClick={() =>
@@ -436,7 +440,7 @@ function Controls({ s, stage, blocked, empty, prepare, onDictate, onActiveChange
         {dictation && recognizers.length <= 1 && <small>{tr('Motore di dettatura')} · {dictation}</small>}
         {review.inventory && <VoiceCheckHint disabled={preparing} onLeave={dismiss}/>}
         {!review.inventory && !review.error && <p role="status">{tr('Caricamento…')}</p>}
-        {review.error && <p role="alert">{tr('Configura la trascrizione o la voce per la lingua scelta in Componenti.')}</p>}
+        {review.error && <p role="alert">{tr(voiceInventoryError)}</p>}
         {missingSetup && review.inventory && <div data-voice-setup="">
           <VoiceSetup language={review.language} inputMissing={!settings.recognizer} whisperRepair={inventory.whisperRepair}
             readerMissing={call ? !reader : undefined} disabled={preparing} onLeave={dismiss}/>

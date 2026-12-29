@@ -528,24 +528,94 @@ fn select_prompt(
         }
         messages[0]["content"] = original;
     }
-    let mut skipped = 0;
-    loop {
-        guard()?;
-        let n = count(messages)?;
-        if fits(n) {
-            ensure!(
-                affordable(n),
-                "Budget insufficiente. Aumenta il budget o riduci la risposta massima"
-            );
-            return Ok((n, skipped, false));
+    guard()?;
+    let mut n = count(messages)?;
+    let mut skipped = 0usize;
+    if !fits(n) {
+        // The full transcript can span many more turns than the current
+        // model. Find the longest fitting suffix without a pair of local
+        // template/tokenizer requests for every single omitted exchange.
+        // Each candidate retains the same system and final user message.
+        let mut low = 1usize;
+        let mut high = messages.len().saturating_sub(2) / 2;
+        while low <= high {
+            guard()?;
+            let mid = low + (high - low) / 2;
+            let offset = mid * 2;
+            messages.swap(0, offset);
+            let candidate = count(&messages[offset..]);
+            messages.swap(0, offset);
+            let size = candidate?;
+            if fits(size) {
+                skipped = offset;
+                n = size;
+                high = mid - 1;
+            } else {
+                low = mid + 1;
+            }
         }
         ensure!(
-            messages.len() >= 4,
+            skipped != 0,
             "Contesto insufficiente. Riduci allegati o risposta massima, oppure aumenta la finestra"
         );
-        messages.drain(1..3);
-        skipped += 2;
     }
+    ensure!(
+        affordable(n),
+        "Budget insufficiente. Aumenta il budget o riduci la risposta massima"
+    );
+    if skipped > 0 {
+        messages.drain(1..=skipped);
+    }
+    Ok((n, skipped, false))
+}
+
+#[test]
+fn long_local_conversations_preserve_the_longest_fitting_complete_suffix() -> Result<()> {
+    let mut rows = vec![json!({"role":"system","content":"task"})];
+    for i in 0..180 {
+        rows.push(json!({"role":"user","content":format!("q{i}")}));
+        rows.push(json!({"role":"assistant","content":format!("a{i}")}));
+    }
+    rows.push(json!({"role":"user","content":"current"}));
+    let full = rows.clone();
+    let mut queries = 0;
+    let outcome = select_prompt(
+        &mut rows,
+        None,
+        1024,
+        216,
+        1024,
+        || Ok(()),
+        |candidate| {
+            queries += 1;
+            assert_eq!(candidate[0], full[0]);
+            assert_eq!(candidate[1..], full[full.len() + 1 - candidate.len()..]);
+            Ok(candidate.len() as u64 * 10)
+        },
+    )?;
+    assert_eq!(outcome, (800, 282, false));
+    assert!(queries <= 10);
+    assert_eq!(rows[1]["content"], "q141");
+    assert_eq!(rows[rows.len() - 2]["content"], "a179");
+    assert_eq!(rows.last().unwrap()["content"], "current");
+
+    // On cancellation or tokenizer errors no intermediate window survives.
+    let mut cancelled = full.clone();
+    let stopped = select_prompt(
+        &mut cancelled,
+        None,
+        1024,
+        216,
+        1024,
+        || Ok(()),
+        |candidate| {
+            ensure!(candidate.len() == full.len(), "stopped");
+            Ok(1200)
+        },
+    );
+    assert_eq!(stopped.unwrap_err().to_string(), "stopped");
+    assert_eq!(cancelled, full);
+    Ok(())
 }
 
 #[test]

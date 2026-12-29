@@ -29,6 +29,23 @@ fn manifest() -> BTreeMap<String, Value> {
         .flat_map(|x| x["files"].as_object().unwrap().clone())
         .collect()
 }
+// A directory can outlive a failed or partial removal. Inventory is read
+// often, so inspect only metadata here. A full hash check and device probe
+// remain mandatory when the user explicitly selects or checks the backend.
+fn has_library_layout(dir: &Path, info: &BTreeMap<String, Value>) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    let ordinary = |m: &fs::Metadata| m.file_attributes() & 0x400 == 0;
+    if info.is_empty()
+        || !fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir() && ordinary(&m))
+    {
+        return false;
+    }
+    info.iter().all(|(name, spec)| {
+        fs::symlink_metadata(dir.join(name)).is_ok_and(|m| {
+            m.is_file() && ordinary(&m) && Some(m.len()) == spec[1].as_u64()
+        })
+    })
+}
 fn verify_libs(
     dir: &Path,
     info: &BTreeMap<String, Value>,
@@ -173,8 +190,11 @@ impl Service {
     // A package receipt and a directory say nothing about driver support.
     // Listing components must never load libraries or invoke a GPU probe.
     pub(crate) fn cuda_inventory(&self) -> Result<Value> {
+        let path = self.cuda_dir()?;
+        let present = path.is_dir();
         Ok(json!({
-            "cuda":self.cuda_dir()?.is_dir(),
+            "cuda":present,
+            "cudaIncomplete":present && !has_library_layout(&path, &manifest()),
             "packages":cuda_catalog(),
             "packageIssues":self.cuda_issues()?
         }))
@@ -208,7 +228,9 @@ impl Service {
         runtime::verify_engine(&self.engine_dir)?;
         let mut list = vec![json!({"id":"CPU","name":"Processore","kind":"CPU"})];
         let mut notes = Vec::new();
-        let present = self.cuda_dir()?.is_dir();
+        let path = self.cuda_dir()?;
+        let present = path.is_dir();
+        let incomplete = present && !has_library_layout(&path, &manifest());
         for kind in ["CUDA", "Vulkan"] {
             if kind == "CUDA" && !present {
                 continue;
@@ -227,7 +249,7 @@ impl Service {
             }
         }
         Ok(
-            json!({"items":list,"issues":notes,"cuda":present,"packages":cuda_catalog(),"adapters":self.machine().adapters}),
+            json!({"items":list,"issues":notes,"cuda":present,"cudaIncomplete":incomplete,"packages":cuda_catalog(),"adapters":self.machine().adapters}),
         )
     }
     pub fn resolved_backend(&self, v: &Value) -> String {
@@ -418,6 +440,25 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn library_inventory_needs_every_expected_file_and_length() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let files = BTreeMap::from([
+            ("one.dll".into(), json!(["", 1])),
+            ("two.dll".into(), json!(["", 2])),
+        ]);
+        assert!(!has_library_layout(dir.path(), &files));
+        fs::write(dir.path().join("one.dll"), b"x")?;
+        assert!(!has_library_layout(dir.path(), &files));
+        fs::write(dir.path().join("two.dll"), b"x")?;
+        assert!(!has_library_layout(dir.path(), &files));
+        fs::write(dir.path().join("two.dll"), b"xy")?;
+        assert!(has_library_layout(dir.path(), &files));
+        // Correct sizes alone do not authorize a runtime library.
+        assert!(verify_libs(dir.path(), &files, &|| true).is_err());
+        Ok(())
+    }
 
     #[test]
     fn gpu_hash_cancellation_rechecks_contents_and_rejects_unlisted_entries() -> Result<()> {

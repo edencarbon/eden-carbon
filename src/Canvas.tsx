@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Check,
+  ChevronDown,
   Download,
   FileText,
+  Folder,
   FolderPlus,
   History,
   Import,
   Link2,
   Notebook,
+  PanelRightClose,
+  PanelRightOpen,
+  Pencil,
   Plus,
   Redo2,
   Save,
@@ -32,7 +37,7 @@ import {
   useStateData,
 } from './client'
 import { localTitle, tr } from './i18n'
-import { Button, Dialog, PageHead, Select } from './ui'
+import { Button, Dialog, Select } from './ui'
 import {
   boardMarkdown,
   fromFile,
@@ -113,6 +118,7 @@ function Editor({ project }: { project: string }) {
     [selected, selection] = useState<Selection>(),
     [panel, setPanel] = useState<Panel>('')
   const [history, versions] = useState<Revision[]>([])
+  const [collapsed, collapse] = useState(false)
   const notes = useMemo(() => new Map(s.notes.map((n) => [notePath(n), n])), [s.notes])
   const entries = useMemo(
     () =>
@@ -127,6 +133,8 @@ function Editor({ project }: { project: string }) {
   const line = selected?.kind === 'line' ? board.edges.find((l) => l.id === selected.id) : undefined
   const names = Object.fromEntries(entries.map((e) => [e.card.id, e.note?.title || tr(kinds[e.card.type])]))
   const count = board.nodes.length
+  const showInspector = count > 0 && !collapsed
+  const projectName = localTitle(getProject(s).name)
   const full = count >= limits.cards
   const close = () => setPanel('')
   const edit = (data: Board, key?: string) => book.edit({ data }, key)
@@ -186,6 +194,7 @@ function Editor({ project }: { project: string }) {
   }
   function changeBoard(next: SavedPage, imported = false) {
     book.open(next, imported)
+    collapse(false)
     selection(undefined)
     close()
     fitAll()
@@ -234,12 +243,13 @@ function Editor({ project }: { project: string }) {
     const other = book.get().data
     const nodes = card.type === 'group' ? [card, ...other.nodes] : [...other.nodes, card]
     edit({ ...other, nodes })
+    collapse(false)
     select(card.id, 'card')
     close()
     if (atEnd) fitAll()
     if (card.type !== 'file')
       requestAnimationFrame(() =>
-        document.querySelector<HTMLTextAreaElement>('.cv-editor')?.focus({ preventScroll: true }),
+        document.querySelector<HTMLTextAreaElement>('.cv-editor')?.focus(),
       )
   }
   function add(type: Parameters<typeof makeCard>[0]) {
@@ -309,24 +319,6 @@ function Editor({ project }: { project: string }) {
   })
   return (
     <div className="cv">
-      <PageHead title="Canvas">
-        <Button onClick={() => switchBoard('')} disabled={saving}>
-          <Plus size={18} />
-          {tr('Nuovo Canvas')}
-        </Button>
-        <Button onClick={() => input.current?.click()}>
-          <Import size={18} />
-          {tr('Importa')}
-        </Button>
-        <Button onClick={() => setPanel('export')} disabled={!count}>
-          <Download size={18} />
-          {tr('Esporta')}
-        </Button>
-        <Button primary onClick={save} disabled={saving || (!!id && !dirty)}>
-          {!dirty && id ? <Check size={18} /> : <Save size={18} />}
-          {tr(saving ? 'Salvataggio in corso' : !dirty && id ? 'Salvato' : 'Salva')}
-        </Button>
-      </PageHead>
       <input
         hidden
         ref={input}
@@ -338,40 +330,62 @@ function Editor({ project }: { project: string }) {
           if (file) void importPage(file).catch(fail)
         }}
       />
-      <div className="cv-header">
-        <div className="cv-choose">
-          <Select
-            label={tr('Canvas del progetto')}
-            value={id}
-            disabled={saving}
-            onChange={switchBoard}
-            items={[
-              ...(!id
-                ? [['', tr('Nuovo Canvas')] as [string, string]]
-                : !items.some((i) => i.id === id)
-                  ? [[id, name] as [string, string]]
-                  : []),
-              ...items.map((v) => [v.id, v.name] as [string, string]),
-            ]}
-          />
+      <div className="pagehead cv-header">
+        <div className="cv-document">
+          <div className="cv-choose" title={tr('Canvas del progetto')}>
+            <h1>Canvas</h1>
+            <ChevronDown size={16} aria-hidden />
+            <Select
+              label={tr('Canvas del progetto')}
+              value={id}
+              disabled={saving}
+              onChange={switchBoard}
+              items={[
+                ...(!id
+                  ? [['', tr('Nuovo Canvas')] as [string, string]]
+                  : !items.some((i) => i.id === id)
+                    ? [[id, name] as [string, string]]
+                    : []),
+                ...items.map((v) => [v.id, v.name] as [string, string]),
+              ]}
+            />
+          </div>
+          <label className="cv-name-field" title={tr('Nome del Canvas')}>
+            <Pencil size={14} aria-hidden />
+            <input
+              className="cv-name"
+              aria-label={tr('Nome del Canvas')}
+              value={name}
+              onChange={(e) => book.edit({ name: e.target.value }, 'name')}
+              maxLength={96}
+            />
+          </label>
         </div>
-        <input
-          className="cv-name"
-          aria-label={tr('Nome del Canvas')}
-          value={name}
-          onChange={(e) => book.edit({ name: e.target.value }, 'name')}
-          maxLength={96}
-        />
-        <div className="inline cv-header-end">
-          <small>
-            {localTitle(getProject(s).name)} · v{rev}
-          </small>
-          <Button className="icon" label={tr('Versioni')} onClick={showVersions} disabled={!rev || saving}>
-            <History />
+        <div className="actions">
+          <Button onClick={() => switchBoard('')} disabled={saving}>
+            <Plus size={16} aria-hidden />
+            {tr('Nuovo Canvas')}
           </Button>
-          <Button className="icon" label={tr('Elimina Canvas')} onClick={removeBoard} disabled={!id || saving}>
-            <Trash2 />
+          <Button onClick={() => input.current?.click()}>
+            <Import size={16} aria-hidden />
+            {tr('Importa')}
           </Button>
+          <Button onClick={() => setPanel('export')} disabled={!count}>
+            <Download size={16} aria-hidden />
+            {tr('Esporta')}
+          </Button>
+          <Button className="cv-save" primary={dirty} onClick={save} disabled={saving || (!!id && !dirty)}>
+            {!dirty && id ? <Check size={16} aria-hidden /> : <Save size={16} aria-hidden />}
+            {tr(!dirty && id ? 'Salvato' : 'Salva')}
+          </Button>
+          <div className="inline cv-header-end">
+            <Button className="icon" label={tr('Versioni')} onClick={showVersions} disabled={!rev || saving}>
+              <History />
+            </Button>
+            <Button className="icon" label={tr('Elimina Canvas')} onClick={removeBoard} disabled={!id || saving}>
+              <Trash2 />
+            </Button>
+          </div>
         </div>
       </div>
       {error && (
@@ -388,9 +402,9 @@ function Editor({ project }: { project: string }) {
           </Button>
         </div>
       )}
-      <div className="cv-workspace">
+      <div className="cv-workspace" data-inspector={showInspector}>
         <section className="cv-workbench">
-          <div className="cv-palette">
+          <div className="cv-palette" role="group" aria-label={tr('Strumenti del Canvas')}>
             <Button disabled={full} onClick={() => add('text')}>
               <Type size={18} />
               {tr('Testo')}
@@ -424,6 +438,18 @@ function Editor({ project }: { project: string }) {
               >
                 <Redo2 />
               </Button>
+              {count > 0 && (
+                <Button
+                  className="cv-panel-toggle small"
+                  aria-expanded={showInspector}
+                  aria-controls={showInspector ? 'cv-inspector' : undefined}
+                  title={tr(showInspector ? 'Nascondi pannello del Canvas' : 'Mostra pannello del Canvas')}
+                  onClick={() => collapse(!collapsed)}
+                >
+                  {showInspector ? <PanelRightClose size={16} aria-hidden /> : <PanelRightOpen size={16} aria-hidden />}
+                  {tr(entry || line ? 'Proprietà' : 'Indice')}
+                </Button>
+              )}
             </div>
           </div>
           <CanvasSurface
@@ -439,14 +465,19 @@ function Editor({ project }: { project: string }) {
             template={() => {
               const page = templateBoard()
               edit(page)
+              collapse(false)
               select(page.nodes[0].id, 'card')
               fitAll()
             }}
           />
-          <div className="cv-status">
-            <span>
-              {tr('Schede')} {count} · {tr('Collegamenti')} {board.edges.length}
+          <div className="cv-board-status">
+            <span className="cv-project" title={projectName}>
+              <Folder size={14} aria-hidden /><span>{projectName}</span>
+              {rev > 0 && <span>v{rev}</span>}
             </span>
+            {count > 0 && <span>
+              {tr('Schede')} {count} · {tr('Collegamenti')} {board.edges.length}
+            </span>}
             <span aria-live="polite">
               {tr(
                 error
@@ -460,7 +491,7 @@ function Editor({ project }: { project: string }) {
             </span>
           </div>
         </section>
-        <Inspector
+        {showInspector && <Inspector
           entry={entry}
           entries={entries}
           board={board}
@@ -481,7 +512,7 @@ function Editor({ project }: { project: string }) {
           duplicate={duplicate}
           remove={remove}
           pick={focus}
-        />
+        />}
       </div>
       {panel === 'notes' && (
         <Dialog title={tr('Note del progetto')} onClose={close}>

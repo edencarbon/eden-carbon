@@ -27,7 +27,8 @@ type Props={
  onComplete?:()=>unknown
 }
 const linux=(code:string)=>code.startsWith('noca')
-export const setupTarget=(code:string)=>linux(code)?'noca':code==='basalt-zip'?'basalt':code
+// Keep the archive-only Basalt choice when reopening an active transfer.
+export const setupTarget=(code:string)=>linux(code)?'noca':code
 
 // Shared by the Components card and shortcuts in other views. A shortcut can
 // supply its own live readings instead of creating a second polling loop.

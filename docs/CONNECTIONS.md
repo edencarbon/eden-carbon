@@ -4,15 +4,15 @@ EDEN Carbon starts with local chat. You can connect one service at a time for th
 
 ## First connection
 
-1. Open your project and choose **Connections → API keys**. To use a local endpoint such as Ollama, Basalt or Strata, choose **Local services** instead.
-2. Select your provider and verify the host shown on the right. For Azure, enter the short resource name and the exact deployment name supplied by your administrator. For example, `studio-example` maps to `studio-example.openai.azure.com`. Entering a URL, a custom domain or an IP address is unsupported.
+1. Open your project and choose **Tools → Models and services → Connections → Cloud API**. For a server you started yourself, such as Ollama, Basalt or Strata, choose **Manual server**.
+2. Select your provider and verify the host under the provider’s name. For Azure, enter the short resource name and the exact deployment name supplied by your administrator. For example, `studio-example` maps to `studio-example.openai.azure.com`. Entering a URL, a custom domain or an IP address is unsupported.
 3. Enter an API key in the password field. A consumer chat login or subscription cannot replace an API credential. Confirm that you have permission to use this account and select **Load models**, or **Check access** for Azure. Only the catalog request goes out at this step.
 4. Choose a text model and select **Use in chat**. The first message you approve tests generation and may incur charges.
 5. Review the destination, model, instructions, text and token estimate in the preview. Prior messages are opt-in. Cancel to edit the draft or remove references. Confirm only if the preview matches what you intend to share.
 
 ## Set up a local service
 
-Open **Connections → Local services**, then choose the engine. A completed file download, a running server and a successful text test are separate steps. When switching providers, check the project and confirm disconnection before testing the next service.
+Open **Home → Connections → Manual server**, then choose the engine. A completed file download, a running server and a successful text test are separate steps. When switching providers, check the project and confirm disconnection before testing the next service.
 
 - For [Basalt on Windows x64](https://raw.githubusercontent.com/jesdga95/basalt/v0.11.0/README.md), check the GPU, driver, Visual C++ runtime, cuBLAS and server environment against the instructions for your version. Extract the archive and run the supplier's diagnostic before starting the server.
 - For [Strata](https://raw.githubusercontent.com/Niko1221/Strata/v0.2.41/README.md), choose the matching hardware setup. The guide links to the Strata file filter and an editable example for finding Muse-Glimmer GGUF variants. Check the exact model and quantization in the engine before downloading anything. The example runs no search until you confirm it.
@@ -59,7 +59,7 @@ These adapters support text chat. A service may advertise other features. EDEN o
 
 ## Review token usage
 
-Open **Connections → API usage**. Choose today, the last seven or thirty calendar days, or all available history. Periods start at midnight UTC and include today. Filter by provider, then expand a model to see the breakdown. Select **Refresh** after a reply finishes.
+Open **Home → Connections → API usage**. Choose today, the last seven or thirty calendar days, or all available history. Periods start at midnight UTC and include today. Filter by provider, then expand a model to see the breakdown. Select **Refresh** after a reply finishes.
 
 Choose Chat, Arena or both. The view uses saved reply metadata and Arena job results for this project, including interrupted requests when EDEN can identify the provider. Reveal the models in a blind comparison to include their usage. It works in Local only mode without a key or a request to the service. Reported tokens come from the provider. EDEN shows estimated tokens separately and adds both counts for the local budget. Uncounted requests have no usable total. An empty detail means the service did not report it. A reported zero is shown as zero. Check how many replies contributed to each subtotal. Cached prompt and reasoning details may already be included in the totals.
 

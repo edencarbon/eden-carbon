@@ -12,7 +12,7 @@ const idle = statusOf(example)
 const options = defaults(idle)
 assert.deepEqual(options, { id: 'a', context: 16384, parallel: 2, reasoning: 'medium' })
 assert.equal(controls(s, idle, options).start, true)
-assert.deepEqual(memory(idle, options), { requiredMiB: 14000, reserveMiB: 1024, changed: false, low: false })
+assert.deepEqual(memory(idle, options), { requiredMiB: 14000, reserveMiB: 1024, changed: false, low: false, hostLow: false })
 assert.equal(memory({ ...idle, freeMiB: 13999 }, options).low, true)
 assert.equal(memory({ ...idle, freeMiB: 0 }, options).low, true)
 for (const edits of [{ parallel: 5 }, { context: 100000 }, { reasoning: 'none' }]) {
@@ -30,6 +30,19 @@ for (const row of [{ choices: [] }, { selected: 'unknown' }, { choices: [model, 
 }
 const other = { id: 'b', name: 'Example B', bytes: 12e9, requiredMiB: 18000, reserveMiB: 1536 }
 const both = statusOf({ ...example, choices: [model, other] })
+{
+  const previous = {...example, autoStart:true}
+  const attempted = statusOf({...previous, choices:[model,other], selected:other.id,
+    autoStartDifferent:true, state:'error',context:8192,parallel:1,reasoning:'none'})
+  assert.deepEqual(defaults(attempted), {id:'b',context:8192,parallel:1,reasoning:'none'})
+  assert.equal(attempted.autoStartDifferent,true)
+  assert.equal(statusOf({...previous,autoStartDifferent:'true'}).autoStartDifferent,false)
+  assert.equal(statusOf({...example,autoStartDifferent:true}).autoStartDifferent,false)
+  const vanished = statusOf({...previous, selected:other.id, state:'error'})
+  assert.equal(defaults(vanished).id,'')
+  assert.equal(homeStart(s, {status:vanished}), false)
+  assert.equal(controls(s,vanished,defaults(vanished)).start,false)
+}
 assert.equal(memory(both, { ...options, id: 'b' }).requiredMiB, 18000)
 assert.equal(memory(both, { ...options, id: 'b' }).low, true)
 assert.equal(memory(both, { ...options, id: 'unknown' }).requiredMiB, undefined)
@@ -39,6 +52,48 @@ for (const context of [8192, 16384, 32768, 65536, 100000])
 for (const edits of [{ id: 'z' }, { parallel: 0 }, { parallel: 65 }, { parallel: 1.5 },
   { context: 2048 }, { context: 100001 }, { reasoning: 'automatic' }])
   assert.equal(controls(s, idle, { ...options, ...edits }).start, false)
+
+{
+  // The backend owns both estimates. The file size is not a GPU requirement.
+  const hybrid = { id: 'c'.repeat(64), name: 'Synthetic MXFP4', bytes: 59e9, hybrid: true,
+    requiredMiB: 24576, reserveMiB: 4096, hostRequiredMiB: 39936, spec: 4, contextLimit: 8192, parallelLimit: 1 }
+  const raw = { ...example, choices: [model, hybrid], freeMiB: 24576, hostFreeMiB: 39936, spec: 16 }
+  const status = statusOf(raw)
+  const selected = defaults(status, hybrid.id)
+  assert.deepEqual(selected, { id: hybrid.id, context: 8192, parallel: 1, reasoning: 'high' })
+  assert.deepEqual(defaults(status), options)
+  assert.equal(defaults(status, 'missing').id, '')
+  assert.deepEqual(memory(status, selected), {
+    requiredMiB: 24576, reserveMiB: 4096, changed: false, low: false, hostLow: false,
+  })
+  for (const reasoning of ['none', 'high']) {
+    const choice = { ...selected, reasoning }
+    assert.equal(controls(s, status, choice).start, true)
+    assert.equal(memory(status, choice).changed, false)
+    assert.equal(controls({ ...s, paused: true }, status, choice).start, false)
+    const saved = statusOf({ ...raw, ...choice, selected: hybrid.id, spec: 4 })
+    assert.deepEqual(defaults(saved), choice)
+    assert.equal(homeStart(s, {status:saved}), true)
+    assert.deepEqual(defaults(saved, model.id), { id: model.id, context: 8192, parallel: 1, reasoning: 'none' })
+  }
+  for (const edit of [{ context: 16384 }, { parallel: 2 }, { reasoning: 'medium' }])
+    assert.equal(controls(s, status, { ...selected, ...edit }).start, false)
+  const scarce = statusOf({ ...raw, freeMiB: 24575, hostFreeMiB: 39935 })
+  assert.equal(memory(scarce, selected).hostLow, true)
+  assert.equal(memory(scarce, selected).low, true)
+  assert.equal(memory(scarce, options).hostLow, false)
+  assert.equal(controls(s, scarce, selected).start, true, 'Only the native launch check has fresh readings')
+  assert.equal(memory({ ...scarce, state: 'ready', ready: true }, selected).hostLow, false)
+  assert.equal(memory(statusOf({ ...raw, hostFreeMiB: null }), selected).hostLow, false)
+  for (const edit of [{ hybrid: 'yes' }, { spec: 16 }, { parallelLimit: 2 }, { contextLimit: 16384 },
+    { hostRequiredMiB: 0 }, { requiredMiB: undefined }, { reserveMiB: 1e6 }]) {
+    const malformed = statusOf({ ...raw, choices: [model, { ...hybrid, ...edit }] })
+    assert.equal(controls(s, malformed, selected).start, false)
+    assert.equal(controls(s, malformed, options).start, true)
+  }
+  const regular = { ...model, name: 'Mistral-5-Nano-MXFP4', bytes: 59e9 }
+  assert.deepEqual(defaults(statusOf({ ...example, choices: [regular] })), options)
+}
 
 const ready = { ...idle, state: 'ready', ready: true, attached: false, freeMiB: 1024 }
 assert.equal(controls(s, ready, options).attach, true)

@@ -404,8 +404,10 @@ function Tools({
 }) {
   const [search, filter] = useState(''),
     [chosen, choose] = useState('')
+  const searchField = useRef<HTMLInputElement>(null)
+  const query = search.trim().toLowerCase()
   const rows = server.tools.filter((t) =>
-    (t.name + ' ' + t.description).toLowerCase().includes(search.trim().toLowerCase()),
+    (t.name + ' ' + t.description).toLowerCase().includes(query),
   )
   const tool = server.tools.find((t) => t.name === chosen) ?? server.tools[0]
   if (!tool)
@@ -415,6 +417,7 @@ function Tools({
         <h3>{tr('Nessuno strumento disponibile')}</h3>
       </div>
     )
+  const selectionVisible = rows.includes(tool)
   return (
     <div className="mcp-catalog">
       <div className="mcp-stack">
@@ -427,6 +430,7 @@ function Tools({
         <label className="mcp-search">
           <Search size={16} />
           <input
+            ref={searchField}
             aria-label={tr('Cerca strumenti')}
             placeholder={tr('Cerca strumenti')}
             value={search}
@@ -456,17 +460,32 @@ function Tools({
               )}
             </Button>
           ))}
-          {!rows.length && <small>{tr('Nessun risultato')}</small>}
         </div>
       </div>
-      <Parameters
-        key={tool.name}
-        server={server}
-        tool={tool}
-        busy={busy}
-        permission={() => permission(tool)}
-        review={(args) => prepare(tool, args)}
-      />
+      {/* Keep the current form mounted while filtering. Only a deliberate selection changes tools. */}
+      <div hidden={!selectionVisible}>
+        <Parameters
+          key={tool.name}
+          server={server}
+          tool={tool}
+          busy={busy || !selectionVisible}
+          permission={() => permission(tool)}
+          review={(args) => prepare(tool, args)}
+        />
+      </div>
+      {!selectionVisible && (
+        <div className="mcp-empty">
+          <small role="status">
+            {tr(rows.length ? 'Scegli uno strumento tra i risultati per vedere i parametri.' : 'Nessun risultato. Prova con un altro nome.')}
+          </small>
+          <Button className="small" onClick={() => {
+            filter('')
+            searchField.current?.focus()
+          }}>
+            {tr('Cancella filtro')}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

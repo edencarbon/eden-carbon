@@ -67,8 +67,10 @@ export function AudioFile({weight, parts}: {weight: Transfer; parts: AudioPart[]
       <Button primary={!ready} disabled={!checked} data-audio-setup={checked ? group : undefined} onClick={() => go('components', group)}>
         {tr(state === 'partial' ? 'Ripristina file audio' : 'Apri componenti')} <ArrowRight size={17} aria-hidden/>
       </Button>
-      {!problem(weight) && <RemoveModelButton transfer={weight}/>}
     </div>
+    {!problem(weight) && <div className="actions wrap model-file-tools component-file-removal">
+      <RemoveModelButton transfer={weight}/>
+    </div>}
     <AudioParts parts={visible}/>
   </>
 }

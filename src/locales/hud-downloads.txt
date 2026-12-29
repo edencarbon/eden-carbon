@@ -1,0 +1,3 @@
+Mostra grafico|Show chart|Mostrar gráfico|Afficher le graphique|Diagramm anzeigen
+Nascondi grafico|Hide chart|Ocultar gráfico|Masquer le graphique|Diagramm ausblenden
+Ancora {time} circa|About {time} left|Quedan unos {time}|Temps restant estimé à {time}|Noch etwa {time}

@@ -58,7 +58,7 @@ export function saveIssue(s:State, plan:Plan) {
 export function payload(s:State, plan:Plan, name:string, stamp?:Stamp) {
   const block = titleIssue(name) || saveIssue(s,plan)
   if (block) throw Error(block)
-  if (stamp && !currentStamp(s,stamp)) throw Error('Il modello è cambiato. Riaprilo o salva una copia.')
+  if (stamp && !currentStamp(s,stamp)) throw Error('Il piano è cambiato. Riaprilo o salva una copia.')
   return {project:plan.project,kind,name:name.trim(),data:onlyPlan(plan),
     ...(stamp ? {id:stamp.id,rev:stamp.rev} : {})}
 }
@@ -71,13 +71,13 @@ const exact = (obj:object,names:string[]) => Object.keys(obj).length === names.l
 export function readPlan(s:State, stamp:Stamp, row:ObjectRow & {project?:string}):Plan {
   if (!currentStamp(s,stamp) || !row || row.id !== stamp.id || row.rev !== stamp.rev ||
       row.kind !== kind || row.project !== undefined && row.project !== s.project) {
-    throw Error('Il modello è cambiato. Riaprilo o salva una copia.')
+    throw Error('Il piano è cambiato. Riaprilo o salva una copia.')
   }
   const value = row.data as unknown as Saved
   if (value?.schema !== 1 || !exact(value,['schema','goal','steps']) || !fields(value) ||
       !value.steps.every(step=>exact(step,['agent','task'])) || typeof row.name !== 'string' || titleIssue(row.name) ||
       [value.goal,...value.steps.map(step=>step.task)].some(sensitive)) {
-    throw Error('Formato del modello non valido.')
+    throw Error('Formato del piano non valido.')
   }
   const data = onlyPlan(value)
   return {project:s.project,goal:data.goal,steps:data.steps,note:null,saveNote:false}

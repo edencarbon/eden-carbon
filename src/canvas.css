@@ -1,76 +1,142 @@
+.shell.view-canvas > .content {
+  padding-block: 0.8rem 1rem;
+}
 .cv {
+  container: canvas-shell / inline-size;
+  flex: 1 0 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.cv .pagehead.cv-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-}
-.cv .pagehead {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.55rem 1rem;
+  min-height: 2.45rem;
   margin: 0;
-  min-width: 0;
-  flex-wrap: wrap;
 }
-.cv .pagehead .actions {
-  flex-wrap: wrap;
-  gap: 0.65rem;
+.cv .pagehead.cv-header .actions {
+  gap: 0.36rem;
 }
-.cv-header {
+.cv-document,
+.cv-choose,
+.cv-name-field {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  min-width: 0;
+  gap: 0.55rem;
 }
 .cv-choose {
-  flex: 0 1 17rem;
-  min-width: 0;
+  position: relative;
+  flex: none;
+  min-height: 2.4rem;
+  padding: 0 0.4rem;
+  border-radius: 0.45rem;
+  gap: 0.32rem;
 }
-.cv-header .cv-name {
-  flex: 1 1 19rem;
-  min-width: 0;
-  font-size: 1.13rem;
+.cv-choose h1 {
+  font-size: clamp(1.27rem, 2cqi, 1.5rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.cv-choose:hover {
+  background: var(--soft);
+}
+.cv-choose:has(select:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+/* Keep the native project picker over the heading. The adjacent name field
+   shows the current title, including edits that have not been saved yet. */
+.cv-choose .select {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  opacity: 0;
+}
+.cv-choose .select select {
+  min-height: 0;
+  height: 100%;
+}
+.cv-name-field {
+  position: relative;
+  flex: 1;
+  max-width: 36rem;
+}
+.cv-name-field svg {
+  position: absolute;
+  left: 0.65rem;
+  color: var(--dim);
+  pointer-events: none;
+}
+.cv-name-field .cv-name {
+  font-size: 0.97rem;
+  font-weight: 510;
+  color: var(--ink);
+  min-height: 2.3rem;
+  padding: 0.4rem 0.55rem 0.4rem 2.12rem;
+  text-overflow: ellipsis;
   background: transparent;
   border-color: transparent;
-  font-weight: 600;
 }
 .cv-header .cv-name:hover,
 .cv-header .cv-name:focus {
   border-color: var(--line);
   background: var(--panel);
 }
-.cv .cv-header-end {
-  gap: 0.3rem;
-  justify-content: flex-end;
-  min-width: 0;
+.cv-header .actions > .button {
+  min-height: 2.3rem;
+  padding: 0.42rem 0.78rem;
+  gap: 0.43rem;
+  border-radius: 0.46rem;
+  font-size: 0.91rem;
 }
-.cv-header small {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 16rem;
-  padding-right: 0.7rem;
+.cv-header .actions > .button:not(.primary):not(:hover) {
+  background: var(--panel);
+}
+.cv-header .cv-header-end {
+  gap: 0.12rem;
+  border-left: 1px solid var(--line);
+  margin-left: 0.25rem;
+  padding-left: 0.5rem;
+  justify-content: flex-end;
+}
+.cv .button.icon {
+  min-height: 2.15rem;
+  min-width: 2.15rem;
+  padding: 0.45rem;
+  border-radius: 0.45rem;
+}
+.cv .button.icon svg {
+  height: 1.16rem;
+  width: 1.16rem;
 }
 .cv-workspace {
+  flex: 1 0 28rem;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(20rem, 24vw, 25rem);
-  gap: var(--gap);
-  align-items: stretch;
-  min-height: 33rem;
-  height: clamp(36rem, calc(100dvh - 23rem), 78rem);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 0.8rem;
+  min-height: 28rem;
+}
+.cv-workspace[data-inspector=true] {
+  grid-template-columns: minmax(0, 1fr) clamp(18rem, 24cqi, 21rem);
 }
 .cv-workbench {
+  container: canvas-paper / inline-size;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 0.95rem;
+  border-radius: var(--radius);
   background: var(--darker);
 }
 .cv-palette,
-.cv-status {
+.cv-board-status {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.53rem 0.8rem;
+  gap: 0.24rem;
+  padding: 0.38rem 0.58rem;
   background: var(--panel);
   flex-wrap: wrap;
 }
@@ -79,9 +145,10 @@
 }
 .cv-palette > .button {
   background: transparent;
-  min-height: 2.4rem;
-  padding: 0.45rem 0.8rem;
-  font-size: 1rem;
+  min-height: 2.15rem;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.92rem;
+  gap: 0.42rem;
 }
 .cv-palette > .button:not(:disabled):hover {
   background: var(--soft);
@@ -90,12 +157,40 @@
   margin-left: auto;
   gap: 0.18rem;
 }
-.cv-status {
+.cv-palette .button.cv-panel-toggle {
+  min-height: 2.15rem;
+  padding: 0.35rem 0.64rem;
+  margin-left: 0.25rem;
+  background: transparent;
+  color: var(--dim);
+}
+.cv-palette .button.cv-panel-toggle[aria-expanded=true],
+.cv-palette .button.cv-panel-toggle:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.cv-board-status {
   justify-content: space-between;
   color: var(--dim);
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   border-top: 1px solid var(--line);
-  padding: 0.75rem 1.15rem;
+  padding: 0.5rem 0.85rem;
+  gap: 0.3rem 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.cv-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.46rem;
+  max-width: 38%;
+}
+.cv-project svg, .cv-project span + span {
+  flex: none;
+}
+.cv-project span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cv-surface {
   position: relative;
@@ -202,15 +297,15 @@
 .cv-zoom {
   position: absolute;
   z-index: 5;
-  left: 1rem;
-  bottom: 1rem;
+  left: 0.8rem;
+  bottom: 0.8rem;
   display: flex;
   gap: 0.1rem;
   align-items: center;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  padding: 0.24rem;
+  border-radius: 0.62rem;
+  padding: 0.16rem;
 }
 .cv-empty {
   position: absolute;
@@ -219,19 +314,33 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 1.2rem;
-  padding: 1.5rem;
+  gap: 0.9rem;
+  padding: 1.2rem;
   pointer-events: none;
   flex-direction: column;
 }
 .cv-empty .inline {
   pointer-events: auto;
   justify-content: center;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+}
+.cv-empty .button {
+  min-height: 2.45rem;
+  font-size: 0.94rem;
+  padding: 0.5rem 0.85rem;
+}
+.cv-empty h2 {
+  font-size: clamp(1.35rem, 2.25cqi, 1.65rem);
+  letter-spacing: -0.035em;
+  font-weight: 640;
 }
 .cv-empty p {
-  max-width: 28rem;
+  max-width: 30rem;
   color: var(--dim);
-  line-height: 1.6;
+  text-wrap: balance;
+  line-height: 1.5;
+  font-size: 0.97rem;
 }
 .cv-empty-symbol {
   position: relative;
@@ -275,21 +384,31 @@
   box-shadow: 0 4px 15px var(--shadow);
 }
 .cv-inspector.panel {
+  contain: size;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
   min-height: 0;
-  gap: 1.15rem;
+  gap: 0.9rem;
   overflow: auto;
-  padding: 1.38rem;
+  padding: 0.95rem;
   scrollbar-gutter: stable;
 }
+.cv-inspector > * {
+  flex-shrink: 0;
+}
 .cv-inspector h2 {
-  font-size: 1.35rem;
+  font-size: 1.15rem;
+}
+.cv-inspector .button.plain.cv-show-index {
+  color: var(--dim);
+  padding: 0.28rem 0.48rem;
+  font-size: 0.85rem;
+  gap: 0.35rem;
 }
 .cv-inspector h3 {
-  font-size: 1.05rem;
+  font-size: 0.96rem;
 }
 .cv-inspector h3 small {
   padding-left: 0.5rem;
@@ -300,28 +419,49 @@
 }
 .cv-inspector label {
   display: grid;
-  gap: 0.48rem;
+  gap: 0.38rem;
   min-width: 0;
   color: var(--dim);
-  font-size: 0.94rem;
+  font-size: 0.9rem;
 }
 .cv-inspector input,
+.cv-inspector .select,
+.cv-inspector select,
 .cv-inspector textarea {
   width: 100%;
   min-width: 0;
+  min-height: 2.4rem;
   color: var(--ink);
   line-height: 1.45;
-  font-size: 1rem;
+  font-size: 0.95rem;
+}
+.cv-inspector input,
+.cv-inspector select {
+  padding-block: 0.45rem;
 }
 .cv-inspector textarea {
   min-height: 4rem;
   resize: vertical;
   max-height: 36rem;
 }
-.cv-size {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem;
+.cv-size summary {
+  color: var(--slate);
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding-block: 0.28rem;
+}
+.cv-size summary span {
+  font-size: 0.85rem;
+  margin-left: 0.38rem;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.cv-inspector .cv-size > label {
+  display: inline-grid;
+  width: calc(50% - 0.35rem);
+}
+.cv-size > label + label {
+  margin-left: 0.7rem;
 }
 .cv-swatches {
   display: grid;
@@ -333,21 +473,18 @@
   flex-wrap: wrap;
   gap: 0.2rem;
 }
-.cv-swatches button {
+.cv-swatches button,
+.cv .cv-swatches .button.icon {
   display: grid;
   place-items: center;
-  min-width: 2rem;
-  width: 2rem;
-  height: 2rem;
+  min-width: 1.9rem;
+  min-height: 1.9rem;
+  width: 1.9rem;
+  height: 1.9rem;
   border-radius: 50%;
   background: none;
   cursor: pointer;
-}
-.cv-swatches .button.icon {
-  min-width: 2rem;
-  min-height: 2rem;
-  padding: 0.48rem;
-  margin-right: 0.16rem;
+  padding: 0.25rem;
 }
 .cv-swatches button span {
   width: 1.25rem;
@@ -361,19 +498,20 @@
 .cv-connections,
 .cv-index {
   display: grid;
-  gap: 0.5rem;
-  border-top: 1px solid var(--line);
-  padding-top: 1rem;
+  gap: 0.32rem;
+  border-top: 1px solid var(--subline);
+  padding-top: 0.7rem;
   min-width: 0;
 }
 .cv .cv-list-item {
-  padding: 0.75rem 0.45rem;
+  padding: 0.48rem 0.42rem;
+  min-height: 2.3rem;
   min-width: 0;
   display: flex;
   gap: 0.45rem;
   background: transparent;
   text-align: left;
-  font-size: 0.96rem;
+  font-size: 0.91rem;
   justify-content: flex-start;
   border-radius: 0.45rem;
 }
@@ -385,19 +523,20 @@
   white-space: nowrap;
 }
 .cv-tools {
-  border-top: 1px solid var(--line);
-  padding-top: 1rem;
+  border-top: 1px solid var(--subline);
+  padding-top: 0.7rem;
   margin-top: auto;
 }
 .cv-tools .button {
   flex: 1;
+  min-height: 2.3rem;
   padding: 0.45rem 0.67rem;
 }
 .cv-reference,
 .cv-hint {
-  padding: 1rem;
+  padding: 0.8rem;
   background: var(--soft);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   color: var(--dim);
   border-radius: 0.7rem;
   overflow-wrap: anywhere;
@@ -411,80 +550,98 @@
 }
 .cv-hint {
   margin-top: auto;
+  padding: 0;
+  background: none;
 }
-@media (max-width: 1050px) {
-  .cv-workspace {
-    height: auto;
+@container canvas-shell (max-width: 62rem) {
+  .cv .pagehead.cv-header {
     grid-template-columns: minmax(0, 1fr);
   }
-  .cv-workbench {
-    height: clamp(32rem, 60dvh, 54rem);
+  .cv-header .cv-header-end {
+    margin-left: auto;
+  }
+}
+@container canvas-shell (max-width: 54rem) {
+  .cv-workspace[data-inspector=true] {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(25rem, 53dvh, 42rem) auto;
   }
   .cv-inspector.panel {
+    contain: none;
     overflow: visible;
+    scrollbar-gutter: auto;
   }
   .cv-index {
     grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
   }
-  .cv-header small {
-    max-width: 11rem;
+}
+@container canvas-shell (max-width: 41rem) {
+  .cv .pagehead.cv-header {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.42rem 0.28rem;
+  }
+  .cv-document {
+    grid-column: 1 / 4;
+    gap: 0.2rem;
+  }
+  .cv .pagehead.cv-header .actions {
+    display: contents;
+  }
+  .cv-header .cv-header-end {
+    grid-row: 1;
+    grid-column: 4;
+    padding-left: 0;
+    border-left: none;
+  }
+  .cv .pagehead.cv-header .actions > .button {
+    padding: 0.4rem 0.25rem;
+    font-size: 0.87rem;
+    gap: 0.25rem;
+    text-wrap: balance;
   }
 }
-@media (max-width: 700px) {
-  .cv {
-    gap: 0.7rem;
-  }
-  .cv-header {
-    display: grid;
-    gap: 0.4rem;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .cv-header .cv-name {
-    grid-row: 2;
-    grid-column: 1/-1;
-    border-color: var(--line);
-  }
-  .cv-header-end small {
+@container canvas-shell (max-width: 33rem) {
+  .cv-header .actions > .button svg {
     display: none;
   }
-  .cv .pagehead .actions {
-    gap: 0.45rem;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    width: 100%;
-  }
-  .cv .pagehead .button {
-    font-size: 0.95rem;
-    min-width: 0;
-    padding: 0.6rem 0.4rem;
-  }
+}
+@container canvas-paper (max-width: 36rem) {
   .cv-palette {
-    padding: 0.45rem;
-    gap: 0.3rem;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 0.35rem;
+    gap: 0.1rem;
   }
   .cv-palette > .button {
-    font-size: 0.92rem;
-    padding: 0.3rem 0.5rem;
+    font-size: 0.88rem;
+    padding: 0.28rem 0.12rem;
+    gap: 0.24rem;
   }
-  .cv-workbench {
-    height: 36rem;
+  .cv-palette .inline {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
+  .cv-palette .button.cv-panel-toggle {
+    margin-left: auto;
   }
   .cv-empty {
-    gap: 0.8rem;
+    gap: 0.6rem;
     padding: 0.8rem;
-  }
-  .cv-empty p {
-    font-size: 0.95rem;
   }
   .cv-empty-symbol {
     transform: scale(0.85);
   }
-  .cv-empty .button {
-    font-size: 0.92rem;
-    padding: 0.4rem 0.8rem;
+  .cv-board-status {
+    font-size: 0.8rem;
+    padding: 0.44rem 0.62rem;
   }
-  .cv-status {
-    font-size: 0.82rem;
-    padding: 0.7rem;
+}
+@container canvas-paper (max-width: 25rem) {
+  .cv-palette > .button svg {
+    display: none;
+  }
+  .cv-workspace[data-inspector=true] .cv-board-status .cv-project {
+    display: none;
   }
 }

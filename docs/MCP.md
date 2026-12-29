@@ -1,6 +1,6 @@
 # Connect an MCP server
 
-Open **Plugins and skills → MCP** in the project that should use the server. You need a trusted server already listening on a Streamable HTTP endpoint. EDEN does not start the server.
+Open **Tools → Agents and tools → Plugins & skills → MCP** in the project that should use the server. You need a trusted server already listening on a Streamable HTTP endpoint. EDEN does not start the server.
 
 1. Enter a short name and its exact endpoint. For example, a local test server might use `http://127.0.0.1:8123/mcp`. Local connections require an explicit port of 1024 or higher on `127.0.0.1`, `localhost` or `[::1]`. Public services require an HTTPS domain. Keep credentials, queries and fragments out of the URL.
 2. Keep **Guided connection** selected unless you already know the server's protocol. Review the destination, methods and client identity. **Connect and list tools** requests the catalogue, up to eight pages. Your project notes, files and messages are outside this request.

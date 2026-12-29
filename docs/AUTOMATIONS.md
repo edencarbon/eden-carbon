@@ -6,7 +6,7 @@ With a local GGUF model selected, EDEN Carbon can pass work from one agent to th
 
 ## Try it with a sample note
 
-1. Open **Library**, create a note named **Launch** and save the following text.
+1. Open **Tools → Notes and research → Library**, create a note named **Launch** and save the following text.
 
    > Friday at 09:00 Alex runs the demo. Sam publishes the page at 10:00. We still need someone to cover support. The test build is unsigned.
 
@@ -20,8 +20,8 @@ With a local GGUF model selected, EDEN Carbon can pass work from one agent to th
    | Review | Check each task for an owner. Keep unresolved items and preserve the original times. |
    | Documentation | Write a short schedule. Mark missing owners as unassigned. |
 
-5. For a permanent result, select **Save the result as a new note**. Open **Preview and costs**. Review the note, agent instructions, local models, limits and sharing between steps. Approve only the intended plan.
-6. Open **Live View** or recent runs to see progress. Check the final text against the source. It should leave support unassigned. The actual words and accuracy depend on the model.
+5. For a permanent result, select **Save the result as a new note**. Choose **Review plan**. Check the note, agent instructions, local models, limits and sharing between steps. If you approve, tick the box and choose **Run and create note**.
+6. Choose **History and results** to see recent runs or **Agents → Live View** to track the queue. Check the final text against the source. It should leave support unassigned. The actual words and accuracy depend on the model.
 
 The first agent receives the selected note. Each later agent receives the previous result. A detail lost in the first step may be missing from the final note. The original source stays unchanged. After a failure or stop, check the last completed result and review a new run.
 
@@ -57,10 +57,10 @@ The worker checks when EDEN is running and the queue is free. After downtime it 
 
 ## Dalla riunione al piano di lavoro
 
-1. Scegli un modello GGUF locale. In **Biblioteca** salva una nota di esempio con due appuntamenti e un compito senza responsabile.
+1. Scegli un modello GGUF locale. In **Strumenti → Note e ricerca → Biblioteca** salva una nota di esempio con due appuntamenti e un compito senza responsabile.
 2. Premi **Automatizza** sulla nota salvata e verifica la nota di partenza. Scrivi «Trasforma gli appunti in una scaletta di lancio. Segnala i compiti senza responsabile».
 3. In **Analisi e report** chiedi al primo agente di estrarre i fatti, al secondo di verificare le assegnazioni e al terzo di preparare la scaletta. Il primo legge la nota. Gli altri lavorano sul risultato del passaggio precedente.
-4. Per conservare il risultato seleziona **Salva il risultato come nuova nota**. Apri **Anteprima e costi** e controlla ogni passaggio prima della conferma. Segui il lavoro in **Live View** e confronta il risultato con la nota originale.
+4. Per conservare il risultato seleziona **Salva il risultato come nuova nota**. Premi **Rivedi il piano** e controlla ogni passaggio. Se approvi, spunta la casella e premi **Avvia e crea nota**. Segui il lavoro in **Agenti → Live View** e confronta il risultato con la nota originale.
 5. Con **Salva come…** puoi riusare i passaggi nel progetto. Per ogni nuova esecuzione scegli di nuovo la nota e autorizza il piano.
 
 Puoi anche usare **Suggerisci passaggi con l’IA locale**. Il coordinatore riceve l’obiettivo e le istruzioni mostrate in anteprima. La richiesta consuma token e non condivide la nota o la cronologia della chat. Rivedi la proposta e applicala solo se va bene. Per eseguire il piano servirà una nuova conferma.

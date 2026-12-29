@@ -1,0 +1,104 @@
+.markdown .rich-code,
+.markdown .rich-table {
+  max-inline-size:100%;
+  border:1px solid var(--line);
+  border-radius:.72rem;
+  background:var(--panel);
+  color:var(--ink);
+}
+.rich-code-tools {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  gap:.25rem .8rem;
+  padding:.25rem .4rem .25rem .95rem;
+  border-bottom:1px solid var(--line);
+  background:var(--tile);
+  border-radius:.72rem .72rem 0 0;
+  color:var(--dim);
+  font-size:.875rem;
+  font-weight:550;
+  user-select:none;
+}
+.conversation .messages .rich-code-tools {
+  position:sticky;
+  /* Match the transcript's padding so text can't peek above the bar. */
+  inset-block-start:calc(-1 * var(--chat-log-inset,1rem));
+  z-index:1;
+}
+.rich-code-tools bdi {
+  flex:1 1 7ch;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.rich-code-tools .button.plain {
+  display:inline-grid;
+  grid-template-columns:auto auto;
+  min-height:2rem;
+  padding:.3rem .6rem;
+  max-width:100%;
+  font-size:inherit;
+  font-weight:500;
+  border-radius:.45rem;
+}
+.rich-code-tools .button span,
+.rich-code-tools .button::after {
+  grid-area:1 / 2;
+}
+/* Reserve the localized label's width when the shorter confirmation appears. */
+.rich-code-tools .button::after {
+  content:attr(aria-label);
+  visibility:hidden;
+}
+.rich-code-tools small {
+  flex-basis:100%;
+  padding:.25rem .5rem .5rem 0;
+  color:var(--ink);
+}
+.markdown .rich-code pre,
+.markdown .rich-table {
+  overflow-x:auto;
+  overscroll-behavior-inline:contain;
+  scrollbar-width:thin;
+  user-select:text;
+}
+.markdown .rich-code pre {
+  margin:0;
+  border:0;
+  border-radius:0 0 .72rem .72rem;
+  padding:.85rem 1rem;
+  white-space:pre;
+  tab-size:4;
+  font-size:.925em;
+}
+.markdown .rich-code pre:focus-visible,
+.markdown .rich-table:focus-visible {
+  outline:2px solid var(--emphasis);
+  outline-offset:-2px;
+}
+.markdown .rich-table table {
+  display:table;
+  width:100%;
+  table-layout:auto;
+  overflow:visible;
+}
+.markdown .rich-table :is(th,td) {
+  min-inline-size:7.25em;
+  padding:.58rem .75rem;
+  border-block:0;
+  vertical-align:top;
+  font-size:.94em;
+  font-variant-numeric:tabular-nums;
+}
+.markdown .rich-table th {
+  font-weight:600;
+  background:var(--tile);
+}
+.markdown .rich-table td {
+  border-block-start:1px solid var(--line);
+}
+@media (pointer:coarse),(max-width:520px) {
+  .rich-code-tools .button.plain { min-height:44px }
+}

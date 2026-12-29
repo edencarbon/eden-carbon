@@ -3,4 +3,6 @@ Trova i file già scaricati|Find downloaded files|Encuentra los archivos descarg
 Collega Basalt o una chiave API|Connect Basalt or use an API key|Conecta Basalt o usa una clave API|Connecter Basalt ou utiliser une clé API|Basalt verbinden oder API-Schlüssel verwenden
 Scegli un ruolo e assegna un compito|Choose a role and assign a task|Elige un rol y asigna una tarea|Choisir un rôle et attribuer une tâche|Rolle wählen und Aufgabe zuweisen
 Schermi|Screens|Pantallas|Écrans|Bildschirme
+Scegli un file da allegare alla chat|Choose a file to attach to the chat|Elige un archivo para adjuntarlo al chat|Choisir un fichier à joindre à la discussion|Eine Datei für den Chat auswählen
+Scrivi una nota nel progetto attuale|Write a note in the current project|Escribe una nota en el proyecto actual|Écrire une note dans le projet en cours|Eine Notiz im aktuellen Projekt schreiben
 Guarda uno schermo o passa a un’app|View a screen or switch to an app|Ver una pantalla o cambiar a una aplicación|Afficher un écran ou passer à une application|Bildschirm ansehen oder zu einer App wechseln

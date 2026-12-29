@@ -1,4 +1,5 @@
 import {strict as assert} from 'node:assert'
+import {navButton} from './hud-navigation.mjs'
 
 export async function coordinatorRunScenario(page,expect,problems,capture) {
   const goal='Analyze this data and write a report'
@@ -64,7 +65,7 @@ export async function coordinatorRunScenario(page,expect,problems,capture) {
   await checkCalls(0)
 
   async function preview(number,task) {
-    await editor.locator('.rt-summary').getByRole('button',{name:'Preview and costs',exact:true}).click()
+    await editor.locator('.rt-summary').getByRole('button',{name:'Review plan',exact:true}).click()
     await expect(review.locator('.rt-inspect').first().locator('pre')).toHaveText(goal)
     await expect(review.locator('.rt-inspect > p')).toHaveText([initial[0],task,initial[2]])
     await expect(review.locator('.rt-inspect > strong')).toHaveText(Array(3).fill('Fixture local GGUF'))
@@ -101,14 +102,16 @@ export async function coordinatorRunScenario(page,expect,problems,capture) {
 
   // Leave via the real dirty-editor guard. The first cancellation retains the
   // edit, then an explicit discard clears only the local draft.
-  const leave=page.locator('nav.nav button[data-view=home]')
+  // Home cannot become visible until the user accepts the warning.
+  const leave=async()=>{await (await navButton(page,'home')).click()}
   const warning=page.getByRole('dialog',{name:'Unsaved changes',exact:true})
-  await leave.click()
+  await leave()
   await expect(warning).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(warning).toHaveCount(0)
+  await expect(editor).toBeVisible()
   await expect(tasks.nth(1)).toHaveValue(revision)
-  await leave.click()
+  await leave()
   await warning.getByRole('button',{name:'Discard changes',exact:true}).click()
   await expect(home).toBeVisible()
   const left=await checkCalls(2,true)

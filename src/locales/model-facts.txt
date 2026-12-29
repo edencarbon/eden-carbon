@@ -1,0 +1,17 @@
+Informazioni sul modello|Model information|Información del modelo|Informations sur le modèle|Modellinformationen
+Taglia nominale · {total}|Nominal size · {total}|Tamaño nominal · {total}|Taille nominale · {total}|Nenngröße · {total}
+{count} attivi|{count} active|{count} activos|{count} actifs|{count} aktiv
+Taglia non indicata|Size not specified|Tamaño sin indicar|Taille non précisée|Größe nicht angegeben
+Parametri totali|Total parameters|Parámetros totales|Paramètres totaux|Parameter insgesamt
+Parametri attivi|Active parameters|Parámetros activos|Paramètres actifs|Aktive Parameter
+Quantizzazione o precisione|Quantization or precision|Cuantización o precisión|Quantification ou précision|Quantisierung oder Präzision
+Dimensione del file|File size|Tamaño del archivo|Taille du fichier|Dateigröße
+{count} byte|{count} bytes|{count} bytes|{count} octets|{count} Byte
+Contesto massimo|Maximum context|Contexto máximo|Contexte maximal|Maximaler Kontext
+Contesto caricato|Loaded context|Contexto cargado|Contexte chargé|Geladener Kontext
+La taglia è ricavata dal nome del modello. Per cambiarla, scegli un altro modello.|The size comes from the model name. To change it, choose a different model.|El tamaño se obtiene del nombre del modelo. Para cambiarlo, elige otro modelo.|La taille est déduite du nom du modèle. Pour la modifier, choisissez un autre modèle.|Die Größe wird aus dem Modellnamen abgelesen. Um sie zu ändern, wähle ein anderes Modell.
+Memoria della conversazione|Conversation window|Ventana de conversación|Fenêtre de conversation|Gesprächsfenster
+Variabilità delle risposte|Response variety|Variedad de respuestas|Variété des réponses|Antwortvielfalt
+Scegli un altro modello o rimuovi il riferimento al file mancante.|Choose another model or clear the missing file selection.|Elige otro modelo o quita la referencia al archivo que falta.|Choisissez un autre modèle ou retirez la référence au fichier manquant.|Wähle ein anderes Modell oder entferne den Verweis auf die fehlende Datei.
+Collega Basalt per regolare il ragionamento e usare il modello.|Connect Basalt to adjust thinking effort and use the model.|Conecta Basalt para ajustar el razonamiento y usar el modelo.|Connectez Basalt pour régler l’effort de raisonnement et utiliser le modèle.|Verbinde Basalt, um die Denktiefe anzupassen und das Modell zu nutzen.
+Contesto rapido|Context shortcuts|Atajos de contexto|Raccourcis de contexte|Kontextauswahl

@@ -1,0 +1,166 @@
+/* The three destinations share one compact switcher, independent of the
+   provider-specific forms. Keep server names and addresses selectable. */
+.connection-routes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+  width: min(100%, 55rem);
+  margin-inline: auto;
+  min-width: 0;
+}
+.connection-routes .button {
+  color: var(--dim);
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.connection-routes .button:first-child { margin-inline-end: auto }
+.connection-routes .button:is(:hover, [aria-pressed=true]) {
+  color: var(--ink);
+  background: var(--soft);
+}
+.connection-routes .button[aria-pressed=true] {
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 600;
+}
+.connection-routes .button svg { flex: none }
+.connection-routes + :is(.panel, .engine-switch),
+.enginesplit.engine-adapters {
+  width: min(100%, 55rem);
+  margin-inline: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.engine-adapters > .panel.column {
+  container: server-form / inline-size;
+  align-items: stretch;
+  min-width: 0;
+  gap: 1rem;
+  padding: clamp(1rem, 2.2vw, 1.65rem);
+}
+.engine-adapters > .panel > .button { align-self: flex-start }
+.engine-adapters :is(.button, .kv b) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.engine-adapters .adaptergrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .45rem;
+}
+.engine-adapters .adaptergrid .devicechoice {
+  min-width: 0;
+  gap: .4rem;
+  border-radius: .6rem;
+  padding: .58rem .8rem;
+  line-height: 1.32;
+  color: var(--ink);
+  background: var(--tile);
+}
+.engine-adapters .devicechoice[aria-pressed=true] {
+  background: var(--soft);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+.engine-adapters .devicechoice small { font-weight: 400; font-size: .85rem }
+.connection-fields {
+  display: grid;
+  gap: .75rem;
+  grid-template-columns: minmax(6.75rem, .5fr) minmax(0, 1.45fr) minmax(0, 1fr);
+}
+.connection-fields label { min-width: 0; justify-content: flex-end; gap: .45rem }
+.connection-fields input { min-width: 0; width: 100% }
+.connection-help {
+  border-top: 1px solid var(--line);
+  padding-top: .75rem;
+  min-width: 0;
+}
+.connection-help summary {
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+  font-size: .94rem;
+  padding-block: .2rem;
+  font-weight: 550;
+}
+.connection-help[open] summary { margin-bottom: .85rem }
+.connection-help .engine-guide h3 { font-size: 1rem }
+.connection-help summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.view-connections .cloudsetup {
+  width: min(100%, 76rem);
+  margin-inline: auto;
+}
+.view-connections .cloudsetup > .panel {
+  gap: .88rem;
+  min-width: 0;
+  padding: clamp(1rem, 2.2vw, 1.65rem);
+}
+.view-connections .cloudsetup > section.panel { container: cloud-form / inline-size }
+.view-connections .cloudsetup :is(.select, select, .button, label) { min-width: 0; max-width: 100% }
+.view-connections .cloudsetup .button { white-space: normal; overflow-wrap: anywhere }
+.view-connections .cloudsetup :is(.button, select):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.view-connections .cloud-model-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .85rem;
+  font-size: .92rem;
+  line-height: 1.45;
+}
+.view-connections .cloud-model-summary [role=status] {
+  flex: 1 1 19rem;
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--dim);
+}
+.view-connections .cloud-model-summary [role=status] > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .1rem .5rem;
+}
+.view-connections .cloud-model-summary bdi {
+  color: var(--ink);
+  min-width: 0;
+  font-weight: 550;
+  user-select: text;
+}
+.view-connections .cloudsetup .adaptergrid { gap: .45rem }
+.view-connections .cloudsetup .devicechoice {
+  gap: .45rem;
+  border-radius: .6rem;
+  padding: .65rem .82rem;
+}
+.view-connections .cloudsetup .devicechoice svg { width: 16px }
+@container cloud-form (max-width: 29rem) {
+  .view-connections .cloudsetup .adaptergrid { grid-template-columns: minmax(0, 1fr) }
+  .view-connections .cloud-model-summary [role=status] > div { flex-direction: column }
+}
+@container server-form (max-width: 40rem) {
+  .connection-fields { grid-template-columns: minmax(6rem, .6fr) minmax(0, 1.4fr) }
+  .connection-fields label:last-child { grid-column: 1 / -1 }
+  .engine-adapters .adaptergrid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@container server-form (max-width: 23rem) {
+  .connection-fields { grid-template-columns: minmax(0, 1fr) }
+  .engine-adapters .adaptergrid .devicechoice { padding-inline: .5rem }
+}
+@media (max-width: 48rem) {
+  .connection-routes .button:first-child { margin-inline-end: 0 }
+  .connection-routes .button { flex: 1 1 9rem }
+}
+@media (forced-colors: active) {
+  .connection-routes .button[aria-pressed=true],
+  .engine-adapters .devicechoice[aria-pressed=true] { border: 2px solid Highlight }
+}

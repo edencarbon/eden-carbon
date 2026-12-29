@@ -189,7 +189,7 @@ unsafe extern "system" fn notify(
 
 fn show(owner: HWND, permit: &Permit, labels: (String, String, String)) -> bool {
     let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<_>>();
-    let title = wide("EDEN Carbon · NOCA · Windows");
+    let title = wide("EDEN Carbon · Windows");
     let heading = wide(&labels.0);
     let explanation = wide(&labels.1);
     let approval = wide(&labels.2);
@@ -248,8 +248,16 @@ pub(super) fn review(
     number: u32,
     locale: &str,
 ) -> Result<()> {
-    let owner = window.hwnd()?.0 as usize;
     let labels = strings(locale, action, app, number);
+    confirm(window, permit, labels)
+}
+
+pub(super) fn confirm(
+    window: &WebviewWindow,
+    permit: Arc<Permit>,
+    labels: (String, String, String),
+) -> Result<()> {
+    let owner = window.hwnd()?.0 as usize;
     let limit = permit
         .deadline
         .saturating_duration_since(std::time::Instant::now());

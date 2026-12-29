@@ -12,6 +12,9 @@ export async function connectionGuideScenario(page, expect, problems, capture) {
   const guide = page.locator('[data-connection-guide]')
   const question = guide.getByRole('heading')
   const choice = id => guide.locator('[data-connection-choice="' + id + '"]')
+  const install = guide.locator('[data-connection-install="basalt"]')
+  const pickerButton = page.locator('.view-chat .chat-options .hud-picker')
+  const picker = page.getByRole('dialog', {name: 'Choose a model', exact: true})
   const cloud = page.locator('.cloudsetup')
   const apiKey = cloud.locator('input[type="password"]')
   const managed = page.locator('[data-managed="panel"]')
@@ -38,7 +41,7 @@ export async function connectionGuideScenario(page, expect, problems, capture) {
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
     })
     const overflow = await guide.evaluate(root => Math.max(
-      ...[document.documentElement, root, ...root.querySelectorAll('.connection-option,.connection-offline')]
+      ...[document.documentElement, root, ...root.querySelectorAll('.connection-option,.connection-extras,.connection-offline')]
         .map(el => el.scrollWidth - el.clientWidth),
     ))
     assert.ok(overflow <= 1, 'Connection guide overflow at ' + width + 'px by ' + overflow)
@@ -47,13 +50,17 @@ export async function connectionGuideScenario(page, expect, problems, capture) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     await expect(guide.locator('[aria-pressed],[aria-selected],[role="switch"]')).toHaveCount(0)
     await question.focus()
-    for (const id of ['managed', 'models', 'api', 'local', 'mcp']) {
+    for (const id of ['managed', 'local', 'api', 'models', 'mcp']) {
       await page.keyboard.press('Tab')
       await expect(choice(id)).toBeFocused()
       await expect(choice(id)).toHaveCSS('outline-style', 'solid')
       await expect(choice(id)).toHaveCSS('outline-width', '2px')
       await expect(choice(id)).toHaveCSS('box-shadow', 'none')
     }
+    await page.keyboard.press('Shift+Tab')
+    await expect(choice('models')).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(choice('api')).toBeFocused()
     await page.keyboard.press('Shift+Tab')
     await expect(choice('local')).toBeFocused()
     await expect(choice('local')).toHaveCSS('border-radius', '0px')
@@ -88,7 +95,10 @@ export async function connectionGuideScenario(page, expect, problems, capture) {
   await page.keyboard.press('Enter')
   await expect(question).toHaveText('What would you like to connect?')
   await expect(question).toBeFocused()
-  await expect(guide.getByRole('list').getByRole('listitem')).toHaveCount(4)
+  await expect(guide.getByRole('list').getByRole('listitem')).toHaveCount(3)
+  await expect(guide.locator('.connection-extras button')).toHaveCount(2)
+  await expect(install).toHaveAccessibleName('Install Basalt')
+  await expect(install).toHaveAccessibleDescription('Use EDEN-managed Basalt for chat, agents and NOCA. Requires NVIDIA Blackwell.')
   await expect(guide.locator('[aria-pressed]')).toHaveCount(0)
   await expect(choice('managed')).toHaveCount(0)
   await expect(page.locator('.engine-adapters,.cloudsetup,[data-managed="panel"],input[type="password"]')).toHaveCount(0)
@@ -96,25 +106,27 @@ export async function connectionGuideScenario(page, expect, problems, capture) {
   await expect(page.locator('[data-cloud-tab="activity"][aria-pressed]')).toHaveCount(0)
   for (const [id, label, hint] of [
     ['models', 'My models', /GGUF and Basalt/],
-    ['api', 'API keys', /Claude, OpenAI, Gemini/],
-    ['local', 'Local services', /Strata, Ollama or LM Studio/],
+    ['api', 'Cloud API', /Claude, OpenAI, Gemini/],
+    ['local', 'Manual server', /Strata, Ollama or LM Studio/],
     ['mcp', 'MCP tools', /MCP server/],
   ]) {
     await expect(button(guide, label)).toHaveAttribute('data-connection-choice', id)
     await expect(choice(id)).toHaveAccessibleDescription(hint)
   }
   assert.deepEqual((await check()).reads, [])
-  await page.keyboard.press('Tab')
-  await expect(choice('models')).toBeFocused()
+  for (const target of [install, choice('local'), choice('api'), choice('models')]) {
+    await page.keyboard.press('Tab')
+    await expect(target).toBeFocused()
+  }
   await page.keyboard.press('Enter')
   await expect(button(page, 'Installed')).toHaveAttribute('aria-pressed', 'true')
   await expect(library.locator('.modelitem button.grow')).toContainText('Local sample')
   // The Essential picker must offer a server path even without a Basalt runtime.
   await chat.click()
-  await page.locator('.easy-bar button').last().click()
-  const picker = page.locator('dialog[open]')
+  await pickerButton.click()
+  await expect(picker).toBeVisible()
   await expect(picker.locator('[data-managed="picker"]')).toHaveCount(0)
-  await button(picker, 'Local services').click()
+  await button(picker, 'Manual server').click()
   await expect(picker).toHaveCount(0)
   await expect(server).toBeVisible()
   await expect(strata).toBeEnabled()
@@ -123,8 +135,9 @@ export async function connectionGuideScenario(page, expect, problems, capture) {
   await home.click()
   await enter.click()
   await command('managed')
+  await expect(install).toHaveCount(0)
   await expect(choice('managed')).toHaveAccessibleName('Basalt on this PC')
-  await expect(choice('managed')).toHaveAccessibleDescription('Choose a model and start Basalt in EDEN.')
+  await expect(choice('managed')).toHaveAccessibleDescription('Basalt is installed. Start a model for chat and NOCA.')
   await expect(guide.locator('[data-connection-state]')).toHaveCount(0)
   await fit(1360)
   await keyboard('graphite')
@@ -160,6 +173,7 @@ export async function connectionGuideScenario(page, expect, problems, capture) {
   await choice('local').click()
   await strata.click()
   await expect(strata).toHaveAttribute('aria-pressed', 'true')
+  await server.locator('.connection-help summary').click()
   await expect(server.locator('[data-engine-guide="Strata"]')).toBeVisible()
   await expect(server.getByLabel('Port', {exact: true})).toHaveValue('8080')
   await expect(test).toBeDisabled()
@@ -182,7 +196,7 @@ export async function connectionGuideScenario(page, expect, problems, capture) {
   await expect(guide.locator('[data-connection-state]')).toHaveCount(1)
   await expect(choice('local')).toHaveAttribute('data-connection-state', 'active')
   await expect(choice('local').locator('.connection-state svg')).toBeVisible()
-  await expect(choice('local')).toHaveAccessibleName('Local services')
+  await expect(choice('local')).toHaveAccessibleName('Manual server')
   await expect(choice('local')).toHaveAccessibleDescription('Active service · Strata · Active sample')
   await keyboard('graphite')
   await choice('managed').click()
@@ -196,14 +210,19 @@ export async function connectionGuideScenario(page, expect, problems, capture) {
   const before = await keyReads()
   await command('advanced-api')
   await expect(choice('api')).toHaveAttribute('data-connection-state', 'active')
+  await expect(choice('api')).toHaveAccessibleDescription('Chat connected · Anthropic · API sample')
   await chat.click()
-  const model = page.locator('.view-chat .config').getByRole('combobox', {name: 'Model', exact: true})
-  await expect(model).toHaveValue('linked')
-  await expect(model.locator('option:checked')).toContainText('API sample')
-  await model.selectOption('services')
+  await expect(pickerButton).toHaveAccessibleName('Choose a model · Anthropic · API sample · Cloud API')
+  await pickerButton.click()
+  await expect(picker.locator('.hud-current-service h3')).toHaveText('Anthropic · API sample')
+  await expect(picker.locator('.model-picker-list button[aria-pressed=true]')).toHaveCount(0)
+  await button(picker, 'Manual server').click()
+  await expect(picker).toHaveCount(0)
+  await expect(page.getByText('Disconnect the current service before continuing', {exact: true})).toBeVisible()
+  await back()
   await expect(guide).toBeVisible()
   await expect(cloud).toHaveCount(0)
-  await expect(choice('api')).toHaveAccessibleDescription('Active service · Anthropic · API sample')
+  await expect(choice('api')).toHaveAccessibleDescription('Chat connected · Anthropic · API sample')
   await choice('local').click()
   await expect(page.getByText('Disconnect the current service before continuing', {exact: true})).toBeVisible()
   await back()

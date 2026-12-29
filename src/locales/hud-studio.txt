@@ -1,0 +1,14 @@
+Modello richiesto|Required model|Modelo necesario|Modèle requis|Benötigtes Modell
+Modello verificato|Model verified|Modelo verificado|Modèle vérifié|Modell überprüft
+Se manca un file, chiudi questa finestra e apri {path}.|If a file is missing, close this dialog and open {path}.|Si falta un archivo, cierra esta ventana y abre {path}.|Si un fichier manque, fermez cette fenêtre et ouvrez {path}.|Falls eine Datei fehlt, schließe dieses Fenster und öffne {path}.
+{n} fotogrammi|{n} frames|{n} fotogramas|{n} images|{n} Einzelbilder
+Scarica ComfyUI e il modello|Download ComfyUI and the model|Descarga ComfyUI y el modelo|Télécharger ComfyUI et le modèle|ComfyUI und Modell herunterladen
+Scegli la cartella già estratta|Select the extracted folder|Elige la carpeta descomprimida|Choisir le dossier décompressé|Entpackten Ordner wählen
+Collega e verifica ComfyUI|Connect and verify ComfyUI|Conecta y verifica ComfyUI|Connecter et vérifier ComfyUI|ComfyUI verbinden und prüfen
+Quadrato|Square|Cuadrado|Carré|Quadratisch
+Orizzontale|Landscape|Horizontal|Paysage|Querformat
+Verticale|Portrait|Vertical|Portrait|Hochformat
+Descrivi la scena e il movimento del soggetto o della camera.|Describe the scene and how the subject or camera moves.|Describe la escena y cómo se mueve el sujeto o la cámara.|Décrivez la scène et le mouvement du sujet ou de la caméra.|Beschreibe die Szene und wie sich das Motiv oder die Kamera bewegt.
+Descrivi il soggetto, la luce e lo stile dell’immagine.|Describe the subject, lighting and style of the image.|Describe el sujeto, la luz y el estilo de la imagen.|Décrivez le sujet, la lumière et le style de l’image.|Beschreibe das Motiv, das Licht und den Stil des Bildes.
+Installazione di FFmpeg in corso. Puoi comunque salvare i fotogrammi in ZIP.|FFmpeg is being installed. You can still save the frames as a ZIP file.|FFmpeg se está instalando. Puedes guardar los fotogramas en un archivo ZIP.|Installation de FFmpeg en cours. Vous pouvez enregistrer les images dans un fichier ZIP.|FFmpeg wird installiert. Du kannst die Einzelbilder als ZIP-Datei speichern.
+Stato di FFmpeg non disponibile. Puoi comunque salvare i fotogrammi in ZIP.|FFmpeg status unavailable. You can still save the frames as a ZIP file.|No se pudo comprobar el estado de FFmpeg. Puedes guardar los fotogramas en un archivo ZIP.|État de FFmpeg indisponible. Vous pouvez enregistrer les images dans un fichier ZIP.|FFmpeg-Status nicht verfügbar. Du kannst die Einzelbilder als ZIP-Datei speichern.

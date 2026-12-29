@@ -1,93 +1,138 @@
-.view-noca .noca-overview {
+.noca-station {
+  container: noca-station / inline-size;
   display: grid;
   grid-template-columns: minmax(0,1fr);
-  gap: 1.15rem;
-  padding: clamp(1rem, 1.7vw, 1.75rem);
+  gap: var(--gap);
+  min-width: 0;
 }
+.noca-station .noca-grid {
+  grid-template-columns: minmax(0,1.8fr) minmax(19rem,1fr);
+  align-items: start;
+}
+.noca-station .noca-grid > div { grid-template-columns: minmax(0,1fr) }
+.noca-station .noca-grid .panel, .view-noca .noca-quick {
+  padding: clamp(1rem,1.45vw,1.4rem);
+  gap: .85rem;
+  min-width: 0;
+}
+.noca-station .noca-grid h2, .noca-session strong, .view-noca .noca-quick h2 {
+  font-size: 1.1rem;
+  margin: 0;
+  line-height: 1.35;
+}
+.noca-station .noca-grid .button, .noca-quick .button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  overflow-wrap: anywhere;
+}
+.noca-overview, .noca-quick {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+}
+.noca-overview { container: noca-progress / inline-size }
 .noca-overview :is(button, p, span, li, div), .noca-quick :is(button, span),
 .noca-installation, .noca-installation summary, .noca-log, .noca-log summary {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.noca-overview small, .noca-quick small, .noca-installation > summary small {
+.noca-overview small, .noca-quick small, .noca-installation > summary small,
+.noca-bridge-ready small, .noca-diagnostics small {
   display: block;
-  line-height: 1.45;
-  font-size: .92rem;
+  line-height: 1.4;
+  font-size: .89rem;
   font-weight: 400;
   color: var(--dim);
 }
-.noca-overview .noca-session > span {
+.noca-session > span {
   display: flex;
   align-items: baseline;
-  gap: .55rem 1rem;
+  gap: .35rem .8rem;
   flex-wrap: wrap;
 }
-.noca-overview .noca-session strong { font-size: 1.18rem }
-.noca-path, .noca-quick {
+.noca-path {
   list-style: none;
   margin: 0;
-  padding: 0;
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
-  align-items: stretch;
-}
-.noca-path {
   border-block: 1px solid var(--line);
-  padding-block: 1.1rem;
+  padding: .95rem 0;
 }
-.noca-path > li, .noca-quick > .button.plain {
+.noca-path > li:not(:last-child) { padding-inline-end: .9rem }
+.noca-path > li + li { border-inline-start: 1px solid var(--line); padding-inline-start: .9rem }
+.noca-path strong, .noca-quick strong { font-weight: 600; line-height: 1.35; font-size: .98rem }
+.noca-path strong { display: flex; align-items: center; gap: .45rem }
+.noca-path strong svg { flex: none }
+.noca-path small, .noca-quick small, .noca-bridge-ready small { margin-top: .2rem }
+.noca-next, .noca-bridge-ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .7rem 1rem;
+  justify-content: space-between;
+}
+.noca-next > div:first-child, .noca-bridge-ready > div { flex: 1 1 17rem; min-width: 0 }
+.noca-next .noca-action { flex: 1 1 19rem; min-width: 0; align-items: flex-start }
+.noca-next > div:first-child small { font-weight: 600; color: var(--ink) }
+.noca-next p { line-height: 1.45; margin: .2rem 0 0; font-size: .96rem }
+.noca-next .button.plain { padding-inline: .5rem; font-size: .93rem }
+.noca-station .noca-grid .noca-bridge-details { padding-block: .4rem }
+.noca-bridge-details summary bdi {
+  margin-inline-start: .75rem;
+  font-weight: 400;
+  font-size: .9rem;
+  color: var(--dim);
+}
+.noca-bridge-details details[open] > div { margin-block: .65rem }
+.view-noca .noca-quick, .noca-station .noca-grid .noca-quick { gap: 0; padding-block-end: .5rem }
+.noca-quick h2 { padding-bottom: .35rem }
+.noca-quick > .button.plain {
   display: grid;
   align-items: center;
   grid-template-columns: auto minmax(0,1fr) auto;
   gap: .75rem;
   text-align: start;
-  padding-inline-end: 1rem;
+  padding: .85rem .5rem;
+  line-height: 1.35;
 }
-.noca-path > li + li { border-inline-start: 1px solid var(--line); padding-inline-start: 1.25rem }
-.noca-path strong, .noca-quick strong { font-weight: 600; line-height: 1.35; font-size: 1.02rem }
-.noca-next { display: flex; align-items: center; gap: .7rem 1.5rem; justify-content: space-between }
-.noca-action { flex: 1 1 22rem; min-width: 0; max-width: 32rem; align-items: flex-start }
-.noca-next:has(.noca-action) { flex-wrap: wrap }
-.noca-next:has(.noca-action) > div:first-child { flex: 1 1 18rem }
-.noca-next p { line-height: 1.45; margin: .15rem 0 0 }
-.noca-next .button { flex: 0 0 auto }
-.noca-quick { gap: var(--gap) }
-.noca-quick .button.plain {
-  border: 1px solid var(--line);
-  background: var(--panel);
-  padding: 1rem clamp(1rem, 1.7vw, 1.75rem);
-  border-radius: var(--radius);
-}
-.noca-quick .button.plain:hover { background: var(--tile) }
-.noca-installation > summary, .noca-log > summary {
+.noca-quick > .button.plain + .button.plain { border-top: 1px solid var(--line) }
+.noca-quick > .button.plain:hover { background: var(--tile) }
+.noca-quick > .button.plain svg:last-child { color: var(--dim) }
+.noca-diagnostics > summary, .noca-installation > summary, .noca-log > summary {
   cursor: pointer;
   line-height: 1.45;
   font-weight: 550;
-  padding: .5rem 0;
+  padding: .55rem 0;
 }
+.noca-diagnostics > summary { padding: 0 }
+.noca-diagnostics[open] > summary { margin-bottom: .85rem }
 .noca-installation > summary {
   border: 1px solid var(--line);
   background: var(--panel);
   border-radius: var(--radius);
-  padding: 1rem clamp(1rem, 1.7vw, 1.75rem);
+  padding: .9rem 1rem;
 }
 .noca-installation > summary:hover { background: var(--tile) }
-.noca-installation > summary small { margin-inline-start: 1.1rem }
+.noca-installation > summary small { margin-inline-start: 1.1rem; display: inline }
 .noca-installation > div { margin-top: .75rem; display: grid; grid-template-columns: minmax(0,1fr); gap: var(--gap) }
 .noca-installation [data-step]:focus { outline: 2px solid var(--ink); outline-offset: 3px }
-.noca-log > summary { color: var(--dim) }
+.noca-log > summary { color: var(--dim); font-size: .92rem }
 .noca-log > summary:hover { color: var(--ink) }
 .noca-log .rows { margin-block: .8rem }
 .noca-grid [data-step], .noca-grid [data-noca] { scroll-margin-block: 2rem }
-@media (max-width: 55rem) {
-  .noca-quick { grid-template-columns: minmax(0,1fr) }
-  .noca-path { grid-template-columns: minmax(0,1fr); gap: .8rem }
+@container noca-station (max-width: 57rem) {
+  .noca-station .noca-grid { grid-template-columns: minmax(0,1fr) }
+}
+@container noca-progress (max-width: 32rem) {
+  .noca-path { grid-template-columns: minmax(0,1fr); gap: .6rem }
+  .noca-path > li { display: flex; justify-content: space-between; gap: .35rem .8rem; flex-wrap: wrap }
+  .noca-path small { margin: 0 }
   .noca-path > li + li { padding-inline-start: 0; border-inline-start: none }
-  .noca-path > li { padding-inline-end: 0 }
-  .noca-next { flex-wrap: wrap }
+  .noca-path > li:not(:last-child) { padding-inline-end: 0 }
 }
 @media (max-width: 41rem) {
-  .noca-next .button { width: 100%; max-width: 100% }
+  .noca-next .button, .noca-bridge-ready .button { width: 100% }
   .view-noca .pagehead { flex-wrap: wrap }
+  .noca-installation > summary small { display: block }
 }

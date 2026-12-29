@@ -62,7 +62,20 @@ export function engineguideBridge({origin,fixture:f}) {
     threadProfiles:{eco:1,balanced:2,fast:2,available:2},at:now,engine:null,engineAvailable:true,adapters:[]}
   const session={id:id(301),cloud:false,engine:'Strata',model:f.alias,port:f.port,
     tested:now,authenticated:false,active:false,pending:false,latency:12}
-  let counter=0,permit='',locationState='primary',expectedFiles=[]
+  let counter=0,permit='',locationState='primary',expectedFiles=[],runtimeModel=false,pendingCheck,startup
+  let inventoryReads=0
+  // Only --basalt-progress holds a launch open. Measurements are returned
+  // by the ordinary system sampler, never pushed via a refresh event.
+  const phases={
+    'sample-runtime':{phase:'runtime',elapsedMs:2400},
+    'sample-model':{phase:'model',elapsedMs:65001,done:19.5e9,total:59e9},
+    'sample-loading':{phase:'loading',elapsedMs:72000},
+    'sample-connecting':{phase:'connecting',elapsedMs:81000},
+  }
+  function sample(){
+    if(startup)startup.samples++
+    return {...system,at:Date.now()}
+  }
   function refresh(){
     check(events.size>0,'missing refresh listener')
     for(const [handler,event] of events)if(event==='carbon'){
@@ -76,12 +89,50 @@ export function engineguideBridge({origin,fixture:f}) {
     ['allow-installer-stop','Importazione interrotta'],
   ])
   function command(name){
+    if(startup&&Object.hasOwn(phases,name)){
+      check(startup.state==='starting','no start in progress')
+      system.managedStartup=phases[name]
+      startup.stalled=false
+      for(const resolve of startup.waiting.splice(0))resolve(sample())
+      return
+    }
     if(installerErrors.has(name)){
       check(!permit,'unused approval')
       permit=name
       return
     }
     switch(name){
+      case 'startup-fixture':
+        check(!startup&&!state.managedInstalled&&!permit,'unexpected startup fixture')
+        startup={samples:0,reads:0,state:'idle',waiting:[]}
+        state.managedInstalled=true
+        runtimeModel=true
+        system.managedStartup={phase:'model',elapsedMs:90000,done:58e9,total:59e9}
+        break
+      case 'allow-startup-start':case 'allow-startup-stop':
+        check(startup&&!permit,'unexpected startup approval')
+        if(name==='allow-startup-start')delete system.managedStartup
+        permit=name
+        return
+      case 'stall-samples':
+        check(startup?.state==='starting','not starting')
+        startup.stalled=true
+        return
+      case 'release-startup-stop':
+        check(startup?.state==='stopping'&&startup.stop&&startup.start&&!permit,'missing stop or start')
+        // Both replies arrive before the child exits. Even a refresh at
+        // this point still sees managedBusy and must keep Start disabled.
+        check(state.managedBusy,'worker must still be busy')
+        startup.stop({...startup.status,state:'stopping'})
+        startup.start({...startup.status,state:'starting'})
+        startup.stop=startup.start=undefined
+        return
+      case 'startup-worker-exited':case 'startup-worker-cancelled':
+        check(startup?.state==='stopping'&&!startup.stop&&!startup.start&&state.managedBusy,'not stopping')
+        startup.state=name==='startup-worker-exited'?'idle':'error'
+        state.managedBusy=false
+        // No event. Only the next managed.status can observe the exit.
+        return
       case 'torch-fixture':
         check(!permit&&!inventory.groups['torch-cpu'],'unexpected group initialization')
         inventory.groups['torch-cpu']=torch.map(p=>p.code)
@@ -172,6 +223,51 @@ export function engineguideBridge({origin,fixture:f}) {
         system.diskFree=90e9
         state.transfers=state.transfers.filter(t=>!bundle.some(m=>m.id===t.id))
         break
+      case 'restore-runtime-folder':
+        check(!startup&&!state.managedInstalled&&!permit&&!inventory.installed.basalt,'unexpected manual restore')
+        inventory.installed.basalt={version:'0.11.0',name:'Basalt',hash:'d'.repeat(64),at:now}
+        inventory.packageIssues=Object.fromEntries(bundle.map(m=>[m.id,{kind:'missing',updated:now}]))
+        state.managedInstalled=true
+        runtimeModel=true
+        // The user returned the folder while Components was open. No event.
+        return
+      case 'runtime-failed':
+        check(!permit&&state.managedInstalled&&!state.connection,'unexpected Basalt failure')
+        runtimeModel=true
+        state.settings.model=registered.id
+        inventory.basaltIssue='damaged'
+        break
+      case 'runtime-restored':
+        check(!permit&&!inventory.basaltIssue&&!state.connection&&state.settings.model===registered.id,
+          'repair must preserve the project GGUF and never start the service')
+        state.settings.model=''
+        runtimeModel=false
+        break
+      case 'runtime-incomplete':
+        check(!permit&&state.managedInstalled&&!inventory.basaltIssue,'missing verified runtime')
+        // A manual file move does not emit a snapshot event. The UI will
+        // first learn about the change from an inventory refresh.
+        state.managedInstalled=false
+        delete inventory.installed.basalt
+        inventory.basaltIssue='incomplete'
+        return
+      case 'runtime-removed':
+        check(!permit&&inventory.basaltIssue==='incomplete','expected an incomplete runtime')
+        delete inventory.basaltIssue
+        return
+      case 'delay-inventory':
+        check(!permit&&!pendingCheck,'inventory already pending')
+        permit='slow-postcheck'
+        return
+      case 'inventory-working':case 'inventory-done':
+        check(!permit&&!pendingCheck,'unexpected operation')
+        inventory.stage=name==='inventory-working'?'Fixture extraction':''
+        return
+      case 'release-runtime-check':
+        check(pendingCheck&&!permit,'missing pending inventory check')
+        pendingCheck()
+        pendingCheck=undefined
+        return
       case 'shared-cuda':case 'wrong-cuda':{
         const cuda={...support.find(p=>p.code==='basalt-cuda')}
         delete cuda.code
@@ -183,7 +279,13 @@ export function engineguideBridge({origin,fixture:f}) {
       case 'shared-library':
         state.transfers.push({...transfer(support[1]),historyEntry:null})
         break
-      case 'allow-zip-import':case 'allow-runtime-install':case 'allow-runtime-verify':
+      case 'delay-runtime-check':case 'allow-runtime-error':case 'allow-runtime-repair':
+      case 'allow-runtime-deferred-repair':
+      case 'allow-runtime-changed':case 'allow-runtime-unresolved':
+      case 'allow-runtime-paused-check':case 'allow-runtime-paused-repair':
+      case 'allow-runtime-slow':case 'allow-runtime-offline-read':case 'allow-runtime-incomplete':
+      case 'allow-components-folder':
+      case 'allow-zip-import':case 'allow-runtime-install':case 'allow-runtime-verify':case 'allow-runtime-folder':
         check(!permit,'unused approval')
         permit=name
         return
@@ -239,11 +341,27 @@ export function engineguideBridge({origin,fixture:f}) {
   }
   function call(method,a){
     if(method==='snapshot')return state
-    if(method==='system')return {...system,at:Date.now()}
+    if(method==='system')return startup?.stalled?new Promise(resolve=>startup.waiting.push(resolve)):sample()
     if(method==='remote.signal')return {running:false,expires:null,pending:0}
     check(a.project===project&&a.chat===chat,'wrong scope')
     if(method==='component.status'){
       check(exact(a,'project chat'),'unexpected inventory parameters')
+      inventoryReads++
+      if(permit==='lost-postcheck'){
+        permit=''
+        throw Error('Synthetic inventory unavailable')
+      }
+      if(permit==='delay-runtime-check'||permit==='slow-postcheck'){
+        check((permit==='slow-postcheck'||inventory.basaltIssue==='cache')&&!pendingCheck,'unexpected delayed check')
+        const held=structuredClone(inventory)
+        permit=''
+        return new Promise(resolve=>{pendingCheck=()=>resolve(held)})
+      }
+      if(permit==='allow-runtime-changed'){
+        check(inventory.basaltIssue==='cache','expected a reviewed repair')
+        inventory.basaltIssue='damaged'
+        permit=''
+      }
       return inventory
     }
     if(method==='desktop.inventory'||method==='vision.inventory'){
@@ -393,6 +511,16 @@ export function engineguideBridge({origin,fixture:f}) {
       }
       return {id:file.id}
     }
+    if(method==='component.folder'){
+      const folder=permit==='allow-runtime-folder'&&state.managedInstalled&&inventory.installed.basalt||
+        permit==='allow-components-folder'&&inventory.basaltIssue==='incomplete'
+      check(folder&&
+        exact(a,'project chat code consent')&&a.code==='basalt'&&a.consent===true&&!state.paused&&!state.stopped,
+        'expected an explicit request for the installed Basalt folder without a path')
+      changes.push(permit)
+      permit=''
+      return null
+    }
     if(method==='component.install'||method==='component.verify'){
       const install=method==='component.install'
       if(a.code==='omnivision'){
@@ -412,7 +540,33 @@ export function engineguideBridge({origin,fixture:f}) {
           'expected offline verification after cleanup')
         return inventory.installed.omnivision
       }
-      check(permit===(install?'allow-runtime-install':'allow-runtime-verify')&&a.code==='basalt'&&
+      const interrupted=permit===(install?'allow-runtime-paused-repair':'allow-runtime-paused-check')
+      if(install&&(interrupted||permit==='allow-runtime-repair'||permit==='allow-runtime-unresolved'||permit==='allow-runtime-deferred-repair')){
+        check(install&&a.code==='basalt'&&a.repair==='cache'&&a.consent===true&&
+          exact(a,'project chat code consent repair')&&inventory.basaltIssue==='cache'&&
+          !state.paused&&!state.stopped&&state.profile.offline,'unexpected cache repair')
+        const deferred=permit==='allow-runtime-deferred-repair'
+        if(permit==='allow-runtime-repair')delete inventory.basaltIssue
+        changes.push(permit)
+        permit=''
+        if(deferred){
+          check(!pendingCheck,'verification already pending')
+          return new Promise(resolve=>{pendingCheck=()=>{
+            delete inventory.basaltIssue
+            resolve('Basalt 0.11.0 verificato. Nessun programma avviato.')
+          }})
+        }
+        if(interrupted){
+          state.paused=true
+          refresh()
+          throw Error('Verifica interrotta')
+        }
+        return 'Basalt 0.11.0 verificato. Nessun programma avviato.'
+      }
+      const operation=permit
+      const verification=['allow-runtime-error','allow-runtime-verify','allow-runtime-slow',
+        'allow-runtime-offline-read','allow-runtime-incomplete','allow-runtime-paused-check']
+      check((install?permit==='allow-runtime-install':verification.includes(permit))&&a.code==='basalt'&&
         exact(a,'project chat code consent')&&a.consent===true&&!state.paused&&!state.stopped&&
         state.profile.offline,'expected explicit offline consent for Basalt only')
       changes.push(permit)
@@ -427,13 +581,56 @@ export function engineguideBridge({origin,fixture:f}) {
         system.diskFree=0
         return inventory.installed.basalt
       }
+      if(operation==='allow-runtime-incomplete'){
+        check(!state.managedInstalled&&inventory.basaltIssue==='incomplete','unexpected verification')
+        throw Error('Synthetic incomplete install')
+      }
       check(state.managedInstalled&&inventory.packageIssues[items[0].id].kind==='missing',
         'verification must work after archive cleanup')
+      if(interrupted){
+        state.paused=true
+        refresh()
+        throw Error('Verifica interrotta')
+      }
+      if(operation==='allow-runtime-error'){
+        inventory.basaltIssue='cache'
+        throw Error('Synthetic verification failure')
+      }
+      if(operation==='allow-runtime-slow')permit='slow-postcheck'
+      if(operation==='allow-runtime-offline-read')permit='lost-postcheck'
+      delete inventory.basaltIssue
       return 'Basalt 0.11.0'
+    }
+    if(startup&&method==='managed.start'){
+      check(permit==='allow-startup-start'&&startup.state==='idle'&&startup.status&&
+        exact(a,'project chat id context parallel reasoning consent')&&a.id===data[0].id&&
+        a.context===16384&&a.parallel===2&&a.reasoning==='medium'&&a.consent===true,'invalid launch')
+      permit=''
+      changes.push(method)
+      startup.state='starting'
+      state.managedBusy=true
+      refresh()
+      return new Promise(resolve=>{startup.start=resolve})
+    }
+    if(startup&&method==='managed.stop'){
+      check(permit==='allow-startup-stop'&&startup.state==='starting'&&exact(a,'project chat'),'invalid stop')
+      permit=''
+      changes.push(method)
+      startup.state='stopping'
+      return new Promise(resolve=>{startup.stop=resolve})
     }
     if(method==='managed.status'){
       check(state.managedInstalled&&exact(a,'project chat'),'unexpected Basalt status check')
-      return {installed:true,ready:false,state:'idle',attached:false,choices:[]}
+      const previous={id:'9'.repeat(64),name:'Previous Basalt model',bytes:12e9}
+      const choice={id:data[0].id,name:'Sample-95B-A7B-MXFP4',bytes:59e9}
+      const status={installed:true,ready:false,attached:false,choices:runtimeModel?[previous,choice]:[],
+        context:16384,parallel:2,reasoning:'medium',autoStart:runtimeModel,autoStartDifferent:runtimeModel,
+        selected:runtimeModel?choice.id:undefined,state:inventory.basaltIssue?'error':'idle',
+        reason:inventory.basaltIssue?'Verifica del runtime Basalt non riuscita':undefined}
+      if(!startup)return status
+      startup.reads++
+      startup.status=status
+      return {...status,state:startup.state,reason:startup.state==='error'?'Avvio annullato':undefined}
     }
     if(method==='download.folder'&&a.id===items[1].id){
       check((permit==='allow-installer'||installerErrors.has(permit))&&exact(a,'project chat id')&&
@@ -522,6 +719,7 @@ export function engineguideBridge({origin,fixture:f}) {
     },
   }
   Object.defineProperty(window,'__engineguideCommand',{value:command})
-  Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,changes,permit,
+  Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,changes,permit,inventoryReads,holding:!!pendingCheck,
+    startup:startup&&{samples:startup.samples,reads:startup.reads},
     active:state.connection?.active?state.connection.engine:null})})
 }

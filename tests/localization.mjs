@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { rolldown } from 'rolldown'
+import { localeModules } from '../tools/locale-modules.ts'
 import assert from 'node:assert/strict'
 import React from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
@@ -15,6 +16,8 @@ for(const name of fs.readdirSync(localesDir).filter(x=>x.endsWith('.txt'))){
  locales[name]=fs.readFileSync(path.join(localesDir,name),'utf8')
 }
 const keys = new Map()
+const expected = new Map()
+const columns = ['it','en','es','fr','de']
 const fields=s=>[...s.matchAll(/\{[a-zA-Z0-9_]+\}/g)].map(m=>m[0]).sort()
 for (const [file,body] of Object.entries(locales)){
  for(const line of body.split(/\r?\n/)){
@@ -23,6 +26,7 @@ for (const [file,body] of Object.entries(locales)){
   assert.equal(parts.length,5,file+' / '+k)
   assert.ok(!keys.has(k),file+' duplicates '+keys.get(k)+' / '+k)
   keys.set(k,file)
+  expected.set(k,parts)
   for(const s of parts){
    assert.ok(s.trim(),file+' / '+k)
    assert.deepEqual(fields(s),fields(k),file+' / '+k+' / '+s)
@@ -33,6 +37,7 @@ console.log(keys.size+' keys in five languages')
 const entry=`
 import {snapshot,telemetry,route,modal,statusLabel} from './client'
 import {tr,applyLanguage} from './i18n'
+export {prepareLanguage,labelIn} from './i18n'
 import Hub,{Downloads,DownloadDialog,ImportDialog} from './Hub'
 import Catalog,{FileChoices,memoryLabel,destination} from './Catalog'
 import Home,{Requirements} from './Home'
@@ -42,18 +47,19 @@ import Agents,{EditAgent,Delegate,JobPanel} from './Agents'
 import Connections from './Connections'
 import Remote from './remote'
 import Generation from './studio/generation'
-import {Devices,Modules,Comparison,Results} from './Engines'
+import Engines,{Devices,Modules,Comparison,Results} from './Engines'
 import {ServiceTests} from './BenchExtras'
 import {ConfigBar,ProjectRows} from './controls'
 import {Dialogs,helpText} from './Dialogs'
 import {ResponseMetrics} from './Chat'
 import Maps from './Maps'
 import {registry} from './registry'
-export {tr,applyLanguage,snapshot,telemetry,route,modal,statusLabel,Hub,Downloads,DownloadDialog,ImportDialog,Catalog,FileChoices,memoryLabel,destination,Home,Requirements,Routines,Research,Agents,EditAgent,Delegate,JobPanel,Connections,Remote,Generation,Devices,Modules,Comparison,Results,ServiceTests,ConfigBar,ProjectRows,Dialogs,helpText,ResponseMetrics,Maps,registry}
+export {tr,applyLanguage,snapshot,telemetry,route,modal,statusLabel,Hub,Downloads,DownloadDialog,ImportDialog,Catalog,FileChoices,memoryLabel,destination,Home,Requirements,Routines,Research,Agents,EditAgent,Delegate,JobPanel,Connections,Remote,Generation,Engines,Devices,Modules,Comparison,Results,ServiceTests,ConfigBar,ProjectRows,Dialogs,helpText,ResponseMetrics,Maps,registry}
 `
 const bundle=await rolldown({
- input:'preview.ts',platform:'node',external:id=>!!id&&!id.startsWith('.')&&!id.startsWith('~')&&id!=='preview.ts',
- plugins:[{
+ input:'preview.ts',platform:'node',external:id=>!!id&&!id.startsWith('.')&&!id.startsWith('~')&&
+   !id.startsWith('virtual:eden-language/')&&!id.startsWith('\0')&&id!=='preview.ts',
+ plugins:[localeModules(),{
   name:'preview',
   resolveId(id,importer){
    if(id==='preview.ts')return '~entry.ts'
@@ -85,7 +91,6 @@ const bundle=await rolldown({
     text=text.replace(/^import .+ from '@tauri-apps.+$/gm,'').replace('useSyncExternalStore(subscribe,get)','useSyncExternalStore(subscribe,get,get)')
     text='const invoke=()=>{throw Error("unexpected IPC")};const isTauri=()=>false;const listen=invoke;\n'+text
    }
-   if(name==='i18n.ts')text=text.replace(/^const sources=.*$/m,'const sources='+JSON.stringify(locales).replaceAll('$','$$$$'))
    if(['Engines.tsx','Catalog.tsx','Chat.tsx'].includes(name))text=text.replace(/^function (Devices|Modules|Comparison|Results|FileChoices|ResponseMetrics)\(/gm,'export function $1(')
    return text
   }
@@ -107,11 +112,17 @@ for (const id of ['live','deepresearch','genera-immagine','genera-video']) {
 assert.equal(v.registry.find(command=>command.id==='remote')?.view,'remote')
 globalThis.document={documentElement:{}}
 globalThis.innerWidth=1320
+v.applyLanguage('unknown')
+assert.equal(document.documentElement.lang,'en')
+// The voice can use a language whose UI pack has never been requested.
+for(const [key,file] of keys)if(file==='spoken-reply.txt'){
+ for(const [column,code] of columns.entries())assert.equal(v.labelIn(code,key),expected.get(key)[column])
+}
 const sys={gpu:{name:'Synthetic GPU',used:1e9,total:6e9,load:8},cpu:10,threads:8,cores:4,total:12e9,used:4e9,available:8e9,diskFree:200e9,diskTotal:500e9,adapters:[],at:1234}
 const model={name:'Nessun modello',file:'prova.gguf',repo:'test/prova',id:'fixture',source:'Importazione locale',bytes:1e9,context:4096,arch:'test',architecture:'test',revision:'a',format:'Q4',ram:'2 GB',license:'test',tags:[],formats:['GGUF'],origin:'hf',container:'GGUF'}
 const data={items:[{id:'CPU',name:'Processore'}],adapters:[],issues:[],packages:[],effective:'CPU',prompt:'Synthetic prompt'}
 const job={id:'j',kind:'agent',title:'Comandi',status:'draft',priority:5,attempt:1,spec:{settings:{},agent:'custom',name:'Agenti'},result:{text:'### Hello'}}
-const s={profile:{mode:'advanced',name:'Fixture',greeting:'Bentornato',density:'normal',zoom:100,start:'home',offline:false,energy:'balanced'},settings:{model:model.id,mode:'Diretta',task:'Chat',context:4096,limit:1024,budget:80000,preset:'Bilanciato'},objects:[{id:'a',rev:1,kind:'agent',name:'Comandi',data:{instructions:'Aggiungi',model:''}}],tags:[],transfers:[],catalog:[model],models:[model],project:'p',chat:'c',chats:[{id:'c',title:'Nuova chat',draft:'',refs:[]}],projects:[{id:'p',name:'Impostazioni',space:'s'}],spaces:[{id:'s',name:'Studio e compiti'}],notes:[],assets:[],messages:[],jobs:[job],downloads:{waiting:[]}}
+const s={profile:{mode:'advanced',name:'Fixture',greeting:'Bentornato',density:'normal',zoom:100,start:'home',offline:false,energy:'balanced'},settings:{model:model.id,mode:'Diretta',task:'Chat',context:4096,limit:1024,temperature:.55,instructions:'',budget:80000,preset:'Bilanciato'},objects:[{id:'a',rev:1,kind:'agent',name:'Comandi',data:{instructions:'Aggiungi',model:''}}],tags:[],transfers:[],catalog:[model],models:[model],project:'p',chat:'c',chats:[{id:'c',title:'Nuova chat',draft:'',refs:[]}],projects:[{id:'p',name:'Impostazioni',space:'s'}],spaces:[{id:'s',name:'Studio e compiti'}],notes:[],assets:[],messages:[],jobs:[job],downloads:{waiting:[]}}
 const expect=(html,items,key)=>{
  for(const term of items)assert.ok(html.includes(term),key+' missing '+term+' · '+html.slice(0,200))
  if(document.documentElement.lang!=='it')assert.doesNotMatch(html,/Importazione locale|Cerca online|Modello agente|Motore per i GGUF|Nessuna selezione|Copia link alla revisione|Contesto dichiarato|Dimensione massima|Consigliati|Scegli un servizio|Contesto · \{size\}|Nuovo agente|Riabilita le richieste/)
@@ -119,10 +130,24 @@ const expect=(html,items,key)=>{
 }
 const reports={}
 for(const lang of ['en','it','fr','de','es']){
- v.applyLanguage(lang);v.snapshot.set(s);v.telemetry.set([sys]);v.route.set({view:'home'})
+ const previous=document.documentElement.lang
+ const pending=v.prepareLanguage(lang)
+ assert.equal(v.prepareLanguage(lang),pending,'Concurrent reads share the same pack')
+ await pending
+ assert.equal(document.documentElement.lang,previous,'Loading a pack cannot select a language')
+ assert.equal(v.prepareLanguage(lang),undefined,'Ready packs need no further request')
+ v.applyLanguage(lang);v.snapshot.set(s);v.telemetry.set([sys]);v.route.set({view:'home'});v.modal.set([])
+ assert.equal(document.documentElement.lang,lang)
+ for(const [key,row] of expected){
+  const text=key==='Budget insufficiente per testo e risposta'
+   ?expected.get('Questa chat ha raggiunto il limite del servizio. Riduci la risposta massima o avvia una nuova chat.'):row
+  assert.equal(v.tr(key),text[columns.indexOf(lang)],lang+' / '+key)
+ }
  let count=0
  const render=(name,props={},checks=[],raw=[])=>{
   const html=renderToStaticMarkup(React.createElement(v[name],props)).replaceAll('&#x27;',"'").replaceAll('&amp;','&')
+  // tr() falls back to the source string if an entry disappears.
+  for(const key of checks)assert.ok(keys.has(key),name+' missing locale key '+key)
   expect(html,[...checks.map(k=>v.tr(k)),...raw],lang+' '+name)
   count++;return html
  }
@@ -143,7 +168,7 @@ for(const lang of ['en','it','fr','de','es']){
  render('FileChoices',{items:[model],format:'',hit:model},['Dimensione massima','File disponibili','Integrità e origine'])
  render('Agents',{},['Nuovo agente','Clona agente','Squadra'],['Comandi','Aggiungi'])
  v.route.set({view:'automations'})
- render('Routines',{initialGoal:'Build a plan for testing'},['Piano della routine','Nota di partenza','Anteprima e costi','Esecuzione locale','Suggerisci passaggi con l’IA locale'],['Build a plan for testing'])
+ render('Routines',{initialGoal:'Build a plan for testing'},['Piano della routine','Nota di partenza','Rivedi il piano','Esecuzione locale','Suggerisci passaggi con l’IA locale','Piani salvati','Nessun piano salvato in questo progetto.'],['Build a plan for testing'])
  v.route.set({view:'research',target:'deep'})
  render('Research',{},['Ricerca approfondita','Piano di ricerca'])
  v.route.set({view:'agents',target:'team'})
@@ -175,20 +200,42 @@ for(const lang of ['en','it','fr','de','es']){
   }
   if(['queued','running','paused'].includes(status))assert.ok(buttons.includes(v.tr('Interrompi')))
  }
- render('Home',{},['Azioni rapide','Automatizza','Immagine','Video','Prepara il piano'])
+ render('Home',{},['Azioni rapide','Automatizza','Immagine','Video','Nuova chat','Parametri'])
+ // The action follows the restored task. Check the automation label in its own mode.
+ const originalStorage=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage')
+ Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:key=>
+   key==='eden.draft.p.home'?'Synthetic plan':key==='eden.draft.p.home.mode'?'automations':null}})
+ try { render('Home',{},['Prepara il piano']) }
+ finally {
+   if(originalStorage)Object.defineProperty(globalThis,'sessionStorage',originalStorage)
+   else delete globalThis.sessionStorage
+ }
  v.snapshot.set({...s,profile:{...s.profile,mode:'simple'},models:[]})
  render('Home',{},['Azioni rapide','Automatizza','Immagine','Video','Collega API','Importa GGUF'])
  v.snapshot.set(s)
  render('Home',{system:true},['Processi locali'])
  render('Requirements',{},['Verifica motore'])
  v.route.set({view:'connections'})
- render('Connections',{},['Che cosa vuoi collegare?', 'Chiavi API', 'Servizi locali', 'Strumenti MCP'])
+ render('Connections',{},['Che cosa vuoi collegare?','Installa Basalt','Server manuale','API cloud','I miei modelli','Strumenti MCP'],
+   ['data-connection-install="basalt"','data-connection-choice="local"','data-connection-choice="api"','data-connection-choice="mcp"'])
+ v.snapshot.set({...s,managedInstalled:true})
+ v.route.set({view:'connections',target:'choose'})
+ render('Connections',{},['Basalt sul PC','Verifica in corso…'],['data-connection-choice="managed"'])
+ v.snapshot.set(s)
  v.route.set({view:'connections',target:'local'})
- render('Connections',{},['Pacchetti per Blackwell','Prova collegamento'])
- v.route.set({view:'home'})
- render('Devices',{data},['Motore per i GGUF','Quale conviene?','Processore'])
+ render('Connections',{},['Scegli un servizio','Servizi sul PC','Pacchetti per Blackwell','Prova collegamento'])
+ v.route.set({view:'connections',target:'api'})
+ render('Connections',{},['Con una chiave API','Chiave API','Incolla la chiave qui','Carica modelli'])
+ v.route.set({view:'bench',target:'Servizi locali'})
+ render('Engines',{},['Servizi locali','Motori e GPU','Misure servizi'])
+ v.route.set({view:'bench',target:'Motori'})
+ const reviewed={...data,selection:{ticket:'synthetic',model:s.settings.model,context:s.settings.context,previous:'auto',automatic:'CPU'}}
+ render('Devices',{data:reviewed},['Motore per i GGUF','Parametri GGUF','Processore','CPU fino al primo confronto','GPU e requisiti','Chiavi API'])
+ v.route.set({view:'components',target:'cuda'})
  render('Modules',{data},['Importa due ZIP','Componenti di calcolo'])
- render('Comparison',{data},['Dispositivi','Misura prestazioni','Temperatura e seed'])
+ v.route.set({view:'bench',target:'Confronto'})
+ render('Comparison',{data:reviewed},['Dispositivi','Misura prestazioni','Temperatura e seed'])
+ v.route.set({view:'bench',target:'Misure servizi'})
  render('ServiceTests',{data},['Scegli un servizio','Confronto servizi'])
  const good={variant:'Fixture',maxTokens:64,prompt:data.prompt,context:s.settings.context,model:'fixture',samples:3,temperature:0,version:'1.0',
    hardware:{cpu:'Synthetic',logicalCores:8,ram:12e9,adapters:data.adapters,os:'Test',app:'fixture'}}
@@ -202,13 +249,21 @@ for(const lang of ['en','it','fr','de','es']){
  const services=render('ServiceTests',{data},['Più rapido',completed])
  if(lang==='it')assert.match(services,/Più rapido · Basalt/)
  v.snapshot.set(s)
- render('ConfigBar',{},['Compito','Contesto','Modalità'])
+ v.route.set({view:'agents'})
+ render('ConfigBar',{expanded:true},['Compito','Contesto','Modalità','Riduci parametri'])
+ v.route.set({view:'chat'})
+ render('ConfigBar',{},['Parametri'],['aria-expanded="false"'])
  render('ProjectRows',{},['Risposta max'],['Impostazioni'])
  render('ResponseMetrics',{meta:{external:true,total:185,estimated:true}},['Stima','Metriche della risposta del servizio'])
- render('Maps',{engine:true},['Richieste','Su richiesta'])
+ v.route.set({view:'map'})
+ render('Maps',{engine:true},['Lavori','In coda','In attesa di misure'])
+ v.telemetry.set([{...sys,at:Date.now(),engineAvailable:true}])
+ render('Maps',{engine:true},['Su richiesta','Motore presente','GGUF selezionato'])
+ v.telemetry.set([sys])
+ v.route.set({view:'chat'})
  for(const name of ['profile','guide','palette','newSpace','presets','settings','chatPreview']){
-  v.modal.set([{name,data:name==='chatPreview'?[{name:'Istruzioni',text:'Sono file'}]:{}}])
-  render('Dialogs',{},[],name==='chatPreview'?['Istruzioni','Sono file']:[])
+  v.modal.set([{name,data:name==='chatPreview'?[{name:'Istruzioni',text:'Sono file'}]:undefined}])
+  render('Dialogs',{},name==='settings'?['Contesto rapido','Informazioni sul modello','Limite risposta','Variabilità delle risposte']:[],name==='chatPreview'?['Istruzioni','Sono file']:[])
  }
  if(lang!=='it'){
   assert.notEqual(v.helpText(v.tr('Contesto')),v.helpText('not-a-topic'))

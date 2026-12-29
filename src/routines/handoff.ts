@@ -1,4 +1,4 @@
-import {fits} from '../launch/intent.ts'
+import {draftLength} from '../launch/intent.ts'
 import {draftIssue as goalIssue, scopeKey} from '../coordinator/state.ts'
 import type {State} from '../types'
 import {bytes} from './plan.ts'
@@ -16,14 +16,8 @@ export function targets(choices:readonly Target[]=defaults) {
 
 export function lengthFor(to:Target, text:string) {
   if (isAction(to)) return {count:bytes(text),max:to==='mcp' ? 32_768 : 65_536,unit:'B'}
-  if (to==='automations') return {count:bytes(text.trim()),max:8000,unit:'B'}
   if (to==='note') return {count:bytes(text),max:2_000_000,unit:'B'}
-  if (to==='chat' || to==='coordinator') return {count:text.length,max:20_000,unit:''}
-  // Preserve all source text. Count code points without a large temporary
-  // array when a long report is opened for manual editing.
-  let count = 0
-  for (const _point of text) count++
-  return {count,max:700,unit:''}
+  return draftLength(to==='coordinator'?'chat':to,text)
 }
 
 export function draftIssue(to:Target, text:string) {
@@ -33,7 +27,7 @@ export function draftIssue(to:Target, text:string) {
   if (to==='coordinator') return goalIssue('chat',text,false)
   if (sensitive(text)) return 'Rimuovi eventuali credenziali o caratteri di controllo prima di continuare.'
   const {count,max} = lengthFor(to,text)
-  if (count > max || !isAction(to) && to!=='note' && !fits(to,text)) return 'Riduci il testo entro il limite. Nessuna parte viene tagliata automaticamente.'
+  if (count > max) return 'Riduci il testo entro il limite. Nessuna parte viene tagliata automaticamente.'
   return ''
 }
 

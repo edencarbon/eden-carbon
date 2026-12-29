@@ -364,7 +364,8 @@ impl Service {
                 installed[code] = rec
             }
         }
-        if let Some(record) = bundle::record(self, bundle::BASALT) {
+        let (basalt, basalt_issue) = bundle::basalt_status(self);
+        if let Some(record) = basalt {
             installed["basalt"] = record;
         }
         let (vision, vision_issue) = bundle::vision_status(&self.root);
@@ -394,6 +395,9 @@ impl Service {
         }
         if let Some(kind) = vision_issue {
             inventory["visionIssue"] = json!(kind);
+        }
+        if let Some(kind) = basalt_issue {
+            inventory["basaltIssue"] = json!(kind);
         }
         if let Some(issue) = issue {
             inventory["voiceIssue"] = json!(issue);
@@ -676,6 +680,9 @@ impl Service {
         self.check_installer(false)?;
         ensure!(a["consent"] == true, "Conferma prima di procedere");
         if a.get("repair").is_some() {
+            if code == "basalt" && method == "component.install" {
+                return bundle::repair_basalt(self, a);
+            }
             if code == "omnivision" && method == "component.install" {
                 return bundle::repair_vision(self, a);
             }
@@ -700,13 +707,27 @@ impl Service {
                     self.import_packages(code, &path)
                 }
             }
-            "component.install" if code == "basalt" => bundle::install(self, bundle::BASALT),
-            "component.verify" if code == "basalt" => bundle::verify(self, bundle::BASALT),
+            "component.install" if code == "basalt" => {
+                let result = bundle::install(self, bundle::BASALT)?;
+                self.managed.record_verification(None);
+                Ok(result)
+            }
+            "component.verify" if code == "basalt" => bundle::verify_basalt(self),
             "component.install" if code == "omnivision" => bundle::install(self, bundle::VISION),
             "component.verify" if code == "omnivision" => bundle::verify(self, bundle::VISION),
             "component.install" if code == "voice-kit" => bundle::install(self, bundle::VOICE),
             "component.verify" if code == "voice-kit" => bundle::verify(self, bundle::VOICE),
             "component.install" => self.install_group(code),
+            "component.folder" if code == "basalt" => {
+                let path = if bundle::record(self, bundle::BASALT).is_some() {
+                    crate::managed::basalt_bin(&self.root)
+                } else {
+                    self.root.join("Componenti")
+                };
+                let _pins =
+                    crate::storage::relocate::pin_directories(&path).context(IMPORT_BLOCKED)?;
+                open_component_folder(&path)
+            }
             "component.folder" if matches!(code, "voice-kit" | "whisper" | "omnivision") => {
                 let path = self.root.join("Componenti");
                 let _pins =
@@ -907,8 +928,11 @@ mod tests {
         assert_eq!(inventory["cuda"]["cuda"], false);
         assert!(inventory["cuda"].get("items").is_none());
         std::fs::create_dir(app.component_dir()?.join("cuda-b13665"))?;
-        // An empty directory can be reported, but is never a successful probe.
-        assert_eq!(app.component_state()?["cuda"]["cuda"], true);
+        // An empty folder occupies the destination but cannot be shown as installed.
+        assert_eq!(inventory["cuda"]["cudaIncomplete"], false);
+        let empty = app.component_state()?;
+        assert_eq!(empty["cuda"]["cuda"], true);
+        assert_eq!(empty["cuda"]["cudaIncomplete"], true);
         app.transfer_update(other, 0, "removed", "", 0.)?;
         app.conn()?.execute(
             "DELETE FROM download_history WHERE id=?",

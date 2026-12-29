@@ -6,6 +6,10 @@ assert.ok(process.argv.includes('--fresh'))
 const pins=JSON.parse(readFileSync('src-tauri/components.json','utf8'))
 const pick=id=>pins.find(a=>a.code===id)
 const root=join(data,'Componenti','Pacchetti')
+async function openPackage(page,id){
+ await page.locator('button.pkg-line[data-group="'+id+'"]').click()
+ await page.locator('.pkg-focus article[data-group="'+id+'"]').waitFor()
+}
 async function sizeCheck(page){
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
  assert.ok(overflow<=1,'Horizontal overflow '+overflow)
@@ -16,10 +20,12 @@ await exercise(async({size,shot,page,btn,click,tab,packages})=>{
  const dialog=page.locator('dialog[open]').last()
  await group('torch-cpu').waitFor()
  await shot('componenti')
+ await openPackage(page,'torch-cu130')
  await click('Dettagli',group('torch-cu130'))
  assert.equal(await dialog.locator('details').count(),11)
  await click('Chiudi',dialog.locator('footer'))
  assert.ok(!existsSync(join(root,'torch-cu130',pick('torch-cu130').file)))
+ await click('Tutti i componenti',page.locator('.pkg-toolbar'))
  await click('Motori');await group('basalt').waitFor();await group('strata').waitFor()
  await page.locator('.pkg-shortcuts .cpk-shortcut').click()
  const pack=page.locator('.cpk-overlay dialog[open]')
@@ -87,6 +93,7 @@ await exercise(async({size,shot,page,btn,click,tab,packages})=>{
  assert.ok(!existsSync(join(data,'..','NOCA')))
  await size(390,780);await sizeCheck(page);await shot('noca-small')
  await size(1600,1000);await tab('components');await group('ffmpeg').waitFor()
+ await openPackage(page,'ffmpeg')
  // Never enter the downloader. An absent or incomplete fixture must fail
  // this test instead of allowing an HTTP request to resume a .part file.
  await click('Importa cartella',group('ffmpeg'));console.log(packages())
@@ -108,6 +115,8 @@ await exercise(async({size,shot,page,btn,click,tab,packages})=>{
  }
  await page.locator('[data-group="ffmpeg"] button[aria-busy=true]').waitFor({state:'detached',timeout:19000})
  assert.equal(await page.locator('.toast[role="alert"]').count(),0)
+ await click('Tutti i componenti',page.locator('.pkg-toolbar'))
+ await openPackage(page,'torch-cpu')
  await click('Importa cartella',group('torch-cpu'));console.log(packages())
  await btn('Installa e verifica',group('torch-cpu')).waitFor({timeout:20000})
  await click('Installa e verifica',group('torch-cpu'))
@@ -119,6 +128,7 @@ await exercise(async({size,shot,page,btn,click,tab,packages})=>{
 })
 await exercise(async({size,tab,page,btn,click})=>{
  await size(1600,1000);await tab('components')
+ await openPackage(page,'torch-cpu')
  const g=page.locator('[data-group="torch-cpu"]')
  await btn('Verifica',g).waitFor()
  await click('Rimuovi componente',g);await click('Rimuovi',page.locator('dialog[open]').last())

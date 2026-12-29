@@ -9,7 +9,7 @@ import type { Ref } from '../types'
 import { ModelPicker } from './ModelPicker'
 import { ConnectTask } from './ConnectTask'
 import { setupElsewhere } from './ResumeAssignment'
-import { agents, agentLabel, description, example, type Agent } from './profiles'
+import { agents, agentLabel, description, example, roleHint, type Agent } from './profiles'
 import { initialEngine, localModel, managedSession, offerBasalt, parallelDestination, type AgentEngine } from './routing'
 import './guide.css'
 
@@ -27,10 +27,21 @@ function BasaltTask({agent,prompt,inputs,priority,switching}:{agent:Agent; promp
   const blocked=s.stopped||s.paused
   const ready=c.enabled&&!c.state?.active
   const label=tr('Nuovo lavoro')
+  // Match the single-role constraints in parallel/model.ts. A pasted chat
+  // reply can exceed the byte limit even when it fits in the text field.
+  const maxReply=Math.min(4096,Number(c.form.budget)||4096)
+  const invalid=ready&&prompt.trim()&&!c.valid
+  const issue=invalid&&(
+    new TextEncoder().encode(prompt).length>4000?tr('Accorcia l’obiettivo per Basalt. Il testo supera 4.000 byte.'):
+    !/^[1-9]\d{0,8}$/.test(c.form.limit)||Number(c.form.limit)>maxReply?
+      tr('Apri Risposta massima e scegli da 1 a {count} token.',{count:maxReply.toLocaleString(regional())}):
+      tr('Controlla la lunghezza dell’obiettivo, le istruzioni dell’agente e il limite di risposta.')
+  )
   return <Dialog title={label} wide onClose={()=>{if(!locked)close()}}
     footer={!c.grant&&<>
       <Button disabled={locked} onClick={close}>{tr('Annulla')}</Button>
-      {c.state?.active?<Button primary disabled={locked} onClick={()=>go('agents','parallel')}>{tr('Squadra in corso')}</Button>:
+      {c.state?.active?<Button primary disabled={locked||s.stopped}
+        onClick={()=>setupElsewhere(s,agent.id,prompt,priority,'parallel')}>{tr('Squadra in corso')}</Button>:
        c.state&&!c.enabled&&!blocked?<Button disabled={locked}
          onClick={()=>setupElsewhere(s,agent.id,prompt,priority,'connection')}>{tr('Gestisci Basalt')}</Button>:
        <Button primary data-parallel="review" disabled={locked||!ready||!c.valid} onClick={()=>c.act('review')}>
@@ -40,16 +51,20 @@ function BasaltTask({agent,prompt,inputs,priority,switching}:{agent:Agent; promp
     {c.error&&<div role="alert" className="callout">{tr(c.error)}</div>}
     {c.grant?<div className="agent-review"><Review c={c} single/></div>:<>
       {inputs(locked,goal=>c.update({...c.form,goal}))}
-      {ready?<div className="agent-options">
-        <label>{tr('Token per risposta')}
-          <input type="number" min={1} max={4096} value={c.form.limit} disabled={locked}
-            onChange={e=>c.update({...c.form,limit:e.target.value})}/>
-        </label>
-        <small>{tr('Ritrovi la risposta in Squadra parallela. Se cambi chat o metti in pausa, l’agente si ferma.')}</small>
-        {prompt.trim()&&!c.valid&&<small role="status">{tr('Controlla ruoli, lunghezza dei testi e budget.')}</small>}
+      {ready?<div className="agent-task-footer">
+        <small>{tr('La risposta si apre in Squadra parallela. Cambiare chat o mettere in pausa ferma l’agente.')}</small>
+        <details className="agent-advanced">
+          <summary>{tr('Risposta massima')} · {tr('{count} token',{count:c.form.limit||'—'})}</summary>
+          <label>{tr('Token per risposta')}
+            <input type="number" min={1} max={maxReply} value={c.form.limit} disabled={locked}
+              onChange={e=>c.update({...c.form,limit:e.target.value})}/>
+          </label>
+        </details>
+        {issue&&<small role="status">{issue}</small>}
       </div>:<small role="status">{tr(blocked?'Riprendi la coda prima di avviare o collegare Basalt.':
         c.state?.active?'È già in corso una squadra locale.':c.state?'Collega Basalt al progetto prima di continuare.':
         c.error?'Stato da verificare':'Caricamento…')}</small>}
+      {c.state?.active&&prompt.trim()&&<small>{tr('Se apri un’altra sezione, torna in Agenti e scegli Riprendi incarico nella stessa chat.')}</small>}
       {c.error&&<Button className="small" disabled={locked} onClick={c.refresh}>{tr('Aggiorna')}</Button>}
     </>}
   </Dialog>
@@ -67,7 +82,7 @@ export function Delegate({data}:Props){
   const [busy,setBusy]=useState(false)
   // The Profiles shortcut opens the same explicit connection review as a
   // regular assignment. It never submits a goal or replaces a chat service.
-  const [setup,configure]=useState(()=>!!data?.setupBasalt&&offerBasalt(s,agent?.model,refs.length))
+  const [setup,configure]=useState(()=>!!data?.setupBasalt&&!!s.managedInstalled&&!agent?.model&&!refs.length)
   const linked=managedSession(s)
   useEffect(()=>{if(linked)configure(false)},[linked])
   if(scope[0]!==s.profile.id||scope[1]!==s.project||scope[2]!==s.chat||!agent){
@@ -90,7 +105,7 @@ export function Delegate({data}:Props){
         <label>{tr('Agente')}
           <Select label={tr('Agente')} value={agent.id} disabled={locked}
             items={all.map(a=>[a.id,agentLabel(a)])} onChange={select}/>
-          <small dir="auto">{description(agent)}</small>
+          <small dir="auto">{roleHint(agent)}</small>
         </label>
         <div><span>{tr('Modello')}</span>
           <ModelPicker engine={active} choose={choose} agent={agent} busy={locked} setBusy={setBusy} references={refs.length}
@@ -107,6 +122,8 @@ export function Delegate({data}:Props){
         </div>
         <textarea data-focus required rows={4} aria-label={tr('Obiettivo')} disabled={locked}
           value={prompt} onChange={e=>update(e.target.value)} placeholder={tr('Quale risultato vuoi ottenere?')}/>
+        {data?.prompt&&<small>{tr(active==='basalt'?'Basalt riceve il testo qui sopra con le istruzioni del ruolo. La cronologia resta nella chat.':
+          'L’agente usa l’obiettivo e i riferimenti selezionati. Puoi modificarli prima dell’avvio.')}</small>}
       </div>
     </>
   }
@@ -118,13 +135,15 @@ export function Delegate({data}:Props){
 
   const candidates:Ref[]=[
     ...s.notes.filter(n=>!n.archived&&!n.excluded).map(n=>({id:n.id,name:n.title,type:'note' as const})),
-    ...s.assets.filter(a=>a.kind==='text').map(a=>({id:a.id,name:a.name,type:'file' as const}))
+    ...s.assets.filter(a=>a.kind==='text').map(a=>({id:a.id,name:a.name,type:'file' as const})),
+    ...(data?.refs??[]).filter(ref=>ref.type==='chat'&&s.chats.some(c=>c.id===ref.id))
   ]
   const same=(ref:Ref)=>(r:Ref)=>r.id===ref.id&&r.type===ref.type
-  const sources=[...refs.filter(r=>!candidates.some(same(r))),...candidates]
+  const unavailable=refs.filter(r=>!candidates.some(same(r)))
+  const sources=[...unavailable,...candidates]
   const unsupported=refs.some(r=>r.type==='provider')
   const disconnected=active==='basalt'&&!linked
-  const allowed=!!model&&!disconnected&&!busy&&!!prompt.trim()&&!unsupported&&refs.length<=12
+  const allowed=!!model&&!disconnected&&!busy&&!!prompt.trim()&&!unavailable.length&&refs.length<=12
   async function create(start:boolean){
     if(!allowed||!agent||!model||current()?.project!==s.project||current()?.chat!==s.chat||start&&s.stopped)return
     const before=modal.get().at(-1)
@@ -139,7 +158,7 @@ export function Delegate({data}:Props){
     {!first&&<Button disabled={!allowed} onClick={()=>create(false)}>{tr('Salva bozza')}</Button>}
     {first||disconnected&&s.managedInstalled?<Button primary data-agent="setup" disabled={busy||s.stopped}
       onClick={connect}>{tr('Collega Basalt')}</Button>:
-      <Button primary type="submit" disabled={!allowed||s.stopped}><Play size={16}/>{tr('Avvia')}</Button>}
+      <Button primary type="submit" disabled={!allowed||s.stopped}><Play size={16}/>{tr(s.paused&&!s.stopped?'Metti in coda':'Avvia')}</Button>}
   </>}>
     {inputs(busy)}
     {disconnected&&!first&&<div className="callout" role="status">
@@ -152,17 +171,20 @@ export function Delegate({data}:Props){
         const checked=refs.some(same(a))
         return <label key={a.type+':'+a.id} className="check"><input type="checkbox" checked={checked}
           disabled={busy||!checked&&refs.length>=12} onChange={()=>attach(checked?refs.filter(r=>!same(a)(r)):[...refs,a])}/>
-          <bdi>{a.name}</bdi></label>
+          <bdi>{a.name}</bdi>{a.type==='chat'&&<small>{tr('Chat')}</small>}
+          {unavailable.includes(a)&&<small>{tr('Da rimuovere')}</small>}</label>
       })}
     </details>}
     {unsupported&&<small role="alert">{tr('Rimuovi i riferimenti ai servizi esterni per usare un agente locale.')}</small>}
-    {!first&&<div className="agent-options">
+    {unavailable.some(r=>r.type!=='provider')&&<small role="alert">{tr('Deseleziona i riferimenti che non sono più disponibili nel progetto.')}</small>}
+    {refs.length>12&&<small role="alert">{tr('Seleziona al massimo 12 riferimenti')}</small>}
+    {!first&&<div className="agent-options agent-task-footer">
       <label>{tr('Priorità')}<Select label={tr('Priorità')} value={priority} disabled={busy}
         items={[[ '3',tr('Bassa')],['5',tr('Normale')],['8',tr('Alta')]]} onChange={setPriority}/></label>
-      <small>{tr('Risposta massima')} · {tr('{count} token',{count:s.settings.limit.toLocaleString(regional())})}
-        <br/>{tr('Ritrovi bozze e risposte in Lavori.')}</small>
+      <small>{tr('Ritrovi bozze e risposte in Lavori.')}
+        <br/>{tr('Risposta massima')} · {tr('{count} token',{count:s.settings.limit.toLocaleString(regional())})}</small>
     </div>}
     {(s.paused||s.stopped)&&<small role="status">{tr(s.stopped?'Riabilita le richieste':first||disconnected?
-      'Riprendi la coda prima di avviare o collegare Basalt.':'La coda è in pausa. Puoi salvare una bozza.')}</small>}
+      'Riprendi la coda prima di avviare o collegare Basalt.':'La coda è in pausa. Il lavoro attenderà la riattivazione.')}</small>}
   </Dialog>
 }

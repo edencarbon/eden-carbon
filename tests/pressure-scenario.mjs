@@ -1,5 +1,6 @@
 // Optional isolated browser case. Uses the existing two-second sampler unchanged.
 import {strict as assert} from 'node:assert'
+import {navigateTo} from './hud-navigation.mjs'
 
 export async function pressureScenario(page,expect,problems,capture){
   const card=page.locator('.windows-memory')
@@ -89,7 +90,7 @@ export async function pressureScenario(page,expect,problems,capture){
   await sample('ok')
   // A tested service does not supersede the project's local model.
   await command('tested')
-  await expect(page.locator('.view-system .config')).toBeVisible()
+  await expect(page.locator('.view-system .hud-config')).toBeVisible()
   await expect(service).toHaveCount(0)
   await expect(assessment).toContainText('GGUF dimostrativo')
   await noModel('service')
@@ -99,7 +100,7 @@ export async function pressureScenario(page,expect,problems,capture){
   await expect(service).toContainText('Anthropic')
   await expect(service.locator('[data-service-model]')).toHaveText('Esempio')
   await expect(service.locator('[data-service-context]')).toHaveCount(0)
-  await expect(page.locator('.view-system .config')).toHaveCount(0)
+  await expect(page.locator('.view-system .hud-config')).toHaveCount(0)
   await expect(page.locator('.gauges .gauge').last()).not.toContainText('4K')
   await expect(processes).toContainText('GGUF selezionato')
   await expect(processes).not.toContainText('Contesto per richiesta')
@@ -127,10 +128,8 @@ export async function pressureScenario(page,expect,problems,capture){
   await expect(page.locator('.cloudsetup [data-cloud-provider="Anthropic"]')).toHaveAttribute('aria-pressed','true')
   await expect(page.locator('.cloudsetup select')).toHaveValue('Esempio')
   await page.waitForFunction(()=>window.__isolatedReport().calls.includes('connection.saved'))
-  const nav=page.locator('nav.nav')
-  const destination=nav.locator('[data-view="system"]')
-  if(!await destination.isVisible())await nav.locator('.more > button').click()
-  await destination.click()
+  await navigateTo(page,'system')
+  await expect(page.locator('dialog[open] .hud-directory')).toHaveCount(0)
   await expect(service).toHaveAttribute('data-system-service','api')
   await command('local')
   await expect(service).toHaveCount(0)
@@ -140,11 +139,10 @@ export async function pressureScenario(page,expect,problems,capture){
   await expect(commit).toContainText('15,5 GiB / 48 GiB')
   await command('local')
   await status('ok')
-  await page.locator('nav.nav button[data-view="chat"]').click()
-  await expect(page.locator('.view-chat')).toBeVisible()
+  await navigateTo(page,'chat')
   await expect(card).toHaveCount(0)
   await noModel('left')
-  await page.locator('button[data-view="settings"]').first().click()
+  await navigateTo(page,'settings')
   await page.locator('.prefsnav').getByRole('button',{name:'Motori e componenti'}).click()
   const toggle=page.getByRole('checkbox',{name:'Monitoraggio GPU'})
   await expect(toggle).toBeChecked()

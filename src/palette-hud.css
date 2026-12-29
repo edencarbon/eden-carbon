@@ -1,0 +1,152 @@
+/* Anchor the search field to the open palette. When the result list
+   shrinks, only the lower edge moves. Leave the native caption clear. */
+dialog:has(.palette-hud) {
+  --palette-list-height: min(32rem, 55dvh);
+  --palette-top: clamp(calc(var(--caption-modal) + 6px), (100dvh - var(--palette-list-height) - 11rem) / 2, 22dvh);
+  margin-block-start: var(--palette-top);
+  width: min(41rem, calc(100% - 1.5rem));
+}
+dialog:has(.palette-hud):has(> .win-overlay) > form {
+  max-height: calc(100dvh - var(--palette-top) - var(--caption-modal) - 8px);
+}
+dialog:has(.palette-hud) > form > header {
+  padding: .75rem 1rem .5rem 1.25rem;
+  border: 0;
+}
+dialog:has(.palette-hud) > form > header h2 {
+  font-size: 1.08rem;
+  line-height: 1.35;
+  letter-spacing: -.015em;
+}
+.dialogbody:has(> .palette-hud) { padding: .25rem 1rem .85rem }
+.palette.palette-hud {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 1;
+  min-height: 0;
+  min-width: 0;
+  container: palette-hud / inline-size;
+}
+.palette-hud > .searchbox { flex-shrink: 0; color: var(--dim) }
+.palette-hud > .searchbox input { font-size: 1rem; min-width: 0 }
+.palette-hud > .searchbox > svg { flex: none }
+.palette-hud .palette-position {
+  flex: none;
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+.palette.palette-hud > .list {
+  gap: .12rem;
+  max-height: var(--palette-list-height);
+  min-height: 0;
+  margin-top: .5rem;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+/* A visual group heading belongs to its first row. It stays in view on a
+   keyboard jump without creating another grid row or focus target. */
+.palette-hud .palette-section-title {
+  display: block;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--dim);
+  line-height: 1.4;
+  padding: .45rem .68rem .32rem;
+}
+.palette-hud [role=row]:not(:first-child) > .palette-section-title {
+  border-top: 1px solid var(--line);
+  margin-top: .45rem;
+  padding-top: .76rem;
+}
+.palette-hud .suggestion {
+  padding: .14rem .55rem .14rem .4rem;
+  gap: .25rem;
+}
+.palette-hud .button[data-palette-pick] {
+  font-size: .96rem;
+  min-width: 0;
+  min-height: 2.32rem;
+  text-align: left;
+  column-gap: .68rem;
+}
+.palette-hud .button[data-palette-pick] > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.palette-hud .palette-match > .listrow { padding: .46rem .65rem }
+.palette-hud [aria-selected=false] .listrow:not(:hover) { background: transparent }
+.palette-hud [data-palette-pick] > svg { color: var(--dim); flex: none }
+.palette-hud [aria-selected=true] [data-palette-pick] > svg { color: var(--emphasis) }
+.palette-hud [data-palette-pick] > small,
+.palette-hud .palette-unavailable {
+  color: var(--dim);
+  font-size: .82rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+@container palette-hud (min-width: 30rem) {
+  .palette-hud .palette-match small { max-inline-size: 40%; text-align: end }
+}
+.palette-hud .suggestion > .button.icon {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: .45rem;
+  color: var(--dim);
+}
+.palette-hud .suggestion > .button.icon svg { width: 1rem; height: 1rem }
+.palette-hud .suggestion > .icon[aria-pressed=true] { color: var(--emphasis) }
+.palette-hud .suggestion > .button.question {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  background: transparent;
+  color: var(--dim);
+}
+.palette-hud .suggestion > .button.question:hover { background: var(--over); color: var(--ink) }
+.palette-empty {
+  display: grid;
+  justify-items: center;
+  gap: .4rem;
+  padding: 1.8rem .75rem;
+  text-align: center;
+  color: var(--dim);
+}
+.palette-empty > [role=status] { color: var(--ink); font-weight: 550 }
+.palette-empty > small { font-size: .9rem; text-wrap: balance }
+.palette-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.1rem;
+  padding: .75rem .4rem 0;
+  margin-top: .55rem;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: .8rem;
+}
+.palette-keys span { display: inline-flex; gap: .35rem; align-items: center }
+.palette-keys kbd {
+  display: inline-block;
+  padding: .1rem .32rem;
+  border: 1px solid var(--line);
+  border-radius: .28rem;
+  color: var(--ink);
+  font: inherit;
+}
+.palette-keys span:last-child { margin-left: auto }
+@container palette-hud (max-width: 28rem) {
+  .palette-keys { display: none }
+}
+@container palette-hud (max-width: 22rem) {
+  .palette-position { display: none }
+}
+@media (max-height: 32rem) {
+  .palette-keys { display: none }
+}
+@media (forced-colors: active) {
+  .palette-hud [aria-selected=true] > .suggestion,
+  .palette-hud [aria-selected=true] .listrow {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}

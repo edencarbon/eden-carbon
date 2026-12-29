@@ -5,7 +5,12 @@
   align-content: start;
   font-variant-numeric: tabular-nums;
 }
-.rm-project, .rm-heading, .rm-kicker, .rm-tags, .rm-tags small, .rm-device, .rm-row, .rm-alert {
+.rm-host {
+  container: remote-page / inline-size;
+  min-width: 0;
+  gap: 1rem;
+}
+.rm-summary, .rm-project, .rm-heading, .rm-kicker, .rm-tags, .rm-tags small, .rm-device, .rm-row, .rm-alert {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -18,29 +23,50 @@
 .rm-project, .rm-kicker, .rm-caption {
   font-size: 0.94rem;
 }
-.rm-project bdi, .rm-device strong {
+.rm-summary {
+  justify-content: space-between;
+  gap: .55rem 1.25rem;
+  padding-bottom: .95rem;
+  border-bottom: 1px solid var(--line);
+}
+.rm-project bdi, .rm-device strong, .rm-kicker strong {
   color: var(--ink);
   font-weight: 525;
 }
+.rm-kicker strong { margin-inline-end: .35rem }
+.button.plain.rm-settings { flex-wrap: wrap; font-size: .92rem; color: var(--slate); gap: .35rem }
 .rm-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: var(--gap);
+  gap: 1rem;
 }
+.rm-live { grid-template-areas: 'requests pairing' 'devices pairing'; grid-template-rows: 1fr auto }
+.rm-live .rm-requests { grid-area: requests }
+.rm-live .rm-active { grid-area: pairing }
+.rm-live .rm-authorized { grid-area: devices }
+.rm-origin { display: grid; min-width: 0; gap: .45rem }
 .rm-panel {
-  padding: clamp(1.2rem, 2.2vw, 2.4rem);
-  gap: 1.1rem;
+  padding: clamp(1rem, 2.3cqi, 1.55rem);
+  gap: .95rem;
   border-radius: var(--radius);
   background: var(--panel);
   border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  font-size: .98rem;
+  line-height: 1.45;
 }
 .rm-panel h2 {
-  font-size: clamp(1.27rem, 1.6vw, 1.6rem);
+  font-size: 1.18rem;
   line-height: 1.25;
 }
 .rm-setup h2 {
-  font-size: clamp(1.55rem, 2.25vw, 2.2rem);
+  font-size: 1.4rem;
 }
+.rm-panel h3 { font-size: 1.04rem }
+.rm-panel small, .rm-host > small { line-height: 1.45; font-size: .89rem }
+.rm-field input[aria-invalid="true"] { border-color: var(--ink); border-style: dashed }
+.rm-panel .rm-caption[data-invalid] { color: var(--ink); font-weight: 550 }
+.rm-field :is(input, select, .select), .rm-field { min-width: 0 }
 .rm-setup > p, .rm-process ol, .rm-active > p {
   max-width: 62ch;
 }
@@ -80,16 +106,14 @@
   place-items: center;
   border-radius: 0.74rem;
   padding: 1rem;
-  min-height: 9rem;
+  min-height: 6rem;
   color: var(--slate);
   background-color: var(--darker);
   background-image: radial-gradient(var(--subline) 0.85px, transparent 0.9px);
   background-position: center center;
   background-size: 1.28rem 1.28rem;
 }
-.rm-illustration svg {
-  width: min(100%, 22rem);
-}
+.rm-illustration svg { width: min(100%, 17rem) }
 .rm-process ol, .rm-audit ol {
   margin: 0;
   padding: 0;
@@ -139,6 +163,9 @@
   grid-auto-rows: min-content;
 }
 .rm-requests:has(.rm-empty) { grid-template-rows: auto 1fr }
+.rm-requests .rm-empty { padding: .6rem 0 }
+.rm-authorized .button.rm-revoke { background: transparent; border: 1px solid var(--edge-strong); min-height: 2.4rem }
+.rm-authorized .button.rm-revoke:hover:not(:disabled) { background: var(--hover) }
 .rm-row {
   border-top: 1px solid var(--line);
   padding-top: 1.1rem;
@@ -146,6 +173,8 @@
 }
 .rm-row > div {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.25rem;
   flex: 1 1 14rem;
 }
@@ -206,16 +235,22 @@
 }
 .rm-dialog {
   gap: 1rem;
+  container: remote-dialog / inline-size;
 }
 .rm-device {
   gap: 0.4rem 1rem;
 }
 .rm-consent, .rm-permissions label {
   display: flex;
+  flex-direction: row;
   align-items: flex-start;
   gap: 0.75rem;
   cursor: pointer;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
+.rm-consent { color: var(--ink) }
+.rm-permissions label strong { color: var(--ink); font-weight: 550 }
 .rm-consent input[type=checkbox], .rm-permissions input[type=checkbox] {
   flex-shrink: 0;
   margin-top: 0.15rem;
@@ -262,13 +297,17 @@
 .rm-audit time, .rm-audit code {
   color: var(--dim);
 }
-@media (max-width: 880px) {
+@container remote-page (max-width: 50rem) {
   .rm-grid { grid-template-columns: minmax(0, 1fr) }
-  .rm-requests { grid-row: 2 }
+  .rm-live { grid-template-areas: 'pairing' 'requests' 'devices'; grid-template-rows: auto }
+  .rm-live[data-pending] { grid-template-areas: 'requests' 'pairing' 'devices' }
 }
-@media (max-width: 550px) {
+@container remote-page (max-width: 33rem) {
   .rm-fields { grid-template-columns: minmax(0, 1fr) }
   .rm-audit li { grid-template-columns: auto 1fr }
   .rm-audit code { grid-column: 2 }
+  .rm-process .rm-illustration { display: none }
+}
+@container remote-dialog (max-width: 24rem) {
   .rm-code { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }

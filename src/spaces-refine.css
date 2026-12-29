@@ -1,0 +1,43 @@
+.space-project-navigation,
+.space-filter {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+}
+.space-project-navigation {
+  justify-content: flex-end;
+}
+.space-project-navigation > .space-filter,
+.space-filter .searchbox {
+  flex: 1;
+  min-width: 0;
+}
+.space-filter .searchbox input {
+  min-width: 0;
+}
+.space-filter > small {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  max-width: 36%;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+.space-filter > small:empty {
+  position: absolute;
+}
+.space-project-navigation .button.locate-project {
+  min-height: 2.35rem;
+  padding: .35rem .55rem;
+  font-size: .92rem;
+  gap: .45rem;
+  color: var(--ink);
+}
+@container projects (max-width: 31rem) {
+  .space-filter + .button.locate-project span {
+    display: none;
+  }
+  .space-filter + .button.locate-project {
+    min-width: 2.35rem;
+  }
+}

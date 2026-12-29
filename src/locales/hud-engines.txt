@@ -1,0 +1,14 @@
+Server manuale|Manual server|Servidor manual|Serveur manuel|Manueller Server
+API cloud|Cloud API|API en la nube|API cloud|Cloud-API
+Basalt installato. Avvia un modello per la chat e NOCA.|Basalt is installed. Start a model for chat and NOCA.|Basalt está instalado. Inicia un modelo para el chat y NOCA.|Basalt est installé. Démarrez un modèle pour la discussion et NOCA.|Basalt ist installiert. Starte ein Modell für den Chat und NOCA.
+Usa la tua chiave per Claude, OpenAI, Gemini o un altro servizio.|Use your API key for Claude, OpenAI, Gemini or another service.|Usa tu clave de API para Claude, OpenAI, Gemini u otro servicio.|Utilisez votre clé API pour Claude, OpenAI, Gemini ou un autre service.|Nutze deinen API-Schlüssel für Claude, OpenAI, Gemini oder einen anderen Dienst.
+Configurare {service} sul PC|Set up {service} on your PC|Configurar {service} en el PC|Configurer {service} sur le PC|{service} auf dem PC einrichten
+Basalt installato|Basalt installed|Basalt instalado|Basalt installé|Basalt installiert
+Selezionato · da caricare|Selected · not loaded|Seleccionado · sin cargar|Sélectionné · à charger|Ausgewählt · nicht geladen
+Avvio automatico e altre azioni|Autostart and more actions|Inicio automático y otras acciones|Démarrage automatique et autres actions|Autostart und weitere Aktionen
+Avvio automatico attivo|Autostart on|Inicio automático activado|Démarrage automatique activé|Autostart aktiviert
+Basalt per agenti e NOCA|Basalt for agents and NOCA|Basalt para agentes y NOCA|Basalt pour les agents et NOCA|Basalt für Agenten und NOCA
+Memoria e dettagli del modello|Memory and model details|Memoria y detalles del modelo|Mémoire et détails du modèle|Speicher und Modelldetails
+Ragionamento e impostazioni di avvio|Reasoning and startup settings|Razonamiento y ajustes de inicio|Raisonnement et paramètres de démarrage|Denkaufwand und Starteinstellungen
+{detach} lascia il modello in memoria. {release} lo chiude e conserva i file sul PC.|{detach} keeps the model loaded. {release} unloads it and keeps the files on your PC.|{detach} mantiene el modelo en memoria. {release} lo cierra y conserva los archivos en el PC.|« {detach} » garde le modèle en mémoire. « {release} » le décharge et conserve les fichiers sur le PC.|Mit „{detach}“ bleibt das Modell geladen. „{release}“ entlädt es und behält die Dateien auf dem PC.
+Per cambiare modello, premi {release} e controlla la nuova selezione prima di avviarlo.|To switch models, select {release} and check the new selection before starting it.|Para cambiar de modelo, pulsa {release} y comprueba la nueva selección antes de iniciarlo.|Pour changer de modèle, cliquez sur « {release} » et vérifiez votre sélection avant le démarrage.|Wähle zum Modellwechsel „{release}“ und prüfe vor dem Start die neue Auswahl.

@@ -1,0 +1,7 @@
+Verifica del motore|Checking the engine|Comprobando el motor|Vérification du moteur|Engine wird geprüft
+Verifica del file del modello|Checking the model file|Comprobando el archivo del modelo|Vérification du fichier du modèle|Modelldatei wird geprüft
+Caricamento del modello|Loading the model|Cargando el modelo|Chargement du modèle|Modell wird geladen
+Attesa della connessione|Waiting for a connection|Esperando la conexión|En attente de connexion|Warten auf die Verbindung
+Tempo trascorso · {time}|Elapsed time · {time}|Tiempo transcurrido · {time}|Temps écoulé · {time}|Verstrichene Zeit · {time}
+{done} letti su {total}|{done} of {total} read|{done} leídos de {total}|{done} lus sur {total}|{done} von {total} gelesen
+Ferma anche i lavori|Stop tasks too|Detener también las tareas|Arrêter aussi les tâches|Auch Aufgaben stoppen

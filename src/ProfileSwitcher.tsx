@@ -1,8 +1,10 @@
 import {useEffect,useState} from 'react'
 import {Check,ExternalLink,Folder,FolderHeart,Power,Search} from 'lucide-react'
 import {Dialog,Button} from './ui'
-import {api,close,dialogOpening,modal,notify,open,refresh,route,snapshot,stopping} from './client'
+import {api,close,dialogOpening,modal,notify,open,refresh,route,snapshot,stopping,useStateData} from './client'
 import {minimizing} from './desktop/screens/minimize'
+import {library} from './model-library/logic'
+import {useInventory} from './model-library/checks'
 import {tr} from './i18n'
 import './profiles.css'
 
@@ -14,7 +16,19 @@ const occupiedText=(secondaryOnly?:boolean)=>secondaryOnly?
  'Il profilo è già in uso in un’altra copia di EDEN. Chiudila e riprova.'
 function validList(list:Choice[]){
  return Array.isArray(list)&&list.every(row=>row&&typeof row.key==='string'&&row.key&&
-   typeof row.current==='boolean'&&typeof row.personal==='boolean')&&list.filter(row=>row.current).length===1
+   typeof row.current==='boolean'&&typeof row.personal==='boolean')&&list.filter(row=>row.current).length===1&&
+   new Set(list.map(row=>row.key)).size===list.length&&list.filter(row=>row.startup).length<=1
+}
+
+// Number personal profiles in registration order before moving the open one
+// to the top. The native keys are private and must never become display names.
+function profileRows(items:Choice[]){
+ let personal=0
+ return items.map(item=>{
+  const number=item.personal?++personal:0
+  const title=item.personal?tr('Profilo personale'):tr('Profilo standard')
+  return {item,label:number>1?title+' '+number:title}
+ }).sort((a,b)=>Number(b.item.current)-Number(a.item.current))
 }
 
 // Another window may have registered or removed a profile. The native list
@@ -68,10 +82,15 @@ export async function openPersonalProfile(){
 }
 
 export function ProfileSwitcher(){
+ const s=useStateData(),inventory=useInventory(s)
  const [items,setItems]=useState<Choice[]>([])
  const [error,setError]=useState(false),[busy,setBusy]=useState(true),[attempt,retry]=useState(0)
  const [review,setReview]=useState(false),[added,setAdded]=useState<number>()
  const [occupied,setOccupied]=useState<false|'busy'|'active'>(false)
+ // Match Model Hub's unfiltered count, including external engines and vision
+ // components. A registration tells us nothing about a different library.
+ const entries=!s.restored&&items.some(row=>row.current&&row.personal===!!s.personalProfile)
+  ?library(s,inventory).length:undefined
  useEffect(()=>{
   let live=true
   setBusy(true);setError(false);setOccupied(false)
@@ -84,6 +103,7 @@ export function ProfileSwitcher(){
   return ()=>{live=false}
  },[attempt])
  async function choose(key:string){
+  if(busy||review||!items.some(item=>item.key===key&&!item.current))return
   const dialog=modal.get().at(-1)
   setBusy(true);setOccupied(false)
   try{
@@ -104,7 +124,13 @@ export function ProfileSwitcher(){
    const list=await api<Choice[]>('profiles.startup',{key,consent:true})
    if(!validList(list)||!list.some(row=>row.key===key&&row.startup))throw Error()
    setItems(list)
-   await reconcileShortcuts(list,true)
+   // The native response already confirms the saved choice. A later
+   // snapshot failure affects only the shortcuts in this window.
+   try{await reconcileShortcuts(list,true)}
+   catch{
+    notify('Profilo di avvio salvato. I collegamenti in questa finestra potrebbero essere ancora quelli precedenti.',true)
+    return
+   }
    notify('Profilo di avvio salvato. La finestra attuale resta aperta.')
   }catch{setError(true)}
   finally{setBusy(false)}
@@ -120,40 +146,52 @@ export function ProfileSwitcher(){
   }catch{setError(true);setBusy(false)}
  }
  return <Dialog title={tr('Cambia profilo')}>
-  <p>{tr('Ogni profilo ha i suoi modelli, le sue chat e i suoi progetti.')}</p>
+  <p className="profile-intro">{!error&&entries===0&&items.length>1
+   ?tr('Libreria vuota. Se hai già scaricato un modello, apri il profilo in cui lo hai salvato.')
+   :tr('Ogni profilo ha i suoi modelli, le sue chat e i suoi progetti.')}</p>
   {error?<div className="callout" role="alert">{tr('Profilo non disponibile. Riapri la lista dei profili.')} <Button onClick={()=>retry(n=>n+1)}>{tr('Riprova')}</Button></div>:
    !items.length?<p role="status">{tr('Caricamento…')}</p>:
    <div className="profile-choices">
     {items.some(item=>item.startupInvalid)&&<p role="alert">{tr('Scegli un profilo disponibile per il prossimo avvio.')}</p>}
-    {items.map((item,i)=>{
+    {profileRows(items).map(({item,label})=>{
      const Icon=item.personal?FolderHeart:Folder
-     const title=item.personal?tr('Profilo personale'):tr('Profilo standard')
-     const number=items.filter((x,j)=>x.personal&&j<=i).length
-     const label=title+(number>1?' '+number:'')
-     return <div key={item.key} aria-current={item.current||undefined} role="group" aria-label={label}>
-      <Icon aria-hidden size={20}/>
-      <div className="profile-label"><strong>{label}</strong>
-       {item.current&&<small><Check size={14}/>{tr('In uso qui')}</small>}
+     return <div key={item.key} className="profile-choice" aria-current={item.current||undefined} role="group" aria-label={label}>
+      <div className="profile-label">
+       <Icon aria-hidden size={19}/>
+       <div>
+        <strong>{label}</strong>
+        {(item.current||item.startup)&&<small className="profile-status">
+         {item.current&&<span><Check aria-hidden size={14}/>{tr('In uso qui')}</span>}
+         {item.startup&&<span className="profile-default" data-profile-default=""><Power aria-hidden size={13}/>{tr('All’avvio')}</span>}
+        </small>}
+        {item.current&&entries!==undefined&&<small className="profile-library">{tr('Voci in libreria')} · {entries}</small>}
+       </div>
       </div>
-      {item.startup?<span className="profile-default" data-profile-default=""><Power size={15}/>{tr('All’avvio')}</span>:
-       (items.length>1||item.startupInvalid)&&<Button disabled={busy||review} data-profile-startup="" className="small" onClick={()=>prefer(item.key)}>
-        {tr('Usa all’avvio')}
+      <div className="profile-commands">
+       {!item.startup&&(item.personal||items.length>1||item.startupInvalid)&&<Button disabled={busy||review} data-profile-startup="" className="small" onClick={()=>prefer(item.key)}>
+        <Power aria-hidden size={14}/>{tr('Usa all’avvio')}
        </Button>}
-      {!item.current&&<Button primary disabled={busy||review} onClick={()=>choose(item.key)}>{tr('Apri')}<ExternalLink size={15}/></Button>}
+       {!item.current&&<Button className="small" primary disabled={busy||review} onClick={()=>choose(item.key)}>{tr('Apri')}<ExternalLink aria-hidden size={14}/></Button>}
+      </div>
      </div>
     })}
     {occupied&&<p role="alert" data-profile-occupied>{tr(occupiedText(occupied==='active'))}</p>}
-    {items.length>1&&<small>{tr('La scelta di avvio vale per l’icona EDEN Carbon e per l’eseguibile. I collegamenti personali aprono sempre il proprio profilo.')}</small>}
-    <small>{items.length>1?tr('Si apre una finestra separata. Il cambio di profilo non avvia modelli.'):tr('Su questo PC non ci sono altri profili registrati.')}</small>
-    {!busy&&added!==undefined&&<small role="status">{added?tr('Nuovi profili registrati · {count}',{count:added}):tr('Nessun altro profilo disponibile. Se è in uso, chiudilo e riprova.')}</small>}
-    <small>{tr('Manca un profilo? Dopo un aggiornamento basta aprirlo una volta dal suo collegamento personale.')}</small>
+    <small>{items.length>1?tr('«Apri» mostra la finestra del profilo senza caricare modelli. «Usa all’avvio» sceglie il profilo per i prossimi avvii di EDEN Carbon.'):tr('Su questo PC non ci sono altri profili registrati.')}</small>
+    {!busy&&added!==undefined&&<small role="status">{added?tr('Nuovi profili registrati · {count}',{count:added}):tr('Nessun nuovo profilo trovato. Se il profilo che cerchi è aperto, chiudilo e riprova.')}</small>}
     {review?<section className="callout" data-profile-review>
      <p>{tr('EDEN controlla gli identificativi dei profili chiusi nella cartella locale Profili. Se riconosce un profilo, aggiunge un piccolo file di registrazione. Chat e modelli restano privati.')}</p>
      <div className="actions wrap">
-      <Button onClick={()=>setReview(false)}>{tr('Annulla')}</Button>
+      <Button autoFocus onClick={()=>setReview(false)}>{tr('Annulla')}</Button>
       <Button primary data-profile-discover onClick={discover}>{tr('Cerca e registra')}</Button>
      </div>
-    </section>:<Button className="small" disabled={busy} data-profile-search onClick={()=>setReview(true)}><Search size={16}/>{tr('Cerca profili esistenti')}</Button>}
+    </section>:<div className="profile-recovery">
+     <Button className="small" disabled={busy} data-profile-search onClick={()=>setReview(true)}><Search aria-hidden size={15}/>{tr('Cerca profili esistenti')}</Button>
+     <details>
+      <summary>{tr('Avvio e profili mancanti')}</summary>
+      <p>{tr('La scelta di avvio vale per l’icona EDEN Carbon e per l’eseguibile. I collegamenti personali aprono sempre il proprio profilo.')}</p>
+      <p>{tr('Manca un profilo? Dopo un aggiornamento basta aprirlo una volta dal suo collegamento personale.')}</p>
+     </details>
+    </div>}
    </div>}
  </Dialog>
 }

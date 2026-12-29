@@ -18,7 +18,8 @@ export function libraryViewBridge({origin}) {
   const repaired = file(digest(3), 'Recovered model', 'GGUF', 'recovered-model.gguf')
   const failed = file(digest(15), 'Retry file', 'GGUF', 'retry-file.gguf')
   const alpha = file(digest(4), 'Basalt example A', 'Basalt', 'Example-A.basalt')
-  const beta = file(digest(5), 'Glimmer NVFP4', 'Basalt', 'folder/Muse-Glimmer-1.5-30B-Uncensored-gptq-NVFP4.basalt')
+  const beta = file(digest(5), 'Glimmer NVFP4', 'Basalt', 'folder/Muse-Glimmer-1.5-30B-Uncensored-gptq-NVFP4.basalt',
+    {repo: 'sample/Glimmer'})
   const strata = file(digest(6), 'Strata example', 'Strata', 'fixture.STRATA')
   const component = {external: false, component: 'package', origin: 'vendor',
     source: 'https://fixture.invalid/sample', url: 'https://fixture.invalid/page'}
@@ -69,7 +70,7 @@ export function libraryViewBridge({origin}) {
     spaces: [{id: 's', name: 'Studio e compiti', icon: 'folder', private: 0}],
     projects: [{id: project, name: 'Test project', space: 's', data: {}, modified: now, archived: 0, favorite: 0}],
     chats: [{id: chat, title: 'Synthetic discussion', draft: '', refs: [], created: now, modified: now}],
-    usage: 0, catalog: [first], models: [first, lost, qwen].map(registered),
+    usage: 0, catalog: [first], models: [first, lost, qwen].map(registered), hubFavorites: [beta.repo],
     transfers: [...[first, lost, qwen, alpha, beta, strata, projection, omni, repaired].map(transfer),
       {...transfer(failed), state: 'error', done: 0}],
     connection: null, objects: [], notes: [], assets: [], messages: [], favorites: null, recent: null, jobs: [],
@@ -78,6 +79,7 @@ export function libraryViewBridge({origin}) {
   const system = {gpu: null, cpu: 1, threads: 2, cores: 2, total: 8e9, used: 2e9, available: 6e9,
     diskFree: 1e9, diskTotal: 500e9, threadProfiles: {eco: 1, balanced: 2, performance: 2},
     at: now, engine: null, engineAvailable: true, adapters: []}
+  let staleReading = false
   const status = {installed: true, ready: false, state: 'idle', context: 8192, parallel: 1, reasoning: 'none',
     kv: 'INT8', freeMiB: 16384, attached: false, selected: alpha.id,
     choices: [alpha, beta].map(({id, name, bytes}) => ({id, name, bytes, requiredMiB: 1024, reserveMiB: 512}))}
@@ -108,6 +110,16 @@ export function libraryViewBridge({origin}) {
       callbacks.get(handler)?.({event, id: handler, payload: {kind: 'refresh'}})
   }
   function command(name) {
+    // Update only the simulated system reading. Polling, not a chat change,
+    // must refresh the rows of an already open chooser.
+    if (['resident-first','resident-repaired','resident-missing','resident-stale','resident-none'].includes(name)) {
+      check(!permit && state.settings.model === repaired.id && state.profile.offline, 'unexpected resident fixture')
+      staleReading = name === 'resident-stale'
+      const model = name === 'resident-first' ? first : name === 'resident-missing' ? second : repaired
+      system.engine = name === 'resident-none' ? null :
+        {model: model.id, generation: model.id.slice(-32), backend: 'CPU', threads: 1, context: 4096}
+      return
+    }
     if (['verify-ok','verify-error','verify-hold'].includes(name)) {
       check(!permit && !releaseVerification, 'overlapping verification permit')
       permit = name
@@ -135,7 +147,11 @@ export function libraryViewBridge({origin}) {
     if (['it', 'es', 'fr', 'de', 'en'].includes(name)) {
       state.profile.locale = name
       state.profile.theme = name === 'en' ? 'dark' : 'light'
-    } else if (name === 'connect') {
+    } else if (name === 'connect' || name === 'connect-only') {
+      if (name === 'connect-only') {
+        check(!state.connection && !permit && state.settings.model === repaired.id, 'unexpected service-only fixture')
+        state.settings.model = ''
+      }
       state.connection = {id: id(201), active: true, pending: false, engine: 'Strata', model: 'Other service',
         authenticated: false, latency: 1, port: 8081, tested: now}
     } else if (name === 'disconnect') state.connection = null
@@ -327,7 +343,7 @@ export function libraryViewBridge({origin}) {
       if (method.startsWith('profiles.')) profileCalls.push([method, a.key ?? null])
     }
     if (method === 'snapshot') return state
-    if (method === 'system') return {...system, at: Date.now()}
+    if (method === 'system') return {...system, at: Date.now() - (staleReading ? 60_000 : 0)}
     if (method === 'remote.signal') return {running: false, expires: null, pending: 0}
     check(a.project === project && a.chat === chat, 'wrong project or chat')
     if (method === 'model.verify') {

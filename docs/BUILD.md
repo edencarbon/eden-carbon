@@ -54,23 +54,31 @@ node tests/window.mjs --fresh
 
 After `npm.cmd run build`, `npm.cmd run test:workspace` checks the production UI with synthetic data using a headless installation of Microsoft Edge. Use `node --experimental-strip-types tests/isolated-ui.mjs --headless --chromium` to use a preinstalled Playwright Chromium instead. The test intercepts all page requests, serves the local build in memory, and rejects unexpected host calls. It does not launch the desktop app. These checks complement the separate WebView2 tests.
 
-The 0.5.11 runner has 42 scenarios including the default workspace. Run one optional scenario per process. For example, use `npm.cmd run test:workspace -- --assistant-tools` with Edge, or append `--assistant-tools` after `--headless --chromium` in the Node command above.
+Omit the scenario flag to check the default workspace, or run one of these scenarios per process. For example, use `npm.cmd run test:workspace -- --assistant-tools` with Edge, or append `--assistant-tools` after `--headless --chromium` in the Node command above.
+
+To keep a separate test build, use `node node_modules/vite/bin/vite.js build --outDir .local/qa-ui/review/dist`. Set `$env:EDEN_TEST_OUTPUT = 'qa-ui/review'` for the test process. With `$env:EDEN_CAPTURE_FIXTURES = '1'`, screenshots of simulated data go to `.local/qa-ui/review/images`. Close the test shell afterwards to return to the default `dist` folder.
 
 | Focus | Flags |
 | --- | --- |
-| First launch, light start, storage and chat continuity | `--first-run`, `--light-launch`, `--secondary`, `--context`, `--recovery` |
+| First launch, language selection and loading views on demand | `--first-run`, `--locale-assets`, `--startup` |
+| Home, light start and secondary displays | `--home-composition`, `--light-launch`, `--secondary` |
+| Storage, draft recovery and switching projects during a reply | `--context`, `--recovery`, `--chat-draft`, `--chat-resume` |
+| Find in chat, project search and gaps in older messages | `--chat-find`, `--chat-project-search` |
 | Models, download history and connections | `--library-view`, `--history-view`, `--connection-guide`, `--managed` |
-| Chat actions and model suggestions | `--shortcuts`, `--assistant-tools` |
+| Command search, chat actions and model suggestions | `--palette`, `--shortcuts`, `--assistant-tools` |
+| Chat layout, reading during streaming, code blocks and project parameters | `--chat-layout`, `--chat-reading`, `--chat-code`, `--parameters` |
 | Provider selection, usage and privacy | `--cloud`, `--vault`, `--activity` |
 | Notes, agents and automations | `--coordinator`, `--coordinator-run`, `--notes`, `--librarytags`, `--flow`, `--teamusage`, `--daily`, `--desktop` |
-| Memory and local engines | `--pressure`, `--engineguide`, `--benchguide` |
-| Keyboard navigation, appearance and chat layout | `--rowfit`, `--graphite`, `--chat-layout` |
+| System metrics, memory and local engines | `--system-metrics`, `--pressure`, `--engineguide`, `--basalt-progress`, `--basalt-return`, `--benchguide` |
+| Keyboard navigation, appearance, sidebar and removal of chats and agents | `--rowfit`, `--graphite`, `--rail-alignment`, `--organize` |
 | Local speech, calls, setup and image analysis | `--voice`, `--chat-voice`, `--voice-kit`, `--vision` |
 | Windows screens, NOCA and agent teams | `--screens`, `--nocachecks`, `--noca-screens`, `--parallelteam` |
 | Generation, media services and semantic search | `--generation`, `--managed-media`, `--recall` |
 | MCP and phone pairing | `--mcpguide`, `--phone` |
 
 These scenarios use synthetic state and block outbound requests. They cannot validate paid provider accounts or GPU hardware.
+
+For chat regressions, start with `node --experimental-strip-types tests/chat-stream.mjs` and `node --experimental-strip-types tests/chat-find.mjs`. These checks use strings and simulated events. The browser scenarios then cover a reply across project changes, a failed draft write, accented text in rendered Markdown and keyboard navigation through a gap in history. The Rust tests under `jobs::stream::tests` check the matching UTF-16 offsets and the last confirmed database write. They require no model files.
 
 Use `--shortcuts` for direct requests and NOCA controls. Use `--assistant-tools` to check that “Show me my models” opens Installed without a model, stale or unknown suggestions have no controls, and accepting or declining a suggestion does not repeat the message. The offline unit tests cover phrases in five languages and the list of 41 allowed tools. For the Coordinator, `--coordinator` covers the draft and handoffs, while `--coordinator-run` covers a reviewed run with simulated results.
 
@@ -108,8 +116,10 @@ Run one test per process. Use a fresh PowerShell session in the repository root,
 | --- | --- |
 | Reviewed note-to-report workflow | `routines::service_tests::flow_probe::reviewed_note_to_report_cpu` |
 | Two assignments with a dependency | `routines::service_tests::team_probe::reviewed_team_dependency_cpu` |
+| Team budget before and after reopening | `routines::service_tests::team_probe::meter::shared_team_budget_cpu` |
+| Serial team, interrupted work and recovery | `routines::service_tests::team_probe::soak::reviewed_team_recovery_cpu` |
 | Reviewed Coordinator plan with three consecutive agents and result recovery | `routines::service_tests::coord_probe::reviewed_coordinator_plan_cpu` |
-| One model suggestion in a fresh English chat, with no tool execution | `routines::service_tests::coord_probe::model_tool_cpu` |
+| Two tool suggestions in separate English chats, with no tool execution | `routines::service_tests::coord_probe::model_tool_cpu` |
 | Unload a resident model and reload the same GGUF | `routines::service_tests::cpu_probe::release_resident_cpu` |
 | Italian Windows speech, Tiny, one real chat turn and spoken reply | `routines::service_tests::cpu_probe::voice_call::italian_tiny_gguf_turn` |
 | 512-token context overflow, recovery, cancellation and three restarts | `routines::service_tests::continuity::saturated_local_chat_cpu` |
@@ -124,7 +134,9 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked --release --bin eden-ca
 
 For the Coordinator, run `node --experimental-strip-types tests/coordinator-plan.mjs` as well. This reconstructs the reviewed plan from the shared sample. The native test checks the handoff between agents, the one-use approval and the result after reopening the project.
 
-The optional `model_tool_cpu` probe asks a local model whether NOCA is running and checks for a `noca_status` suggestion. It never starts NOCA or checks its actual status. A plain reply or a different suggestion fails this probe. Record the model and outcome separately from the UI checks. A successful turn only covers that prompt and model.
+For the team budget test, set `$env:EDEN_TEAM_BUDGET_TEST = '1'` in that test shell before running Cargo. For the team recovery test, set `$env:EDEN_TEAM_SOAK_TEST = '1'` in its own shell. The recovery test interrupts real generation and checks that a dependent step cannot inherit a partial answer.
+
+The optional `model_tool_cpu` probe asks about NOCA status and then, in a fresh chat, asks to see installed models. It expects exactly `noca_status` and `models` as suggestions. It never runs those tools. A plain reply, a truncated proposal or a different suggestion fails this probe. Record the model and outcome separately from the UI checks. A successful turn only covers that prompt and model.
 
 The call test also requires `EDEN_VOICE_CALL_CPU_TEST=1`, a local Italian SAPI voice and `EDEN_TEST_PACKAGES` set to the absolute path of a separate directory containing the approved Whisper CLI and Tiny files. It generates an input phrase in memory, transcribes it, sends a single local turn, synthesizes the reply and revokes permission. No microphone or speaker is opened. Use these variables only in the test shell.
 
@@ -157,11 +169,11 @@ Review the source, dependencies, licenses, payload, installation and checksum be
 Build from a clean Git checkout. After a successful build, check the candidate against that same checkout before copying files. The local check compares the version, commit, signature status and hashes. If the tag exists locally it must point to that commit. The check creates no tag and contacts no service. Stop if the build failed, even when retrying the same commit.
 
 ```powershell
-py -3.13 -B tools/check_preview.py --tag v0.5.11
+py -3.13 -B tools/check_preview.py --tag v0.5.16
 if ($LASTEXITCODE -ne 0) { throw 'Preview check failed. Stop before copying the installer.' }
 ```
 
-1. Match the tag to the version in the project manifests. For `v0.5.11` the two public assets are `EDEN-Carbon-Setup-0.5.11-x64.exe` and `SHA256SUMS.txt`. Keep them outside the source tree and use a separate folder for this review.
+1. Match the tag to the version in the project manifests. For example, a candidate for `v0.5.16` would use `EDEN-Carbon-Setup-0.5.16-x64.exe` and `SHA256SUMS.txt`. Keep them outside the source tree and use a separate folder for this review.
 2. Copy the reviewed EXE into that folder. From the local `SHA256SUMS`, copy **only the line for this installer** into a plain ASCII file named `SHA256SUMS.txt`. Use the 64 lowercase hexadecimal characters, two spaces and the exact public filename. Omit all paths, other build entries and the checksum file’s own hash.
 3. Put the same installer name and SHA-256 in the release notes. The public file is created separately from the local build inventory. Keep binaries and build reports out of source commits.
 
@@ -170,7 +182,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Preview check failed. Stop before copying the 
 In PowerShell, open the folder containing the two files. Change only the example installer name for another version. This check reads both files and rejects extra lines, paths or an incorrect digest. It neither runs the EXE nor publishes anything.
 
 ```powershell
-$installerName = 'EDEN-Carbon-Setup-0.5.11-x64.exe'
+$installerName = 'EDEN-Carbon-Setup-0.5.16-x64.exe'
 $sumsName = 'SHA256SUMS.txt'
 $installerHash = (Get-FileHash -LiteralPath $installerName -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
 $lines = @(Get-Content -LiteralPath $sumsName -Encoding ASCII -ErrorAction Stop)
@@ -193,15 +205,17 @@ Review dependency and data-flow changes, external terms, the notice inventory an
 
 Usa un PC Windows x64 e una cartella scrivibile. Installa Git, Python 3.13 con launcher, Node.js e i prerequisiti Microsoft. Leggi i comandi del primo blocco e avviali dalla radice. Scaricano strumenti e dipendenze in cartelle locali. Il risultato è un setup di prova senza firma, senza pesi e senza pubblicazione. Non distribuire questa build come versione stabile. I test facoltativi usano profili isolati. Evita dati personali, modelli non autorizzati e chiavi API reali.
 
-La versione 0.5.11 include 42 scenari di interfaccia contando anche quello predefinito. Dopo la compilazione del frontend esegui uno scenario per processo. Per esempio, `npm.cmd run test:workspace -- --assistant-tools` verifica le proposte simulate. Usa `--shortcuts` per i comandi diretti, `--coordinator` per preparare il piano e `--coordinator-run` per simularne l’esecuzione. Le [prove facoltative su CPU](#optional-native-cpu-tests) caricano un modello reale. La prova `model_tool_cpu` verifica se il modello suggerisce di controllare lo stato di NOCA senza avviarlo o interrogarlo.
+Dopo la compilazione del frontend esegui `npm.cmd run test:workspace` per lo scenario predefinito oppure scegli uno scenario per processo. Per esempio, `npm.cmd run test:workspace -- --assistant-tools` verifica le proposte simulate. Usa `--palette` per la ricerca, `--chat-code` per la copia dei blocchi, `--graphite` per la personalizzazione e `--engineguide` per la gestione di Basalt. La tabella sopra elenca gli altri scenari, inclusi `--coordinator` per preparare il piano e `--coordinator-run` per simularne l’esecuzione.
+
+Le [prove facoltative su CPU](#optional-native-cpu-tests) caricano un modello reale. La prova `model_tool_cpu` verifica se il modello suggerisce di controllare lo stato di NOCA senza avviarlo o interrogarlo.
 
 ### Preparare e controllare un’anteprima pubblica
 
-Compila da una copia Git senza modifiche locali. Interrompi la preparazione se la compilazione fallisce. Potresti trovare ancora la copia precedente, con lo stesso numero di versione. Esegui `py -3.13 -B tools/check_preview.py --tag v0.5.11` dopo la compilazione riuscita. Il controllo verifica revisione, stato della firma e impronte dei file. Se il tag esiste già in locale, deve corrispondere alla revisione corrente. Un esito diverso da zero richiede una verifica prima della pubblicazione.
+Compila da una copia Git senza modifiche locali. Interrompi la preparazione se la compilazione fallisce. Potresti trovare ancora la copia precedente, con lo stesso numero di versione. Dopo la compilazione riuscita, usa il tag della versione da controllare, per esempio `py -3.13 -B tools/check_preview.py --tag v0.5.16`. Il controllo verifica revisione, stato della firma e impronte dei file. Se il tag esiste già in locale, deve corrispondere alla revisione corrente. Un esito diverso da zero richiede una verifica prima della pubblicazione.
 
 Prima di preparare un’anteprima controlla sorgenti, dipendenze, licenze, contenuto del pacchetto, installazione e codice SHA-256. Su GitHub usa una pre-release con l’avviso **Setup di anteprima senza firma digitale**. Per avvisare chi ha già installato la versione precedente serve un numero di versione più alto.
 
-1. Controlla che il tag corrisponda ai manifesti del progetto. Per `v0.5.11` prepara in una cartella separata dai sorgenti soltanto `EDEN-Carbon-Setup-0.5.11-x64.exe` e `SHA256SUMS.txt`.
+1. Controlla che il tag corrisponda ai manifesti del progetto. Per un’eventuale anteprima `v0.5.16` prepara in una cartella separata dai sorgenti soltanto `EDEN-Carbon-Setup-0.5.16-x64.exe` e `SHA256SUMS.txt`.
 2. Dal file locale `SHA256SUMS` copia **solo la riga del Setup verificato**. Salvala in `SHA256SUMS.txt` come testo ASCII con 64 caratteri esadecimali minuscoli, due spazi e il nome pubblico esatto dell’EXE. Escludi percorsi, altre voci della build e il codice dello stesso file delle somme. Ripeti il nome del Setup e il suo codice nelle note di rilascio.
 3. Apri PowerShell nella cartella dei due file e usa il [controllo dei file pubblici](#verify-the-two-public-files). Per un’altra versione modifica solo il nome dell’installer. Il comando legge entrambi i file, senza eseguirli o pubblicarli. `InstallerSHA256` identifica l’EXE, `ChecksumFileSHA256` identifica `SHA256SUMS.txt`.
 4. Dopo il caricamento autorizzato, controlla nei [metadati GitHub](https://api.github.com/repos/edencarbon/eden-carbon/releases) che ciascun file compaia una sola volta, con stato `uploaded` e dimensione corretta. Confronta ciascun risultato con il relativo valore `sha256:`. Ripeti il controllo su copie scaricate dalla [pagina della versione](https://github.com/edencarbon/eden-carbon/releases) tramite HTTPS. Fermati se i dati differiscono.

@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert'
+import { navigateTo } from './hud-navigation.mjs'
 
 // Use the existing managed fixture's exact IPC allow-list and change log.
-export async function switchFromGguf({page, expect, ui, home, command, approve, fit, check}) {
+export async function switchFromGguf({page, expect, ui, command, approve, fit, check}) {
   const prompt = page.locator('[data-engine-switch="gguf"]')
   const release = page.locator('[data-model-release="gguf"]')
   async function checkPrompt() {
@@ -32,18 +33,13 @@ export async function switchFromGguf({page, expect, ui, home, command, approve, 
   assert.equal(after.modelCount, before.modelCount)
   assert.equal(after.hasDraft, before.hasDraft)
   await command('clear-local')
-  await home.click()
+  await navigateTo(page, 'home')
   await expect(ui('start')).toBeEnabled()
   await check()
 }
 
 export async function switchFromBasalt({page, expect, fit, check}, attached) {
-  if (!attached) {
-    const nav = page.locator('nav.nav')
-    const destination = nav.locator('[data-view="system"]')
-    if (!await destination.isVisible()) await nav.locator('.more > button').click()
-    await destination.click()
-  }
+  if (!attached) await navigateTo(page, 'system')
   const processes = page.locator('.view-system .processes')
   const notice = processes.locator('[data-engine-switch="basalt"]')
   await expect(notice).toContainText('Unload Basalt from memory before loading a GGUF.')

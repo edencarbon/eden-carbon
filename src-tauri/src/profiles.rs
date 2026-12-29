@@ -39,6 +39,18 @@ pub(super) fn light_root(base: &Path) -> Result<PathBuf> {
     Ok(root)
 }
 
+pub(super) fn pin_named(base: &Path, destination: &Path, create: bool) -> Result<Vec<fs::File>> {
+    preference::pin_named(base, destination, create).map_err(|_| {
+        if create {
+            anyhow::anyhow!("Impossibile creare un profilo isolato nuovo.")
+        } else {
+            anyhow::anyhow!(
+                "Il profilo del collegamento non è disponibile. Apri EDEN Carbon dal menu Start e scegli «Cambia profilo». Controlla che il disco sia collegato."
+            )
+        }
+    })
+}
+
 pub(super) fn pin_light_target(
     base: &Path,
     destination: &Path,
@@ -432,6 +444,35 @@ mod tests {
             set(&db, "setupOwner", &json!(id)).unwrap()
         }
         db
+    }
+
+    #[test]
+    fn an_existing_profile_shortcut_never_initializes_an_empty_database() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let base = temp.path();
+        let id = new_id();
+        let dir = base.join("Profili").join(&id);
+        let root = dir.join("Dati");
+        let file = root.join("carbon.sqlite");
+        assert!(pin_named(base, &dir, false).is_err());
+        assert!(!dir.exists());
+        drop(pin_named(base, &dir, true)?);
+        assert!(dir.is_dir() && !root.exists());
+        assert!(pin_named(base, &dir, true).is_err());
+        assert!(pin_named(base, &dir, false).is_err());
+        assert!(!file.exists());
+        fs::create_dir(&root)?;
+        fs::write(&file, [])?;
+        assert!(pin_named(base, &dir, false).is_err());
+        assert_eq!(fs::metadata(&file)?.len(), 0);
+        let db = seed(&root, None);
+        drop(pin_named(base, &dir, false)?);
+        set(&db, "setupOwner", &json!(new_id()))?;
+        assert!(pin_named(base, &dir, false).is_err());
+        set(&db, "setupOwner", &json!(id))?;
+        drop(pin_named(base, &dir, false)?);
+        assert!(!dir.join(MARKER).exists());
+        Ok(())
     }
 
     #[test]

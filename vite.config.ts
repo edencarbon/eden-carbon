@@ -2,9 +2,10 @@ import {defineConfig} from 'vite'
 import react from '@vitejs/plugin-react'
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {relative} from 'node:path'
+import {localeModules} from './tools/locale-modules.ts'
 
 export default defineConfig({
-  plugins:[react(), {
+  plugins:[react(),localeModules(), {
     name: 'eden-dependency-inventory',
     apply: 'build',
     generateBundle() {

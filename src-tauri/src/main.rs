@@ -3,6 +3,8 @@
 mod arena;
 mod backup;
 mod benchmark;
+mod agent_delete;
+mod chat_delete;
 mod components;
 mod connectors;
 mod context;
@@ -326,6 +328,7 @@ impl Service {
         ensure!(!self.closing.load(SeqCst), "Chiusura in corso");
         match method {
             "snapshot" => self.snapshot(),
+            "chat.history" => self.chat_history(a),
             "profiles.list" | "profiles.open" | "profiles.discover" | "profiles.startup" => {
                 let result = self.profiles_action(method, a)?;
                 if method == "profiles.startup" {
@@ -433,6 +436,9 @@ impl Service {
             "system" => {
                 let mut status = self.system_status()?;
                 runtime::memory::describe(&mut status, a);
+                if let Some(startup) = self.managed.startup() {
+                    status["managedStartup"] = startup;
+                }
                 Ok(status)
             }
             "engine.verify" => {
@@ -520,7 +526,13 @@ impl Service {
                     "canvas" => ("EDEN", "canvas"),
                     _ => bail!("Formato non disponibile"),
                 };
-                let body = required(a, "text", 16_000_000)?;
+                // Validate the actual payload. Markdown indentation and final
+                // newlines in an exported answer belong to the document.
+                let body = string(a, "text");
+                ensure!(
+                    body.len() <= 16_000_000 && !body.trim().is_empty() && !body.contains('\0'),
+                    "Campo text mancante o troppo lungo"
+                );
                 let dest = self
                     .file_dialog()
                     .set_title("Esporta una copia")
@@ -571,10 +583,14 @@ async fn call(
     // return an approval. Cancellation remains available while unfocused.
     if method.starts_with("desktop.screens.")
         && (window.label() != "main"
-            || method == "desktop.screens.window"
-                && (!window.is_visible().unwrap_or(false)
-                    || window.is_minimized().unwrap_or(true)
-                    || !window.is_focused().unwrap_or(false)))
+            || matches!(
+                method.as_str(),
+                "desktop.screens.window"
+                    | "desktop.screens.notepad"
+                    | "desktop.screens.notepad.prepare"
+            ) && (!window.is_visible().unwrap_or(false)
+                || window.is_minimized().unwrap_or(true)
+                || !window.is_focused().unwrap_or(false)))
     {
         return Err("Torna in EDEN e aggiorna le finestre disponibili.".into());
     }
@@ -696,7 +712,8 @@ fn main() {
             let original = app.path().app_local_data_dir()?;
             let mut base = original.clone();
             let mut args = std::env::args_os().skip(1).peekable();
-            let explicit = args.peek().is_some_and(|a| a == "--profile-id");
+            let create = args.peek().is_some_and(|a| a == "--new-isolated-profile");
+            let explicit = create || args.peek().is_some_and(|a| a == "--profile-id");
             if !launch.accepts(explicit) {
                 return Err("Missing isolated profile".into());
             }
@@ -741,10 +758,13 @@ fn main() {
                     .unwrap_or_default();
                 base = backup::verified_copy(&base, &id)?;
             }
-            let light_target = launch
-                .inherited_light
-                .then(|| profiles::pin_light_target(&original, &base, restored))
-                .transpose()?;
+            let pinned_target = if launch.inherited_light {
+                Some(profiles::pin_light_target(&original, &base, restored)?)
+            } else if isolated && !restored {
+                Some(profiles::pin_named(&original, &base, create)?)
+            } else {
+                None
+            };
             let root = base.join("Dati");
             let engine = app.path().resource_dir()?.join("engine");
             let h = app.handle().clone();
@@ -783,7 +803,7 @@ fn main() {
                 }
                 Err(e) => return Err(e.into()),
             };
-            drop(light_target);
+            drop(pinned_target);
             s.startup_fallback.store(fallback, SeqCst);
             if !isolated && !restored {
                 s.personal_count

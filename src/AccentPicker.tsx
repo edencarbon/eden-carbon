@@ -39,7 +39,7 @@ export default function AccentPicker({ value, onChange }: Props) {
           <span className="accent-dot" aria-hidden="true">
             {selected === id && <Check size={14} strokeWidth={3} />}
           </span>
-          {tr(label)}
+          <span className="accent-name">{tr(label)}</span>
         </span>
       </label>)}
     </div>

@@ -10,7 +10,9 @@
   display: grid;
   align-items: start;
   gap: var(--gap);
-  grid-template-columns: minmax(0, 1.65fr) minmax(20rem, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 55rem);
+  margin-inline: auto;
 }
 .managed-main,
 .managed-monitor {
@@ -18,10 +20,11 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   min-width: 0;
-  gap: 1.1rem;
+  gap: .85rem;
 }
-.managed-main {
+.panel.managed-main {
   container: managed / inline-size;
+  padding: clamp(1rem, 2.2vw, 1.65rem);
 }
 /* The model name and preset can be long. Keep both windows on a separate
    line and wrap them independently when the available width shrinks. */
@@ -65,12 +68,50 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.managed-main > details {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: .55rem;
+}
+.managed-main summary {
+  cursor: pointer;
+  font-size: .94rem;
+  font-weight: 550;
+  padding: .3rem .1rem;
+  line-height: 1.4;
+}
+.managed-main summary span {
+  display: inline-block;
+  margin-inline-start: .8rem;
+  font-size: .9rem;
+  font-weight: 400;
+  color: var(--dim);
+}
+.managed-main summary:hover { color: var(--silver) }
+.managed-main summary:focus-visible,
+.managed-home summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: .25rem;
+}
+.managed-main :is(.managed-monitor, .managed-fields, .managed-boot, .managed-secondary:not(:empty)) {
+  margin-block-start: .8rem;
+}
+.managed-secondary {
+  display: flex;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+.managed-secondary .button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .managed-boot {
   display: grid;
   min-width: 0;
   gap: .45rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
+  padding-block: .1rem;
 }
 .managed-boot > label.check {
   align-items: flex-start;
@@ -103,18 +144,39 @@
   justify-content: space-between;
 }
 .managed-home .managed-summary > div:first-child {
-  flex: 1 1 18rem;
+  flex: 1 1 15rem;
   min-width: 0;
 }
 .managed-home .managed-summary-details {
-  margin-top: .35rem;
   color: var(--dim);
   font-size: .94rem;
+}
+.managed-home .managed-summary .managed-plan {
+  margin: 0;
+  font-size: .84rem;
+  line-height: 1.35;
+}
+.managed-home .managed-summary .managed-actions:has([data-managed="components"]) {
+  flex: 2 1 21rem;
+}
+.managed-home .managed-actions [data-managed="failure"] {
+  flex: 1 1 100%;
+  padding: .58rem .75rem;
+  line-height: 1.4;
+  font-size: .9rem;
+}
+.managed-home .managed-summary .managed-actions:has([data-managed="components"]) [data-managed="refresh"] {
+  flex: none;
 }
 .managed-home .managed-summary-details summary {
   width: fit-content;
   cursor: pointer;
   padding-block: .22rem;
+}
+.managed-home .managed-summary-details summary h2 {
+  display: inline;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 .managed-home .managed-summary-details summary:hover { color: var(--ink); }
 .managed-main header > div {
@@ -123,9 +185,21 @@
 }
 .managed-home {
   flex: none;
-  padding: clamp(0.95rem, 1.45vw, 1.4rem);
+  padding: .5rem .1rem;
+  container: managed-row / inline-size;
+  width: min(100%, 56rem);
+  margin-inline: auto;
 }
-.managed-home h2,
+.managed-home h2 { font-size: .96rem; font-weight: 580; line-height: 1.4 }
+.managed-home .managed-actions { gap: .4rem }
+.managed-home .managed-actions .button {
+  min-height: 2.25rem;
+  padding: .38rem .64rem;
+  border-radius: .55rem;
+  font-size: .9rem;
+  gap: .4rem;
+}
+.managed-home .managed-state { font-size: .88rem; font-weight: 500; color: var(--dim) }
 .managed-main h3 {
   font-size: 1.15rem;
   line-height: 1.38;
@@ -162,6 +236,11 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+.managed-note > span > small {
+  display: block;
+  line-height: 1.4;
+  margin-top: .22rem;
+}
 .managed-note span {
   flex: 1 1 12rem;
   min-width: 0;
@@ -169,6 +248,7 @@
 .managed-actions {
   gap: 0.62rem;
 }
+.managed-actions[data-starting] { scroll-margin-block-end: 6rem }
 .managed-actions .button,
 .managed-note .button {
   min-width: 0;
@@ -184,8 +264,62 @@
   padding-inline-end: 0.48rem;
 }
 .managed-main .managed-actions {
-  padding-top: 1.1rem;
-  border-top: 1px solid var(--line);
+  padding-top: .05rem;
+  gap: .55rem;
+}
+.managed-main .managed-actions [data-managed="failure"] { flex: 1 1 100%; }
+.managed-main .managed-state { margin-inline-end: auto }
+.managed-actions .button.managed-stop-tasks {
+  min-height: 2.75rem;
+  padding-inline: .62rem;
+  color: var(--dim);
+}
+.managed-actions .managed-stop-tasks > svg { flex: none }
+.managed-actions .managed-stop-tasks:is(:hover:enabled, :focus-visible) { color: var(--ink) }
+.managed-startup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  flex: 1 1 100%;
+  min-width: 0;
+  gap: .45rem .9rem;
+  font-size: .88rem;
+  line-height: 1.35;
+  color: var(--dim);
+}
+.managed-startup [role="status"] { color: var(--ink); font-weight: 500 }
+.managed-startup [role="timer"] {
+  grid-area: 1 / 3;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+.managed-startup-bytes { grid-area: 1 / 2 }
+.managed-startup progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  height: .3rem;
+  background: var(--line);
+  color: var(--ink);
+  accent-color: var(--ink);
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  appearance: none;
+}
+.managed-startup progress::-webkit-progress-bar { background: transparent }
+.managed-startup progress::-webkit-progress-value { background: currentColor; border-radius: inherit }
+@container (max-width: 30rem) {
+  .managed-startup { grid-template-columns: minmax(0, 1fr) auto; gap: .28rem .7rem }
+  .managed-startup [role="timer"] { grid-column: 2 }
+  .managed-startup-bytes { grid-area: 2 / 1 / auto / -1 }
+}
+.managed-model {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .45rem;
+  min-width: 0;
 }
 .managed-fields {
   display: grid;
@@ -200,17 +334,17 @@
   grid-template-rows: 1fr auto;
   align-items: end;
 }
-.managed-fields > :is(.managed-model, .managed-thinking, p, small) {
+.managed-fields > :is(.managed-thinking, p, small) {
   grid-column: 1 / -1;
 }
-.managed-fields :is(.select, select, input) {
+:is(.managed-model, .managed-fields) :is(.select, select, input) {
   width: 100%;
   max-width: 100%;
   min-width: 0;
   color: var(--ink);
   font-size: 1rem;
 }
-.managed-fields select {
+:is(.managed-model, .managed-fields) select {
   text-overflow: ellipsis;
 }
 .managed-fields input {
@@ -218,7 +352,7 @@
   padding: 0.68rem 0.85rem;
 }
 .managed-monitor dl > div {
-  padding-block: 0.85rem;
+  padding-block: .55rem;
   border-block-start: 1px solid var(--line);
 }
 .managed-monitor dd {
@@ -257,16 +391,12 @@
   }
   .managed-main .managed-note[data-managed="switch"] { padding: .6rem .75rem; line-height: 1.38 }
 }
-@media (max-width: 58rem) {
-  .managed-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .managed-home .managed-actions {
-    flex: 1 1 100%;
-  }
+@container managed-row (max-width: 46rem) {
+  .managed-home .managed-actions { flex: 1 1 100% }
+  .managed-home .managed-state { margin-inline-end: auto }
 }
-@media (max-width: 35rem) {
-  .managed-home .managed-actions > * {
-    width: 100%;
-  }
+@container managed-row (max-width: 32rem) {
+  .managed-home .managed-actions .button { flex: 1 1 7.5rem }
+  .managed-home .managed-state { flex-basis: 100% }
+  .managed-home .managed-summary .managed-actions[data-starting] .managed-state { flex-basis: auto }
 }

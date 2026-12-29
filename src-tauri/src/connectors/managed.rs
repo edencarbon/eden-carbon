@@ -9,7 +9,52 @@ pub(super) struct Binding {
     pub generation: String,
     pub reasoning: String,
     pub context: u64,
+    pub hybrid: bool,
+    package: String,
+    launch_effort: String,
     choice: String,
+}
+
+fn chat_effort_key(p: &str) -> String {
+    format!("managedEffort:{p}")
+}
+
+impl Binding {
+    fn supports(&self, effort: &str) -> bool {
+        matches!(effort, "none" | "high")
+            || if self.hybrid {
+                effort == "max"
+            } else {
+                effort == "medium"
+            }
+    }
+    fn restore(&mut self, db: &Connection, p: &str) {
+        let saved = setting(db, &chat_effort_key(p));
+        let level = string(&saved, "reasoning");
+        if !self.package.is_empty()
+            && saved["id"] == self.package
+            && saved["launch"] == self.launch_effort
+            && self.supports(level)
+        {
+            self.reasoning = level.into();
+        }
+    }
+    pub(super) fn save_effort(
+        &self,
+        tx: &rusqlite::Transaction<'_>,
+        p: &str,
+        level: &str,
+    ) -> Result<()> {
+        ensure!(
+            !self.package.is_empty() && self.supports(level),
+            "Livello di ragionamento non valido"
+        );
+        set(
+            tx,
+            &chat_effort_key(p),
+            &json!({"id":self.package,"launch":self.launch_effort,"reasoning":level}),
+        )
+    }
 }
 
 impl Service {
@@ -41,6 +86,7 @@ impl Service {
                     .is_some_and(|binding| binding.choice == ticket)
         })
     }
+    #[cfg(test)]
     pub(crate) fn link_managed(
         &self,
         db: &Connection,
@@ -50,12 +96,39 @@ impl Service {
         context: u64,
         prefs: Value,
     ) -> Result<()> {
+        self.bind_managed(db, p, model, reasoning, context, prefs, false)
+    }
+
+    pub(crate) fn bind_managed(
+        &self,
+        db: &Connection,
+        p: &str,
+        model: &LocalModel,
+        reasoning: &str,
+        context: u64,
+        prefs: Value,
+        hybrid: bool,
+    ) -> Result<()> {
         let mut slots = self.connections.lock().unwrap();
         ensure!(
             !slots.contains_key(p) && self.can_use_owned(),
             "Scollega il servizio corrente prima di collegare Basalt"
         );
         let choice = new_id();
+        // The per-chat effort never modifies a launch grant or the worker's
+        // settings for another project, parallel role, or NOCA.
+        let mut binding = Binding {
+            generation: model.generation.clone(),
+            reasoning: reasoning.into(),
+            launch_effort: reasoning.into(),
+            context,
+            hybrid,
+            package: crate::models::digest_id(string(&prefs, "id"))
+                .unwrap_or_default()
+                .into(),
+            choice: choice.clone(),
+        };
+        binding.restore(db, p);
         let link = ConnectionInfo {
             request_limits: None,
             id: new_id(),
@@ -64,12 +137,7 @@ impl Service {
             model: model.id.clone(),
             resource: String::new(),
             auth: None,
-            managed: Some(Binding {
-                generation: model.generation.clone(),
-                reasoning: reasoning.into(),
-                context,
-                choice: choice.clone(),
-            }),
+            managed: Some(binding),
             active: true,
             latency: 0,
             tested: now(),

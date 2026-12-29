@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {navigateTo} from './hud-navigation.mjs'
 
 // Driven only by isolated-ui with managedMediaBridge. The synthetic browser
 // bridge verifies both the exact IPC shape and the order of explicit actions.
@@ -52,7 +53,7 @@ export async function managedMediaScenario(page,expect,problems,capture){
       await document.fonts.ready
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
       return Math.max(...[document.documentElement,...document.querySelectorAll(
-        '.managed-chat-row,dialog[open],.mm-body,.mm-file,.mm-pick,.mm-answer,.mm-check,.rt-share',
+        '.view-chat .composer,.composer .attachbuttons,dialog[open],.mm-body,.mm-file,.mm-pick,.mm-answer,.mm-check,.rt-share',
       )].map(el=>el.scrollWidth-el.clientWidth))
     })
     assert.ok(overflow<=1,'Media UI overflow at '+width+'px')
@@ -78,6 +79,7 @@ export async function managedMediaScenario(page,expect,problems,capture){
     await command(lang)
     await expect(page.locator('html')).toHaveAttribute('lang',lang)
     await expect(media('open')).toHaveText(label)
+    await expect(media('open')).toHaveAccessibleName(label)
     await open()
     await expect(media('pick')).toBeFocused()
     await fit(520)
@@ -166,7 +168,7 @@ export async function managedMediaScenario(page,expect,problems,capture){
     }
     if(exit==='leave'){
       await expect(page.locator('.view-settings')).toBeVisible()
-      await page.locator('.navstrip [data-view=chat]').click()
+      await navigateTo(page,'chat')
     }
     await expect(media('open')).toBeEnabled()
     await expect(composer).toHaveValue(preserved)

@@ -49,6 +49,18 @@ impl Launch {
         if starts(INHERIT_LIGHT.as_bytes()) {
             return Self::parse_light_child(args);
         }
+        // A fresh isolated workspace is a separate command. A shortcut to
+        // an existing profile must never double as a request to create it.
+        if starts(b"--new-isolated-profile") {
+            let valid = args.first().is_some_and(|s| s == "--new-isolated-profile")
+                && args.get(1).and_then(|s| s.to_str()).is_some_and(|id| {
+                    uuid::Uuid::parse_str(id).is_ok_and(|v| v.simple().to_string() == id)
+                })
+                && args.iter().skip(2).all(|s| {
+                    matches!(s.to_str(), Some("--manual-start" | "--no-gpu-monitor" | "--require-secondary"))
+                });
+            ensure!(valid, "Invalid new isolated profile request");
+        }
         let has = |flag: &str| args.iter().any(|arg| arg.as_os_str() == OsStr::new(flag));
         let standard = args
             .iter()
@@ -194,6 +206,23 @@ mod tests {
 
     fn parse(args: &[&str]) -> Result<Launch> {
         Launch::parse(&args.iter().copied().map(OsString::from).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn explicit_profile_creation_cannot_be_combined_with_an_existing_target() {
+        let flag = "--new-isolated-profile";
+        assert!(parse(&[flag, PROFILE]).is_ok());
+        assert!(parse(&[flag, PROFILE, "--require-secondary", "--no-gpu-monitor"]).is_ok());
+        for args in [
+            vec![flag],
+            vec![flag, "not-an-id"],
+            vec![flag, PROFILE, "--restore-id", COPY],
+            vec!["--profile-id", PROFILE, flag, PROFILE],
+            vec![flag, PROFILE, "--profile-id", PROFILE],
+            vec!["--manual-start", flag, PROFILE],
+        ] {
+            assert!(parse(&args).is_err());
+        }
     }
 
     #[test]

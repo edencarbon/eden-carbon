@@ -27,10 +27,13 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 use zip::ZipArchive;
 
+mod basalt;
+mod repair;
 #[cfg(test)]
 mod tests;
 mod vision;
 mod voice;
+pub(super) use basalt::{basalt_status, repair_basalt, verify_basalt};
 pub(super) use vision::{repair_vision, vision_status};
 pub(super) use voice::repair::{repair_voice, voice_status};
 

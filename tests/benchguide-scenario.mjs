@@ -47,6 +47,15 @@ export async function benchguideScenario(page,expect,problems,capture){
     const context=modal.getByRole('spinbutton',{name:'Context',exact:true})
     const limit=modal.getByRole('spinbutton',{name:'Response limit',exact:true})
     const run=button('Run benchmark')
+    async function openLimits(){
+      await settings.click()
+      await expect(model).toHaveValue('a'.repeat(64))
+      await expect(modal.locator('[data-service-limits]')).toHaveCount(0)
+      const advanced=modal.locator('details.parameters-advanced')
+      await expect(advanced).toHaveJSProperty('open',false)
+      await advanced.locator('summary').click()
+      await expect(context).toHaveAttribute('max','8192')
+    }
     const original=(await check()).session
     await expect(settings).toHaveAttribute('aria-describedby','bench-gguf')
     await expect(summary).toContainText('Internal GGUF')
@@ -60,7 +69,7 @@ export async function benchguideScenario(page,expect,problems,capture){
     await expect(modal).toHaveCount(0)
     await simulate('service-limits')
     await simulate('advanced')
-    await expect(page.locator('.config')).toHaveCount(0)
+    await expect(page.locator('.config,.hud-config')).toHaveCount(0)
     await expect(summary).not.toContainText('These are the default limits for chat.')
     for(const [language,label] of [['it','Parametri GGUF'],['es','Ajustes GGUF'],['fr','Paramètres GGUF'],
       ['de','GGUF-Einstellungen'],['en','GGUF settings']]){
@@ -73,9 +82,7 @@ export async function benchguideScenario(page,expect,problems,capture){
     for(const [commandName,from,cap,to,next] of [
       ['allow-gguf-edit',4096,512,8192,48],['allow-gguf-restore',8192,48,4096,512],
     ]){
-      await settings.click()
-      await expect(model).toHaveValue('a'.repeat(64))
-      await expect(context).toHaveAttribute('max','8192')
+      await openLimits()
       await expect(context).toHaveValue(String(from))
       await expect(limit).toHaveValue(String(cap))
       await context.fill(String(to))
@@ -96,7 +103,7 @@ export async function benchguideScenario(page,expect,problems,capture){
       }else await expect(run).toBeEnabled()
     }
     // A replacement session also invalidates a local dialog already open.
-    await settings.click()
+    await openLimits()
     await expect(context).toHaveValue('4096')
     await simulate('invalid-session')
     await expect(modal.getByRole('alert')).toContainText('The destination changed or is updating.')
@@ -252,7 +259,14 @@ export async function benchguideScenario(page,expect,problems,capture){
   await simulate('advanced')
   await tab('Comparison')
   await expect(button('GGUF settings')).toHaveCount(0)
-  await expect(page.locator('.config').getByRole('combobox',{name:'Model',exact:true})).toHaveValue('a'.repeat(64))
+  const bar=page.locator('.hud-config')
+  await expect(button('Choose a model · Internal GGUF · Selected',bar)).toBeVisible()
+  await button('Parameters',bar).click()
+  await expect(bar.getByRole('combobox',{name:'Context',exact:true})).toHaveValue('4096')
+  await button('Project settings',bar).click()
+  await expect(modal.getByRole('combobox',{name:'Local model',exact:true})).toHaveValue('a'.repeat(64))
+  await page.keyboard.press('Escape')
+  await expect(modal).toHaveCount(0)
   await tab('Engines')
   await simulate('simple')
   await check(null,'Vulkan0')

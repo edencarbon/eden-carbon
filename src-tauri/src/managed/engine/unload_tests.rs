@@ -62,7 +62,7 @@ fn unload_only_the_reviewed_resident() -> Result<()> {
     assert!(unload(&request).is_err());
     {
         let mut slot = service.managed.inner.lock().unwrap();
-        slot.pending = Some((generation.clone(), plan.clone()));
+        slot.pending = Some(crate::managed::Pending::new(generation.clone(), plan.clone()));
     }
     assert!(service.managed.uses_package(&plan.id));
     assert!(!service.managed.uses_package(&"e".repeat(64)));
@@ -105,6 +105,7 @@ fn unload_only_the_reviewed_resident() -> Result<()> {
             child,
             model: model.clone(),
             plan: plan.clone(),
+            hybrid: false,
             group: Some(group),
             _files: vec![],
         });

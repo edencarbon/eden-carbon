@@ -3,7 +3,7 @@ import type {Catalog,DeviceList,Transfer} from './types'
 interface Pin extends Catalog {code:string;source:string;url:string}
 type Issue='missing'|'blocked'
 export type PackageIssues=Record<string,{kind:Issue;updated:number}>
-export type CudaInventory=Pick<DeviceList,'cuda'|'packages'> & {packageIssues?:PackageIssues}
+export type CudaInventory=Pick<DeviceList,'cuda'|'cudaIncomplete'|'packages'> & {packageIssues?:PackageIssues}
 export type CudaProbe=Pick<DeviceList,'cuda'|'items'|'issues'>
 export interface Inventory {
   items:Pin[]
@@ -13,6 +13,7 @@ export interface Inventory {
   whisperRepair?:Issue
   voiceIssue?:'script'|'path'|'python'|'archive'|'blocked'
   visionIssue?:'script'|'damaged'|'blocked'
+  basaltIssue?:'cache'|'damaged'|'incomplete'
   cancelledPackageChecks?:Record<string,number>
   packageIssues?:PackageIssues
   cuda?:CudaInventory
@@ -45,6 +46,32 @@ export function packageProblem(pin:Catalog,t?:Transfer,issues?:PackageIssues):Is
   if(issue&&issue.updated===t.updated)return issue.kind
 }
 
+export const busyStates=['queued','running','checking']
+const transferStates=[...busyStates,'paused','error','cancelled','removed','done']
+export const isPackageHash=(value:string)=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)
+
+// The list and the setup plan must agree before showing a file as ready.
+// In particular, receiving the last byte does not complete verification.
+export function packageReceipt(pin:Catalog,transfers:Transfer[],issues?:PackageIssues){
+  const [receipt,duplicate]:Array<Transfer|undefined>=transfers.filter(t=>t.id===pin.id)
+  const m=receipt?.meta
+  const validPin=isPackageHash(pin.id)&&Number.isSafeInteger(pin.bytes)&&pin.bytes>0&&
+    !!pin.file&&!!pin.revision&&!!pin.repo&&!!pin.license&&!!pin.url&&!pin.external&&!pin.weightkit&&
+    (pin.component==='cuda'||pin.component==='package'&&!!pin.code&&!!pin.source)
+  const matches=!receipt||!!m&&m.id===pin.id&&m.component===pin.component&&m.revision===pin.revision&&m.bytes===pin.bytes&&
+    m.repo===pin.repo&&m.file===pin.file&&m.license===pin.license&&m.url===pin.url&&
+    (pin.component==='cuda'||m.source===pin.source)&&!m.external&&!m.weightkit&&
+    (m.code===pin.code||pin.component==='cuda'&&pin.code==='basalt-cuda'&&m.code===undefined)&&
+    receipt.size===pin.bytes&&Number.isSafeInteger(receipt.done)&&receipt.done>=0&&receipt.done<=pin.bytes&&
+    Number.isSafeInteger(receipt.updated)&&transferStates.includes(receipt.state)
+  const problem:Issue|undefined=validPin&&matches&&!duplicate?packageProblem(pin,receipt,issues):'blocked'
+  const ready=receipt?.state==='done'&&!problem
+  const running=!!receipt&&!problem&&busyStates.includes(receipt.state)
+  const partial=receipt&&!problem&&(running||receipt.state==='paused'||receipt.state==='error')?receipt.done:0
+  const remaining=ready?0:pin.bytes-partial
+  return {receipt,problem,ready,running,remaining}
+}
+
 export function packageState(inv:Inventory,code:string,transfers:Transfer[],mode:'group'|'archive'='group'){
   // An external server needs just the published ZIP. Its receipt must not
   // imply that the managed runtime or any shared dependency is installed.
@@ -54,12 +81,8 @@ export function packageState(inv:Inventory,code:string,transfers:Transfer[],mode
   for(const key of group){
     const pin=inv.items.find(item=>item.code===key)
     if(!pin)return
-    const t=transfers.find(x=>x.id===pin.id)
-    const problem=packageProblem(pin,t,inv.packageIssues)
-    const ready=t?.state==='done'&&!problem
-    const running=!!t&&['queued','running','checking'].includes(t.state)
-    const partial=t&&(running||t.state==='paused'||t.state==='error')?Math.min(pin.bytes,t.done):0
-    files.push({pin,problem,ready,running,done:ready?pin.bytes:partial})
+    const {problem,ready,running,remaining}=packageReceipt(pin,transfers,inv.packageIssues)
+    files.push({pin,problem,ready,running,done:pin.bytes-remaining})
   }
   const missing=files.filter(f=>!f.ready).map(f=>f.pin)
   return {

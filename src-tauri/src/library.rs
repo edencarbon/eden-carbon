@@ -237,9 +237,20 @@ impl Service {
             "search" => {
                 let q = required(a, "q", 250)?;
                 let notes = search(&c, p, q)?;
+                // Seek backwards within each chat. Joining the single winning
+                // sequence preserves title-only hits without duplicating chats.
                 let chats = rows(
                     &c,
-                    "SELECT DISTINCT ch.id,ch.title FROM chats ch LEFT JOIN messages m ON m.chat=ch.id WHERE ch.project=?1 AND (instr(lower(ch.title),lower(?2)) OR instr(lower(m.text),lower(?2))) ORDER BY ch.modified DESC LIMIT 50",
+                    "SELECT ch.id,ch.title,hit.seq AS matchSeq
+                     FROM chats ch
+                     LEFT JOIN messages hit ON hit.seq=(
+                         SELECT m.seq FROM messages m
+                         WHERE m.chat=ch.id AND instr(lower(m.text),lower(?2))>0
+                         ORDER BY m.seq DESC LIMIT 1
+                     )
+                     WHERE ch.project=?1
+                       AND (hit.seq IS NOT NULL OR instr(lower(ch.title),lower(?2))>0)
+                     ORDER BY ch.modified DESC,ch.rowid DESC LIMIT 50",
                     params![p, q],
                 )?;
                 Ok(json!({"notes":notes,"chats":chats}))

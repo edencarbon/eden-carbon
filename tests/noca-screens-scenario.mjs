@@ -51,6 +51,7 @@ export async function nocaScreensScenario(page,expect,problems,capture){
   await fit(1440,4)
   await fit(850,2)
   await fit(410,1)
+  await fit(1110,4)
   await fit(1440,4)
   const subscriptions=(await report()).subscriptions
   await confirm(action('start',card(1)),['start-1'])
@@ -73,10 +74,12 @@ export async function nocaScreensScenario(page,expect,problems,capture){
   await expect(cards.locator('img')).toHaveCount(8)
   await waitFor('viewing',all)
   await expect(deck).toContainText('Manual control · No agent connected')
-  for(const [width,height] of [[1366,768],[1180,860],[1920,1080],[1440,900]]){
+  for(const [width,height] of [[1366,768],[1110,768],[1180,860],[1920,1080],[1440,900]]){
     await page.setViewportSize({width,height})
     await expect(card(1)).toBeInViewport({ratio:.97})
     await expect(card(8)).toBeInViewport({ratio:.97})
+    assert.ok(await cards.evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)),'Tile overflow at '+width)
+    if(capture&&width===1180)await capture(page,'noca-virtual-grid-1180')
   }
   if(capture)await capture(page,'noca-virtual-desktops')
 
@@ -325,9 +328,11 @@ export async function nocaScreensScenario(page,expect,problems,capture){
   // The detector receipt leads to Local vision, where the actual
   // component check still rejects an absent runtime before any capture.
   const vision=page.locator('[data-noca="vision"]')
-  await expect(vision).toContainText('Set up Qwen3-VL')
+  await expect(vision).toHaveAccessibleName('Local vision')
+  await expect(vision).toHaveAccessibleDescription(/Set up Qwen3-VL.*OmniParser/)
   await command({vision:true})
-  await expect(vision).toContainText('Open Local vision')
+  await expect(vision).toHaveAccessibleDescription(/Check the components and choose an image/)
+  await expect(vision).toHaveAccessibleName('Local vision')
   await waitFor('visionChecks',0)
   await vision.click()
   await expect(page.locator('[data-vision-engine="omni"]')).toBeDisabled()

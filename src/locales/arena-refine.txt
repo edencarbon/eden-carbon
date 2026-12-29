@@ -1,0 +1,7 @@
+Nessuna risposta da valutare|No replies to rate|No hay respuestas para valorar|Aucune réponse à noter|Keine Antworten zum Bewerten
+Risposta ricevuta|Reply received|Respuesta recibida|Réponse reçue|Antwort erhalten
+Risposte ricevute|Replies received|Respuestas recibidas|Réponses reçues|Eingegangene Antworten
+Risposte interrotte|Interrupted replies|Respuestas interrumpidas|Réponses interrompues|Unterbrochene Antworten
+Risposte valutate|Replies rated|Respuestas valoradas|Réponses notées|Bewertete Antworten
+Voto più alto|Highest rating|Valoración más alta|Meilleure note|Höchste Bewertung
+Voto più alto a pari merito|Tied for highest rating|Empate en la valoración más alta|Meilleure note ex æquo|Gleichstand bei der höchsten Bewertung

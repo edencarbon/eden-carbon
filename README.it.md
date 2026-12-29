@@ -2,13 +2,15 @@
 
 **[Compila per Windows](docs/BUILD.md)** · [Cronologia delle versioni](CHANGELOG.md#cronologia-delle-versioni) · [English](README.md) · [Licenza](LICENSE)
 
-[Primi passi](docs/FIRST-STEPS.it.md) · [Chat, profili e memoria](docs/CHAT-AND-PROFILES.it.md) · [Voce e visione](docs/VOICE-AND-VISION.it.md) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
+[Primi passi](docs/FIRST-STEPS.it.md) · [Guida ai comandi](docs/HUD.md#italiano) · [Chat, profili e memoria](docs/CHAT-AND-PROFILES.it.md) · [Voce e visione](docs/VOICE-AND-VISION.it.md) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
 
 EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi [trasformare una nota in un piano di lavoro](docs/AUTOMATIONS.md#dalla-riunione-al-piano-di-lavoro), chattare in locale, collegare un’API o generare immagini e brevi video con ComfyUI.
 
-> **[Scarica l’anteprima 0.5.11 per Windows x64](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.11/EDEN-Carbon-Setup-0.5.11-x64.exe)** · [Novità e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.11)
+> **[Scarica l’anteprima 0.5.16 per Windows x64](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.16/EDEN-Carbon-Setup-0.5.16-x64.exe)** · [Novità e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16)
 >
 > **Installer di prova senza firma digitale.** Windows potrebbe mostrare un avviso. [Verifica il file prima di eseguirlo](docs/FAQ.md#verifica-del-download) e fai una copia dei progetti. I modelli si scaricano separatamente dopo averne controllato le licenze.
+
+[Novità della 0.5.16](CHANGELOG.md#versione-0516) · [Comandi e scorciatoie](docs/HUD.md#italiano) · [Primi passi](docs/FIRST-STEPS.it.md)
 
 ## Prima chat
 
@@ -17,7 +19,7 @@ EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi
 3. Seleziona un modello locale e invia un messaggio. Per interrompere la risposta usa il pulsante nella chat. **Ctrl+Maiusc+X** arresta i lavori attivi. Per riprendere usa il comando dedicato.
 4. Salva una risposta come nota e aprila in **Biblioteca**. Puoi correggere il testo, cercarlo e collegarlo con `[[Titolo nota]]`. Ogni progetto mantiene le proprie conversazioni, note e impostazioni.
 
-**Ctrl+K** cerca comandi, chat, progetti e modelli nel profilo in uso. Seleziona un modello per aprire i dettagli senza avviarlo. **Ctrl+,** apre le impostazioni. Usa **Ctrl e rotellina**, **Ctrl++** e **Ctrl+−** per cambiare lo zoom, **Ctrl+0** per ripristinarlo. Puoi trascinare i bordi o usare i controlli in alto. **F11** attiva o disattiva lo schermo intero ed **Esc** permette di uscirne dopo aver chiuso eventuali finestre di dialogo. Scegli il tema chiaro, scuro o quello di Windows.
+**Ctrl+K** cerca comandi, chat, progetti e modelli nel profilo in uso. Seleziona un modello per aprire i dettagli senza avviarlo. **Ctrl+,** apre le impostazioni. Usa **Ctrl e rotellina**, **Ctrl++** e **Ctrl+−** per cambiare lo zoom, **Ctrl+0** per ripristinarlo. Puoi trascinare i bordi o usare i controlli in alto. **F11** attiva o disattiva lo schermo intero ed **Esc** permette di uscirne dopo aver chiuso eventuali finestre di dialogo. Al primo avvio puoi scegliere fra 12 temi, compreso quello che segue Windows. Per cambiare tema o mettere in pausa l’onda della Home, apri **Impostazioni → Generali → Aspetto**. **F1** apre l’aiuto anche durante la configurazione iniziale.
 
 ## Apri gli strumenti dalla chat
 

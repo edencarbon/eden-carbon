@@ -1,0 +1,10 @@
+Risultati · {count}|Results · {count}|Resultados · {count}|Résultats · {count}|Treffer · {count}
+Da installare · {count}|Available to install · {count}|Disponibles para instalar · {count}|À installer · {count}|Zur Installation verfügbar · {count}
+Da attivare · {count}|Ready to enable · {count}|Pendientes de activación · {count}|À activer · {count}|Noch zu aktivieren · {count}
+Per iniziare, crea una skill o importa un file JSON o SKILL.md.|To get started, create a skill or import a JSON or SKILL.md file.|Para empezar, crea una habilidad o importa un archivo JSON o SKILL.md.|Pour commencer, créez une compétence ou importez un fichier JSON ou SKILL.md.|Erstelle zuerst einen Skill oder importiere eine JSON-Datei oder eine SKILL.md.
+Per iniziare, importa un plugin da un file JSON compatibile.|To get started, import a plugin from a compatible JSON file.|Para empezar, importa un complemento desde un archivo JSON compatible.|Pour commencer, importez un plugin à partir d’un fichier JSON compatible.|Importiere zuerst ein Plugin aus einer kompatiblen JSON-Datei.
+Nessuna estensione installata in questo progetto.|No extensions are installed in this project.|No hay extensiones instaladas en este proyecto.|Aucune extension installée dans ce projet.|In diesem Projekt sind keine Erweiterungen installiert.
+Nessuna estensione da installare.|There are no more extensions to install.|No quedan extensiones por instalar.|Il ne reste aucune extension à installer.|Es gibt keine weiteren Erweiterungen zu installieren.
+Mostra le installate|Show installed extensions|Ver instaladas|Voir les extensions installées|Installierte Erweiterungen anzeigen
+Mostra il catalogo|Show catalog|Ver catálogo|Voir le catalogue|Katalog anzeigen
+Scegli una voce dal catalogo, controlla i permessi e premi «{action}».|Choose a catalog item, check its permissions and select “{action}”.|Elige una opción del catálogo, revisa los permisos y pulsa «{action}».|Choisissez une entrée du catalogue, vérifiez les autorisations et cliquez sur « {action} ».|Wähle einen Katalogeintrag, prüfe die Berechtigungen und klicke auf „{action}“.

@@ -91,6 +91,11 @@ fn logon(process: HANDLE, target: bool) -> Option<Logon> {
     })
 }
 
+pub(super) fn ordinary_session() -> bool {
+    // SAFETY: this pseudo-handle refers to the current process only.
+    logon(unsafe { GetCurrentProcess() }, true).is_some()
+}
+
 fn foreground() -> Option<usize> {
     let mut pid = 0;
     // SAFETY: read-only HWND observation and a valid PID output pointer.

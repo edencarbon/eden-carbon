@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react'
+import {useCallback,useEffect,useRef,useState} from 'react'
 import {getCurrentWebview} from '@tauri-apps/api/webview'
 import {getCurrentWindow} from '@tauri-apps/api/window'
 import {Maximize,Minimize,Minus,Plus,ChevronDown,Copy,Square,Scan} from 'lucide-react'
@@ -29,10 +29,16 @@ function adjust(step:number){
    }finally{if(request===preview)preview=undefined}
  }).catch(fail)
 }
-async function toggleFull(){
- const w=getCurrentWindow()
- await w.setFullscreen(!await w.isFullscreen())
- document.documentElement.classList.toggle('window-fullscreen',await w.isFullscreen())
+let changingFull=false
+async function toggleFull(exitOnly=false){
+ if(changingFull)return
+ changingFull=true
+ try{
+  const w=getCurrentWindow()
+  const full=await w.isFullscreen()
+  if(full||!exitOnly)await w.setFullscreen(!full)
+  document.documentElement.classList.toggle('window-fullscreen',await w.isFullscreen())
+ }finally{changingFull=false}
 }
 export function useWindowView(zoom:number){
  useEffect(()=>{
@@ -76,11 +82,7 @@ export function useWindowView(zoom:number){
        e.preventDefault()
        return
      }
-     // Let the active dialog, menu or voice session consume Escape before
-     // leaving full screen. Voice can own this key even when focus moves.
-     const exitFull=e.key==='Escape'&&document.documentElement.classList.contains('window-fullscreen')&&
-       !document.querySelector('dialog[open],.view-menu,.nav-popup,[data-voice-end],[data-voice-stop]')
-     if(e.key==='F11'||exitFull){
+     if(e.key==='F11'){
        e.preventDefault();e.stopPropagation()
        if(!e.repeat)void toggleFull().catch(fail)
        return
@@ -91,15 +93,33 @@ export function useWindowView(zoom:number){
         adjust(e.key==='0'||e.code==='Numpad0'?0:e.key==='-'||e.key==='_'||e.code==='NumpadSubtract'?-1:1)
      }
    }
+   // Handle Escape after the focused field (filters, suggestions) but
+   // before the window-level handler for cancelling an active reply.
+   function exitFull(e:KeyboardEvent){
+     if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||
+        !document.documentElement.classList.contains('window-fullscreen')||
+        document.querySelector('dialog[open],.view-menu,.nav-popup,[data-voice-end],[data-voice-stop]'))return
+     e.preventDefault();e.stopPropagation()
+     if(!e.repeat)void toggleFull(true).catch(fail)
+   }
    window.addEventListener('keydown',key,true)
+   document.addEventListener('keydown',exitFull)
    window.addEventListener('wheel',onWheel,{capture:true,passive:false})
-   return()=>{window.removeEventListener('keydown',key,true);window.removeEventListener('wheel',onWheel,true)}
+   return()=>{
+     window.removeEventListener('keydown',key,true)
+     document.removeEventListener('keydown',exitFull)
+     window.removeEventListener('wheel',onWheel,true)
+   }
  },[])
 }
 export function ViewControls(){
  const s=useStateData(),zoom=s.profile.zoom
  const [visible,show]=useState(false),[full,F]=useState(false),[max,M]=useState(false),[display,D]=useState(zoom)
  const root=useRef<HTMLDivElement>(null)
+ const closeMenu=useCallback(()=>{
+   show(false)
+   root.current?.querySelector<HTMLButtonElement>('.zoom-toggle')?.focus({preventScroll:true})
+ },[])
  useEffect(()=>{
    const sync=()=>{D(Number(document.documentElement.dataset.zoom)||zoom);const w=getCurrentWindow();void w.isFullscreen().then(F).catch(fail);void w.isMaximized().then(M).catch(fail)}
    sync()
@@ -109,10 +129,10 @@ export function ViewControls(){
  useEffect(()=>{
    if(!visible)return
    const down=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))show(false)}
-   const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();show(false);root.current?.querySelector<HTMLButtonElement>('.zoom-toggle')?.focus()}}
+   const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeMenu()}}
    document.addEventListener('pointerdown',down);document.addEventListener('keydown',esc,true)
    return()=>{document.removeEventListener('pointerdown',down);document.removeEventListener('keydown',esc,true)}
- },[visible])
+ },[visible,closeMenu])
  const minus=<Button className="icon" label={tr('Riduci interfaccia')} hint="Ctrl −" disabled={zoom<=75} onClick={()=>adjust(-1)}><Minus size={16}/></Button>
  const plus=<Button className="icon" label={tr('Ingrandisci interfaccia')} hint="Ctrl +" disabled={zoom>=200} onClick={()=>adjust(1)}><Plus size={16}/></Button>
  return <div className="view-controls" ref={root} onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget as Node))show(false)}}>
@@ -122,8 +142,8 @@ export function ViewControls(){
  <div className="zoom-row">{minus}<Button hint="Ctrl 0" onClick={()=>adjust(0)}>{tr('Ripristina')} · 100%</Button>{plus}</div>
  {display!==zoom&&<small>{tr('Allarga la finestra per usare lo zoom scelto.')} ({zoom}%)</small>}
  <div className="window-actions">
- {!full&&<Button className="plain" onClick={async()=>{show(false);await getCurrentWindow().toggleMaximize()}}>{max?<Copy size={17}/>:<Square size={17}/>}{tr(max?'Ripristina finestra':'Ingrandisci finestra')}</Button>}
- <Button className="plain" onClick={()=>{show(false);return toggleFull()}}>{full?<Minimize size={17}/>:<Maximize size={17}/>}{tr(full?'Esci da schermo intero':'Schermo intero')} <kbd>F11</kbd></Button>
+ {!full&&<Button className="plain" onClick={async()=>{closeMenu();await getCurrentWindow().toggleMaximize()}}>{max?<Copy size={17}/>:<Square size={17}/>}{tr(max?'Ripristina finestra':'Ingrandisci finestra')}</Button>}
+ <Button className="plain" onClick={()=>{closeMenu();return toggleFull()}}>{full?<Minimize size={17}/>:<Maximize size={17}/>}{tr(full?'Esci da schermo intero':'Schermo intero')} <kbd>F11</kbd></Button>
  </div>
  </div>}
  </div>

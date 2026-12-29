@@ -1,9 +1,11 @@
 import {tr,regional} from './i18n'
 import {useEffect,useState} from 'react'
-import {ArrowRight,Check,ChartNoAxesCombined,Cpu,Download,Gpu,Import,RefreshCw,SlidersHorizontal,Square,Trash2} from 'lucide-react'
+import {ArrowRight,ArrowUpRight,Check,ChartNoAxesCombined,Cloud,Cpu,Download,Gpu,Import,RefreshCw,Server,SlidersHorizontal,Square,Trash2} from 'lucide-react'
 import {api,change,chunks,confirmAction,current,date,exportText,formatBytes,getModel,go,inProgress,kilo,notify,open,route,setSettings,statusLabel,telemetry,useStateData} from './client'
 import {changedTarget,settingsTarget,targetReady} from './serviceLimits'
-import {Button,Empty,PageHead,Row,Tabs} from './ui'
+import {Button,Empty,PageHead,Row} from './ui'
+import {modelNames} from './model-library/labels'
+import {useFreshReading} from './pressure/fresh'
 import {ConfigBar} from './controls'
 import type {Benchmark,DeviceList,Job} from './types'
 import {catalogTransfer} from './catalog-advice'
@@ -17,7 +19,21 @@ import type {ReviewedList} from './benchview/review'
 import {Adapters} from './Connections'
 import './engines.css'
 
-const tabs=['Motori','Confronto','Moduli','Servizi locali','Misure servizi']
+function EngineNavigation({target}:{target:string}){
+ const tab=(label:string)=><Button key={label} className={target===label?'selected small':'plain small'}
+   aria-pressed={target===label} onClick={()=>go('bench',label)}>{tr(label)}</Button>
+ return <div className="tabs engine-navigation" role="group" aria-label={tr('Motori e GPU')}>
+   {tab('Motori')}
+   <Button className="plain small" hint={tr('Librerie CUDA')} onClick={()=>go('components','cuda')}>
+     {tr('Moduli')} <ArrowUpRight size={15} aria-hidden/>
+   </Button>
+   {target==='Servizi locali'&&tab('Servizi locali')}
+   <div role="group" aria-label={tr('Prestazioni')}>
+     <ChartNoAxesCombined size={16} aria-hidden/>{tab('Confronto')}{tab('Misure servizi')}
+   </div>
+ </div>
+}
+
 const memory=(bytes?:number)=>bytes===undefined?'—':(bytes/2**30).toLocaleString(regional(),{maximumFractionDigits:1})+' GiB'
 const compact=(id:string)=>id==='CPU'?'CPU':id.replace(/(\d+)$/,' · $1')
 const num=(n:number)=>n.toLocaleString(regional(),{maximumFractionDigits:1})
@@ -87,7 +103,8 @@ function Modules({data,reload,inventory}:{data:CudaInventory;reload:()=>Promise<
  const [probe,report]=useState<CudaProbe>(),[detecting,wait]=useState(false),[failed,warn]=useState(false)
  const setup=useSetup()
  const busy=!!(setup&&!setup.finished||inventory?.stage||detecting)
- const result=cudaAvailability(data.cuda,probe)
+ const complete=data.cuda&&!data.cudaIncomplete
+ const result=cudaAvailability(complete,probe)
  async function detect(){
    if(busy||s.stopped||s.paused)return
    wait(true);warn(false);report(undefined)
@@ -123,7 +140,9 @@ function Modules({data,reload,inventory}:{data:CudaInventory;reload:()=>Promise<
  <article className="panel column"><div className="inline spread wrap"><h2>CUDA 13.5 · NVIDIA</h2>
   <Button className="small" data-cuda-rescan="" onClick={detect} disabled={busy||s.stopped||s.paused}><RefreshCw size={17}/>{tr('Rileva')}</Button>
  </div>
- <p>{tr(data.cuda?'Premi Rileva per verificare quali GPU può usare llama.cpp. Il monitoraggio periodico resta invariato.':
+ <p role={data.cudaIncomplete?'status':undefined}>{tr(data.cudaIncomplete?
+   'Le librerie CUDA sono incomplete. Rimuovi il modulo e reinstallalo. EDEN conserva gli archivi scaricati.':
+   data.cuda?'Premi Rileva per verificare quali GPU può usare llama.cpp. Il monitoraggio periodico resta invariato.':
    'EDEN verifica entrambi gli ZIP di llama.cpp e prova la GPU prima di installare le librerie. I driver restano invariati.')}</p>
  <small>GitHub · ggml-org/llama.cpp · b13665 · {tr('Due archivi CUDA')} · {formatBytes(total)}</small>
  {!data.cuda&&<small>{tr('Controlla le licenze in Dettagli prima di procedere.')}</small>}
@@ -150,7 +169,7 @@ function Modules({data,reload,inventory}:{data:CudaInventory;reload:()=>Promise<
  {s.profile.offline&&!data.cuda&&<small>{tr("Modalità offline attiva. Puoi importare i due archivi dal PC.")}</small>}</article>
  <aside className="panel column"><h2>{tr("Componenti di calcolo")}</h2><div className="rows">
  <Row label="CPU">{tr("Inclusa")}</Row><Row label="Vulkan">{tr("Incluso")}</Row>
- <Row label={tr('Librerie CUDA')}><span data-cuda-libraries={String(data.cuda)}>{tr(data.cuda?'Installate':'Da installare')}</span></Row>
+ <Row label={tr('Librerie CUDA')}><span data-cuda-libraries={String(complete)}>{tr(data.cudaIncomplete?'Da ripristinare':data.cuda?'Installate':'Da installare')}</span></Row>
  <Row label={tr('GPU CUDA')}><span role="status" data-cuda-status={detecting?'checking':failed?'error':result.state}>
   {detecting?tr('Verifica in corso'):failed?tr('Rilevamento interrotto'):
    result.state==='ready'?result.devices.map(d=>d.name).join(' · '):
@@ -167,20 +186,62 @@ export function CudaComponents({inventory,reload}:{inventory:Inventory;reload:()
  const s=useStateData(),data=inventory.cuda
  // The catalog is passive. Never reuse a previous manual result after
  // switching profiles, changing the installed libraries or stopping work.
- const key=JSON.stringify([s.profile.id,s.project,s.chat,s.profile.gpuMonitor,s.paused,s.stopped,data?.cuda])
+ const key=JSON.stringify([s.profile.id,s.project,s.chat,s.profile.gpuMonitor,s.paused,s.stopped,data?.cuda,data?.cudaIncomplete])
  return data?<Modules key={key} data={data} reload={reload} inventory={inventory}/>:
   <p role="alert">{tr('Stato non disponibile')} <Button onClick={reload}>{tr('Riprova')}</Button></p>
 }
+function DeviceRequirements({data,missing}:{data:ReviewedList;missing:boolean}){
+ const s=useStateData()
+ const managed=!!(s.managedInstalled||s.managedBusy||s.connection?.managed)
+ const detectedCuda=data.items.filter(d=>d.kind==='CUDA')
+ const nvidia=data.adapters.some(gpu=>/nvidia/i.test(gpu.vendor+' '+gpu.name))
+ return <aside className="panel column engine-requirements">
+   <h2>{tr('GPU e requisiti')}</h2>
+   {data.adapters.length?data.adapters.map((gpu,i)=><div className="detectedgpu" key={i}>
+     <Gpu size={20} aria-hidden/>
+     <div><strong><bdi>{gpu.name}</bdi></strong>
+       <small>{[tr('{memory} dedicati',{memory:memory(gpu.dedicated)}),
+         gpu.compute&&'Compute '+gpu.compute,gpu.driver&&'Driver '+gpu.driver].filter(Boolean).join(' · ')}</small>
+     </div>
+   </div>):<p className="muted">{tr('Dati delle schede video non disponibili.')}</p>}
+   {(data.cuda||nvidia)&&<div className="rows">
+     <Row label={tr('Librerie CUDA')}>{tr(data.cudaIncomplete?'Da ripristinare':data.cuda?'Installate':'Da installare')}</Row>
+     {data.cuda&&<Row label={tr('GPU CUDA')}>{detectedCuda.map(d=>d.id).join(', ')||tr('Non disponibile')}</Row>}
+   </div>}
+   <small>{tr('Per usare una GPU serve un driver compatibile. Puoi scegliere i dispositivi rilevati da llama.cpp.')}</small>
+   {!!data.issues.length&&<details className="engine-detection" open={missing||undefined}>
+     <summary>{tr('Dettagli del rilevamento')} · {data.issues.length}</summary>
+     {data.issues.map(x=><p key={x}>{x.split(' · ').map(part=>tr(part)).join(' · ')}</p>)}
+   </details>}
+   {(data.cudaIncomplete||(!data.cuda&&nvidia))&&<Button className="small" onClick={()=>go('components','cuda')}>
+     {data.cudaIncomplete?tr('Componenti')+' · CUDA':tr('Aggiungi CUDA')} <ArrowRight size={15} aria-hidden/>
+   </Button>}
+   <div className="engine-services" role="group" aria-label={tr('Altri motori')}>
+     <h3>{tr('Altri motori')}</h3>
+     <Button className="plain" onClick={()=>managed?go('connections','managed'):go('components','basalt')}>
+       <Cpu size={17} aria-hidden/><span>{tr(managed?'Basalt sul PC':'Installa Basalt')}<small>{tr('Gestito da EDEN')}</small></span><ArrowRight size={15} aria-hidden/>
+     </Button>
+     <Button className="plain" onClick={()=>go('connections','local')}>
+       <Server size={17} aria-hidden/><span>{tr('Server manuale')}<small>Strata, Ollama, LM Studio</small></span><ArrowRight size={15} aria-hidden/>
+     </Button>
+     <Button className="plain" onClick={()=>go('connections','api')}>
+       <Cloud size={17} aria-hidden/><span>{tr('API cloud')}<small>{tr('Chiavi API')}</small></span><ArrowRight size={15} aria-hidden/>
+     </Button>
+   </div>
+ </aside>
+}
+
 function Devices({data,reload}:{data:ReviewedList;reload?:()=>void}){
  const s=useStateData(),choice=s.settings.backend||'auto',connection=s.connection
- const model=getModel(s),sys=telemetry.use().at(-1)
+ const model=getModel(s),sys=telemetry.use().at(-1),names=modelNames(s.models)
+ const name=model&&names.get(model.id)
  const {winner,ready,automatic}=reviewedPanel(s,data,undefined,sys?.threadProfiles?.[s.profile.energy])
  const review=useBenchReview(data), [saving,setSaving]=useState(false)
  const unavailable=!!data.advice&&!winner
  const occupied=!!connection&&s.jobs.some(j=>j.spec?.connection===connection.id&&inProgress(j))
  const blocked=saving||!ready||s.paused||s.stopped||occupied||measuring(s)
    ||!!connection&&(!connection.id||connection.pending||!connection.tested||!model||model.context<s.settings.context)
- const items=[{id:'auto',kind:'Auto',name:unavailable?tr('Non disponibile'):winner?tr('Usa il più veloce misurato'):tr('CPU fino al primo confronto'),free:undefined,total:undefined},...data.items]
+ const items=[{id:'auto',kind:'Auto',name:!automatic?tr('Non disponibile'):winner?tr('Usa il più veloce misurato')+' · '+compact(winner):tr('CPU fino al primo confronto'),free:undefined,total:undefined},...data.items]
  function choose(id:string) {
   const offer=data.selection
   if(!offer||blocked||(id==='auto'&&!automatic)||!items.some(item=>item.id===id))return
@@ -200,37 +261,77 @@ function Devices({data,reload}:{data:ReviewedList;reload?:()=>void}){
   const device=id==='auto'?tr("Automatico")+' · '+offer.automatic:compact(id)
   confirmAction(tr('Scollegare {service} e passare al GGUF?',{service:tr(connection.engine)}),
     tr('Terminerai la sessione di {service} con {model} in questo progetto. Il GGUF {file} userà {device} alla prossima richiesta. Le chiavi salvate restano invariate. Ora non verrà avviato alcun modello.',
-      {service:tr(connection.engine),model:connection.model,file:model?.name||'',device}),tr('Scollega e continua'),save)
+      {service:tr(connection.engine),model:connection.model,file:name||model?.name||'',device}),tr('Scollega e continua'),save)
  }
  const missing=!data.items.some(d=>d.id===data.effective)
- return <div className="twocol enginesplit"><section className="panel column">
- <div className="inline spread wrap"><h2>{tr("Motore per i GGUF")}</h2><span className="muted">llama.cpp · b13665</span></div>
- {s.connection?.active&&<p className="callout">{tr('La chat usa {engine}. Scegli un dispositivo qui per tornare al GGUF locale.',{engine:tr(s.connection.engine)})}</p>}
- {connection&&!model&&<p role="status">{tr("Scegli un GGUF prima di scollegare il servizio.")}</p>}
- {occupied&&<p role="status">{tr("Completa o interrompi le richieste del servizio prima di cambiare modello")}</p>}
- {(s.stopped||s.paused)&&<p role="status">{tr("Riprendi la coda per cambiare dispositivo.")}</p>}
- {measuring(s)&&<p role="status">{tr("Attendi la fine del confronto prima di cambiare dispositivo.")}</p>}
- <div className="devicechoices">{items.map(d=>{
- const Icon=d.id==='auto'?SlidersHorizontal:d.id==='CPU'?Cpu:Gpu
- return <Button key={d.id} data-device={d.id} data-recommendation={winner===d.id} disabled={blocked||d.id==='auto'&&!automatic} aria-pressed={!connection?.active&&choice===d.id} primary={!connection?.active&&choice===d.id} className="devicechoice" onClick={()=>choose(d.id)}>
- <Icon size={25}/><span className="grow"><strong>{d.id==='auto'?tr("Automatico"):compact(d.id)}{winner===d.id&&' · '+tr('Consigliato')}</strong>
- <small>{d.id==='CPU'&&d.name==='Processore'?tr(d.name):d.name}{d.free!=null?' · '+tr('{free} liberi su {total}',{free:memory(d.free),total:memory(d.total)}):''}</small></span>{!connection?.active&&choice===d.id&&<Check size={21}/>}</Button>})}</div>
- {missing&&<p role="alert">{tr("Il dispositivo selezionato non è disponibile. Scegline un altro prima di inviare.")}</p>}
- {data.issues.map(x=><p className="muted" key={x}>{x.split(' · ').map(part=>tr(part)).join(' · ')}</p>)}
- <div className="rows"><Row label={tr("Prossima richiesta GGUF")}>{missing?tr("Non disponibile"):data.effective}</Row><Row label={tr("Caricato in memoria")}>{sys?.engine?.backend||tr("Nessuno")}</Row></div>
- <div className="actions wrap"><Button onClick={()=>go('components','cuda')}>{tr("Gestisci moduli")}</Button><Button onClick={()=>go('bench','Servizi locali')}>{tr("Basalt, Strata e altri")} <ArrowRight size={16}/></Button></div>
+ const fresh=useFreshReading(sys?.at)
+ const loaded=fresh?sys?.engine:undefined
+ const currentGGUF=loaded&&names.get(loaded.model)
+ const recommendation=winner?data.advice?.rows.find(row=>row.id===winner):undefined
+ const localSettings=()=>open('settings',settingsTarget(s,true))
+ return <div className="twocol enginesplit engine-picker">
+ <section className="panel column engine-select">
+   <div className="inline spread wrap"><h2>{tr('Motore per i GGUF')}</h2><small>llama.cpp · b13665</small></div>
+   <div className="engine-file">
+     <div><strong><bdi>{name||tr('Modello locale')}</bdi></strong>
+       <small>{tr('Contesto GGUF')} · {kilo(s.settings.context)}</small>
+     </div>
+     <Button className="small" disabled={!!connection?.pending||!!connection?.active&&!connection.id}
+       onClick={()=>s.models.length?localSettings():go('hub')}>
+       {s.models.length?<><SlidersHorizontal size={16} aria-hidden/>{tr(model?'Parametri GGUF':'Scegli un GGUF')}</>:<>{tr('Apri Model Hub')}<ArrowRight size={16} aria-hidden/></>}
+     </Button>
+   </div>
+   {connection&&<div className="engine-session">
+     <span>{connection.active?tr('La chat usa {engine}. Scegli un dispositivo qui per tornare al GGUF locale.',{
+       engine:tr(connection.engine)+(connection.managed?' · '+tr('Gestito da EDEN'):connection.engine==='Basalt'?' · '+tr('Server manuale'):''),
+     }):tr(connection.pending?'Attendo il servizio…':connection.tested?'Prova riuscita':'Da verificare')+' · '+tr(connection.engine)}</span>
+     <Button className="small plain" onClick={()=>go('connections')}>{tr('Gestisci connessione')}<ArrowRight size={15} aria-hidden/></Button>
+   </div>}
+   {connection&&!model&&<p role="status">{tr('Scegli un GGUF prima di scollegare il servizio.')}</p>}
+   {connection&&model&&model.context<s.settings.context&&<p role="status">{tr('Riduci il contesto GGUF prima di cambiare dispositivo.')}</p>}
+   {occupied&&<p role="status">{tr('Completa o interrompi le richieste del servizio prima di cambiare modello')}</p>}
+   {(s.stopped||s.paused)&&<p role="status">{tr('Riprendi la coda per cambiare dispositivo.')}</p>}
+   {measuring(s)&&<p role="status">{tr('Attendi la fine del confronto prima di cambiare dispositivo.')}</p>}
+   {!ready&&<p role="status">{tr('La configurazione è cambiata. Rileva di nuovo i dispositivi.')}</p>}
+   <div className="devicechoices" role="group" aria-label={tr('Dispositivi')}>
+     {items.map(d=>{
+       const Icon=d.id==='auto'?SlidersHorizontal:d.id==='CPU'?Cpu:Gpu
+       const selected=!connection?.active&&choice===d.id
+       return <Button key={d.id} data-device={d.id} data-recommendation={winner===d.id}
+         disabled={blocked||d.id==='auto'&&!automatic} aria-pressed={selected} className="devicechoice"
+         onClick={()=>choose(d.id)}>
+         <Icon size={20} aria-hidden/>
+         <span className="grow">
+           <strong>{d.id==='auto'?tr('Automatico'):compact(d.id)}{winner===d.id&&' · '+tr('Consigliato')}</strong>
+           <small>{d.id==='CPU'&&d.name==='Processore'?tr(d.name):d.name}</small>
+         </span>
+         {d.free!=null&&d.total!=null&&<span className="engine-capacity">{tr('{free} liberi su {total}',{free:memory(d.free),total:memory(d.total)})}</span>}
+         {selected&&<Check size={18} aria-hidden/>}
+       </Button>
+     })}
+   </div>
+   {missing&&<p role="alert">{tr('Il dispositivo selezionato non è disponibile. Scegline un altro prima di inviare.')}</p>}
+   <dl className="engine-status">
+     <div><dt>{tr('Prossima richiesta GGUF')}</dt><dd>{missing?tr('Non disponibile'):compact(data.effective)}</dd></div>
+     <div><dt>{tr('GGUF in memoria')}</dt><dd>{!fresh?tr('Da verificare'):loaded?compact(loaded.backend):tr('Nessuno')}
+       {loaded?.model&&loaded.model!==model?.id&&<small><bdi>{currentGGUF||'GGUF · #'+loaded.model.slice(0,8)}</bdi></small>}
+     </dd></div>
+   </dl>
+   {unavailable&&<p role="status">{tr('Il vincitore dell’ultimo confronto non è disponibile per questa configurazione. Scegli un dispositivo o ripeti il confronto.')}</p>}
+   {winner&&recommendation&&<div className="engine-recommendation">
+     <div>
+       <strong>{tr('Consigliato')} · {compact(winner)}</strong>
+       <small>{tr('Tempo mediano')} · {num(recommendation.elapsed)} ms · {num(recommendation.tps)} {tr('Token/s')}</small>
+       <small>{tr('Questo dispositivo ha completato 64 token nel minor tempo mediano sul modello e con il contesto selezionati.')}</small>
+     </div>
+     <Button className="plain small" onClick={()=>go('bench','Confronto')}>{tr('Vedi confronto')} <ArrowRight size={15} aria-hidden/></Button>
+   </div>}
  </section>
- <aside className="panel column"><h2>{winner?tr('Consigliato')+' · '+winner:tr("Quale conviene?")}</h2>
- <p>{unavailable?tr('Il vincitore dell’ultimo confronto non è disponibile per questa configurazione. Scegli un dispositivo o ripeti il confronto.'):winner?tr("Questo dispositivo ha completato 64 token nel minor tempo mediano sul modello e con il contesto selezionati."):tr("Prova i dispositivi sullo stesso modello per misurare il più veloce. Finché manca un confronto valido, Automatico usa la CPU.")}</p>
- <div className="rows"><Row label={tr("Modello")} onClick={()=>go('hub')}>{model?.name||tr("Scegli un GGUF")}</Row>
- {winner&&data.advice?.rows.filter(x=>x.id===winner).map(row=><Row key={row.id} label={tr("Tempo mediano")}>{num(row.elapsed)} ms · {num(row.tps)} {tr('Token/s')}</Row>)}</div>
- {data.adapters.map((d,i)=><div className="detectedgpu" key={i}><Gpu size={24}/><div><strong>{d.name}</strong><small>{tr('{memory} dedicati',{memory:memory(d.dedicated)})}{d.compute?' · Compute '+d.compute:''}{d.driver?' · Driver '+d.driver:''}</small></div></div>)}
- {!data.cuda&&data.adapters.some(x=>/nvidia/i.test(x.name))&&<Button onClick={()=>go('components','cuda')}>{tr("Aggiungi CUDA")}</Button>}
- <Button primary className="push" onClick={()=>go('bench','Confronto')}><ChartNoAxesCombined size={19}/>{winner?tr("Vedi confronto"):tr("Confronta sul tuo PC")}</Button>
- </aside></div>
+ <DeviceRequirements data={data} missing={missing}/>
+ </div>
 }
 export default function Engines(){
- const s=useStateData(),target=route.use().target||tabs[0],job=s.jobs.find(j=>j.kind==='benchmark')
+ const s=useStateData(),target=route.use().target||'Motori',job=s.jobs.find(j=>j.kind==='benchmark')
  const [loaded,setLoaded]=useState<{key:string;value:ReviewedList}>(),[error,setError]=useState(''),[nonce,setNonce]=useState(0),[busy,setBusy]=useState(false)
  const key=JSON.stringify([s.project,s.settings.model,s.settings.backend,s.settings.context,s.profile.energy,nonce,job?.result?.benchmark?.at])
  const data=loaded?.key===key?loaded.value:undefined
@@ -241,8 +342,13 @@ export default function Engines(){
   api<ReviewedList>('engine.devices',{forSelection:true}).then(d=>{if(!stale)setLoaded({key,value:d})}).catch(e=>{if(!stale)setError(String(e))}).finally(()=>{if(!stale)setBusy(false)})
   return ()=>{stale=true}
  },[key])
- return <><PageHead title={tr("Motori e GPU")}><Button onClick={reload} disabled={busy}><RefreshCw size={17} className={busy?'spin':''}/>{tr("Rileva")}</Button><Button primary onClick={()=>go('chat')}>{tr("Apri chat")} <ArrowRight size={18}/></Button></PageHead>
- {(target!=='Confronto'||!s.connection?.active)&&<ConfigBar/>}
- <Tabs items={tabs} value={target} onChange={v=>v==='Moduli'?go('components','cuda'):go('bench',v)}/>
+ return <><PageHead title={tr("Motori e GPU")}>
+   <Button className="plain small" onClick={reload} disabled={busy}>
+     <RefreshCw size={16} aria-hidden className={busy?'spin':''}/>{tr("Rileva")}
+   </Button>
+   <Button className="small" onClick={()=>go('chat')}>{tr("Apri chat")} <ArrowRight size={16} aria-hidden/></Button>
+ </PageHead>
+ <EngineNavigation target={target}/>
+ {target==='Confronto'&&!s.connection?.active&&<ConfigBar/>}
  {error?<Empty icon={Cpu} title={tr("Rilevamento interrotto")} action={<Button onClick={reload}>{tr("Riprova")}</Button>}>{tr(error)}</Empty>:!data?<p role="status">{tr("Rilevamento dei dispositivi locali…")}</p>:target==='Confronto'?<><Comparison data={data} job={job}/><BenchHistory data={data} key={[s.project,s.settings.model,s.settings.context,s.profile.energy].join('/')}/></>:target==='Misure servizi'?<ServiceTests data={data} key={JSON.stringify([s.project,s.connection?.id])}/>:target==='Servizi locali'?<Adapters key={s.project}/>:<Devices data={data} reload={reload}/>}</>
 }

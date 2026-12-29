@@ -41,6 +41,15 @@ fn complete(trial: &Trial, launch: &Value, preview: &Value) -> Result<Value> {
     Ok(row)
 }
 
+// Only the general snapshot includes the chat-deletion flag for agent jobs.
+fn same_history_job(row: &Value, snapshot: &Value) -> bool {
+    let mut expected = snapshot.clone();
+    let deleted = expected
+        .as_object_mut()
+        .and_then(|job| job.remove("chatDeleted"));
+    deleted == Some(Value::Bool(false)) && row == &expected
+}
+
 fn run(trial: &mut Trial) -> Result<()> {
     let input = trial.input.clone();
     let project = trial.project.clone();
@@ -120,9 +129,9 @@ fn run(trial: &mut Trial) -> Result<()> {
     ensure!(saved["kind"] == "delegation" && saved["rev"] == 1 && saved["data"] == plan);
     let history = trial.app.dispatch("delegation.jobs", &second)?;
     ensure!(history.as_array().is_some_and(|rows| rows.len() == 2));
-    ensure!(history[0] == after_first[0] && history[1] == checked);
+    ensure!(history[0] == after_first[0] && same_history_job(&history[1], &checked));
     let child_history = trial.app.dispatch("delegation.jobs", &first)?;
-    ensure!(child_history[0] == written);
+    ensure!(same_history_job(&child_history[0], &written));
     ensure!(child_history[1]["id"] == second_job && child_history[1]["result"] == json!({}));
     ensure!(child_history[1]["spec"] == json!({"step":reviewer}));
     trial.events(first_job, &["queued", "running", "done"])?;

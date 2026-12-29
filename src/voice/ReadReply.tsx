@@ -8,7 +8,7 @@ import { SpeechControls, useSpeechOutput } from './SpeechControls'
 import { Session } from './session'
 import { readingPages } from './readingPages'
 import { useVoiceUpdate } from './useVoiceUpdate'
-import { VoiceCheckHint, VoiceSetup } from './VoiceSetup'
+import { VoiceCheckHint, VoiceSetup, voiceInventoryError } from './VoiceSetup'
 import { canUseSpeech, reviewedSpeech } from '../setup/voice-recheck'
 import { hasSpeechText, type Grant, type Inventory, type Language, type Stage } from './signal'
 
@@ -170,7 +170,10 @@ export function ReadReply({ item, clear }: Props) {
     </Button></>}>
     <div className="cv-review" data-read-phase={stage}>
       <p>{tr('Ascolta solo questa risposta sull’uscita predefinita di Windows. Il microfono resta spento.')}</p>
-      {failed ? <Button onClick={next}>{tr('Riprova')}</Button> : !inv ? <small role="status">{tr('Caricamento…')}</small> :
+      {failed ? <>
+        <p role="alert">{tr(voiceInventoryError)}</p>
+        <Button onClick={next}>{tr('Riprova')}</Button>
+      </> : !inv ? <small role="status">{tr('Caricamento…')}</small> :
         <div className="cv-options">
           <label>{tr('Lingua')}<Select value={lang} disabled={live} label={tr('Lingua')}
             items={languages.map(([id, name]): [string, string] => [id, name])}

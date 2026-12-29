@@ -1,142 +1,158 @@
 import {
-  ArrowUpRight,
-  BookOpen,
-  Box,
-  ChevronDown,
-  FilePlus2,
-  FileText,
-  Folder,
-  History,
-  MessageSquare,
-  Boxes,
-  Monitor,
-  Plug,
-  Search,
+  Activity, ChevronDown, ChevronRight, FilePlus2, FileText, Folder, History,
+  MessageSquare, Monitor, Plug, Search, SlidersHorizontal,
 } from 'lucide-react'
-import type {ReactNode} from 'react'
 import { Goal } from './launch/Goal'
+import { ParticleField } from './hud/ParticleField'
+import { DeleteChat } from './chat-layout/DeleteChat'
+import { chatCaption, chatPositions, isChatDraft } from './chat-layout/chatTitles'
 import { ManagedHome } from './managed'
 import { homeStart } from './managed/engineSwitch'
+import { controls, defaults } from './managed/logic'
 import { MemoryButton } from './model-memory'
 import type { Managed } from './managed/useManaged'
-import { date, getModel, getProject, getSpace, go, open, selectChat, useStateData } from './client'
+import { date, getChat, getModel, getProject, getSpace, go, open, selectChat, useStateData } from './client'
 import { greet, localTitle, spaceName, tr, userLabel } from './i18n'
 import { pickModel } from './Hub'
 import { ModelSetup } from './ModelSetup'
-import { Button, PageHead } from './ui'
+import { parameterTarget } from './model-library/parameterTarget'
+import { Button, Mark } from './ui'
 import './easy.css'
 
-function StartHere({manager,advanced}: {manager: Managed;advanced:boolean}) {
+function RecentWork({ starting, resume }: { starting: boolean; resume: boolean }) {
   const s = useStateData()
-  return <>
-    <Goal key={s.project} compact={advanced}/>
-    <ManagedHome owner={manager}/>
-    {!s.connection?.active && !getModel(s) && !manager.status?.choices.length && <ModelSetup place="home" onImport={pickModel}/>}
-  </>
-}
-
-export default function EasyHome({manager,advanced=false,children}: {manager: Managed; advanced?:boolean;children?:ReactNode}) {
-  const s = useStateData()
+  const positions = chatPositions(s.chats)
   const recent = [
     ...s.chats
-      .filter((c) => c.title !== 'Nuova chat' || c.draft)
-      .map((c) => ({
-        id: c.id,
-        title: c.title === 'Nuova chat' ? tr('Bozza') : c.title,
+      .filter(c => c.title !== 'Nuova chat' || isChatDraft(c) || (c.id === s.chat && s.messages.length))
+      .map(c => ({
+        chat: c,
+        key: 'chat-' + c.id,
+        title: chatCaption(c, positions.get(c.id)),
         time: c.modified,
+        kind: tr('Chat'),
         icon: MessageSquare,
-        open: () => selectChat(c.id),
+        disabled: starting && c.id !== s.chat,
+        open: () => c.id === s.chat ? go('chat') : selectChat(c.id),
       })),
     ...s.notes
-      .filter((n) => !n.archived)
-      .map((n) => ({
-        id: n.id,
+      .filter(n => !n.archived)
+      .map(n => ({
+        chat: undefined,
+        key: 'note-' + n.id,
         title: n.title,
         time: n.modified,
+        kind: tr('Nota'),
         icon: FileText,
+        disabled: false,
         open: () => go('library', n.id),
       })),
-  ]
-    .sort((a, b) => b.time - a.time)
-    .slice(0, 4)
-  const shortcuts = [
-    [Box, 'I miei modelli', 'Trova i file già scaricati', () => go('hub','installed')],
-    [Plug, 'Connessioni', 'Collega Basalt o una chiave API', () => go('connections')],
-    [Boxes, 'Agenti', 'Scegli un ruolo e assegna un compito', () => go('agents')],
-    [Monitor, 'Schermi', 'Guarda uno schermo o passa a un’app', () => go('desktop','screens')],
+  ].sort((a, b) => b.time - a.time).slice(0, 4)
+  if (!recent.length) return null
+  return (
+    <section className="easy-recents" aria-label={tr('Recenti')}>
+      <header>
+        <h2>{tr('Recenti')}</h2>
+        <div className="recent-actions">
+          {resume && <Button className="plain small" onClick={() => go('chat')} hint={tr('Apri la chat attiva di questo progetto.')}>
+            <MessageSquare size={15} aria-hidden />{tr('Riprendi chat')}
+          </Button>}
+          <Button className="plain small" onClick={() => open('history')}>
+            <History size={15} aria-hidden />{tr('Cronologia')}
+          </Button>
+        </div>
+      </header>
+      <ul>
+        {recent.map(({ key, title, time, kind, icon: Icon, open, disabled, chat }) => (
+          <li key={key} className={chat?'chat-list-item':'recent-note'}>
+            <Button className="plain recent-work" disabled={disabled} onClick={open} title={title}
+              label={kind + ' · ' + title + ' · ' + date(time)}>
+              <Icon size={16} aria-hidden />
+              <bdi>{title}</bdi>
+              <small>{date(time)}</small>
+              <ChevronRight size={14} aria-hidden />
+            </Button>
+            {chat && <DeleteChat chat={chat} displayTitle={title}/>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export default function EasyHome({ manager, advanced = false }: { manager: Managed; advanced?: boolean }) {
+  const s = useStateData()
+  const project = spaceName(getSpace(s).name) + ' / ' + localTitle(getProject(s).name)
+  const welcome = s.profile.name === 'Utente' && s.profile.greeting === 'Bentornato'
+    ? tr('Cosa vuoi fare oggi?')
+    : greet(s.profile.greeting) + ', ' + userLabel(s.profile.name)
+  const checking = !!s.connection?.pending || (manager.reading && !manager.status)
+  const needsSetup = !checking && !s.connection?.active && !getModel(s) && !manager.status?.choices.length
+  function parameters() {
+    open('settings', {...parameterTarget(s, manager), expanded: true})
+  }
+  const active = getChat(s)
+  const canResume = !!active && !!(s.messages.length || active.draft || active.refs?.length || active.title !== 'Nuova chat')
+  const managedChatLink = !manager.stale && manager.status && controls(s, manager.status, defaults(manager.status)).attached
+  // Selecting a different chat cancels a start in the native application.
+  const starting = manager.action === 'start' || manager.action === 'attach' ||
+    (!manager.stale && manager.status?.state === 'starting')
+  const releaseByStart = homeStart(s, manager)
+  // Keep the stop/recovery controls available if the user switches to Studio
+  // while a local engine is running. An idle chat engine is optional there.
+  const keepEngine = manager.action || manager.stale || manager.error || s.managedBusy ||
+    manager.status?.ready || manager.status?.state !== 'idle'
+  const links = [
+    [FilePlus2, 'Analizza file', 'Scegli un file da allegare alla chat', () => go('chat', 'attach')],
+    [FileText, 'Nuova nota', 'Scrivi una nota nel progetto attuale', () => go('library', 'new')],
+    [Monitor, 'Schermi', 'Guarda uno schermo o passa a un’app', () => go('desktop', 'screens')],
+    [Plug, 'Connessioni', 'Collega Basalt, un server o un servizio API', () => go('connections')],
   ] as const
+  const decorated = s.profile.backdrop !== 'off'
   return (
     <div className="easy-home start-desk">
-      <PageHead
-        title={
-          s.profile.name === 'Utente' && s.profile.greeting === 'Bentornato'
-            ? tr('Benvenuto in EDEN Carbon')
-            : greet(s.profile.greeting) + ', ' + userLabel(s.profile.name)
-        }
-      >
-        {!homeStart(s, manager) && <MemoryButton manager={manager} kind="gguf"/>}
-        <Button
-          className="project-shortcut"
-          onClick={() => open('chooseProject')}
-          hint={tr('Scegli spazio e progetto')}
-        >
-          <Folder size={18} />
-          <span>
-            {spaceName(getSpace(s).name)} / {localTitle(getProject(s).name)}
-          </span>
-          <ChevronDown size={17} />
+      <div className="start-context">
+        <Button className="plain small project-shortcut" onClick={() => open('chooseProject')}
+          aria-haspopup="dialog" hint={tr('Scegli spazio e progetto') + ' · ' + project}>
+          <Folder size={16} aria-hidden /><bdi>{project}</bdi><ChevronDown size={14} aria-hidden />
         </Button>
-      </PageHead>
-      <StartHere manager={manager} advanced={advanced} />
-      <div className="easy-columns">
-        <section className="easy-links">
-          <header className="inline spread start-heading"><h2>{tr('Azioni rapide')}</h2>
-            {!(s.connection?.managed && s.connection.active && manager.status?.ready) && <Button className="plain small" onClick={()=>go('chat')}><MessageSquare size={16}/>{tr('Apri chat')}</Button>}
-          </header>
-          <div>
-            {shortcuts.map(([Icon, label, detail, handler]) => (
-              <Button key={label} label={tr(label)} onClick={handler}>
-                <Icon size={22} />
-                <span>{tr(label)}<small>{tr(detail)}</small></span>
-                <ArrowUpRight size={17} />
-              </Button>
-            ))}
-          </div>
-        </section>
-        <section className="easy-recents">
-          <div className="inline spread">
-            <h2>{tr('Recenti')}</h2>
-            <Button className="plain small" onClick={() => open('history')}>
-              <History size={17} />
-              {tr('Cronologia')}
+        <div className="start-controls">
+          {!releaseByStart && <MemoryButton manager={manager} kind="gguf" />}
+          {advanced && <Button className="plain small" onClick={() => go('system')} hint={tr('Risorse di sistema')}>
+            <Activity size={16} aria-hidden />{tr('Sistema')}
+          </Button>}
+          <Button className="plain small" disabled={!!s.connection?.pending}
+            onClick={parameters} aria-haspopup="dialog"
+            hint={tr('Parametri del progetto')}>
+            <SlidersHorizontal size={15} aria-hidden />{tr('Parametri')}
+          </Button>
+        </div>
+      </div>
+      <div className="start-stage">
+        {decorated && <div className="home-wave"><ParticleField profile={s.profile}/></div>}
+        <div className="start-work">
+        <h1 className="start-welcome">{!decorated && <Mark size={31}/>}<span>{welcome}</span></h1>
+        <Goal key={JSON.stringify([s.profile.id,s.project])} compact={advanced} manager={manager} starting={starting}>
+          {chat => <>
+            {chat || keepEngine ? <ManagedHome owner={manager} condensed={chat&&!s.connection?.pending&&(!getModel(s)||!!s.connection?.managed)} /> :
+              releaseByStart && <MemoryButton manager={manager} kind="gguf" />}
+            {chat && needsSetup && <ModelSetup place="home" onImport={pickModel} />}
+          </>}
+        </Goal>
+        <div className="easy-links" role="group" aria-label={tr('Azioni rapide')}>
+          {links.map(([Icon, name, hint, action]) => (
+            <Button key={name} className="plain small" hint={tr(hint)} onClick={action}>
+              <Icon size={15} aria-hidden />{tr(name)}
             </Button>
-          </div>
-          {recent.length ? (
-            recent.map(({ id, title, open, time, icon: Icon }) => (
-              <Button key={id} className="plain" onClick={open}>
-                <Icon size={18} />
-                <span>{title}</span>
-                <small>{date(time)}</small>
-              </Button>
-            ))
-          ) : (
-            <div className="empty-recents">
-              <BookOpen size={24} />
-              <div>
-                <h3>{tr('Un nuovo progetto')}</h3>
-                <p>{tr('Le chat e le note di questo progetto appariranno qui.')}</p>
-                <Button className="plain small" onClick={()=>go('library','new')}>{tr('Nuova nota')}<ArrowUpRight size={15}/></Button>
-              </div>
-            </div>
-          )}
-        </section>
+          ))}
+          {advanced && <Button className="plain small" hint={tr('Cerca nel testo, nei titoli e nelle chat…')} onClick={() => go('search')}>
+            <Search size={15} aria-hidden />{tr('Cerca nelle note')}
+          </Button>}
+
+        </div>
+        <RecentWork starting={starting} resume={canResume&&!managedChatLink} />
+        </div>
       </div>
-      <div className="start-extras">
-        <Button className="plain small" onClick={()=>go('chat','attach')}><FilePlus2 size={16}/>{tr('Analizza file')}</Button>
-        <Button className="plain small" onClick={()=>go('search')}><Search size={16}/>{tr('Cerca nelle note')}</Button>
-        {recent.length>0&&<Button className="plain small" onClick={()=>go('library','new')}><FileText size={16}/>{tr('Nuova nota')}</Button>}
-      </div>
-      {children}
     </div>
   )
 }

@@ -67,7 +67,96 @@ const topics:Record<string,string[]> = {
 
 function normalize(query:string) {
   return query.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
-    .replace(/[?!.,]+$/u,'').replace(/\s+/gu,' ').trim()
+    .replace(/’/gu,"'").trim().replace(/[?!.,]+$/u,'').replace(/\s+/gu,' ').trim()
+}
+
+// Complete searches only. Never parse an object name or a slash command here.
+// Each destination opens a list, preferences or help. The user chooses the item.
+// Destinations are fixed identifiers. Never put the user's free text into
+// a URL, a preference value, a CSS selector or a recent command.
+const preferenceTerms = {
+  'ui-theme':[
+    'tema','temi','aspetto','cambia tema','ripristina aspetto',
+    'theme','themes','appearance','change theme','reset appearance',
+    'apariencia','cambiar tema','restablecer apariencia','thème','apparence','changer de thème','réinitialiser l’apparence',
+    'design','darstellung','design ändern','darstellung zurücksetzen',
+  ],
+  'ui-accent':[
+    'colore','colori','colore in evidenza','cambia colore','accent color','accent colour','color','colors','colour','colours',
+    'color de acento','cambiar color','colores','couleur','couleurs','couleur d’accentuation','changer de couleur','akzentfarbe','farbe','farben',
+  ],
+  'ui-backdrop':[
+    'sfondo','sfondo eden','cambia sfondo','sfondo interattivo','sfondo statico','spegni sfondo',
+    'background','eden background','change background','interactive background','still background','turn off background',
+    'fondo','fondo eden','cambiar fondo','fondo interactivo','fondo estático','apagar fondo',
+    'arrière-plan','arrière-plan eden','changer l’arrière-plan','arrière-plan interactif','arrière-plan statique','désactiver l’arrière-plan',
+    'hintergrund','eden-hintergrund','hintergrund ändern','interaktiver hintergrund','statischer hintergrund','hintergrund ausschalten',
+  ],
+  'ui-mode':[
+    'modalità interfaccia','essenziale','avanzata','modalità essenziale','modalità avanzata',
+    'interface mode','essential','advanced','essential mode','advanced mode',
+    'modo de interfaz','esencial','avanzada','modo esencial','modo avanzado',
+    'mode d’interface','essentielle','avancée','mode essentiel','mode avancé',
+    'oberflächenmodus','kompakt','erweitert','kompakter modus','erweiterter modus',
+  ],
+  'ui-motion':['animazioni','riduci movimento','animations','reduce motion','animaciones','reducir movimiento','réduire les animations','animationen','bewegung reduzieren'],
+  'ui-wave':[
+    'onda','onda della home','pausa onda','metti in pausa l’onda','riprendi l’onda',
+    'wave','home wave','pause wave','resume wave',
+    'onda de inicio','pausar la onda','reanudar la onda',
+    'vague','vague de l’accueil','mettre la vague en pause','relancer la vague',
+    'welle','welle auf der startseite','welle pausieren','welle fortsetzen',
+  ],
+  'ui-zoom':['zoom','zoom interfaccia','interface zoom','zoom de interfaz','zoom de la interfaz','zoom de l’interface','oberflächenzoom'],
+  'ui-density':['densità','densità interfaccia','density','interface density','densidad','densité','dichte'],
+  'ui-start':['area iniziale','pagina iniziale','schermata iniziale','start page','startup page','página inicial','page de démarrage','startseite'],
+  'ui-language':['lingua','lingue','cambia lingua','language','languages','change language','idioma','cambiar idioma','langue','changer de langue','sprache','sprache ändern'],
+} as const
+export type PreferenceTarget=keyof typeof preferenceTerms
+export const preferenceLabel:Record<PreferenceTarget,string>={
+  'ui-theme':'Tema','ui-accent':'Colore in evidenza','ui-backdrop':'Sfondo EDEN',
+  'ui-mode':'Modalità interfaccia','ui-zoom':'Zoom interfaccia','ui-language':'Lingua',
+  'ui-motion':'Animazioni','ui-wave':'Onda della Home','ui-density':'Densità','ui-start':'Area iniziale',
+}
+const settings=new Map<string,PreferenceTarget>()
+for(const id of Object.keys(preferenceTerms) as PreferenceTarget[]){
+  for(const phrase of preferenceTerms[id])settings.set(normalize(phrase),id)
+}
+export function preferenceTarget(query:string){
+  return settings.get(normalize(query))
+}
+
+const guideTerms = {
+  storia:[
+    'elimina chat','elimina la chat','cancella chat','cancella conversazione','elimina conversazione','elimina la conversazione','elenco chat','tutte le chat',
+    'delete chat','delete a chat','remove chat','delete conversation','delete a conversation','chat list','all chats',
+    'eliminar chat','eliminar el chat','borrar chat','eliminar conversación','lista de chats','todos los chats',
+    'supprimer la discussion','supprimer une discussion','supprimer la conversation','liste des discussions','toutes les discussions',
+    'chat löschen','unterhaltung löschen','chatliste','alle chats',
+  ],
+  agente:[
+    'elimina agente','elimina un agente','rimuovi agente','nascondi agente','mostra nascosti','mostra agenti nascosti','ripristina agente',
+    'delete agent','delete an agent','remove agent','hide agent','show hidden agents','restore agent',
+    'eliminar agente','eliminar un agente','ocultar agente','mostrar agentes ocultos','restaurar agente',
+    'supprimer l’agent','supprimer un agent','masquer l’agent','masquer un agent','afficher les agents masqués','restaurer un agent',
+    'agent löschen','agenten löschen','agent ausblenden','agenten ausblenden','ausgeblendete agenten anzeigen','agent wieder einblenden',
+  ],
+  impostazioni:[...settings.keys()],
+  aiuto:[
+    'barra laterale','apri navigazione','espandi navigazione','riduci navigazione','espandi barra laterale','riduci barra laterale',
+    'sidebar','side bar','open navigation','expand sidebar','collapse sidebar',
+    'barra lateral','abrir navegación','expandir barra lateral','contraer barra lateral',
+    'barre latérale','ouvrir la navigation','développer la barre latérale','réduire la barre latérale',
+    'seitenleiste','navigation öffnen','seitenleiste erweitern','seitenleiste einklappen',
+  ],
+} as const
+type GuideDestination=keyof typeof guideTerms
+const destinations=new Map<string,GuideDestination>()
+for(const id of Object.keys(guideTerms) as GuideDestination[]){
+  for(const phrase of guideTerms[id])destinations.set(normalize(phrase),id)
+}
+export function guideDestination(query:string){
+  return destinations.get(normalize(query))
 }
 
 const names=new Map<string,string>()

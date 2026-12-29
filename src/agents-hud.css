@@ -1,0 +1,195 @@
+/* The guide uses the space left by the navigation, including custom zoom. */
+.view-agents .pagehead,
+.view-agents .pagehead .actions { flex-wrap: wrap; gap: .55rem }
+.view-agents .pagehead .actions,
+.view-agents .agent-project,
+.agent-nav .tabs { min-width: 0; max-width: 100% }
+.agent-project bdi {
+  min-width: 0; max-width: 20rem; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis;
+}
+.agent-nav { gap: .5rem; border-bottom: 1px solid var(--subline); padding-bottom: .45rem }
+.view-agents .agent-nav .tabs { border: 0; padding: 0; gap: .2rem }
+.view-agents .agent-nav .tabs .button {
+  font-size: .9rem; min-height: 34px; padding: .35rem .75rem; border-radius: .45rem;
+}
+.agent-guide {
+  container: agent-guide / inline-size;
+  display: grid; align-items: start; gap: 1rem;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+}
+.agent-guide :is(h2, ul, li, span, .button, div, small, strong, section, aside, details, summary) {
+  min-width: 0; max-width: 100%; overflow-wrap: anywhere;
+}
+.agent-guide > .panel, .agent-jobs > .panel { padding: clamp(.9rem, 1.4vw, 1.3rem) }
+.agent-guide h2, .agent-jobs h2 { margin: 0; font-size: 1.08rem; line-height: 1.35 }
+.agent-guide small, .agent-jobs small {
+  display: block; font-size: .87rem; line-height: 1.42; font-weight: 400; color: var(--dim);
+}
+.agent-guide small { margin-top: .16rem }
+.agent-guide .button:not(.icon, .question) {
+  min-height: 34px; font-size: .9rem; white-space: normal; gap: .42rem;
+}
+.agent-start {
+  display: grid; grid-column: 1/-1; grid-template-columns: minmax(0,1fr); gap: .4rem;
+}
+.agent-next, .agent-start-actions, .agent-section-title, .agent-chat-service {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .85rem;
+  justify-content: space-between;
+}
+.agent-next-copy { flex: 1 1 19rem }
+.agent-next-copy small { max-width: 65ch }
+.agent-start-actions { gap: .5rem; justify-content: flex-end }
+.agent-start-actions:has(.select) { flex: 1.35 1 31rem }
+.agent-start-actions .agent-model-picker:has(.select) { flex: 1 1 13rem }
+.agent-start-actions .select { min-height: 36px }
+.agent-start-actions .select select { font-size: .92rem; text-overflow: ellipsis }
+.agent-start-actions [data-needs-selection] .select { border-color: var(--ink) }
+.agent-guide .agent-start-actions .button.primary { min-height: 36px; padding: .48rem .85rem }
+.agent-parked .actions { flex-wrap: wrap }
+.agent-section-title > div, .agent-chat-service > small { flex: 1 1 16rem }
+.agent-chat-service { padding-top: .45rem; border-top: 1px solid var(--subline) }
+.agent-start .agent-advanced summary { font-size: .84rem; padding-block: .3rem .1rem }
+.agent-start .agent-advanced[open] summary { padding-bottom: .5rem }
+
+.agent-main { container: agent-list / inline-size }
+.agent-section-title { padding-bottom: .78rem; border-bottom: 1px solid var(--subline) }
+.agent-directory .agent-section-title .agent-list-filters {
+  display: flex; align-items: center; flex-wrap: wrap; flex: 1 1 100%; gap: .55rem;
+}
+.agent-directory .agent-list-filters .select {
+  flex: 0 1 13rem; min-height: 34px;
+}
+.agent-directory .agent-list-filters select {
+  min-width: 0; min-height: 32px; font-size: .9rem; padding-block: .32rem;
+}
+.agent-directory .agent-section-title .agent-list-filters .searchbox {
+  flex: 1 1 14rem; order: 0;
+}
+.agent-directory .agent-match-status:not(:empty) {
+  display: flex; flex-wrap: wrap; gap: .22rem 1rem; margin-top: .68rem;
+  line-height: 1.45; color: var(--dim); font-size: .88rem;
+}
+.agent-directory .agent-match-status[data-empty]:not(:empty) {
+  color: var(--ink); font-size: .94rem; font-weight: 540;
+}
+.agent-directory .agent-match-status strong,
+.agent-directory .agent-hidden[data-match] summary {
+  color: var(--ink); font-weight: 600;
+}
+.agent-directory .agent-all-groups { margin-top: .45rem }
+.agent-directory .agent-hidden[data-match] li[data-match] > bdi {
+  background: var(--tile); padding: .18rem .4rem; border-radius: .35rem; font-weight: 600;
+}
+.agent-directory .agent-hidden:not(:first-child) {
+  margin-top: .2rem; padding-bottom: .45rem;
+  border-top: 0; border-bottom: 1px solid var(--subline);
+}
+.agent-directory .agent-hidden > summary:first-child {
+  min-height: 34px; padding-block: .45rem .22rem;
+}
+@container agent-list (max-width: 30rem) {
+  .agent-directory .agent-section-title .agent-list-filters :is(.searchbox,.select) {
+    flex-basis: 100%;
+  }
+}
+.agent-roles { list-style: none; padding: 0; margin: 0 }
+.agent-role, .agent-tools .button.agent-shortcut {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
+  text-align: start; width: 100%; gap: .85rem;
+}
+.agent-role { padding: .65rem 0 }
+.agent-role:last-child { padding-bottom: 0 }
+.agent-role + .agent-role { border-top: 1px solid var(--subline) }
+.agent-role > svg, .agent-shortcut > svg, .agent-actions .button.icon { color: var(--dim) }
+.agent-role strong, .agent-shortcut strong {
+  display: block; font-weight: 590; font-size: .96rem; line-height: 1.35;
+}
+.agent-role small {
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.agent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem }
+.agent-actions .button.icon { min-width: 32px; min-height: 32px; padding: .36rem; justify-content: center }
+.agent-actions .button.icon svg { width: 1rem; height: 1rem }
+.agent-main .button.small { padding: .35rem .75rem }
+.agent-main .button[data-agent=assign]:not(:hover) {
+  border: 1px solid var(--line); background: transparent;
+}
+.agent-main .button[data-agent=assign] { border: 1px solid transparent }
+
+.agent-more { display: grid; grid-template-columns: minmax(0,1fr); gap: .95rem; padding: .9rem .25rem }
+.agent-more h2 { font-size: .98rem; margin-bottom: .35rem }
+.agent-more > :is(section + section, details) { border-top: 1px solid var(--subline); padding-top: .8rem }
+.agent-tools .button.agent-shortcut { padding: .6rem .25rem; gap: .68rem; background: transparent }
+.agent-tools .button.agent-shortcut:hover { background: var(--tile) }
+.agent-shortcut svg:first-child { align-self: start; margin-top: .08rem }
+.agent-shortcut strong { font-size: .92rem }
+.agent-shortcut small { font-size: .84rem }
+.agent-extras summary, .agent-job-log summary, .agent-job-request summary {
+  cursor: pointer; color: var(--dim); font-size: .91rem; padding-block: .35rem;
+}
+.agent-extras summary:hover, .agent-job-log summary:hover, .agent-job-request summary:hover { color: var(--ink) }
+.agent-extras summary { display: flex; align-items: center; gap: .5rem; list-style: none }
+.agent-extras[open] summary svg { transform: rotate(90deg) }
+
+/* Keep the result wider than the queue and the technical log out of the way. */
+.view-agents .agent-jobs {
+  container: agent-jobs / inline-size;
+  grid-template-columns: minmax(0, .86fr) minmax(0, 1.7fr);
+  gap: 1rem; align-items: start;
+}
+.agent-jobs > .panel.column { gap: .85rem }
+.agent-jobs .check { font-size: .86rem; gap: .45rem; overflow-wrap: anywhere }
+.agent-job-list {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: .25rem; padding: .24rem;
+  overflow: auto; max-height: 57dvh; scrollbar-gutter: stable;
+}
+.agent-jobs .button.listrow {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
+  gap: .5rem; padding: .65rem; font-size: .92rem;
+}
+.agent-jobs .listrow:not(.selected):not(:hover) { background: transparent }
+.agent-job-name { min-width: 0 }
+.agent-job-name > bdi, .agent-job-name > small {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.agent-job-name > small { font-size: .8rem; margin-top: .15rem }
+.agent-jobs .listrow > small { max-width: 8rem; overflow-wrap: anywhere }
+.agent-job-detail > .actions:empty { display: none }
+.agent-job-detail .joboutput { max-height: 56dvh; min-width: 0 }
+.agent-job-request pre {
+  max-height: 25dvh; padding: .7rem; margin: .25rem 0 0;
+  white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; user-select: text;
+  background: var(--tile); border-radius: .45rem; font: inherit; line-height: 1.5;
+}
+.agent-job-request ul { margin-block: .4rem; padding-inline-start: 1.25rem }
+.agent-job-detail .callout > .button { margin: .35rem; max-width: 100% }
+.agent-job-log { border-top: 1px solid var(--subline); padding-top: .5rem }
+.agent-job-log .kv { overflow-wrap: anywhere }
+
+@container agent-guide (max-width: 56rem) {
+  .agent-main, .agent-more { grid-column: 1/-1 }
+  .agent-more { padding-block-start: 0; grid-template-columns: repeat(2, minmax(0,1fr)) }
+  .agent-more > .agent-links { border: 0; padding-top: 0 }
+  .agent-extras { grid-column: 1/-1 }
+  .agent-start-actions { justify-content: flex-start }
+}
+@container agent-guide (max-width: 36rem) {
+  .agent-more { grid-template-columns: minmax(0,1fr); gap: .65rem }
+  .agent-more > .agent-links { border-top: 1px solid var(--subline); padding-top: .8rem }
+  .agent-start-actions .agent-model-picker:has(.select) { flex-basis: 100% }
+  .agent-start-actions > .button.primary, .agent-start-actions .agent-model-picker:has(.primary) { flex: 1 1 auto }
+}
+@container agent-list (max-width: 28rem) {
+  .agent-role { grid-template-columns: auto minmax(0,1fr); gap: .45rem .7rem }
+  .agent-role > svg { align-self: start; margin-top: .1rem }
+  .agent-actions { grid-column: 2; justify-content: flex-end }
+}
+@container agent-jobs (max-width: 55rem) {
+  .agent-jobs > .panel { grid-column: 1/-1 }
+  .agent-job-list { max-height: 29dvh }
+}
+@container agent-jobs (max-width: 30rem) {
+  .agent-jobs .button.listrow { grid-template-columns: auto minmax(0,1fr) }
+  .agent-jobs .listrow > small { grid-column: 2; margin-left: 0; max-width: 100% }
+}

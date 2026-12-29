@@ -17,7 +17,7 @@ async function fit(page, size, name) {
     const { bad, wide } = await page.evaluate(() => {
       const bad = [
         ...document.querySelectorAll(
-          '.topbar button,.project-browser button,.project-layout input,.pagehead button',
+          '.topbar button,.hud-config button,.project-browser button,.project-layout input,.pagehead button',
         ),
       ]
         .filter((el) => {
@@ -64,14 +64,25 @@ await exercise(async ({ page, btn, click, tab, size, shot }) => {
   await fit(page, size, 'easy')
   await shot('progetti-small')
   await size(1440, 940)
-  await click('Avanzata', page.locator('.topbar'))
+  await click('Avanzata', page.locator('.hud-titlebar .mode-switch'))
   await page.locator('.shell[data-mode=hard]').waitFor()
-  await page.locator('.config').waitFor()
+  // Settings belong to the active project, never to the deleted row in the bin.
+  await page.locator('.project-list').getByText(title, { exact: true }).waitFor()
+  assert.equal(await page.locator('.config,.hud-config').count(), 0)
+  await click('Progetti', page.locator('.project-tabs'))
+  const config = page.locator('.view-spaces .hud-config')
+  await config.locator('.hud-config-project').filter({ hasText: 'Generale' }).waitFor()
+  await click('Parametri', config)
+  await config.locator('.hud-config-fields').waitFor()
+  assert.equal(await config.locator('.hud-config-fields').getByRole('combobox').count(), 4)
+  await click('Riduci parametri', config)
+  await config.locator('.hud-config-fields').waitFor({ state: 'detached' })
   await shot('progetti-hard')
   await fit(page, size, 'hard')
   console.log('Create, details, favorite, archive, cancel, bin and two modes across 12 widths passed')
 })
-await exercise(async ({ page, click, btn, tab, shot }) => {
+await exercise(async ({ page, click, btn, tab, shot, size }) => {
+  await size(1440, 940)
   await page.locator('.shell[data-mode=hard]').waitFor()
   await tab('spaces')
   await click('Cestino', page.locator('.project-tabs'))
@@ -93,9 +104,40 @@ await exercise(async ({ page, click, btn, tab, shot }) => {
   await list.getByText('Cestino vuoto', { exact: true }).waitFor()
   await click('Progetti', page.locator('.project-tabs'))
   await make(page, click, title)
-  await click('Essenziale', page.locator('.topbar'))
+  await click('Essenziale', page.locator('.hud-titlebar .mode-switch'))
   await page.locator('.shell[data-mode=easy]').waitFor()
   await delay(150)
-  assert.equal(await page.locator('.config').count(), 0)
-  console.log('Mode and bin persisted. Restore, name guard, permanent deletion and name reuse passed')
+  assert.equal(await page.locator('.config,.hud-config').count(), 0)
+
+  // The fresh space now contains Generale and the recreated project. Five rows enable search.
+  for (const name of ['Materiali · città', 'Schede didattiche', 'Riepilogo']) await make(page, click, name)
+  await size(390, 720)
+  const filter = page.getByLabel('Cerca progetto…', { exact: true })
+  const count = page.locator('.space-project-navigation [role=status]')
+  await filter.fill('universita CITTA')
+  await count.filter({ hasText: /^1 su 5$/ }).waitFor()
+  await list.getByText(title, { exact: true }).waitFor()
+  assert.equal(await list.locator('.project-item').count(), 1)
+  await filter.press('Escape')
+  assert.equal(await filter.inputValue(), '')
+  assert.ok(await filter.evaluate(el => document.activeElement === el))
+  assert.equal(await list.locator('.project-item').count(), 5)
+  await filter.fill('inesistente')
+  await list.getByText('Nessun risultato', { exact: true }).waitFor()
+  await btn('Mostra il progetto attivo').press('Enter')
+  await list.locator('.is-current .project-pick:focus').filter({ hasText: 'Riepilogo' }).waitFor()
+  assert.equal(await filter.inputValue(), '')
+  assert.equal(await list.locator('.project-item').count(), 5)
+  await filter.fill('citta')
+  await count.filter({ hasText: /^2 su 5$/ }).waitFor()
+  await click('Rimuovi progetto', list.getByRole('article', { name: 'Materiali · città', exact: true }))
+  await click('Sposta nel cestino', box)
+  await box.waitFor({ state: 'hidden' })
+  await count.filter({ hasText: /^1 su 4$/ }).waitFor()
+  assert.equal(await filter.inputValue(), 'citta')
+  await list.getByText(title, { exact: true }).waitFor()
+  await filter.press('Escape')
+  assert.ok(await filter.evaluate(el => document.activeElement === el))
+  assert.equal(await list.locator('.project-item').count(), 4)
+  console.log('Mode, bin, restore, name guard, permanent deletion, name reuse and filtered keyboard navigation passed')
 })

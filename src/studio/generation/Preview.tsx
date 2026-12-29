@@ -15,19 +15,23 @@ export function Placeholder({ recipe, draft }: { recipe: Recipe; draft: Options 
       <h3>{tr('Anteprima')}</h3>
       <span>{dimension(width, height)} · {video ? duration(frames, recipe.fps) : 'PNG'}</span>
     </div>
-    <div className="gen-matte">
-      <div className="gen-guide" style={{ aspectRatio: width / height, width: 'min(88%, ' + 44 * width / height + 'dvh)' }}>
-        <svg aria-hidden="true" viewBox="0 0 240 240" fill="none" stroke="currentColor">
-          {Array.from({ length: 19 }, (_, i) =>
-            <ellipse key={i} cx="120" cy="120" rx={95 - i * 1.65} ry={41 + i * 0.6}
-              strokeWidth="1.15" opacity={0.28 + i * 0.032}
-              transform={'rotate(' + (video ? -20 + i * 2.4 : 12 + i * 5.3) + ' 120 120)'}/>)}
-          {video ? <path d="M112 108 132 120 112 132Z" fill="currentColor"/> :
-            <path d="M120 105v30M105 120h30" strokeWidth="2"/>}
+    <div className="gen-matte gen-empty">
+      <div className="gen-guide" style={{ aspectRatio: width / height, width: 'min(86cqw, ' + 84 * width / height + 'cqh)' }}>
+        <svg aria-hidden="true" viewBox="0 0 160 110" fill="none" stroke="currentColor" strokeLinejoin="round">
+          <rect x="17" y="12" width="126" height="86" rx="8" opacity=".8"/>
+          {video ? <>
+            <path d="M17 28H143M17 82H143" opacity=".45"/>
+            <path d="M27 20H134M27 90H134" strokeWidth="5" strokeDasharray="8 8" opacity=".55"/>
+            <path d="M72 40 95 55 72 70Z" fill="currentColor" fillOpacity=".12" strokeWidth="1.5"/>
+          </> : <>
+            <circle cx="106" cy="38" r="11" fill="currentColor" fillOpacity=".12"/>
+            <path d="M17 68 55 39 83 63 101 53 143 78" opacity=".5"/>
+            <path d="M17 80Q49 59 82 73T143 65M17 88Q46 69 84 81T143 73" strokeWidth="1.3"/>
+            <path d="M32 91Q55 80 77 88T130 88" opacity=".55"/>
+          </>}
         </svg>
       </div>
     </div>
-    <p className="gen-help">{tr('L’anteprima resta in memoria finché rimani qui. Salvala prima di cambiare scheda o progetto.')}</p>
   </section>
 }
 
@@ -59,8 +63,8 @@ function useFrame(session: Session, result: Result) {
   return { frame, index, seek, error, retry: () => refresh(n => n + 1) }
 }
 
-export function Output({ session, project, result, ffmpeg, busy, remove }: {
-  session: Session; project: string; result: Result; ffmpeg: boolean; busy: boolean; remove: () => void
+export function Output({ session, project, result, ffmpeg, ffmpegNotice, busy, remove }: {
+  session: Session; project: string; result: Result; ffmpeg: boolean; ffmpegNotice: string; busy: boolean; remove: () => void
 }) {
   const { frame, index, seek, error, retry } = useFrame(session, result)
   const [playing, play] = useState(false)
@@ -135,7 +139,7 @@ export function Output({ session, project, result, ffmpeg, busy, remove }: {
         </Button>
       </>}
     </div>
-    <p className="gen-help">{video && !ffmpeg && tr('Per WebM serve FFmpeg. Salva lo ZIP prima di aprire Componenti.') + ' '}
+    <p className="gen-help">{video && !ffmpeg && tr(ffmpegNotice || 'Per WebM serve FFmpeg. Salva lo ZIP prima di aprire Componenti.') + ' '}
       {tr('Salva il risultato prima di lasciare questa scheda.')}</p>
     {modal && <Dialog title={tr('Aggiungi come livello')} onClose={close}
       footer={<><Button onClick={close}>{tr('Annulla')}</Button>

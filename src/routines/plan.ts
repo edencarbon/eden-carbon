@@ -62,6 +62,11 @@ export function clean(plan:Plan):Plan {
 }
 
 export const bytes = (text:string) => new TextEncoder().encode(text).length
+// Restored and portable libraries may have identical project and chat IDs.
+// Changing the model within this editor must keep the same draft.
+export const routineOwner = (s:State|null) => s && JSON.stringify([
+  s.profile.id, !!s.personalProfile, !!s.portable, !!s.restored, s.project, s.chat
+])
 export const running = (run:Run) => run.status === 'queued' || run.status === 'running'
 export const completed = (run:Run) => run.steps.filter(step=>step.status === 'done').length
 export const availableNotes = (s:State) => s.notes.filter(note=>!note.archived && !note.excluded)

@@ -1,24 +1,219 @@
-.twocol.hub.discovery{grid-template-columns:minmax(0,1.66fr) minmax(24rem,1fr);align-items:start}
-.discovery .column,.hubform{gap:1.04rem}.catalogheading,.chipline,.hubintro{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.catalogheading{justify-content:space-between}
-.chipline .button{min-height:2.44rem;padding:.54rem .95rem;font-size:.96rem}
-.hubform,.fileoptions,.cataloghits{display:flex;flex-direction:column;min-width:0}
-.hubform .searchbox{flex:1;min-width:4rem}.hubform>.inline{gap:.7rem}.hubform>.inline .button{white-space:nowrap}.hubform input{min-width:0}
-.discoveryfilters,.filefilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;align-items:end}
-.discoveryfilters label,.discoveryfilters .select,.discoveryfilters input,.discoveryfilters .searchbox,.filefilters .select{min-width:0;width:100%}.discoveryfilters select,.filefilters select,.discoveryfilters input{font-size:.98rem}
-.discoveryfilters label{font-size:.95rem;color:var(--dim)}.discoveryfilters label input{color:var(--ink)}.filefilters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.filefilters>.select:last-child{grid-column:span 2}
-.cataloghits{gap:.65rem;max-height:52vh;overflow:auto;padding-right:.3rem}.cataloghits .modelitem .button.grow{white-space:normal;justify-content:flex-start;min-width:0;gap:.8rem;overflow-wrap:anywhere;line-height:1.3}
-.cataloghits .modelitem .button.grow span{flex:1;min-width:0}.cataloghits .modelitem strong{font-size:1.08rem}
-.hubintro{flex-wrap:nowrap;align-items:flex-start;gap:1rem;padding:1.18rem 0 .45rem;border-top:1px solid var(--line)}.hubintro svg{flex-shrink:0;margin-top:.18rem}.hubintro h3{margin-bottom:.4rem;font-size:1.13rem}.hubintro p{line-height:1.58}
-.catalogside .repository,.catalogside .wrapurl,.transfer h3{overflow-wrap:anywhere}.catalogside{min-width:0}.catalogside .rows .kv{min-height:2.95rem;font-size:.98rem}
-.fileoptions{overflow:auto;max-height:17.2rem;gap:.55rem}.button.filechoice{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.9rem 1rem;text-align:left;white-space:normal;overflow-wrap:anywhere;flex-shrink:0;line-height:1.45;border:1px solid var(--line);background:var(--bg)}.button.filechoice.selected{border-color:var(--ink);background:var(--soft)}.button.filechoice small{display:block;color:var(--dim);margin-top:.22rem}
+/* The sidebar, app zoom and Windows scaling all change the available column width. */
+.twocol.hub:is(.model-library,.model-browser,.discovery) {
+  container: model-hub / inline-size;
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(min(23rem, 46%), 1fr);
+  align-items: start;
+  align-content: start;
+  gap: 1rem;
+}
+.twocol.hub > .panel.column {
+  min-width: 0;
+  padding: clamp(.85rem, 1.7cqi, 1.3rem);
+  gap: .9rem;
+  overflow-wrap: anywhere;
+}
+.twocol.hub > section { container: model-list / inline-size }
+.twocol.hub > aside { container: model-detail / inline-size; scroll-margin-block: 1rem }
+.twocol.hub > .panel:only-child { grid-column: 1 / -1 }
+.twocol.hub .panel > *, .twocol.hub .panel :is(.button, bdi) { min-width: 0; max-width: 100% }
+.twocol.hub .panel > h2, .hub .catalogheading h2 { margin: 0; font-size: 1.13rem; line-height: 1.35 }
+.twocol.hub .panel > small, .hub .model-tech > small { color: var(--dim); line-height: 1.5 }
+.twocol.hub .panel > .button.push { margin-top: 0 }
+.twocol.hub .detail > h2 { font-size: 1.24rem; text-wrap: pretty }
+.twocol.hub .detail > .model-description { margin-top: -.65rem }
+.twocol.hub .detail > .button.primary { width: 100% }
+.twocol.hub aside :is(.kv,.button.kv) {
+  min-height: 2.45rem;
+  padding-block: .52rem;
+  font-size: .92rem;
+  line-height: 1.4;
+}
+.twocol.hub aside .kv > * { min-width: 0; overflow-wrap: anywhere }
+.hub .model-tech { border-top: 1px solid var(--line); padding-top: .45rem }
+.hub summary { cursor: pointer; color: var(--dim); font-size: .93rem; padding: .38rem 0 }
+.hub summary:is(:hover,:focus-visible), .hub details[open] > summary { color: var(--ink) }
+.hub .model-tech :is(h3,.mono) { margin: .55rem 0; font-size: .89rem }
+.hub .model-tech .mono { color: var(--dim); user-select: text }
+.hub .model-tech .rows { margin-top: .5rem }
+
+/* All three lists use the same selection treatment, with the favorite button outside the row action. */
+.twocol.hub :is(.list,.cataloghits) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 57vh;
+  overflow: auto;
+  gap: .26rem;
+  padding: .3rem;
+  margin: -.3rem;
+  scrollbar-gutter: stable;
+}
+.twocol.hub .modelitem {
+  flex: none;
+  gap: .3rem;
+  min-width: 0;
+  padding: .2rem .55rem;
+  border: 1px solid transparent;
+  border-radius: .62rem;
+  background: transparent;
+}
+.twocol.hub .modelitem:not(.active):hover { background: var(--soft) }
+.twocol.hub .modelitem.active {
+  background: var(--selection-bg);
+  box-shadow: inset 3px 0 var(--selection-fg);
+}
+.twocol.hub .modelitem .button.grow {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  min-width: 0;
+  gap: .68rem;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: .48rem .3rem;
+  text-align: start;
+  background: transparent;
+}
+.twocol.hub .cataloghits .modelitem .button.grow { grid-template-columns: auto minmax(0,1fr) auto }
+.twocol.hub .modelitem .button.grow:not(:disabled):hover { background: transparent }
+.twocol.hub .modelitem .button.grow > svg { width: 1.16rem; height: 1.16rem; color: var(--dim) }
+.twocol.hub .modelitem .button.grow .library-direction { width: 1rem }
+.twocol.hub .modelitem.active .button.grow > svg { color: var(--selection-fg) }
+.twocol.hub .modelitem .button.icon { min-width: 2.1rem; min-height: 2.1rem; padding: .42rem }
+.twocol.hub .modelitem .button.icon svg { width: 1.08rem; height: 1.08rem }
+.twocol.hub .modelitem .button.icon[aria-pressed=true] { color: var(--accent) }
+.twocol.hub .model-name { min-width: 0 }
+.twocol.hub .model-name strong { font-size: .99rem; font-weight: 600 }
+.twocol.hub .model-name small { margin-top: .13rem; font-size: .86rem; line-height: 1.4 }
+.twocol.hub small.library-current {
+  display: inline-flex;
+  align-items: center;
+  gap: .36rem;
+  margin: 0;
+  max-width: 12.5rem;
+  font-size: .86rem;
+  line-height: 1.35;
+  font-weight: 520;
+  color: var(--dim);
+}
+.twocol.hub .modelitem .library-current { max-width: 10rem }
+.twocol.hub .library-current svg { flex: none; width: .96rem; height: .96rem }
+.twocol.hub .library-current:is([data-model-state="check"],[data-model-state="setup"]) { color: var(--ink) }
+.twocol.hub .library-current:is([data-model-state="live"],[data-model-state="selected"],[data-model-state="memory"]) {
+  color: var(--accent);
+  font-weight: 600;
+}
+.twocol.hub :is(.model-file-tools,.package-actions) { gap: .4rem; align-items: center }
+.twocol.hub :is(.model-file-tools,.package-actions) .button { font-size: .88rem; min-height: 2.25rem }
+.twocol.hub :is(.model-file-tools,.package-actions) .button[data-remove-model] {
+  margin-inline-start: auto;
+  padding-inline: .5rem;
+  color: var(--dim);
+}
+.twocol.hub .button[data-remove-model]:not(:disabled):hover { color: var(--ink); background: var(--soft) }
+.hub .model-browse-online { align-self: flex-start }
+.hub .saved-repositories { display: grid; min-width: 0; gap: .25rem }
+.hub .saved-repositories h3 { margin: .5rem .3rem; font-size: .97rem }
+.hub .saved-repositories .button { text-align: start; font-size: .92rem }
+.hub .saved-repositories .button svg:last-child { margin-inline-start: auto }
+
+.catalogheading, .chipline, .hubintro, .selectedfile {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.catalogheading, .selectedfile { justify-content: space-between }
+.chipline .button { min-height: 2.15rem; padding: .4rem .76rem; font-size: .91rem; background: transparent; color: var(--dim) }
+.chipline .button[aria-pressed=true] { background: var(--selection-bg); color: var(--selection-fg); font-weight: 580 }
+.hubform, .fileoptions { display: flex; flex-direction: column; min-width: 0; gap: .72rem }
+.hubform > .inline { flex-wrap: wrap; gap: .58rem }
+.hubform .searchbox { flex: 1 1 12rem; min-width: 0 }
+.hubform > .inline .button { min-height: 2.55rem; font-size: .97rem }
+.hubform input { min-width: 0 }
+.discoveryfilters, .filefilters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(10rem,100%),1fr));
+  gap: .56rem;
+  align-items: end;
+}
+.discoveryfilters :is(label,.select,input,.searchbox), .filefilters .select { min-width: 0; width: 100% }
+.discoveryfilters :is(select,input), .filefilters select { font-size: .91rem; min-height: 2.36rem }
+.discoveryfilters label { font-size: .87rem; color: var(--dim); display: grid; gap: .28rem }
+.discoveryfilters label input, .discoveryfilters label .select { color: var(--ink) }
+.model-filters summary > svg { vertical-align: middle; margin-inline: .25rem .4rem }
+.model-filters[open] > div { margin-block: .42rem }
+.model-filters .check { font-size: .89rem }
+.hubintro { flex-wrap: nowrap; align-items: flex-start; gap: .85rem; padding-top: .4rem }
+.hubintro svg { flex: none; margin-top: .12rem; width: 1.23rem; height: 1.23rem }
+.hubintro h3 { margin: 0 0 .25rem; font-size: 1rem }
+.hubintro p, .compatibility p { margin: 0; line-height: 1.5; font-size: .93rem }
+.catalogside .repository,.catalogside .wrapurl,.transfer h3 { overflow-wrap: anywhere }
+.catalogside .repository { color: var(--dim); font-weight: 500; font-size: .91rem; margin-top: -.6rem }
+.selectedfile {
+  border-block: 1px solid var(--line);
+  padding-block: .8rem;
+  gap: .72rem;
+}
+.selectedfile > div:first-child { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere }
+.selectedfile small, .compatibility small { display: block; color: var(--dim); margin-top: .2rem }
+.selectedfile > .button.primary { width: 100% }
+.fileoptions { overflow: auto; max-height: 15.6rem; padding: .3rem; margin: -.3rem; gap: .32rem }
+.button.filechoice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: .5rem;
+  padding: .65rem .82rem;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: .92rem;
+  line-height: 1.4;
+  border: 1px solid transparent;
+  background: var(--tile);
+}
+.button.filechoice.selected { border-color: var(--selection-fg); background: var(--selection-bg) }
+.button.filechoice small { display: block; color: var(--dim); margin-top: .18rem }
+.compatibility { display: grid; gap: .3rem; border-top: 1px solid var(--line); padding-top: .75rem }
+@container model-hub (max-width: 53rem) {
+  .twocol.hub > .panel { grid-column: 1 / -1 }
+  .twocol.hub :is(.list,.cataloghits) { max-height: clamp(11rem,32vh,20rem) }
+  .twocol.hub .modelitem .library-direction { transform: rotate(90deg) }
+}
+@container model-list (max-width: 44rem) {
+  .hubform .discoveryfilters { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+@container model-list (max-width: 36rem) {
+  .twocol.hub .modelitem .button.grow {
+    grid-template-columns: auto minmax(0,1fr) auto;
+    row-gap: .24rem;
+    column-gap: .52rem;
+  }
+  .twocol.hub .modelitem .library-current { grid-area: 2/2; max-width: none }
+  .twocol.hub .modelitem .library-direction { grid-area: 1/3 }
+}
+@container model-list (max-width: 23rem) {
+  .hubform .discoveryfilters { grid-template-columns: minmax(0,1fr) }
+  .hubform > .inline > .button { flex: 1 1 100% }
+  .twocol.hub .modelitem .button.grow > svg:first-child { display: none }
+  .twocol.hub .modelitem .button.grow, .twocol.hub .cataloghits .modelitem .button.grow { grid-template-columns: minmax(0,1fr) auto }
+  .twocol.hub .modelitem .library-current { grid-area: 2/1 }
+  .twocol.hub .modelitem .library-direction { grid-area: 1/2 }
+}
+@container model-detail (max-width: 20rem) {
+  .twocol.hub aside .kv { display: grid; gap: .2rem }
+  .twocol.hub aside .kv > b { text-align: start }
+}
+@media (forced-colors: active) {
+  .twocol.hub .modelitem.active, .button.filechoice.selected, .chipline .button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px }
+}
+
+/* Shared actions and the Downloads view. */
 .transfer:has(.package-actions)>.inline:first-child{flex-wrap:wrap}.package-actions .button{font-size:.92rem}.wrapurl.button{white-space:normal;overflow-wrap:anywhere}
-@media(max-width:1050px){.twocol.hub.discovery{grid-template-columns:minmax(0,1fr)}.cataloghits{max-height:26rem}}
-@media(max-width:680px){.discoveryfilters{grid-template-columns:repeat(2,minmax(0,1fr))}.discoveryfilters>:first-child{grid-column:span 2}.hubform>.inline{flex-wrap:wrap;align-items:stretch}.hubform>.inline>.searchbox{flex:1 1 14rem}.hubform>.inline>.button{flex-grow:1}.cataloghits .modelitem .button.grow svg{display:none}.chipline .button{padding:.44rem .71rem}.filefilters .select{min-height:2.75rem}}
-
-.selectedfile{display:flex;gap:.7rem;align-items:center;justify-content:space-between;flex-wrap:wrap;border-block:1px solid var(--line);padding:.9rem 0}.selectedfile>div:first-child{min-width:9rem;flex:1;overflow-wrap:anywhere}.selectedfile small{display:block;color:var(--dim);margin-top:.2rem}.selectedfile .button{padding-inline:1rem}.catalogside{align-self:start}
-
 .trafficlabels{display:flex;gap:1.55rem;flex-wrap:wrap;font-size:.95rem;align-items:center}.trafficlabels i,.trafficlabels b{display:inline-block;width:1rem;height:.67rem;border-radius:.14rem;background:#737373;margin-right:.45rem}.trafficlabels b{height:.16rem;vertical-align:middle;background:var(--ink)}.trafficlabels small{margin-left:auto}.netgraph svg{pointer-events:none;position:absolute;inset:.6rem;width:calc(100% - 1.2rem);height:calc(100% - 1.2rem)}.netgraph i{background:var(--quiet)}.transfer>.inline{flex-wrap:wrap}.transfer>.inline .grow{min-width:min(100%,14rem)}.transfer+.transfer{border-top:1px solid var(--line);padding-top:1.4rem}
-
-.hubform .discoveryfilters{grid-template-columns:repeat(4,minmax(0,1fr))}.compatibility{display:grid;gap:.45rem;border-block:1px solid var(--line);padding-block:1rem}.compatibility p{line-height:1.55}.compatibility small{color:var(--dim)}
-@media(max-width:1300px){.hubform .discoveryfilters{grid-template-columns:repeat(2,minmax(0,1fr))}.hubform .discoveryfilters>:first-child{grid-column:auto}}
-@media(max-width:510px){.hubform .discoveryfilters{grid-template-columns:minmax(0,1fr)}}

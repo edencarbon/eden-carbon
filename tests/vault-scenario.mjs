@@ -135,7 +135,10 @@ export async function vaultScenario(page,expect,problems,capture){
   }
 
   await expect(page.locator('.composer textarea')).toHaveValue('Bozza locale di prova.')
-  await page.locator('.pagehead .api-choice').click()
+  await button(page.locator('.chat-heading'),'Opzioni della chat').click()
+  const choice=page.getByRole('dialog',{name:'Opzioni della chat',exact:true}).locator('.api-choice')
+  await expect(choice).toHaveText('Collega API')
+  await choice.click()
   await azure.click()
   await expect(azure).toHaveAttribute('aria-pressed','true')
   // Only an Azure resource label and a deployment ID are allowed.

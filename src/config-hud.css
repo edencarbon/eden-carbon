@@ -1,0 +1,124 @@
+/* Keep the current chat target in view. Only the disclosure takes a second row. */
+.hud-config {
+  min-width: 0;
+  width: 100%;
+  container: hud-controls / inline-size;
+}
+.hud-config-row { display: flex; align-items: center; gap: .4rem; min-width: 0 }
+.hud-config-row > .hud-model { display: flex; min-width: 0; max-width: 100%; margin: 0; padding: 0 }
+.hud-current-service > h3 { font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere }
+.hud-config-row .button:is(.hud-picker,.hud-config-toggle,.hud-config-project),
+.hud-config-fields > .button.hud-config-details {
+  min-width: 0;
+  min-height: 34px;
+  max-width: 100%;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  padding: .25rem .55rem;
+  gap: .42rem;
+  color: var(--ink);
+  white-space: nowrap;
+  font-size: .865rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.hud-config-row .button.hud-picker {
+  background: var(--panel);
+  border-color: var(--line);
+  padding-block: .12rem;
+}
+.hud-config-row .button.hud-config-project { max-width: 35%; margin-inline-end: auto; color: var(--dim) }
+.hud-config-row .hud-picker > svg, .hud-config-toggle > svg,
+.hud-config-project > svg, .hud-config-details > svg { flex: none }
+/* Measure the actual labels. If both do not fit, preserve the full state
+   below the name, keeping the icons centred and the normal button height. */
+.hud-config-row .hud-model-label {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .72rem;
+  line-height: 1.13;
+  text-align: start;
+}
+.hud-config-row .hud-model-label > bdi,
+.hud-config-row .hud-config-project > span {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.hud-config-row .hud-model-label > .hud-model-status {
+  flex: none;
+  color: var(--dim);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: .8rem;
+  font-weight: 400;
+}
+.hud-config-row .button.hud-config-toggle { flex: none; color: var(--dim) }
+.hud-config-row .button.hud-config-toggle[aria-expanded=true],
+.hud-config-row .button:is(.hud-picker,.hud-config-toggle):hover:enabled {
+  background: var(--soft);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.hud-config-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: .6rem 1rem;
+  margin-top: .5rem;
+  padding: .65rem .85rem;
+  border-radius: .65rem;
+  background: var(--panel);
+  border: 1px solid var(--subline);
+  max-height: 37vh;
+  overflow: auto;
+}
+.hud-config-fields > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; min-width: 0 }
+.hud-config-fields .select { min-width: 0 }
+.hud-config-fields label {
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: .4rem;
+  font-size: .8rem; color: var(--dim); overflow-wrap: anywhere;
+}
+.hud-config-fields label > .button.question {
+  min-width: 1.15rem; min-height: 1.15rem; width: 1.15rem; height: 1.15rem;
+  padding: 0; font-size: .75rem; flex: none;
+}
+.hud-config-fields .select select {
+  font-size: .92rem;
+  font-weight: 500;
+  padding-block: .35rem;
+  min-width: 0;
+  width: 100%;
+}
+.hud-config-fields > .button.hud-config-details { white-space: normal; justify-self: start }
+@container hud-controls (max-width: 58rem) {
+  .hud-config-fields { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .hud-config-fields > .button.hud-config-details { grid-column: 1/-1 }
+}
+@container hud-controls (max-width: 43rem) {
+  .hud-config-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@container hud-controls (max-width: 31rem) {
+  .hud-config-row .hud-picker .hud-model-source { display: none }
+}
+@container hud-controls (max-width: 26rem) {
+  .hud-config-row:has(> .hud-config-project) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .hud-config-row .button.hud-config-project { grid-column: 1/-1; max-width: 100% }
+}
+@container hud-controls (max-width: 21rem) {
+  .hud-config-row .hud-config-toggle > span { display: none }
+  .hud-config-row .button.hud-config-toggle { border-color: var(--line) }
+}
+@container hud-controls (max-width: 17rem) {
+  .hud-config-fields { grid-template-columns: minmax(0, 1fr) }
+}
+@media (forced-colors: active) {
+  .hud-config-row .button.hud-config-toggle[aria-expanded=true] { border-color: Highlight }
+}

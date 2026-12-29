@@ -1,0 +1,11 @@
+Ricerca locale|Local search|Búsqueda local|Recherche locale|Lokale Suche
+Vai al messaggio corrispondente|Go to matching message|Ir al mensaje coincidente|Aller au message correspondant|Zur passenden Nachricht springen
+Documenti del progetto|Project documents|Documentos del proyecto|Documents du projet|Projektdokumente
+Note e report|Notes and reports|Notas e informes|Notes et rapports|Notizen und Berichte
+Report del progetto|Project report|Informe del proyecto|Rapport du projet|Projektbericht
+Esclusa dalla memoria|Excluded from memory|Excluida de la memoria|Exclue de la mémoire|Von der Erinnerung ausgeschlossen
+Ricerca troppo lunga. Prova con meno parole.|Search too long. Try fewer words.|Búsqueda demasiado larga. Usa menos palabras.|Recherche trop longue. Utilisez moins de mots.|Die Suche ist zu lang. Verwende weniger Wörter.
+La ricerca locale non è riuscita.|Local search failed.|La búsqueda local ha fallado.|La recherche locale a échoué.|Die lokale Suche ist fehlgeschlagen.
+Aggiungi un titolo per salvare.|Add a title to save.|Añade un título para guardar.|Ajoutez un titre pour enregistrer.|Gib zum Speichern einen Titel ein.
+Nascondi elenco documenti|Hide document list|Ocultar lista de documentos|Masquer la liste des documents|Dokumentliste ausblenden
+Mostra elenco documenti|Show document list|Mostrar lista de documentos|Afficher la liste des documents|Dokumentliste anzeigen

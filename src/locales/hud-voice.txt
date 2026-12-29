@@ -1,0 +1,6 @@
+Disponibile|Available|Disponible|Disponible|Verfügbar
+Lingua e voci|Language and voices|Idioma y voces|Langue et voix|Sprache und Stimmen
+Componenti vocali|Voice components|Componentes de voz|Composants vocaux|Sprachkomponenten
+Per conversare a voce, scegli «Chiamata» in Chat. La chiamata richiede un consenso separato.|In Chat, select “Call” to talk to your model. You’ll be asked for permission before the call starts.|En el chat, elige «Llamar» para hablar con el modelo. Se te pedirá permiso antes de iniciar la llamada.|Dans la discussion, choisissez « Appeler » pour parler à votre modèle. Votre autorisation sera demandée avant l’appel.|Wähle im Chat „Anrufen“, um mit deinem Modell zu sprechen. Vor dem Anruf wirst du um Erlaubnis gebeten.
+Per parlare in {language} servono sia la dettatura sia una voce di lettura.|Calls in {language} require dictation and a reading voice.|Para hablar en {language} necesitas dictado y una voz de lectura.|Un appel en {language} nécessite la dictée et une voix de lecture.|Für Anrufe auf {language} brauchst du die Diktierfunktion und eine Vorlesestimme.
+Nella finestra della chiamata scegli {language}.|Select {language} in the call window.|Elige {language} en la ventana de la llamada.|Sélectionnez {language} dans la fenêtre d’appel.|Wähle im Anruffenster {language} aus.

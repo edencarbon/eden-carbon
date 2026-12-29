@@ -1,7 +1,8 @@
 import {takeGeneratedVideo} from '../generation/handoff'
+import {useFfmpeg} from '../useFfmpeg'
 import {useEffect,useRef,useState} from 'react'
 import {AudioLines,CheckCircle2,Clapperboard,FileUp,FolderOpen,History,Redo2,Save,Undo2,X} from 'lucide-react'
-import {api,date,fail,formatBytes,go,notify,useStateData} from '../../client'
+import {date,fail,formatBytes,go,notify,useStateData} from '../../client'
 import {tr,regional} from '../../i18n'
 import type {ObjectRow} from '../../types'
 import {Button} from '../../ui'
@@ -13,7 +14,6 @@ import './media.css'
 
 type Document={clip:Ready;writer:VersionWriter;start:Edit;rev:number}
 type Props={project:string;docs:ObjectRow[];advanced:boolean;stopped:boolean}
-type Components={items:{code:string;license:string;bytes:number}[];installed:Record<string,unknown>}
 const errorText=(e:unknown)=>tr(e instanceof Error?e.message:String(e))
 function useRequest(project:string){
  const [pending,status]=useState<Pending>()
@@ -41,18 +41,14 @@ function useRequest(project:string){
 }
 
 function Browser({project,docs,stopped,connect}:Props&{connect:(document:Document)=>void}){
- const [status,set]=useState<Components>()
- const [error,warn]=useState('')
+ const {phase,info:packageInfo,recheck}=useFfmpeg(project)
  const request=useRequest(project)
  const mounted=useRef(true)
  useEffect(()=>{
    mounted.current=true
-   api<Components>('component.status').then(set).catch(e=>warn(errorText(e)))
    return ()=>{mounted.current=false}
  },[])
- const installed=!!status?.installed.ffmpeg
- const packageInfo=status?.items.find(i=>i.code==='ffmpeg')
- const locked=!installed||request.busy||stopped
+ const locked=phase!=='ready'||request.busy||stopped
  function open(id?:string, generated?:Clip){
   void request.start('opening',async req=>{
     const saved=id?await relink(project,id):undefined
@@ -72,13 +68,20 @@ function Browser({project,docs,stopped,connect}:Props&{connect:(document:Documen
  },[project, locked])
  return <>
   {request.message}
-  {error&&<div className="av-warning" role="alert">{error}</div>}
   <div className="av-home">
    <div className="av-start">
     <div className="av-mark"><Clapperboard size={29} strokeWidth={1.5}/></div>
     <h2>{tr('Nuovo montaggio')}</h2>
     <p>{tr('Taglia un video, estrai l’audio o modifica i sottotitoli. L’originale resta intatto sul tuo PC.')}</p>
-    {!status&&!error?<small>{tr('Verifica di FFmpeg')}</small>:installed?<Button primary disabled={locked} onClick={()=>open()}><FileUp size={18}/>{tr('Importa clip')}</Button>:<>
+    {phase==='checking'&&<small role="status">{tr('Verifica di FFmpeg')}</small>}
+    {phase==='installing'&&<small role="status">{tr('Installazione di FFmpeg in corso. Al termine potrai importare la clip.')}</small>}
+    {phase==='unknown'&&<>
+      <small role="alert">{tr('Impossibile verificare se FFmpeg è installato.')}</small>
+      <Button primary onClick={recheck}>{tr('Ricontrolla FFmpeg')}</Button>
+      <Button className="small plain" onClick={()=>go('components','ffmpeg')}>{tr('Apri Componenti')}</Button>
+    </>}
+    {phase==='ready'&&<Button primary disabled={locked} onClick={()=>open()}><FileUp size={18}/>{tr('Importa clip')}</Button>}
+    {phase==='missing'&&<>
       <Button primary onClick={()=>go('components','ffmpeg')}><FolderOpen size={18}/>{tr('Installa FFmpeg')}</Button>
       {packageInfo&&<small>FFmpeg · {formatBytes(packageInfo.bytes)} · {packageInfo.license}</small>}
     </>}

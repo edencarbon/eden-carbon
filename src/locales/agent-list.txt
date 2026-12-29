@@ -1,0 +1,20 @@
+Agenti del progetto|Project agents|Agentes del proyecto|Agents du projet|Projektagenten
+Agenti integrati|Built-in agents|Agentes integrados|Agents intégrés|Integrierte Agenten
+Cerca agenti per nome|Find agents by name|Buscar agentes por nombre|Rechercher un agent par nom|Agenten nach Namen suchen
+Nessun agente visibile.|No agents are visible.|No hay agentes visibles.|Aucun agent visible.|Keine Agenten sichtbar.
+Elimina agente|Delete agent|Eliminar agente|Supprimer l’agent|Agent löschen
+Eliminare l’agente «{name}»?|Delete the agent “{name}”?|¿Eliminar el agente «{name}»?|Supprimer l’agent « {name} » ?|Agent „{name}“ löschen?
+Il profilo e le sue versioni verranno eliminati dal progetto «{project}». I lavori e le risposte resteranno nella cronologia.|The agent profile and all its versions will be deleted from “{project}”. Tasks and replies will stay in your history.|El perfil del agente y todas sus versiones se eliminarán del proyecto «{project}». Las tareas y las respuestas se conservarán en el historial.|Le profil de l’agent et toutes ses versions seront supprimés du projet « {project} ». Les tâches et les réponses resteront dans l’historique.|Das Agentenprofil und alle seine Versionen werden aus dem Projekt „{project}“ gelöscht. Aufgaben und Antworten bleiben im Verlauf erhalten.
+Agente eliminato|Agent deleted|Agente eliminado|Agent supprimé|Agent gelöscht
+L’agente della bozza non è più disponibile. Scegli un altro agente per riprendere l’incarico.|The agent for this draft is no longer available. Choose another agent to resume the task.|El agente del borrador ya no está disponible. Elige otro agente para reanudar la tarea.|L’agent de ce brouillon n’est plus disponible. Choisissez un autre agent pour reprendre la tâche.|Der Agent für diesen Entwurf ist nicht mehr verfügbar. Wähle einen anderen Agenten aus, um den Auftrag fortzusetzen.
+Nascondi agente|Hide agent|Ocultar agente|Masquer l’agent|Agent ausblenden
+Mostra nascosti|Show hidden agents|Mostrar agentes ocultos|Afficher les agents masqués|Ausgeblendete Agenten anzeigen
+Gli agenti nascosti restano disponibili nelle squadre e nei flussi.|Hidden agents are still available in teams and workflows.|Los agentes ocultos siguen disponibles en equipos y flujos de trabajo.|Les agents masqués restent disponibles dans les équipes et les flux de travail.|Ausgeblendete Agenten bleiben in Teams und Abläufen verfügbar.
+Mostra in elenco|Show in list|Mostrar en la lista|Afficher dans la liste|In der Liste anzeigen
+Nascondi solo in questo elenco|Hide only in this list|Ocultar solo en esta lista|Masquer uniquement dans cette liste|Nur in dieser Liste ausblenden
+«{name}» nascosto solo in questo elenco.|“{name}” is hidden only in this list.|«{name}» se ha ocultado solo en esta lista.|« {name} » est masqué uniquement dans cette liste.|„{name}“ ist nur in dieser Liste ausgeblendet.
+«{name}» di nuovo in elenco.|“{name}” is back in the list.|«{name}» vuelve a aparecer en la lista.|« {name} » figure de nouveau dans la liste.|„{name}“ wird wieder in der Liste angezeigt.
+Impossibile salvare la visibilità degli agenti. La scelta vale finché resti qui.|Couldn’t save agent visibility. Your choice applies until you leave this page.|No se pudo guardar la visibilidad de los agentes. Tu elección se mantendrá hasta que salgas de esta página.|Impossible d’enregistrer la visibilité des agents. Votre choix s’applique jusqu’à ce que vous quittiez cette page.|Die Sichtbarkeit der Agenten konnte nicht gespeichert werden. Deine Auswahl gilt, bis du diese Seite verlässt.
+L’agente «{name}» è ancora in uso|Agent “{name}” is still in use|El agente «{name}» sigue en uso|L’agent « {name} » est encore utilisé|Der Agent „{name}“ wird noch verwendet
+Apri i piani salvati|Open saved plans|Abrir planes guardados|Ouvrir les plans enregistrés|Gespeicherte Pläne öffnen
+Apri la squadra|Open team|Abrir equipo|Ouvrir l’équipe|Team öffnen

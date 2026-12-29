@@ -39,10 +39,21 @@ export function suggested(text: string): Destination {
   if (!first) return 'chat'
   return /^(video|clip|film|movie|animation|animazione|animacion|kurzfilm)$/.test(first) ? 'video' : 'image'
 }
+// Match each destination's existing limit. Media counts code points, a
+// plan counts UTF-8 bytes and the chat launch field uses UTF-16 units.
+export function draftLength(kind: Destination, value: string, team = false) {
+  if (kind === 'chat') return {count:value.length, max:20_000, unit:''}
+  if (kind === 'automations') return {
+    count:new TextEncoder().encode(team ? value : value.trim()).length,
+    max:team ? 4000 : 8000, unit:'B',
+  }
+  let count = 0
+  for (const _point of value) count++
+  return {count, max:700, unit:''}
+}
 export function fits(kind: Destination, value: string) {
-  if (kind === 'chat') return value.length <= 20_000
-  if (kind === 'automations') return new TextEncoder().encode(value.trim()).length <= 8000
-  return Array.from(value).length <= 700
+  const {count,max} = draftLength(kind,value)
+  return count <= max
 }
 export function destinationText(mode: Destination, value: string) {
   // Slash commands signal how to open the draft. Preserve instructions,

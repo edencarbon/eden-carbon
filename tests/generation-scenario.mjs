@@ -20,6 +20,20 @@ export async function generationScenario(page, expect, problems, capture) {
   const count = output.locator('.gen-play > span')
   const play = button(output, 'Riproduci')
 
+  async function expectDraft(recipe) {
+    const video = recipe === 'wan21.1'
+    const label = video
+      ? 'Descrivi la scena e il movimento del soggetto o della camera.'
+      : 'Descrivi il soggetto, la luce e lo stile dell’immagine.'
+    const title = editor.locator('.gen-prompt .gen-title')
+    await expect(button(editor.locator('.gen-switch'), video ? 'Video' : 'Immagine')).toHaveAttribute('aria-pressed', 'true')
+    await expect(title).toBeVisible()
+    await expect(title).toContainText(label)
+    await expect(prompt).toHaveAccessibleName(label)
+    await expect(prompt).toHaveValue(prompts[recipe])
+    await expect(prompt).toHaveAccessibleDescription(Array.from(prompts[recipe]).length + ' / 700')
+  }
+
   async function generate(recipe) {
     const video = recipe === 'wan21.1'
     const setup = dialog('Verifica ComfyUI')
@@ -27,7 +41,7 @@ export async function generationScenario(page, expect, problems, capture) {
     const inspect = button(setup, video ? 'Verifica modello' : 'Scegli models e verifica')
     const run = button(review, 'Invia e genera')
     const reviewed = video ? ['sd15.1'] : []
-    await expect(prompt).toHaveValue(prompts[recipe])
+    await expectDraft(recipe)
     if (video) {
       await button(editor, 'Avvia da EDEN').click()
       const start = dialog('Avvia ComfyUI')
@@ -63,11 +77,11 @@ export async function generationScenario(page, expect, problems, capture) {
       await expect(button(editor,'Pesi per ComfyUI')).toBeEnabled()
       await button(editor,'Immagine').click()
       await expect(button(editor,'Pesi per ComfyUI')).toBeEnabled()
-      await expect(prompt).toHaveValue(prompts['sd15.1'])
+      await expectDraft('sd15.1')
       await button(editor,'Video').click()
       await expect(button(editor,'Pesi per ComfyUI')).toBeEnabled()
       assert.deepEqual((await fixture()).inspections, reviewed)
-      await expect(prompt).toHaveValue(prompts[recipe])
+      await expectDraft(recipe)
       await capture(page, 'generation-portable-ready')
       await button(editor,'Verifica modello').click()
       await expect(setup.locator('.gen-port input')).toHaveCount(0)
@@ -166,7 +180,11 @@ export async function generationScenario(page, expect, problems, capture) {
   await prepareWeightKit(page, expect)
   await button(goal.locator('.goal-modes'), 'Immagine').click()
   await goal.getByLabel('Obiettivo o richiesta', {exact: true}).fill(prompts['sd15.1'])
-  await button(goal, 'Genera immagine').click()
+  await button(goal, 'Prepara immagine').click()
+  await expectDraft('sd15.1')
+  const draft = await fixture()
+  assert.deepEqual(draft.inspections, [])
+  assert.deepEqual(draft.runs, [])
   await generationTabs(page, expect, 'draft')
   await generate('sd15.1')
   await generationTabs(page, expect, 'preview')
@@ -177,6 +195,7 @@ export async function generationScenario(page, expect, problems, capture) {
 
   await button(editor.locator('.gen-switch'), 'Video').click()
   await prompt.fill(prompts['wan21.1'])
+  await expectDraft('wan21.1')
   await weightKitCached(page, expect, capture)
   // Return with the real setup coordinator still waiting for its synthetic
   // installer. The previous Components view will not get its callback.

@@ -16,7 +16,7 @@ PAPERS = (
     "docs/CHAT-AND-PROFILES.md", "docs/CHAT-AND-PROFILES.it.md",
     "docs/COORDINATOR.md", "docs/COORDINATOR.it.md",
     "docs/VOICE-AND-VISION.md", "docs/VOICE-AND-VISION.it.md",
-    "docs/AGENTS-GUIDE.md", "docs/FIRST-STEPS.md", "docs/FIRST-STEPS.it.md",
+    "docs/AGENTS-GUIDE.md", "docs/FIRST-STEPS.md", "docs/FIRST-STEPS.it.md", "docs/HUD.md",
     "docs/NOCA.md", "docs/NOCA-CONTROLS.md", "docs/RELEASE-NOTES.md", "docs/REMOTE.md", "docs/START.it.md",
     "docs/START.md", "docs/TEAMS.md", "docs/art/eden-carbon.svg", "docs/art/eden-carbon-it.svg",
     "docs/art/local-path.svg",
@@ -28,6 +28,20 @@ PAPERS = (
 # These references are useful when reading the source on GitHub. In an
 # installed copy, keep their exact source path as text without a broken link.
 SOURCE_ONLY = {"src-tauri/src/jobs.rs", "src-tauri/src/runtime.rs", "tests/launch.mjs"}
+
+# Mandatory labels recorded by release.ps1 before it writes build.json.
+# The two lifecycle checks are optional.
+REQUIRED_CHECKS = (
+    "Engine file verification",
+    "TypeScript and production UI",
+    "Offline UI fixtures",
+    "Package file and documentation checks",
+    "Local preview checks",
+    "Rust checks",
+    "Rust production build",
+    "NSIS, notices and manifest",
+    "Bundled license inventory",
+)
 
 def _regular(path):
     st = path.lstat()
@@ -110,8 +124,11 @@ def _checksum_bytes(directory, ver):
         raise ValueError("Build report does not match the release")
     passed = report.get("passed")
     if (report.get("channel") != "local-test" or report.get("signature") != "NotSigned"
-            or not isinstance(passed, list) or "Bundled license inventory" not in passed):
+            or not isinstance(passed, list) or not all(isinstance(label, str) for label in passed)):
         raise ValueError("Missing or unexpected post-build checks for the unsigned preview")
+    missing = [label for label in REQUIRED_CHECKS if label not in passed]
+    if missing:
+        raise ValueError(f"Missing build checks for the unsigned preview ({', '.join(missing)})")
     hashes = {name: digest(directory / name) for name in sorted(expected)}
     if str(report.get("installerSha256", "")).lower() != hashes[f"EDEN-Carbon-Setup-{ver}-x64.exe"]:
         raise ValueError("Build report refers to a different installer")

@@ -16,6 +16,8 @@ export function basaltStep(from:Page,to:Page,files:State['transfers']) {
       (to.view==='connections' && to.target==='managed')
   }
   if (from.view==='connections' && (from.target==='managed' || managedTarget(from.target))) {
+    if (to.view==='noca') return to.target===undefined
+    if (to.view==='components') return to.target==='basalt'
     return to.view==='hub' && (to.target==='Basalt' || to.target==='installed')
   }
   if (from.view!=='hub' || !/^(?:Basalt|installed(?::[a-f0-9]{64})?)$/.test(from.target ?? '')) return false

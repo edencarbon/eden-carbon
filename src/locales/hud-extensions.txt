@@ -1,0 +1,13 @@
+Plugin, skill e MCP|Plugins, skills and MCP|Complementos, habilidades y MCP|Plugins, compétences et MCP|Plugins, Skills und MCP
+Elabora testo sul PC|Process text on this PC|Procesa texto en este PC|Traiter du texte sur ce PC|Text auf diesem PC verarbeiten
+Prepara bozze per la chat|Prepare chat drafts|Prepara borradores para el chat|Préparer des brouillons de discussion|Chatentwürfe vorbereiten
+Collega strumenti esterni|Connect external tools|Conecta herramientas externas|Connecter des outils externes|Externe Werkzeuge verbinden
+MCP sospeso in modalità solo locale|MCP paused in local-only mode|MCP en pausa en modo solo local|MCP en pause en mode local uniquement|MCP ist im lokalen Modus pausiert
+Da attivare|Needs activation|Pendiente de activación|À activer|Aktivierung ausstehend
+Disponibile ora|Ready to use|Disponible ahora|Disponible maintenant|Einsatzbereit
+Disponibili ora · {count}|Ready to use · {count}|Disponibles ahora · {count}|Disponibles maintenant · {count}|Einsatzbereit · {count}
+Autorizzate|Authorized|Autorizadas|Autorisées|Autorisiert
+Nessuna estensione autorizzata per questo progetto.|No extensions are authorized for this project.|No hay extensiones autorizadas para este proyecto.|Aucune extension autorisée pour ce projet.|Für dieses Projekt sind keine Erweiterungen autorisiert.
+Usa il catalogo incluso o importa un file JSON compatibile.|Use the built-in catalog or import a compatible JSON file.|Usa el catálogo incluido o importa un archivo JSON compatible.|Utilisez le catalogue intégré ou importez un fichier JSON compatible.|Nutze den integrierten Katalog oder importiere eine kompatible JSON-Datei.
+Dopo l’installazione scegli se attivare l’estensione per questo progetto.|After installation, choose whether to enable this extension for the project.|Después de instalarla, decide si quieres activar la extensión para este proyecto.|Après l’installation, choisissez d’activer ou non cette extension pour le projet.|Nach der Installation entscheidest du, ob du die Erweiterung für dieses Projekt aktivierst.
+Controlla il permesso e autorizza questa versione per il progetto.|Review the permission and authorize this version for the project.|Revisa el permiso y autoriza esta versión para el proyecto.|Vérifiez l’autorisation et approuvez cette version pour le projet.|Prüfe die Berechtigung und gib diese Version für das Projekt frei.

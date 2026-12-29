@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { ArrowRight, ChevronDown, ChevronUp, Play } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronUp, Download, Play, Plug } from 'lucide-react'
 import { tr } from '../../i18n'
 import { Button } from '../../ui'
 import ComfyPack from '../comfypack'
@@ -32,14 +32,18 @@ export function Starter({ recipe, version, port, setPort, setup, launch, blocked
   const steps = useId()
   const command = guided && launchPreview(port, false)
   return <section className="gen-resources">
-    <strong>ComfyUI {version} · Windows</strong>
+    <div className="gen-bar">
+      <strong>ComfyUI</strong>
+      <span>{version} · Windows</span>
+    </div>
     <small>{tr('ComfyUI crea immagini e video sul tuo PC. EDEN ti chiederà conferma prima di inviare il testo.')}</small>
-    {!guided && <Button primary className="gen-auto" disabled={blocked} onClick={launch}>
-      <Play size={16}/>{tr('Avvia da EDEN')}
-    </Button>}
     <div className="gen-paths" data-guided={guided}>
-      <Button aria-expanded={guided} aria-controls={steps} onClick={() => guide(open => !open)}>
-        {tr('Prima volta')}{guided ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}
+      <Button primary={!guided} className="gen-first" aria-expanded={guided} aria-controls={steps}
+        aria-labelledby={steps + '-title'} aria-describedby={steps + '-hint'} onClick={() => guide(open => !open)}>
+        <Download size={17} aria-hidden/>
+        <span id={steps + '-title'}>{tr('Prima volta')}</span>
+        <span id={steps + '-hint'}>{tr('Scarica ComfyUI e il modello')}</span>
+        {guided ? <ChevronUp size={16} aria-hidden/> : <ChevronDown size={16} aria-hidden/>}
       </Button>
       <div id={steps} hidden={!guided}>
         {guided && <ol className="gen-steps">
@@ -68,9 +72,20 @@ export function Starter({ recipe, version, port, setPort, setup, launch, blocked
           </li>
         </ol>}
       </div>
-      <Button disabled={blocked} onClick={setup}>
-        {tr(guided ? 'Verifica ComfyUI' : 'Servizio già avviato')}<ArrowRight size={16}/>
-      </Button>
+      {!guided && <Button className="gen-auto gen-path" disabled={blocked} onClick={launch}
+        aria-labelledby={steps + '-start'} aria-describedby={steps + '-folder'}>
+        <Play size={16} aria-hidden/>
+        <span id={steps + '-start'}>{tr('Avvia da EDEN')}</span>
+        <span id={steps + '-folder'}>{tr('Scegli la cartella già estratta')}</span>
+      </Button>}
+      {guided ?
+        <Button disabled={blocked} onClick={setup}>{tr('Verifica ComfyUI')}<ArrowRight size={16} aria-hidden/></Button> :
+        <Button className="gen-path" disabled={blocked} onClick={setup}
+          aria-labelledby={steps + '-running'} aria-describedby={steps + '-connect'}>
+          <Plug size={16} aria-hidden/>
+          <span id={steps + '-running'}>{tr('Servizio già avviato')}</span>
+          <span id={steps + '-connect'}>{tr('Collega e verifica ComfyUI')}</span>
+        </Button>}
     </div>
   </section>
 }

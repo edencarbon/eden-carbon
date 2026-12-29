@@ -5,8 +5,11 @@ import { accentId, accents } from '../src/accent.ts'
 const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8')
 const style = source('styles.css')
 const graphite = source('graphite.css')
+const themes = source('hud/themes.css')
 const palette = source('accent.css')
-const translations = new Map(source('locales/accent.txt').trim().split(/\r?\n/).map(line => [line.split('|')[0], line.split('|')]))
+const translations = new Map(['accent','hud-accents'].flatMap(file =>
+  source('locales/'+file+'.txt').trim().split(/\r?\n/).map(line => [line.split('|')[0],line.split('|')])))
+const themeLabels = source('locales/hud-themes.txt').trim().split(/\r?\n/).map(line => line.split('|'))
 
 function values(css, selector) {
   const block = css.split(selector)[1]?.split('}')[0]
@@ -18,6 +21,15 @@ const surfaces = {
   dark: values(style, ':root{'),
   graphite: values(graphite, ":root[data-theme='graphite'] {"),
   light: values(style, ':root[data-theme=light]'),
+}
+// System follows one of the two base palettes. Each extra palette is also
+// used by its preview, even while the user is browsing a different theme.
+const additional = ['midnight','nebula','alpine','cinder','forest','plum','ink','slate']
+for (const id of additional) {
+  const names = themeLabels.find(row => row[1]?.toLowerCase()===id)
+  assert.equal(names?.length,5,'Missing translation for '+id)
+  assert.ok(names.every(s => s.trim()))
+  surfaces[id] = values(themes, ":root[data-theme='"+id+"'], .theme-window[data-look='"+id+"']")
 }
 
 function luminance(hex) {
@@ -32,7 +44,17 @@ function contrast(a, b, description) {
   assert.ok(ratio >= 4.5, description + ' (' + ratio.toFixed(2) + ')')
 }
 
-assert.deepEqual(accents.map(([id])=>id), ['default','amethyst','ocean','amber','leaf','rose'])
+assert.deepEqual(accents.map(([id])=>id), [
+  'default','amethyst','ocean','amber','leaf','rose','iris','sky','cyan','jade','lime','lemon','coral','crimson','orchid','peach',
+])
+for (const id of additional) {
+  const surface=surfaces[id]
+  for (const text of ['ink','dim','eden-particle']) {
+    for (const canvas of ['bg','panel','tile','hover','selection-bg']) {
+      contrast(surface[text],surface[canvas],text+' on '+id+' '+canvas)
+    }
+  }
+}
 for (const malformed of [undefined, null, true, 1, [], {}, 'red', 'var(--ink)', 'LEAF', '#ff00ff']) {
   assert.equal(accentId(malformed), 'default')
 }
@@ -52,4 +74,4 @@ for (const [id,label] of accents) {
     for (const text of [tone, surface.ink, surface.dim]) contrast(text,wash,id+' selected in '+theme)
   }
 }
-console.log('PASS five localized accent colors, fallback, three base palettes and foreground contrast')
+console.log('PASS 16 localized accent choices, fallback and foreground contrast on 11 base palettes')

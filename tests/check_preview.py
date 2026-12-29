@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import check_preview as preview
-from release_files import checksums, digest, members
+from release_files import REQUIRED_CHECKS, checksums, digest, members
 
 VERSION = "9.9.9"
 TAG = "v" + VERSION
@@ -31,7 +31,7 @@ class PreviewCheck(unittest.TestCase):
         (self.out / "RELEASE-NOTES.md").write_bytes(b"Preview A")
         self.report = {"version": VERSION, "product": "EDEN Carbon", "channel": "local-test",
                        "installerSha256": digest(self.out / self.setup), "signature": "NotSigned",
-                       "passed": ["Bundled license inventory"], "revision": COMMIT_A, "tree": "clean"}
+                       "passed": list(REQUIRED_CHECKS), "revision": COMMIT_A, "tree": "clean"}
         self.seal()
         self.head = COMMIT_A
         self.tag_commit = None
@@ -69,6 +69,24 @@ class PreviewCheck(unittest.TestCase):
                                   "installer": self.setup, "bytes": len(b"synthetic A"),
                                   "sha256": digest(self.out / self.setup)})
         self.assertEqual(original, self.snapshot())
+
+    def test_optional_lifecycle_checks_are_accepted(self):
+        passed = self.report["passed"]
+        index = passed.index("NSIS, notices and manifest")
+        passed[index:index] = ["Isolated installer", "Isolated install, repairs, uninstall and reinstall"]
+        self.seal()
+        self.assertEqual(preview.check_preview(self.root, TAG)["revision"], COMMIT_A)
+
+    def test_inventory_alone_is_refused_even_with_consistent_checksums(self):
+        self.report["passed"] = ["Bundled license inventory"]
+        (self.out / "build.json").write_text(json.dumps(self.report), "ascii")
+        # Model a previously sealed report without asking the validator to accept it.
+        sums = "".join(f"{digest(self.out / name)}  {name}\n" for name in sorted(members(VERSION, True)))
+        (self.out / "SHA256SUMS").write_bytes(sums.encode("ascii"))
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, "Missing build checks"):
+            preview.check_preview(self.root, TAG)
+        self.assertEqual(before, self.snapshot())
 
     def test_retained_build_A_after_failed_build_B_of_same_version_is_refused(self):
         original = self.snapshot()

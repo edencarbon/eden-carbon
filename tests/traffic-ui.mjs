@@ -2,13 +2,14 @@
 // separate React root and in-memory series. No test hooks in the shipping app.
 import {exercise} from './app.mjs'
 import {build} from 'vite'
+import {localeModules} from '../tools/locale-modules.ts'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {setTimeout as delay} from 'node:timers/promises'
 
 assert.ok(process.argv.includes('--fresh'))
 const entry=resolve('tests/traffic-fixture.mjs').replaceAll('\\','/')
-const bundle=await build({configFile:false,define:{"process.env.NODE_ENV":JSON.stringify("production")},logLevel:'silent',build:{write:false,target:'es2022',minify:false,lib:{entry,name:'TrafficCheck',formats:['iife']}}})
+const bundle=await build({configFile:false,plugins:[localeModules()],define:{"process.env.NODE_ENV":JSON.stringify("production")},logLevel:'silent',build:{write:false,target:'es2022',minify:false,lib:{entry,name:'TrafficCheck',formats:['iife']}}})
 const code=bundle[0].output.find(x=>x.type==='chunk').code
 await exercise(async({page,size,shot,tab,click})=>{
  await click('Salta per ora')

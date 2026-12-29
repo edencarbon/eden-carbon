@@ -4,11 +4,13 @@ import {setTimeout as delay} from 'node:timers/promises'
 assert.ok(process.argv.includes('--languages'))
 async function fits(page,tag){
  const stats=await page.evaluate(()=>{
- const shifted=[...document.querySelectorAll('button,select,input,textarea')].filter(el=>{const b=el.getBoundingClientRect();return b.width&&b.height&&(b.right>innerWidth+3||b.left<-3)&&!el.closest('.popup,.navstrip,.tabs,.prefsnav,.react-flow,.block,.cm-editor,.scroll')}).map(el=>el.title||el.innerText||el.placeholder).slice(0,5)
- return {width:document.documentElement.scrollWidth,client:document.documentElement.clientWidth,shifted}
+ const shifted=[...document.querySelectorAll('button,select,input,textarea')].filter(el=>{const b=el.getBoundingClientRect();return b.width&&b.height&&(b.right>innerWidth+3||b.left<-3)&&!el.closest('.popup,.tabs,.prefsnav,.react-flow,.block,.cm-editor,.scroll')}).map(el=>el.title||el.innerText||el.placeholder).slice(0,5)
+ const hud=[...document.querySelectorAll('.hud-titlebar,nav.hud-rail')].map(el=>el.scrollWidth-el.clientWidth)
+ return {width:document.documentElement.scrollWidth,client:document.documentElement.clientWidth,shifted,hud}
  })
  if(stats.width>stats.client+1||stats.shifted.length)console.log(tag,stats)
  assert.ok(stats.width<=stats.client+1,'Page overflow '+tag)
+ assert.ok(stats.hud.every(extra=>extra<=1),'Navigation overflow '+tag)
 }
 await exercise(async({size,shot,page,click,tab,btn,cdp})=>{
  await size(1440,900)
@@ -52,6 +54,10 @@ await exercise(async({size,shot,page,click,tab,btn,cdp})=>{
  await tab('home')
  for(const [w,h,dpr] of [[1600,1000,1],[1440,900,1.25],[2560,1440,1],[1024,720,1.5],[800,600,1],[640,460,1],[390,720,1],[360,380,1]]){
   await size(w,h,dpr)
+  const layout=w<820?'drawer':w<1110?'icons':'expanded'
+  const home=page.locator('.view-home[data-hud-layout="'+layout+'"]')
+  await home.locator('.hud-titlebar [data-hud-toggle]').waitFor()
+  await home.locator('nav.hud-rail [data-view="home"][aria-current="page"]').waitFor({state:layout==='drawer'?'hidden':'visible'})
   if([1600,390,800,360].includes(w))await shot('home-light-'+w)
   await fits(page,'home-'+w)
  }
@@ -65,7 +71,7 @@ await exercise(async({size,shot,page,click,tab,btn,cdp})=>{
   await delay(200);await fits(page,v+'-small')
  }
  await size(1440,900)
- await click('Avanzata',page.locator('.topbar'))
+ await click('Avanzata',page.locator('.hud-titlebar .mode-switch'))
  await page.locator('.shell[data-mode=hard]').waitFor()
  await tab('chat')
  const separator=page.getByRole('separator',{name:'Ridimensiona dettagli'})

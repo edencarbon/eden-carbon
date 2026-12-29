@@ -1,0 +1,3 @@
+Ricontrolla FFmpeg|Check FFmpeg again|Volver a comprobar FFmpeg|Vérifier à nouveau FFmpeg|FFmpeg erneut prüfen
+Impossibile verificare se FFmpeg è installato.|Could not check whether FFmpeg is installed.|No se pudo comprobar si FFmpeg está instalado.|Impossible de vérifier si FFmpeg est installé.|Es konnte nicht geprüft werden, ob FFmpeg installiert ist.
+Installazione di FFmpeg in corso. Al termine potrai importare la clip.|FFmpeg is being installed. You can import the clip once it’s ready.|FFmpeg se está instalando. Podrás importar el clip cuando esté listo.|Installation de FFmpeg en cours. Vous pourrez ensuite importer le clip.|FFmpeg wird installiert. Danach kannst du den Clip importieren.

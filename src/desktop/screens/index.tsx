@@ -11,7 +11,10 @@ import {actionList,actionResult,type ActionList,type ActionResult,type WindowAct
 import {guidedWindows,NextWindow,WindowActivity,WindowApproval,WindowControls,WindowNotice,type WindowGuide} from './WindowControls'
 import './style.css'
 
-type Props={project:string;chat:string;paused:boolean;pauseNotice:string;onFrame:FrameHandler;assistant:()=>void;returning:boolean}
+type Props={project:string;chat:string;paused:boolean;pauseNotice:string}&(
+  {embedded?:never;onFrame:FrameHandler;assistant:()=>void;returning:boolean}|
+  {embedded:'computer'|'list'|'organize'|'maximize'|'pair';onFrame?:never;assistant?:never;returning?:never}
+)
 const expired='Torna in EDEN e aggiorna le finestre disponibili.'
 const blurred='Hai lasciato EDEN. Per continuare, richiedi un nuovo elenco di finestre.'
 const changed='La disposizione degli schermi è cambiata. Aggiorna l’elenco.'
@@ -65,7 +68,8 @@ function MonitorMap({displays,active,select,disabled}:{displays:Display[];active
      </button>)}
  </div>
 }
-export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,returning}:Props){
+export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,returning,embedded}:Props){
+ const origin=useRef(route.get())
  const [screens,setScreens]=useState<Display[]>([])
  const [active,pick]=useState(''),[sharing,engage]=useState(false)
  const [list,setList]=useState<AppList>()
@@ -93,10 +97,13 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
    }
  },[returning])
  const chosen=screens.find(m=>m.id===active)
+ const organizeLabel=tr(embedded==='maximize'?'Massimizza':embedded==='pair'?'Affianca due finestre':'Organizza finestre')
  const scope={project,chat}
  function here(){
    const state=current()
-   return mounted.current && !!state && state.profile.id===owner.current && !stopping.get() && route.get().view==='desktop' && !document.hidden &&
+   const page=route.get()
+   const visible=embedded?page.view==='chat'&&page===origin.current:page.view==='desktop'
+   return mounted.current && !!state && state.profile.id===owner.current && !stopping.get() && visible && !document.hidden &&
      !state.stopped && !state.paused && state.project===project && state.chat===chat
  }
  function release(item?:WindowList){
@@ -162,8 +169,8 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
    const blur=()=>{
      // The host invalidates an arrangement list on focus loss. Once a move
      // is dispatched, the Windows confirmation itself can cause this blur.
-     if(!arranging.current||operation.current)return
-     const {second}=arranging.current
+     if(operation.current||!arranging.current&&!(embedded&&lease.current))return
+     const second=arranging.current?.second
      revoke()
      if(!here())return
      if(second)offerSecond(second)
@@ -213,7 +220,8 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
    if(!list||busy||sharing||paused)return
    const frame=requestAnimationFrame(()=>{
      const title=windowTitle.current,focused=document.activeElement
-     if(!title||lease.current!==list||!here()||!document.hasFocus()||document.querySelector('dialog[open]'))return
+     if(!title||lease.current!==list||!here()||!document.hasFocus()||
+       document.querySelector('dialog[open][data-front]')!==title.closest('dialog'))return
      if(focused!==document.body&&focused!==title.closest('.screen-devices')?.querySelector(
        organized(list)?'[data-screen="organize"]':'[data-screen="windows"]'))return
      title.focus({preventScroll:true})
@@ -254,11 +262,12 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
    const seq=sequence.current
    const display=chosen.id
    const move=kind==='place',manage=kind==='organize'
-   if(move&&chosen.moveRestricted)return
+   if(move&&(embedded||chosen.moveRestricted))return
    confirmAction(
      move?tr('Sposta EDEN su {screen}',{screen:describe(chosen)}):tr('Finestre su {screen}',{screen:describe(chosen)}),
      move?tr('Si sposta soltanto questa finestra. Le altre applicazioni restano al loro posto.'):
        manage?tr('Per un minuto EDEN mostra i nomi delle app che puoi gestire. Nessun titolo o immagine. Scegli una sola azione e confermala in Windows.'):
+       embedded?tr('Vedrai soltanto i nomi delle app per un minuto. Nessun titolo, immagine o passaggio a un’altra finestra.'):
        tr('Per un minuto vedrai solo i nomi delle app su questo schermo. Se ne scegli una, passerai subito a quell’app senza altre conferme.'),
      move?tr('Sposta EDEN'):manage?tr('Mostra app disponibili'):tr('Mostra finestre'),
      async()=>{
@@ -269,7 +278,7 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
        wait(true);warn('')
        try{
          const response=await api('desktop.screens.'+(manage?'list':kind),{
-           ...scope,display,consent:true,...(manage?{manage:true}:{})
+           ...scope,display,consent:true,...(manage?{manage:true}:embedded?{namesOnly:true}:{})
          })
          if(move){if(job===sequence.current&&here())await refresh();return}
          let rows:AppList
@@ -281,7 +290,7 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
          }
          if(!here()||job!==sequence.current){release(rows);return}
          lease.current=rows
-         setFlow(second)
+         setFlow(second??(manage&&embedded==='maximize'?{action:'maximize'}:manage&&embedded==='pair'?{action:'left'}:undefined))
          setList(rows)
          timer.current=window.setTimeout(()=>{
            if(lease.current!==rows)return
@@ -301,6 +310,7 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
    const item=lease.current
    if(!item||item!==list||!chosen||!here()||busy||sharing||operation.current)return
    const manage=organized(item)
+   if(embedded&&!manage)return
    if(manage?!item.windows.some(app=>app.key===key&&app.actions.includes(action)):
       action!=='focus'||!item.windows.some(app=>app.key===key))return
    let exclude=''
@@ -349,19 +359,19 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
    })()
  }
  return <div className="screen-desk">
-   <PageHead title={tr('Schermi')}>
+   {!embedded&&<PageHead title={tr('Schermi')}>
      <Button onClick={assistant}><ScanEye size={17}/>{tr('Assistente desktop')}</Button>
      <Button onClick={()=>go('agents','live')}><Activity size={17}/>Live View</Button>
-   </PageHead>
+   </PageHead>}
    {paused&&<p role="status">{pauseNotice}</p>}
    <div className={'screen-board'+(sharing?' sharing':'')}>
      {!sharing&&<section className="screen-devices panel">
        <header>
          <h2 ref={mapTitle} tabIndex={-1}>{tr('Schermi del PC')}</h2>
-         {!paused&&!busy&&<PreviewJump panel={preview}/>}
+         {!embedded&&!paused&&!busy&&<PreviewJump panel={preview}/>}
          <Button className="icon" label={tr('Aggiorna')} onClick={refresh} disabled={paused||busy}><RefreshCw size={17}/></Button>
        </header>
-       {screens.length>0?<MonitorMap displays={screens} active={active} select={select} disabled={busy||paused}/>:busy&&<p role="status">{tr('Caricamento…')}</p>}
+       {screens.length>0?!embedded&&<MonitorMap displays={screens} active={active} select={select} disabled={busy||paused}/>:busy&&<p role="status">{tr('Caricamento…')}</p>}
        {appStep&&<p id={instruction} data-screen="switch-guide">
          {tr('Scegli lo schermo dell’app, poi premi {windows}.',{windows:tr('Mostra finestre')})}
        </p>}
@@ -374,24 +384,26 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
        </div>
        {error&&<p className="callout" role="alert">{tr(error)}</p>}
        {chosen&&<div className="screen-actions">
-         <Button data-screen="windows" disabled={busy||paused} onClick={()=>review('list')}>
+         <Button data-screen="windows" primary={embedded==='list'} disabled={busy||paused} onClick={()=>review('list')}>
            <AppWindow size={18}/>{tr('Mostra finestre')}
          </Button>
-         <Button data-screen="organize" disabled={busy||paused} onClick={()=>review('organize')}>
-           <Monitor size={18} aria-hidden/>{tr('Organizza finestre')}
+         <Button data-screen="organize" primary={!!embedded&&embedded!=='list'} disabled={busy||paused} onClick={()=>review('organize')}>
+           <Monitor size={18} aria-hidden/>{organizeLabel}
          </Button>
-         {!chosen.current&&<Button data-screen="place" disabled={busy||paused||chosen.moveRestricted}
+         {!embedded&&!chosen.current&&<Button data-screen="place" disabled={busy||paused||chosen.moveRestricted}
            aria-describedby={chosen.moveRestricted?restriction:undefined} onClick={()=>review('place')}>
            <ArrowUpRight size={17}/>{tr('Sposta EDEN qui')}
          </Button>}
-         {!chosen.current&&chosen.moveRestricted&&<small id={restriction} role="status" data-screen="restriction">
+         {!embedded&&!chosen.current&&chosen.moveRestricted&&<small id={restriction} role="status" data-screen="restriction">
            {tr('In questa sessione puoi spostare EDEN solo su uno schermo secondario.')}
          </small>}
        </div>}
        {chosen&&!paused&&!busy&&!list&&flow?.action==='right'&&
          <NextWindow next={()=>review('organize',flow)} done={revoke}/>}
        {chosen&&!paused&&!pending&&!list&&!flow&&<small data-screen="pc-guide">
-         {tr('Nessuna cattura automatica. Con «{show}» passi subito all’app scelta. Con «{arrange}» confermi ogni azione in Windows.',
+         {embedded?tr('«{show}» elenca le app. Con «{arrange}» scegli una finestra e confermi ogni modifica in Windows.',
+           {show:tr('Mostra finestre'),arrange:organizeLabel}):
+           tr('Nessuna cattura automatica. Con «{show}» passi subito all’app scelta. Con «{arrange}» confermi ogni azione in Windows.',
            {show:tr('Mostra finestre'),arrange:tr('Organizza finestre')})}
        </small>}
        {pending&&(pending.manage?<WindowApproval {...pending} cancel={cancel}/>:
@@ -404,19 +416,21 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
          {organized(list)?<WindowControls list={list} apply={apply} guide={flow} choose={setFlow}
            retry={()=>review('organize',flow?.action==='right'?flow:undefined)}/>:<>
          {!list.windows.length&&<p role="status">{tr('Nessuna finestra disponibile su questo schermo.')}</p>}
-         {list.windows.length>0&&<small id={switchHint} data-screen="switch-hint">
+         {!embedded&&list.windows.length>0&&<small id={switchHint} data-screen="switch-hint">
            {tr('Seleziona un’app per portarla subito in primo piano.')}
          </small>}
-         {list.windows.map(({key,name},index)=><Button key={key} className="plain" data-screen="focus" aria-describedby={switchHint}
+         {embedded&&list.windows.length>0?<ul data-screen="listed">{list.windows.map(({key,name})=>
+           <li key={key}><AppWindow size={16} aria-hidden/><bdi>{name}</bdi></li>)}</ul>:
+           list.windows.map(({key,name},index)=><Button key={key} className="plain" data-screen="focus" aria-describedby={switchHint}
            disabled={busy||paused} onClick={()=>apply(key,'focus')}>
            <AppWindow size={18}/><span>{name}{list.windows.filter(v=>v.name===name).length>1?' · '+(index+1):''}</span>
            <ChevronRight size={18}/>
          </Button>)}
          </>}
        </section>}
-       {chosen&&!list&&!paused&&!busy&&<WindowActivity {...scope} here={here}/>}
+       {!embedded&&chosen&&!list&&!paused&&!busy&&<WindowActivity {...scope} here={here}/>}
      </section>}
-     <div className="screen-side" ref={preview}>
+     {!embedded&&<div className="screen-side" ref={preview}>
        <Preview paused={paused||busy} frame={onFrame} current={here} active={sharing}
          chooseDisplay={()=>{requested.current=here()&&!busy&&!paused}}
          engaged={sharingNow=>{if(sharingNow)revoke();engage(sharingNow)}}/>
@@ -427,7 +441,7 @@ export function ScreenDesk({project,chat,paused,pauseNotice,onFrame,assistant,re
            <Button className="plain small" onClick={()=>go('noca')}>NVIDIA NOCA <ArrowUpRight size={15}/></Button>
          </div>
        </div>}
-     </div>
+     </div>}
    </div>
  </div>
 }

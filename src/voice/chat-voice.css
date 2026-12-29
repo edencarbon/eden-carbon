@@ -49,10 +49,8 @@
 }
 .voice-setup-options { gap:.45rem }
 .voice-setup-options .button { white-space:normal; height:auto; min-height:2.35rem; overflow-wrap:anywhere }
-@media (prefers-reduced-motion:reduce) {
-  .cv-voice-symbol span { transform:scale(1.16) !important; transition:none }
-  .cv-voice-symbol span:first-child { transform:scale(1.3) !important }
-}
+html:not([data-motion="on"]) .cv-voice-symbol span { transform:scale(1.16) !important; transition:none }
+html:not([data-motion="on"]) .cv-voice-symbol span:first-child { transform:scale(1.3) !important }
 @media (max-height:650px) {
   .cv-presence { padding:.35rem 0; gap:.25rem }
   .cv-voice-symbol { display:none }
@@ -81,7 +79,6 @@
   justify-content:flex-end;
   gap:.18rem;
   min-width:0;
-  container:voice-actions / inline-size;
 }
 [data-chat-voice="idle"] .button[data-voice] {
   flex:none;
@@ -97,11 +94,14 @@
 [data-chat-voice="idle"] .button[data-voice]:hover { background:var(--hover) }
 [data-chat-voice="idle"] .button[data-voice="configure"] { color:var(--dim) }
 [data-chat-voice="idle"] .button[data-voice] svg { flex:none }
-@container voice-actions (max-width:23rem) {
-  [data-voice="configure"] span { display:none }
+/* Use the composer, not the intrinsic width of the actions themselves.
+   The setup control yields its label before Dictate and Call. */
+@container voice-composer (max-width:58rem) {
+  [data-chat-voice="idle"] [data-voice="configure"] span { display:none }
+  [data-chat-voice="idle"] .button[data-voice] { padding-inline:.38rem }
 }
-@container voice-actions (max-width:16rem) {
-  .button[data-voice] span { display:none }
+@container voice-composer (max-width:39rem) {
+  [data-chat-voice="idle"] .button[data-voice] span { display:none }
   [data-chat-voice="idle"] .button[data-voice] { padding:.28rem; min-width:1.9rem }
 }
 @container voice-composer (max-width:29rem) {
@@ -112,14 +112,6 @@
   .shell.view-chat .conversation .composer:has(>[data-chat-voice])>.button.primary {
     padding-inline:.44rem;
     max-width:32cqi;
-  }
-}
-@container voice-composer (max-width:18rem) {
-  .shell.view-chat .conversation .composer:has(>[data-chat-voice])>.button.primary {
-    grid-column:1 / -1;
-    grid-row:3;
-    max-width:100%;
-    width:100%;
   }
 }
 .shell.view-chat .conversation .composer:has(>[data-chat-voice="live"])>:is(.attachbuttons,textarea,.button.primary) {

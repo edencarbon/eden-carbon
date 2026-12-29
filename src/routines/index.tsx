@@ -1,17 +1,17 @@
 import { labeledModels } from '../model-library/labels'
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
-import {ArrowDown, ArrowRight, ArrowUp, Check, Eye, History, Layers3, Play, Plus, Square, Trash2} from 'lucide-react'
-import {api, change, confirmAction, fail, getProject, go, notify, refresh, route, snapshot, useStateData} from '../client'
-import {ConfigBar} from '../controls'
+import {ArrowDown, ArrowRight, ArrowUp, Check, Eye, History, Play, Plus, SlidersHorizontal, Trash2} from 'lucide-react'
+import {api, change, confirmAction, fail, getProject, go, notify, open, refresh, route, snapshot, useStateData} from '../client'
+import {settingsTarget} from '../serviceLimits'
 import DailySummary from './DailySummary'
 import {useSetupSource} from '../continuity'
 import {continuity, planCard, recoverPlan} from '../continuity/session'
 import {coordinatedPlan} from '../launch/open'
 import {protectPlan} from '../launch/coordination'
-import {language, localTitle, regional, tr} from '../i18n'
+import {language, localTitle, regional, spaceName, tr} from '../i18n'
 import type {State} from '../types'
 import {Button, Dialog, PageHead, Select} from '../ui'
-import {agents, availableNotes, binding, bytes, canStart, clean, historyLink, initialNote, issue, move, template, templates} from './plan'
+import {agents, availableNotes, binding, bytes, canStart, clean, historyLink, initialNote, issue, move, routineOwner, template, templates} from './plan'
 import type {Plan, Preview, Review, Run, Step} from './plan'
 import {proposal} from './planner/logic'
 import {Ask, privacy} from './planner/Proposal'
@@ -24,6 +24,11 @@ import {confirmedExit, exitRoutine, watchRoutineExit} from './leave'
 import './routines.css'
 
 const format = (n:number) => n.toLocaleString(regional())
+function projectPath(s:State) {
+  const project = getProject(s)
+  const space = s.spaces.find(row=>row.id===project.space)
+  return (space ? spaceName(space.name)+' / ' : '') + localTitle(project.name)
+}
 const footnote = (save:boolean) => save
   ? tr('Crea una nuova nota nel progetto con l’ultima risposta. Le note esistenti restano invariate.')
   : tr('Conserva i risultati nel registro senza creare una nota.')
@@ -65,7 +70,7 @@ function ReviewDialog({s,review,close,start}:{
   </>}>
     <div className="rt-review">
       <div className="rt-line">
-        <strong>{localTitle(getProject(s).name)}</strong>
+        <strong><bdi>{projectPath(s)}</bdi></strong>
         <span className="rt-badge">{tr('Solo locale')}</span>
       </div>
       {suggesting && <>
@@ -73,12 +78,6 @@ function ReviewDialog({s,review,close,start}:{
         <small>{tr('Il coordinatore proporrà i passaggi nel registro. I modelli piccoli possono produrre risposte incomplete o non valide.')}</small>
       </>}
       <p>{tr('Nessun costo API. I modelli elaborano il testo su questo PC senza rete o strumenti esterni.')}</p>
-      <dl className="rt-facts">
-        <div><dt>{tr('Passaggi')}</dt><dd>{v.steps.length}</dd></div>
-        <div><dt>{tr('Budget della routine')}</dt><dd>{tokens(v.budget)}</dd></div>
-        {s.profile.mode==='advanced' && <div><dt>{tr('Priorità')}</dt><dd>{v.priority}</dd></div>}
-      </dl>
-      <small>{tr('Il budget copre input e risposte di tutti i passaggi. Il consumo effettivo dipende dal testo generato.')}</small>
       <section className="rt-inspect">
         <h3>{tr('Obiettivo')}</h3>
         <pre className="rt-text" tabIndex={0} dir="auto">{v.goal}</pre>
@@ -95,12 +94,21 @@ function ReviewDialog({s,review,close,start}:{
         </details> : <p dir="auto">{row.task}</p>}
         <small>{handoff(i,!!v.note)}</small>
         <strong>{row.modelName}</strong>
-        <small>{tr('Contesto')} · {tokens(row.context)} · {tr('Risposta massima')} · {tokens(row.limit)}</small>
         <details>
-          <summary>{tr('Istruzioni del modello')}</summary>
+          <summary>{tr('Istruzioni e limiti del modello')}</summary>
+          <small>{tr('Contesto')} · {tokens(row.context)} · {tr('Risposta massima')} · {tokens(row.limit)}</small>
           <pre className="rt-text" tabIndex={0} dir="auto">{row.system}</pre>
         </details>
       </section>)}
+      <details className="rt-limits">
+        <summary>{tr('Limiti della routine')}</summary>
+        <dl className="rt-facts">
+          <div><dt>{tr('Passaggi')}</dt><dd>{v.steps.length}</dd></div>
+          <div><dt>{tr('Limite complessivo')}</dt><dd>{tokens(v.budget)}</dd></div>
+          {s.profile.mode==='advanced' && <div><dt>{tr('Priorità')}</dt><dd>{v.priority}</dd></div>}
+        </dl>
+        <small>{tr('Il limite include le istruzioni, i testi ricevuti e le risposte di tutti gli agenti.')}</small>
+      </details>
       <p>{footnote(v.saveNote)}</p>
       <small>{tr('Se un passaggio fallisce, la routine si ferma. Ogni nuova esecuzione richiede un’altra conferma.')}</small>
       {sent ? <small>{tr('Controlla il registro prima di ripetere una richiesta.')}</small> :
@@ -121,11 +129,13 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
   const page = route.use()
   const recovered = recoverPlan(continuity.offered(page,s.project),s.project,s.notes)
   const [coordinated, setCoordinated] = useState(()=>recovered ? undefined : coordinatedPlan(s))
-  const [unresolved, setUnresolved] = useState(recovered?.missingNote ?? false)
+  const [target] = useState(()=>page.view==='automations' ? page.target : undefined)
+  const [unresolved, setUnresolved] = useState(()=>recovered?.missingNote ??
+    (!coordinated && !!target?.startsWith('note:') && !initialNote(s,target)))
   const [resumed, setResumed] = useState(!!recovered)
   const [draft, setDraft] = useState<Plan>(()=>recovered?.plan ?? coordinated ?? ({
     project:s.project,goal:initialGoal,saveNote:false,steps:template(0,tr),
-    note:initialNote(s,route.get().view==='automations' ? route.get().target : undefined)
+    note:initialNote(s,target)
   }))
   const [custom, markCustom] = useState(recovered?.custom ?? !!coordinated)
   const [stamp, mark] = useState<Stamp|undefined>(recovered?.stamp)
@@ -142,8 +152,9 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
   useLayoutEffect(()=>{
     if (protectedPlan) return protectPlan(page)
   }, [page, protectedPlan])
-  const [linked] = useState(()=>historyLink(s,route.get().view==='automations' ? route.get().target : undefined))
+  const [linked] = useState(()=>historyLink(s,target))
   const [requested, viewRun] = useState<string | undefined>(linked?.run)
+  const unavailableLink = !!target?.startsWith('job:') && !linked && !requested
   const [request, track] = useState<Request>()
   const [locate, jump] = useState(0)
   const [edition, advance] = useState(0)
@@ -158,16 +169,25 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
     summary.current?.focus({preventScroll:true})
     summary.current?.scrollIntoView({block:'start'})
   }
+  const showEditor = () => {
+    // Let the confirmation dialog release focus before returning to the editor.
+    window.requestAnimationFrame(()=>{
+      editor.current?.focus({preventScroll:true})
+      editor.current?.scrollIntoView({block:'start'})
+    })
+  }
   const focusRow = useRef<number|null>(null)
   const advanced = s.profile.mode === 'advanced'
+  const projectLabel = projectPath(s)
   const profiles = agents(s,tr), notes = availableNotes(s)
   const source = notes.find(n=>n.id===draft.note)
   useSetupSource('routine',()=>busy || lock.current || !!review ? null :
     planCard(draft,source,baseline,custom,stamp,unresolved))
   const missing = 'La nota è cambiata o non è disponibile. Sceglila di nuovo o continua senza nota.'
-  const problem = outdated ? 'Il modello è cambiato. Riaprilo o salva una copia.' :
+  const problem = outdated ? 'Il piano è cambiato. Riaprilo o salva una copia.' :
     unresolved ? missing : issue(s,draft)
-  const here = () => alive.current && snapshot.get()?.project === draft.project
+  const owner = routineOwner(s)
+  const here = () => alive.current && routineOwner(snapshot.get())===owner
   const size = bytes(draft.goal.trim())
   const suggestion = useMemo<{input?:Plan; reason:string}>(()=>{
     if (!draft.goal.trim()) return {reason:''}
@@ -194,7 +214,7 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
     const unwatch = watchRoutineExit(next=>{
       if (!here()) return false
       if (fileBusy) {
-        notify('Attendi il completamento dell’operazione sul modello.')
+        notify('Attendi il completamento dell’operazione sul piano.')
         return true
       }
       confirmAction(tr('Modifiche non salvate'),tr('Uscendo perderai le modifiche alla bozza.'),
@@ -210,7 +230,10 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
       focusRow.current = null
     }
   },[draft.steps])
-  useEffect(()=>{if(requested) history.current?.focus()},[requested,locate])
+  const showHistory = useCallback(()=>{
+    history.current?.focus({preventScroll:true})
+    history.current?.scrollIntoView({block:'start'})
+  },[])
   useEffect(()=>{
     if (review && (outdated || review.edition!==edition)) {
       setReview(undefined)
@@ -228,8 +251,10 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
     rememberPrevious(undefined)
     advance(n=>n+1)
     setDraft(plan)
+    // Saving only writes goal and steps. It cannot resolve a missing note.
     setResumed(false)
-    setUnresolved(false)
+    if (next || !source) setUnresolved(false)
+    if (next && focusRow.current===null) showEditor()
     remember(signature(plan))
     markCustom(!!source)
   }
@@ -269,9 +294,9 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
       remember(signature({goal:'',steps:template(0,tr)}))
       edit(plan)
       markCustom(true)
-      editor.current?.focus()
+      showEditor()
     }
-    if (custom || draft.goal.trim() || draft.note || draft.saveNote) {
+    if (dirty || custom || unresolved || draft.goal.trim() || draft.note || draft.saveNote) {
       confirmAction(tr('Sostituire il piano corrente?'),tr('Riprendi obiettivo e passaggi. Seleziona di nuovo la nota e il salvataggio.'),tr('Sostituisci'),replace)
     } else replace()
   }
@@ -351,51 +376,38 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
         try { await change('model.use',{id,project:s.project,scope:'routine'}) }
         finally { if(here()) selectModel(false) }
       }}/>
-  ) : <Button className="plain" disabled={busy} onClick={()=>go('hub')}>{tr('Scegli modello')}<ArrowRight size={16}/></Button>
+  ) : <Button primary disabled={busy} onClick={()=>go('hub')}>{tr('Apri Model Hub…')}<ArrowRight size={16}/></Button>
 
   return <>
     <PageHead title={tr('Automazioni')}>
       <DailySummary/>
-      <Button onClick={()=>history.current?.focus()}><History size={17}/>{tr('Esecuzioni recenti')}</Button>
-      <Button onClick={()=>exitRoutine(()=>go('agents','live'))}><Eye size={17}/>{tr('Live View')}</Button>
-      <Button disabled={s.stopped} onClick={()=>change('global',{action:'stop'},'Arresto globale attivo')}
-        hint={tr('Ferma il motore, annulla le richieste in coda e mette in pausa i trasferimenti. Riabilita manualmente le attività.')}>
-        <Square size={15}/>{tr('Arresta tutto')}
-      </Button>
+      <Button onClick={showHistory}><History size={16} aria-hidden/>{tr('Cronologia e risultati')}</Button>
     </PageHead>
-    {advanced && <ConfigBar routineModel={modelPicker}/>}
     <div className="rt-workspace">
       <div className="rt-layout">
         <section className="panel rt-editor" ref={editor} tabIndex={-1} aria-label={tr('Piano della routine')}>
           <div className="rt-line">
-            <h2><Layers3 size={22} aria-hidden/>{tr('Piano della routine')}</h2>
-            <span className="rt-badge">{tr('Solo locale')}</span>
+            <h2>{tr('Cosa vuoi automatizzare?')}</h2>
+            <Button className="small rt-skip" onClick={showSummary}>
+              {tr('Esecuzione locale')}<ArrowDown size={15} aria-hidden/>
+            </Button>
           </div>
           {resumed
             ? <p role="status">{tr('Piano ripristinato. Scegli di nuovo se salvare il risultato come nota.')}</p>
             : coordinated ? <p role="status" data-coordinated-plan="">{tr('Bozza del coordinatore. Rivedi i passaggi e il modello prima di confermare. Nessun lavoro avviato.')}</p>
-            : <p>{tr('Decidi cosa ottenere. Gli agenti lavorano in sequenza dopo la tua conferma.')}</p>}
-          <Button className="small rt-skip" onClick={showSummary}>
-            {tr('Esecuzione locale')}<ArrowDown size={16}/>
-          </Button>
-          {!advanced && <div className="rt-line rt-local">
-            <span>{tr('Modello locale del progetto')}</span>
-            {modelPicker}
-          </div>}
-          {s.connection?.active && <small>{tr('La chat rimane collegata. Le automazioni usano solo modelli sul PC.')}</small>}
-          <Personal s={s} plan={draft} active={stamp} dirty={dirty} disabled={busy} lock={setFileBusy} loaded={loaded}/>
-          <fieldset className="rt-fields" disabled={busy}>
-            <label>{tr('Obiettivo')}
-              <textarea rows={3} value={draft.goal} dir="auto" aria-invalid={size > 8000}
-                placeholder={tr('Trasforma gli appunti della riunione in una lista di azioni con responsabili e scadenze.')}
-                onChange={e=>edit({goal:e.target.value})}/>
-            </label>
-            {(advanced || size > 8000) && <small>{format(size)} / {format(8000)} B</small>}
-            <Ask request={request} busy={busy} blocked={outdated || !suggestion.input}
-              reason={suggestion.reason} ask={()=>inspect(true)} undo={undo ? restore : undefined}
-              locate={()=>{if(request){viewRun(request.id);jump(n=>n+1)}}}/>
-            <label>{tr('Nota di partenza')}
+            : stamp ? <p role="status">
+              {tr('In modifica')} · <strong><bdi>{stamp.name}</bdi></strong> · v{stamp.rev}
+              {dirty && <> · {tr('Modifiche non salvate')}</>}
+            </p>
+            : <p>{tr('Descrivi il risultato, poi scegli un piano o crea i passaggi da zero.')}</p>}
+          <fieldset className="rt-fields" aria-label={tr('Piano della routine')} disabled={busy}>
+            <textarea rows={3} value={draft.goal} dir="auto" aria-label={tr('Obiettivo')} aria-invalid={size > 8000}
+              placeholder={tr('Trasforma gli appunti della riunione in una lista di azioni con responsabili e scadenze.')}
+              onChange={e=>edit({goal:e.target.value})}/>
+            {size>=7200 && <small>{format(size)} / {format(8000)} B</small>}
+            <label className="rt-source">{tr('Nota di partenza')}
               <Select label={tr('Nota di partenza')} value={draft.note??''} onChange={id=>edit({note:id || null})}
+                disabled={!notes.length && !draft.note}
                 items={[
                   ['',tr('Nessuna nota allegata')],
                   ...(draft.note && !source ? [[draft.note,tr('Nota non disponibile')]] as [string,string][] : []),
@@ -408,8 +420,8 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
             </div>}
             {source && <small>{tr('Solo il primo agente riceve la nota intera. Gli altri possono leggerne i dati nei risultati precedenti.')}</small>}
             <div className="rt-block">
-              <h3>{tr('Schemi modificabili')}</h3>
-              <div className="rt-templates">
+              <h3>{tr('Piano della routine')}</h3>
+              <div className="rt-templates" role="group" aria-label={tr('Piani modificabili')}>
                 {templates.map(([name,steps],i)=>{
                   const picked = draft.steps.length===steps.length &&
                     template(i,tr).every((step,k)=>step.agent===draft.steps[k].agent && step.task===draft.steps[k].task)
@@ -419,14 +431,18 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
                   </Button>
                 })}
               </div>
+              <Ask request={request} busy={busy} blocked={outdated || !suggestion.input}
+                reason={suggestion.reason} ask={()=>inspect(true)} undo={undo ? restore : undefined}
+                locate={()=>{if(request){viewRun(request.id);jump(n=>n+1)}}}/>
             </div>
             <div className="rt-line">
-              <h3>{tr('Passaggi')} · {draft.steps.length} / 8</h3>
+              <h3>{tr('Passaggi')} <span>· {draft.steps.length}</span></h3>
               <Button className="small" disabled={draft.steps.length>=8}
                 onClick={()=>updateSteps([...draft.steps,{agent:'A01',task:''}],draft.steps.length)}>
                 <Plus size={16}/>{tr('Aggiungi passaggio')}
               </Button>
             </div>
+            {draft.steps.length===8 && <small>{tr('Scegli da uno a otto passaggi.')}</small>}
             <ol className="rt-list rt-sequence">
               {draft.steps.map((row,i)=>{
                 const profile = profiles.find(a=>a.id===row.agent)
@@ -452,52 +468,59 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
                     <textarea data-task="" rows={2} dir="auto" value={row.task}
                       placeholder={tr('Descrivi il compito di questo agente.')} aria-label={tr('Compito del passaggio {n}',{n})}
                       aria-invalid={length>4000} onChange={e=>updateStep(i,{task:e.target.value})}/>
-                    {(advanced || !profile?.model || length>4000) && <div className="rt-line">
-                      <small>{profile ? profile.model || tr('Scegli modello') : tr('Agente non disponibile')}</small>
-                      <small>{format(length)} / {format(4000)} B</small>
-                    </div>}
-                    {profile && !profile.model && profile.modelId && profile.modelId!==s.settings.model &&
-                      <small>{tr('Sostituisci gli agenti non disponibili.')}</small>}
-                    {advanced && <small>{handoff(i,!!source)}</small>}
+                    {!profile ? <small>{tr('Agente non disponibile')}</small> :
+                      profile.modelId && profile.modelId!==s.settings.model &&
+                      <small>{profile.model || tr('Sostituisci gli agenti non disponibili.')}</small>}
+                    {length>=3600 && <small>{format(length)} / {format(4000)} B</small>}
                   </div>
                 </li>
               })}
             </ol>
           </fieldset>
-          {draft.steps.length >= 3 && <Button className="small plain" onClick={showSummary}>
-            <Eye size={16}/>{tr('Esecuzione locale')}
-          </Button>}
         </section>
 
         <aside className="rt-side" aria-label={tr('Esecuzione locale')}>
           <section className="panel rt-summary" tabIndex={-1} ref={summary} aria-label={tr('Esecuzione locale')}>
             <h2>{tr('Esecuzione locale')}</h2>
-            <strong>{localTitle(getProject(s).name)}</strong>
-            <div className="rt-route" aria-label={tr('Ordine degli agenti')}>
-              {draft.steps.map((row,i)=><span key={i}>
-                {i>0 && <ArrowRight size={14} aria-hidden/>}
-                {profiles.find(a=>a.id===row.agent)?.name || tr('Agente non disponibile')}
-              </span>)}
+            <div className="rt-line">
+              <small>{tr('Progetto')}</small>
+              <strong><bdi>{projectLabel}</bdi></strong>
             </div>
-            <p>{tr('Ogni agente riceve il risultato di quello precedente. Nessun accesso alla rete o a strumenti esterni.')}</p>
-            <div className="rt-line"><small>{tr('Budget della routine')}</small><strong>{tokens(s.settings.budget)}</strong></div>
-            <label className="check">
-              <input disabled={busy} type="checkbox" checked={draft.saveNote} onChange={e=>edit({saveNote:e.target.checked})}/>
-              {tr('Salva il risultato come nuova nota')}
-            </label>
-            <small>{footnote(draft.saveNote)}</small>
+            <div className="rt-local">
+              <span>{s.models.length ? tr('Modello locale del progetto') : tr('Nessun modello installato')}</span>
+              {modelPicker}
+              {s.connection?.active && <small>{tr('La chat rimane collegata. Le automazioni usano solo modelli sul PC.')}</small>}
+              {advanced && s.models.length>0 && <Button className="small plain" disabled={busy || !!s.connection?.pending}
+                onClick={()=>open('settings',settingsTarget(s,true))}>
+                <SlidersHorizontal size={15} aria-hidden/>{tr('Parametri del progetto')}
+              </Button>}
+            </div>
+            <small>{tr('Ogni agente riceve il risultato di quello precedente. Nessun accesso alla rete o a strumenti esterni.')}</small>
+            <div className="rt-block">
+              <label className="check">
+                <input disabled={busy} type="checkbox" checked={draft.saveNote} onChange={e=>edit({saveNote:e.target.checked})}/>
+                {tr('Salva il risultato come nuova nota')}
+              </label>
+              <small>{footnote(draft.saveNote)}</small>
+            </div>
             {failure && <div role="alert" ref={alertRef} className="callout">{failure}</div>}
-            {problem && <small>{tr(problem)}</small>}
-            {!s.models.length && <Button disabled={busy} onClick={()=>go('hub')}>{tr('Apri Model Hub…')}<ArrowRight size={16}/></Button>}
-            {advanced && <Button className="small plain" onClick={()=>exitRoutine(()=>go('settings'))}>{tr('Impostazioni')}<ArrowRight size={16}/></Button>}
-            <Button primary disabled={!!problem || busy} onClick={()=>inspect()}><Eye size={17}/>{tr('Anteprima e costi')}</Button>
+            <small role="status">{problem ? tr(problem) : tr('Potrai controllare ogni passaggio prima di confermare l’avvio.')}</small>
+            <Button primary={!!s.models.length} disabled={!!problem || busy} onClick={()=>inspect()}>
+              {tr('Rivedi il piano')}<ArrowRight size={16} aria-hidden/>
+            </Button>
           </section>
-          <section ref={history} tabIndex={-1} className="rt-jump" aria-label={tr('Esecuzioni recenti')}>
-            <RunHistory s={s} requested={requested} requestedJob={linked?.job} onReuse={loadPlan} dirty={dirty} disabled={busy} planner={planner}/>
-            <Button className="small plain" onClick={()=>editor.current?.focus()}><ArrowUp size={15}/>{tr('Torna al piano')}</Button>
-          </section>
+          <Personal s={s} reveal={target==='saved'} projectLabel={projectLabel} plan={draft} active={stamp} dirty={dirty} disabled={busy} lock={setFileBusy} loaded={loaded}/>
         </aside>
       </div>
+      <section ref={history} tabIndex={-1} className="rt-jump" aria-label={tr('Esecuzioni recenti')}>
+        <div className="rt-line">
+          <Button className="small plain" onClick={showEditor}><ArrowUp size={15} aria-hidden/>{tr('Torna al piano')}</Button>
+          <small>{tr('Progetto')} · <bdi>{projectLabel}</bdi></small>
+          <Button className="small plain" onClick={()=>exitRoutine(()=>go('agents','live'))}><Eye size={15} aria-hidden/>{tr('Live View')}</Button>
+        </div>
+        <RunHistory s={s} requested={requested} requestedJob={requested===linked?.run ? linked?.job : undefined}
+          unavailableLink={unavailableLink} onLocated={showHistory} onReuse={loadPlan} dirty={dirty} disabled={busy} planner={planner}/>
+      </section>
     </div>
     {review && <ReviewDialog s={s} review={review} close={()=>setReview(undefined)} start={start}/>}
   </>
@@ -505,9 +528,7 @@ function Builder({s,initialGoal}:{s:State;initialGoal:string}) {
 
 export default function Routines({initialGoal=''}:{initialGoal?:string}) {
   const s = useStateData()
-  // A restored library may have the same project and chat identifiers.
-  // Changing the GGUF inside this editor still keeps the editable draft.
-  const owner = JSON.stringify([s.profile.id, !!s.personalProfile, !!s.restored, s.project, s.chat])
+  const owner = routineOwner(s)
   const [origin, setOrigin] = useState(()=>({owner,goal:initialGoal}))
   useEffect(()=>{
     if (owner!==origin.owner) setOrigin({owner,goal:''})

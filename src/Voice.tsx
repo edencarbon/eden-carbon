@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { acceptChoice, confirmedFields, pendingSwitch } from './model-memory/chatSession'
 import { useVoiceUpdate } from './voice/useVoiceUpdate'
-import { VoiceCheckHint, VoiceSetup } from './voice/VoiceSetup'
-import { canUseSpeech, reviewedSpeech } from './setup/voice-recheck'
+import { VoiceCheckHint, VoiceSetup, voiceInventoryError } from './voice/VoiceSetup'
+import { canUseSpeech, needsVoiceCheck, reviewedSpeech } from './setup/voice-recheck'
 import { speechText } from './voice/speechText'
 import { openVoiceModelRoute, voiceModelRoute } from './voice/modelRoute'
 import {
-  AudioLines,
+  ArrowRight,
   Check,
   Clock3,
   Mic,
   MicOff,
+  Phone,
   RefreshCw,
   Send,
   ShieldCheck,
@@ -40,6 +41,7 @@ import {
 import { Button, PageHead, Select } from './ui'
 import { language, languages, localTitle, tr } from './i18n'
 import type { State } from './types'
+import type { ServicePreview } from './chatcontext/ConversationPreview'
 import { Session, type Measurements } from './voice/session'
 import { callTarget, selectSpeech, type Turn } from './voice/call'
 import { DeviceControls, ResponseTime, useVoiceDevices } from './voice/Devices'
@@ -59,6 +61,7 @@ const clock = (s: number) => Math.floor(s / 60) + ':' + String(s % 60).padStart(
 const message = (e: unknown) => tr(e instanceof Error ? e.message : String(e))
 const locale = (locale: string) => languages.find(([code]) => code === locale)?.[1] || locale
 const emptyMeter: Meter = { ms: 0, level: 0 }
+const supportsCapture = () => !!navigator.mediaDevices?.getUserMedia && !!window.AudioWorkletNode
 
 // Only EDEN's own local Basalt instance may receive a reviewed transcript.
 // A manual connector can use the same engine name or loopback address.
@@ -105,6 +108,7 @@ function VoiceWorkspace({ s }: { s: State }) {
   type HoldTrigger = `pointer:${number}` | `key:${string}`
   const hold = useRef<HoldTrigger | null>(null)
   const heading = useRef<HTMLElement>(null)
+  const setupHeading = useRef<HTMLHeadingElement>(null)
   const readFrom = useRef<HTMLButtonElement | null>(null)
   const partial = chunks.use()
   const job = response && s.jobs.find((j) => j.id === response.id && j.kind === 'chat' && j.spec.message === response.message)
@@ -124,6 +128,7 @@ function VoiceWorkspace({ s }: { s: State }) {
   const options = { reader, recognizer, language: lang, rate, input: devices.input, output: devices.output, volume }
   const authorized = !!session
   const configureVoice = !authorized && availableSpeech && (!availableSpeech.reader || !availableSpeech.recognizer)
+  const checkNeeded = !!inventory && needsVoiceCheck(s.profile.id)
   useVoiceUpdate(s, !starting && !authorized && !busy, () => { void load() })
   function changeLanguage(id: string) {
     const code = languages.find(([key]) => key === id)?.[0]
@@ -139,7 +144,10 @@ function VoiceWorkspace({ s }: { s: State }) {
     changeLanguage(recognizers.find((e) => e.id === id)?.lang || lang)
     selectRecognizer(id)
   }
-  const micReady = !!navigator.mediaDevices?.getUserMedia && !!window.AudioWorkletNode
+  const micReady = supportsCapture()
+  useEffect(() => {
+    if (!authorized && !micReady) enableListen(false)
+  }, [authorized, micReady])
   const voice = voices.find((x) => x.id === reader)
   const matchingLocale =
     voice?.lang === (selected?.lang || lang) && languages.some(([code]) => code === voice.lang)
@@ -159,7 +167,26 @@ function VoiceWorkspace({ s }: { s: State }) {
   const jobBusy = active || queued || recovering
   const status = starting ? 'Autorizzazione in corso' : jobBusy && !busy ? 'Risposta locale in corso' : phases[stage]
   const toRead = (session?.rights.output ?? read) && !!reader
-  const canListen = (session?.rights.input ?? listen) && !!recognizer
+  const canListen = (session?.rights.input ?? (micReady && listen)) && !!recognizer
+  const voiceState = s.stopped ? 'Non disponibile' : s.paused ? 'In pausa'
+    : loading ? 'Verifica in corso' : !inventory ? (error ? 'Verifica non riuscita' : 'Da verificare') : undefined
+  const availability = (present: boolean) => tr(voiceState || (present ? 'Disponibile' : 'Da configurare'))
+  // Chat reviews its own language, model and permissions. This page can
+  // explain missing prerequisites, but it never grants access for a call.
+  function callStatus() {
+    if (voiceState) return voiceState
+    if (!micReady) return 'Acquisizione audio non disponibile su questo PC'
+    if (!availableSpeech?.recognizer) return availableSpeech?.reader
+      ? 'Per chiamare, configura la dettatura in {language}.'
+      : 'Per parlare in {language} servono sia la dettatura sia una voce di lettura.'
+    if (!availableSpeech.reader) return 'Puoi già dettare. Per chiamare, aggiungi una voce di lettura in {language}.'
+    if (activeChat(s)) return 'Attendi la fine della risposta in chat.'
+    if (s.connection?.pending) return 'Attendi la fine dell’operazione in corso'
+    if (!target) return s.connection?.active ? 'Disconnetti il servizio collegato per usare la chat locale.' : 'Modello richiesto'
+    if (s.previousManaged && !s.connection?.active) return 'Basalt è scollegato. Conferma il modello prima di avviare la chiamata.'
+    if (getChat(s).draft || getChat(s).refs.length) return 'Completa prima la bozza esistente nella chat.'
+    return 'Chiamata disponibile in {language}.'
+  }
   async function load() {
     if (pendingGrant.current || owner.current) return
     const serial = ++inventoryRequest.current
@@ -258,12 +285,14 @@ function VoiceWorkspace({ s }: { s: State }) {
       now?.profile.id === s.profile.id && now.project === project && now.chat === chat && !now.stopped && !now.paused
   }
   async function begin() {
-    if ((!toRead && !canListen) || !inScope() || !document.hasFocus() || modal.get().length ||
+    // Capture support can disappear between selecting dictation and granting access.
+    const rights = { input: canListen && supportsCapture(), output: toRead }
+    if (canListen && !rights.input) enableListen(false)
+    if ((!rights.output && !rights.input) || !inScope() || !document.hasFocus() || modal.get().length ||
       !inventory || loading || pendingGrant.current || owner.current ||
-      !canUseSpeech(s.profile.id, canListen ? recognizer : '', toRead ? reader : '')) return
+      !canUseSpeech(s.profile.id, rights.input ? recognizer : '', rights.output ? reader : '')) return
     const token = ++revision.current
     const requestedAt = performance.now()
-    const rights = { input: canListen, output: toRead }
     warn('')
     pendingGrant.current = true
     setStarting(true)
@@ -467,7 +496,7 @@ function VoiceWorkspace({ s }: { s: State }) {
     const generation = revision.current
     const { id, binding } = target
     const reviewed = binding ? undefined : pendingSwitch(s)
-    const request = { project, chat, text: prompt, refs: [] }
+    const request = { project, chat, text: prompt, refs: [], history: false }
     function sameDestination() {
       if (!inScope()) return false
       const now = current()
@@ -475,6 +504,7 @@ function VoiceWorkspace({ s }: { s: State }) {
       const row = now.chats.find((entry) => entry.id === chat)
       return owner.current === session && !!session?.valid && generation === revision.current &&
         now.profile.locale === s.profile.locale && latest?.id === id && latest?.binding === binding &&
+        now.settings.task === s.settings.task && now.settings.instructions === s.settings.instructions &&
         (!!binding || pendingSwitch(now) === reviewed && now.previousManaged?.ticket === s.previousManaged?.ticket) &&
         !activeChat(now) && !!row && !row.draft && !row.refs.length
     }
@@ -483,7 +513,8 @@ function VoiceWorkspace({ s }: { s: State }) {
         throw Error('Le impostazioni della chat sono cambiate. Verifica e conferma di nuovo.')
     }
     checkTarget()
-    let approval: {connection:string; history:false; digest:string; consent:true} | undefined
+    let approval: {connection:string; digest:string; consent:true} | undefined
+    let instructions = ''
     if (binding) {
       const currentPreview = () => reviewHere() && sameDestination()
       pendingPreview.current = currentPreview
@@ -491,13 +522,19 @@ function VoiceWorkspace({ s }: { s: State }) {
       try {
         // Native preview only. A transcript never expands to prior messages,
         // reference material, audio samples or a provider selected elsewhere.
-        const preview = await api<{text:string;digest:string}>('connection.preview', {
-          ...request, connection: binding, history: false,
+        const preview = await api<Omit<ServicePreview, 'connection'>>('connection.preview', {
+          ...request, connection: binding,
         })
         if (pendingPreview.current !== currentPreview || !currentPreview()) return
-        if (preview.text !== prompt || !/^[a-f0-9]{64}$/.test(preview.digest))
+        const rows = preview.messages
+        if (!Array.isArray(rows) || rows.length !== 2 ||
+          rows[0]?.role !== 'system' || typeof rows[0].content !== 'string' || !rows[0].content.trim() ||
+          rows[1]?.role !== 'user' || rows[1].content !== prompt ||
+          preview.historyIncluded !== 0 || preview.historyOmitted !== 0 || preview.edenTools !== false ||
+          typeof preview.digest !== 'string' || !/^[a-f0-9]{64}$/.test(preview.digest))
           throw Error('Le impostazioni della chat sono cambiate. Verifica e conferma di nuovo.')
-        approval = { connection: binding, history: false, digest: preview.digest, consent: true }
+        instructions = rows[0].content
+        approval = { connection: binding, digest: preview.digest, consent: true }
       } catch (error) {
         if (pendingPreview.current !== currentPreview || !currentPreview()) return
         throw error
@@ -509,12 +546,19 @@ function VoiceWorkspace({ s }: { s: State }) {
     open('confirm', {
       voiceRef: review.current,
       title: tr('Inviare alla chat locale?'),
-      details: tr('Solo il testo verrà salvato nella chat {chat} e inviato a {model} su questo PC.', {
-        chat: title,
-        model: model || '',
-      }) +
-        '\n\n' +
-        prompt,
+      details: <>
+        {tr('Il messaggio verrà salvato nella chat {chat}. {model} lo riceverà su questo PC senza audio né messaggi precedenti.', {
+          chat: title, model: model || '',
+        })}
+        <span className="voice-review-part">
+          <strong>{tr('Messaggio')}</strong>
+          <span data-voice-review="message">{prompt}</span>
+        </span>
+        {instructions && <span className="voice-review-part">
+          <strong>{tr('Istruzioni effettive del modello')}</strong>
+          <span data-voice-review="instructions">{instructions}</span>
+        </span>}
+      </>,
       ok: tr('Invia alla chat locale'),
       onAccept: async () => {
         if (submitted) return
@@ -557,7 +601,7 @@ function VoiceWorkspace({ s }: { s: State }) {
         ) : (
           <Button disabled={loading} onClick={load}>
             <RefreshCw size={17} />
-            {tr('Aggiorna voci')}
+            {tr(!inventory && error ? 'Riprova' : 'Aggiorna voci')}
           </Button>
         )}
       </PageHead>
@@ -565,6 +609,7 @@ function VoiceWorkspace({ s }: { s: State }) {
         {!authorized && inventory && <VoiceCheckHint disabled={loading || starting}/>}
         {error && (
           <div className="voice-alert" role="alert">
+            {!inventory && <p>{tr(voiceInventoryError)}</p>}
             {error}
           </div>
         )}
@@ -600,10 +645,7 @@ function VoiceWorkspace({ s }: { s: State }) {
             </header>
             {!authorized ? (
               <div className="voice-intro">
-                <div className="voice-symbol">
-                  <AudioLines size={31} />
-                </div>
-                <h2>{tr('Parla o ascolta sul tuo PC')}</h2>
+                <h2>{tr('Dettatura e lettura')}</h2>
                 <p>
                   {tr(
                     'Scegli cosa autorizzare per 20 minuti. Il microfono parte solo quando premi un pulsante di registrazione.',
@@ -613,13 +655,16 @@ function VoiceWorkspace({ s }: { s: State }) {
                   <label>
                     <input
                       type="checkbox"
-                      checked={listen}
-                      disabled={!recognizer || starting || s.stopped || s.paused}
+                      checked={canListen}
+                      disabled={!micReady || !recognizer || starting || s.stopped || s.paused}
                       onChange={(e) => enableListen(e.target.checked)}
                     />
-                    <span>
+                    <span className="voice-purpose">
                       <strong>{tr('Riconoscimento audio locale')}</strong>
                       <small>{tr('Trascrivi la voce e correggi il testo prima di inviarlo.')}</small>
+                    </span>
+                    <span className="voice-availability" data-voice-input-state="">
+                      {micReady ? availability(!!recognizer) : tr('Non disponibile')}
                     </span>
                   </label>
                   <label>
@@ -629,25 +674,17 @@ function VoiceWorkspace({ s }: { s: State }) {
                       disabled={!reader || starting || s.stopped || s.paused}
                       onChange={(e) => enableRead(e.target.checked)}
                     />
-                    <span>
+                    <span className="voice-purpose">
                       <strong>{tr('Lettura a voce alta')}</strong>
                       <small>{tr('Ascolta solo il testo o la risposta che scegli.')}</small>
                     </span>
+                    <span className="voice-availability" data-voice-output-state="">{availability(!!reader)}</span>
                   </label>
                 </div>
-                {nextModel && <div className="voice-block" data-voice-model="">
-                  <small id="voice-model-info" data-voice-route-hint="">
-                    {tr(nextModel.hint || 'Per inviare una trascrizione scegli prima un modello locale. Puoi provare la voce anche senza modello.')}
-                  </small>
-                  <div className="voice-row">
-                    <Button className="small" disabled={loading || starting} aria-describedby="voice-model-info"
-                      data-voice-route={nextModel.to} onClick={() => openVoiceModelRoute(nextModel.to)}>
-                      {tr(nextModel.label)}
-                    </Button>
-                    {nextModel.to === 'memory' && s.managedInstalled && <Button className="small" disabled={loading || starting}
-                      data-voice-managed="" onClick={() => go('connections', 'managed')}>{tr('Gestisci Basalt')}</Button>}
-                  </div>
-                </div>}
+                {configureVoice && !checkNeeded && <Button className="small voice-setup-jump" disabled={loading || starting}
+                  onClick={() => setupHeading.current?.focus()}>
+                  {tr('Configura voce')}<ArrowRight size={15} aria-hidden/>
+                </Button>}
                 <Button primary disabled={(!toRead && !canListen) || s.stopped || s.paused || loading || starting} onClick={begin}>
                   <ShieldCheck size={18} />
                   {tr('Autorizza sessione')}
@@ -655,9 +692,34 @@ function VoiceWorkspace({ s }: { s: State }) {
                 <small>
                   {tr('Se lasci o nascondi questa schermata, la sessione termina e il testo non inviato si cancella. EDEN non salva l’audio.')}
                 </small>
-                {inventory && !recognizer && !reader && (
-                  <Button onClick={() => go('chat')}>{tr('Apri chat')}</Button>
-                )}
+                <section className="voice-block voice-call" aria-labelledby="voice-call-heading">
+                  <div className="voice-row">
+                    <h2 id="voice-call-heading"><Phone size={17} aria-hidden/>{tr('Chiamata locale')}</h2>
+                    <Button className="small" disabled={starting} onClick={() => go('chat')} data-open-voice-chat=""
+                      aria-describedby="voice-call-status">
+                      {tr('Apri chat')}<ArrowRight size={16} aria-hidden/>
+                    </Button>
+                  </div>
+                  <div className="voice-availability" id="voice-call-status" role="status" aria-atomic="true">
+                    {tr(callStatus(), { language: locale(lang) })}
+                  </div>
+                  <p>{tr('Per conversare a voce, scegli «Chiamata» in Chat. La chiamata richiede un consenso separato.')}</p>
+                  {lang !== language() && !voiceState && !configureVoice && micReady &&
+                    <small>{tr('Nella finestra della chiamata scegli {language}.', { language: locale(lang) })}</small>}
+                  {nextModel ? <div className="voice-model" data-voice-model="">
+                    <small id="voice-model-info" data-voice-route-hint="">
+                      {tr(nextModel.hint || 'Per inviare una trascrizione scegli prima un modello locale. Puoi provare la voce anche senza modello.')}
+                    </small>
+                    <div className="voice-row">
+                      <Button className="small" disabled={loading || starting} aria-describedby="voice-model-info"
+                        data-voice-route={nextModel.to} onClick={() => openVoiceModelRoute(nextModel.to)}>
+                        {tr(nextModel.label)}
+                      </Button>
+                      {nextModel.to === 'memory' && s.managedInstalled && <Button className="small" disabled={loading || starting}
+                        data-voice-managed="" onClick={() => go('connections', 'managed')}>{tr('Gestisci Basalt')}</Button>}
+                    </div>
+                  </div> : model && <small>{tr('Modello locale')} · {model}</small>}
+                </section>
               </div>
             ) : (
               <>
@@ -813,12 +875,11 @@ function VoiceWorkspace({ s }: { s: State }) {
             )}
           </article>
           <aside className="voice-options">
-            <h2>{tr('Dispositivi e lingua')}</h2>
+            <h2>{tr(authorized ? 'Dispositivi e lingua' : 'Lingua e voci')}</h2>
             {(!authorized || session?.rights.input) && (
               <>
                 {inventory && (
                   <div className="voice-block">
-                    <h3>{tr('Dettatura offline')}</h3>
                     <label>
                       {tr('Lingua della dettatura')}
                       <Select
@@ -830,26 +891,30 @@ function VoiceWorkspace({ s }: { s: State }) {
                       />
                     </label>
                     {recognizers.length || inventory.whisper ? (
-                      <Select
-                        label={tr('Motore di dettatura')}
-                        disabled={busy || jobBusy || loading || starting}
-                        value={recognizer}
-                        onChange={changeRecognizer}
-                        items={[
-                          ...(!recognizer ? [['', tr('Scegli un motore in un’altra lingua')] as [string, string]] : []),
-                          ...(inventory.whisper
-                            ? [['whisper', 'Whisper Tiny · CPU'] as [string, string]]
-                            : []),
-                          ...recognizers.map(
-                            (e) => [e.id, e.id.startsWith('whisper-turbo:') ?
-                              e.name + ' · ' + locale(e.lang) :
-                              'Windows · ' + locale(e.lang) + ' · ' + e.name] as [string, string],
-                          ),
-                        ]}
-                      />
+                      <label>
+                        {tr('Motore di dettatura')}
+                        <Select
+                          label={tr('Motore di dettatura')}
+                          disabled={busy || jobBusy || loading || starting}
+                          value={recognizer}
+                          onChange={changeRecognizer}
+                          items={[
+                            ...(!recognizer ? [['', tr('Scegli un motore in un’altra lingua')] as [string, string]] : []),
+                            ...(inventory.whisper
+                              ? [['whisper', 'Whisper Tiny · CPU'] as [string, string]]
+                              : []),
+                            ...recognizers.map(
+                              (e) => [e.id, e.id.startsWith('whisper-turbo:') ?
+                                e.name + ' · ' + locale(e.lang) :
+                                'Windows · ' + locale(e.lang) + ' · ' + e.name] as [string, string],
+                            ),
+                          ]}
+                        />
+                      </label>
                     ) : (
                       <p>
-                        {tr('Nessun riconoscitore compatibile. Puoi scrivere e usare la lettura locale.')}
+                        {tr(reader ? 'Nessun riconoscitore compatibile. Puoi scrivere e usare la lettura locale.'
+                          : 'Dettatura locale non disponibile per questa lingua')}
                       </p>
                     )}
                     {authorized && canListen && (
@@ -884,7 +949,8 @@ function VoiceWorkspace({ s }: { s: State }) {
                     ]}
                   />
                 ) : (
-                  <p>{tr('Configura la trascrizione o la voce per la lingua scelta in Componenti.')}</p>
+                  <p>{tr(loading ? 'Verifica in corso' : !inventory ? 'Da verificare' :
+                    'Nessuna voce di lettura disponibile per la lingua scelta.')}</p>
                 )}
                 {authorized && reader && (
                   <>
@@ -916,8 +982,15 @@ function VoiceWorkspace({ s }: { s: State }) {
                 )}
               </div>
             )}
-            {configureVoice && <VoiceSetup language={lang} inputMissing={!availableSpeech.recognizer} whisperRepair={inventory?.whisperRepair}
-              readerMissing={!availableSpeech.reader} disabled={loading || starting}/>}
+            {configureVoice && <div className="voice-block voice-missing">
+              <h3 ref={setupHeading} tabIndex={-1}>{tr('Configura voce')}</h3>
+              <VoiceSetup language={lang} inputMissing={!availableSpeech.recognizer} whisperRepair={inventory?.whisperRepair}
+                readerMissing={!availableSpeech.reader} disabled={loading || starting}/>
+            </div>}
+            {!authorized && inventory && !configureVoice && !checkNeeded && !loading && <Button className="small plain voice-components" disabled={starting}
+              onClick={() => go('components', 'voice')}>
+              {tr('Componenti vocali')}<ArrowRight size={15} aria-hidden/>
+            </Button>}
             {authorized && ((canListen && toRead) || timing.input != null || timing.output != null) && (
               <div className="voice-block">
                 {canListen && toRead && (

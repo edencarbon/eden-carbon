@@ -20,7 +20,7 @@ import {
 import { api, exportText, fail, getProject, notify, refresh, useStateData } from './client'
 import { localTitle, tr } from './i18n'
 import { Button, Help, Select } from './ui'
-import { descriptionOf, editorHelp, pluginHelp, titleOf, upload } from './extensions/content'
+import { blocked, descriptionOf, editorHelp, pluginHelp, titleOf, upload } from './extensions/content'
 import { Editor, Instructions, Metadata, PackageDialog, Permissions, Remove } from './extensions/Dialogs'
 import { Runner } from './extensions/Runner'
 import { useIncoming } from './actionbridge/Incoming'
@@ -36,18 +36,6 @@ import type {
 import './extensions.css'
 
 type Filter = 'all' | 'installed' | 'enabled' | 'catalog'
-const stateLabel = (r?: ExtensionRow) =>
-  tr(
-    !r
-      ? 'Catalogo locale'
-      : r.enabled
-        ? r.manifest.kind === 'plugin'
-          ? 'Attivo'
-          : 'Attiva'
-        : r.manifest.kind === 'plugin'
-          ? 'Disattivato'
-          : 'Disattivata',
-  )
 const json = (manifest: ExtensionManifest) => JSON.stringify(manifest, null, 2)
 type Mode = { kind: ExtensionKind }
 export default function ExtensionsPanel({ kind }: Mode) {
@@ -74,6 +62,7 @@ function Panel({ kind, project }: Mode & { project: string }) {
   const [draft, editor] = useState<SkillDraft>()
   const [remove, askRemove] = useState<InvalidEntry>()
   const input = useRef<HTMLInputElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const active = useRef(true)
   const generation = useRef(0)
   const source = { project, kind }
@@ -110,21 +99,56 @@ function Panel({ kind, project }: Mode & { project: string }) {
       generation.current++
     }
   }, [kind, project])
+  const suspended = s.stopped || s.paused
+  const ready = installed.filter((item) => item.enabled)
+  const stateLabel = (r?: ExtensionRow) => tr(
+    pending ? 'Caricamento…' : error ? 'Stato da verificare' : !r ? 'Da installare' :
+      !r.enabled ? 'Da attivare' : suspended ? 'In pausa' : 'Disponibile ora'
+  )
   const merged: CatalogEntry[] = [
-    ...installed.map((item) => ({ manifest: item.manifest, installed: item })),
+    ...[...ready, ...installed.filter((item) => !item.enabled)]
+      .map((item) => ({ manifest: item.manifest, installed: item })),
     ...catalog
       .filter((pkg) => !installed.some((row) => row.manifest.id === pkg.id))
       .map((manifest) => ({ manifest })),
   ]
+  const query = text.trim().toLowerCase()
   const visible = merged.filter(({ manifest: m, installed: r }) => {
     if ((filter === 'installed' && !r) || (filter === 'enabled' && !r?.enabled) || (filter === 'catalog' && r))
       return false
     return [titleOf(m), descriptionOf(m), m.name, m.id, m.origin]
       .join(' ')
       .toLowerCase()
-      .includes(text.trim().toLowerCase())
+      .includes(query)
   })
-  const selected = visible.find((row) => row.manifest.id === choice) || visible[0]
+  function summary() {
+    if (pending) return tr('Caricamento…')
+    if (error) return tr('Stato da verificare')
+    if (!visible.length) return ''
+    if (query || filter !== 'all') return tr('Risultati · {count}', { count: visible.length })
+    if (!installed.length) return tr('Da installare · {count}', { count: visible.length })
+    if (suspended) return tr('In pausa')
+    if (!ready.length) return tr('Da attivare · {count}', { count: installed.length })
+    return tr('Disponibili ora · {count}', { count: ready.length })
+  }
+  function emptyMessage() {
+    if (!merged.length) return tr(skill
+      ? 'Per iniziare, crea una skill o importa un file JSON o SKILL.md.'
+      : 'Per iniziare, importa un plugin da un file JSON compatibile.')
+    if (query) return tr('Nessuna estensione corrispondente.')
+    if (filter === 'installed') return tr('Nessuna estensione installata in questo progetto.')
+    if (filter === 'enabled') return tr('Nessuna estensione autorizzata per questo progetto.')
+    return tr('Nessuna estensione da installare.')
+  }
+  function clearSearch(next?: Filter) {
+    search('')
+    if (next) show(next)
+    searchInput.current?.focus()
+  }
+  const [resetFilter, resetLabel]: [Filter, string] = query
+    ? ['all', 'Azzera filtri']
+    : installed.length ? ['installed', 'Mostra le installate'] : ['catalog', 'Mostra il catalogo']
+  const selected = visible.find((entry) => entry.manifest.id === choice) || visible[0]
   const m = selected?.manifest
   const row = selected?.installed
   const personal = skill && !!row && !!m?.id.startsWith('local.')
@@ -211,8 +235,9 @@ function Panel({ kind, project }: Mode & { project: string }) {
       />
       <div className="ex-tools">
         <div className="ex-search">
-          <Search size={19} />
+          <Search size={16} aria-hidden />
           <input
+            ref={searchInput}
             autoComplete="off"
             type="text"
             aria-label={tr('Filtra estensioni')}
@@ -221,7 +246,7 @@ function Panel({ kind, project }: Mode & { project: string }) {
             placeholder={tr(skill ? 'Cerca una skill…' : 'Cerca un plugin…')}
           />
           {text && (
-            <Button className="icon plain" label={tr('Cancella filtro')} onClick={() => search('')}>
+            <Button className="icon plain" label={tr('Cancella filtro')} onClick={() => clearSearch()}>
               <X size={16} />
             </Button>
           )}
@@ -234,7 +259,7 @@ function Panel({ kind, project }: Mode & { project: string }) {
           items={[
             ['all', tr('Tutte le estensioni')],
             ['installed', tr('Installate')],
-            ['enabled', tr('Attivate')],
+            ['enabled', tr('Autorizzate')],
             ['catalog', tr('Da installare')],
           ]}
         />
@@ -244,14 +269,15 @@ function Panel({ kind, project }: Mode & { project: string }) {
           </Button>
           <Help topic={tr(skill ? 'Skill' : 'Plugin')} text={tr(skill ? editorHelp : pluginHelp)} />
           {skill && (
-            <Button className="small" onClick={() => input.current?.click()}>
+            <Button className="small" hint={tr('Importa un file JSON o SKILL.md. Viene letto solo il file scelto.')}
+              onClick={() => input.current?.click()}>
               <FileUp size={17} />
               {tr('Importa skill')}
             </Button>
           )}
           <Button
             className="small"
-            primary
+            hint={skill ? tr('Nuova skill') : tr('Scegli un manifest JSON.')}
             onClick={() =>
               skill ? editor({ name: '', description: '', instructions: '' }) : input.current?.click()
             }
@@ -263,7 +289,8 @@ function Panel({ kind, project }: Mode & { project: string }) {
       </div>
       {error && (
         <div className="ex-warning" role="alert">
-          {tr(error)}
+          <span>{tr(error)}</span>
+          <Button className="small" onClick={()=>reload()}>{tr('Riprova')}</Button>
         </div>
       )}
       {invalid.map((r) => (
@@ -279,15 +306,8 @@ function Panel({ kind, project }: Mode & { project: string }) {
       <div className="ex-grid">
         <aside className="ex-shelf panel">
           <header>
-            <div>
-              <h2>{tr(skill ? 'Le tue skill' : 'I tuoi plugin')}</h2>
-              <small>
-                {tr('Progetto')} · {projectName}
-              </small>
-            </div>
-            <span>
-              {tr(skill ? 'Attive' : 'Attivi')} · {installed.filter((r) => r.enabled).length}
-            </span>
+            <h2>{tr(skill ? 'Skill' : 'Plugin')}</h2>
+            <span role="status">{summary()}</span>
           </header>
           <div className="ex-list">
             {visible.map(({ manifest: pkg, installed: item }) => (
@@ -298,27 +318,36 @@ function Panel({ kind, project }: Mode & { project: string }) {
                 aria-pressed={pkg.id === m?.id}
                 onClick={() => choose(pkg.id)}
               >
-                <Icon size={20} />
+                <Icon size={17} aria-hidden />
                 <span>
                   <strong dir="auto">{titleOf(pkg)}</strong>
                   <small>
-                    {item?.enabled && <Check size={14} />} {stateLabel(item)} · v{pkg.version}
+                    {item?.enabled&&!pending&&!error&&!suspended&&<Check size={13} aria-hidden/>}
+                    {stateLabel(item)}
                   </small>
                 </span>
-                <ChevronRight size={17} />
+                <ChevronRight size={15} aria-hidden />
               </Button>
             ))}
-            {!visible.length && (
-              <p role="status">{tr(pending ? 'Caricamento…' : 'Nessuna estensione corrispondente.')}</p>
+            {!visible.length&&!pending&&!error && (
+              <div className="ex-empty">
+                <p role="status">{emptyMessage()}</p>
+                {!!merged.length && (
+                  <Button className="small" onClick={() => clearSearch(resetFilter)}>
+                    {tr(resetLabel)}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
-          <small>
-            {tr(
-              skill
-                ? 'Importa un file JSON o SKILL.md. Viene letto solo il file scelto.'
-                : 'Il catalogo incluso funziona anche senza connessione.',
-            )}
-          </small>
+          {!!visible.length && !pending && !error && (
+            <small>
+              {!installed.length
+                ? tr('Scegli una voce dal catalogo, controlla i permessi e premi «{action}».', { action: tr('Esamina e installa') })
+                : tr(skill ? 'Importa un file JSON o SKILL.md. Viene letto solo il file scelto.'
+                  : 'Usa il catalogo incluso o importa un file JSON compatibile.')}
+            </small>
+          )}
         </aside>
         {!!m && (
           <article className="ex-detail panel" data-selected={m.id} data-enabled={!!row?.enabled}>
@@ -330,21 +359,11 @@ function Panel({ kind, project }: Mode & { project: string }) {
                 <h2 dir="auto">{titleOf(m)}</h2>
                 <p dir="auto">{descriptionOf(m)}</p>
               </div>
-              <div className="ex-row">
-                {!row ? (
-                  <Button className="small" primary onClick={() => inspect({ source: 'json', text: json(m) })}>
-                    <Download size={17} />
-                    {tr('Esamina e installa')}
-                  </Button>
-                ) : row.enabled ? (
+              {(row?.enabled || skill) && <div className="ex-row">
+                {row?.enabled && (
                   <Button className="small" onClick={() => disable(row)}>
                     <LockKeyhole size={17} />
                     {tr('Revoca permesso')}
-                  </Button>
-                ) : (
-                  <Button className="small" primary disabled={s.stopped || s.paused} onClick={() => enable(row)}>
-                    <ShieldCheck size={18} />
-                    {tr('Attiva estensione')}
                   </Button>
                 )}
                 {skill && (
@@ -353,11 +372,30 @@ function Panel({ kind, project }: Mode & { project: string }) {
                     {tr(personal ? 'Modifica skill' : 'Modifica una copia')}
                   </Button>
                 )}
-              </div>
+              </div>}
             </header>
             <Permissions manifest={m} />
-            <Instructions manifest={m} />
-            {row?.enabled && <Runner key={row.id + ':' + row.rev} row={row} project={project} reloading={pending || !!error} />}
+            {row?.enabled ? <>
+              <Runner key={row.id + ':' + row.rev} row={row} project={project} reloading={pending || !!error} />
+              <Instructions manifest={m} />
+            </> : <>
+              <Instructions manifest={m} />
+              <div className="ex-next">
+                <small>{tr(!row ? 'Dopo l’installazione scegli se attivare l’estensione per questo progetto.'
+                  : suspended ? blocked : 'Controlla il permesso e autorizza questa versione per il progetto.')}</small>
+                {row ? (
+                  <Button className="small" primary disabled={suspended} onClick={() => enable(row)}>
+                    <ShieldCheck size={16} aria-hidden />
+                    {tr('Attiva estensione')}
+                  </Button>
+                ) : (
+                  <Button className="small" primary onClick={() => inspect({ source: 'json', text: json(m) })}>
+                    <Download size={16} aria-hidden />
+                    {tr('Esamina e installa')}
+                  </Button>
+                )}
+              </div>
+            </>}
             <details key={m.id} className="ex-details">
               <summary>{tr('Dettagli e integrità')}</summary>
               <Metadata manifest={m} />

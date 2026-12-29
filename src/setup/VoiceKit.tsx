@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useState,type ReactNode} from 'react'
 import {ArrowRight,Check,Download,FolderOpen,RefreshCw,ShieldCheck} from 'lucide-react'
 import {change,current,formatBytes,go,notify,stopping,telemetry,useStateData} from '../client'
 import {tr} from '../i18n'
@@ -17,7 +17,7 @@ export const voiceSummary='Detta messaggi e ascolta le risposte sul PC. Per il t
 const blocked='Controlla i file indicati nei dettagli. EDEN non sovrascrive i file diversi o non accessibili.'
 const filesChanged='I file da scaricare sono cambiati. Aggiorna la selezione prima di confermare.'
 
-export function VoiceKit({inv,load,turbo}:{inv:Inventory;load:()=>Promise<void>;turbo?:boolean}){
+export function VoiceKit({inv,load,turbo,overview}:{inv:Inventory;load:()=>Promise<void>;turbo?:boolean;overview?:(state:string,progress?:number)=>ReactNode}){
  const s=useStateData(),task=useSetup(),halt=stopping.use()>0
  const diskFree=telemetry.use().at(-1)?.diskFree
  const [review,setReview]=useState<string>()
@@ -25,10 +25,11 @@ export function VoiceKit({inv,load,turbo}:{inv:Inventory;load:()=>Promise<void>;
  const failed=needsVoiceCheck(s.profile.id)
  const failedNow=task?.plan.code===voiceKit&&task.finished==='failed'&&task.work.phase==='verify'&&task.plan.scope.profile===s.profile.id
  useEffect(()=>{if(inv.voiceIssue!==undefined)setReview(undefined)},[inv.voiceIssue])
- if(!inv.groups[voiceKit])return null
+ if(!inv.groups[voiceKit])return overview?null:<p role="status">{tr('Dati del componente incompleti. Aggiorna l’elenco per riprovare.')}</p>
  const active=!!task&&!task.finished
  const locked=!!inv.stage||busy||halt||s.paused||s.stopped||active
  const recovery=voiceRecovery(inv)
+ if(recovery&&overview)return overview(tr(recovery.kind==='blocked'?'Da verificare':'Da ripristinare'))
  if(recovery)return <VoiceRecoveryCard key={JSON.stringify([s.profile.id,s.project,s.chat,recovery])}
    recovery={recovery} inv={inv} locked={locked} load={load}/>
  const runtime=voiceRuntime(inv),repair=runtime==='installed'
@@ -50,6 +51,15 @@ export function VoiceKit({inv,load,turbo}:{inv:Inventory;load:()=>Promise<void>;
  const partial=repair&&!!plan&&!complete&&!failed&&!failedNow&&!running&&!group.blocked&&
   missing.every(pin=>pin.code.startsWith('kokoro-')&&pin.code!=='kokoro-lexicon')&&partialSpeech(inv,s.transfers)
  const dictate=turbo&&!ready&&!partial
+ const state=ready?'Installato':running?'In corso':partial?'Installazione parziale':
+   complete||problem||group.blocked?'Da verificare':repair?'Da ripristinare':'Consigliato'
+ if(overview){
+  const activeHere=active&&task.plan.code===voiceKit&&sameScope(s,task.plan.scope)
+  return overview(activeHere?tr('Configurazione in corso'):state!=='Consigliato'?tr(state):
+    !missing.length?tr('File verificati · da installare'):done>=size?tr('Da verificare'):
+    tr('Da scaricare · {size}',{size:formatBytes(size-done)}),
+    missing.length&&size>done&&(running||done>0)?done/size:undefined)
+ }
  const required=voiceSpace(size-done,repair,!!missing.length)
  const warning=group.blocked?blocked:problem||(
   complete&&!ready?'Verifica i file audio prima di usare la voce.':
@@ -84,7 +94,7 @@ export function VoiceKit({inv,load,turbo}:{inv:Inventory;load:()=>Promise<void>;
   data-voice-state={ready?'ready':partial?'partial':complete||problem?'check':repair?'repair':'setup'}>
   <div className="inline spread wrap"><h3>{tr('Dettatura e lettura')}</h3>
    <span className="pkg-size">{ready?<><Check size={17}/>{tr('Installato')}</>:
-    tr(running?'In corso':partial?'Installazione parziale':complete||problem?'Da verificare':repair?'Da ripristinare':'Consigliato')}</span>
+    tr(state)}</span>
   </div>
   <strong>{voiceTitle}</strong>
   <p className="muted">{tr(voiceSummary)}</p>

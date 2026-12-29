@@ -7,7 +7,9 @@ import { strict as assert } from 'node:assert'
 import { isolatedBridge } from './isolated-bridge.mjs'
 import { assistantToolsBridge, assistantToolsFixture } from './assistant-tools-bridge.mjs'
 import { assistantToolsScenario } from './assistant-tools-scenario.mjs'
-import {welcomeHelp,profileHelp} from './help-focus.mjs'
+import { organizeScenario } from './organize-scenario.mjs'
+import {welcomeHelp,profileHelp,drawerHelp} from './help-focus.mjs'
+import {navButton} from './hud-navigation.mjs'
 import { reviewCoordinatorDraft } from './draft-review.mjs'
 import { coordinatorRunScenario } from './coordinator-run.mjs'
 import { coordinatorRunBridge } from './coordinator-run-bridge.mjs'
@@ -21,6 +23,8 @@ import { dailyScenario } from './daily-scenario.mjs'
 import { desktopBridge } from './desktop-bridge.mjs'
 import { desktopScenario } from './desktop-scenario.mjs'
 import { graphiteScenario } from './graphite-scenario.mjs'
+import { parametersScenario } from './parameters-scenario.mjs'
+import { railAlignmentScenario } from './rail-alignment-scenario.mjs'
 import { visionScenario } from './vision-scenario.mjs'
 import { flowBridge } from './flow-bridge.mjs'
 import { flowScenario } from './flow-scenario.mjs'
@@ -51,11 +55,14 @@ import { teamusageScenario } from './teamusage-scenario.mjs'
 import { benchguideBridge } from './benchguide-bridge.mjs'
 import { benchguideFixture, benchguideScenario } from './benchguide-scenario.mjs'
 import { chatLayoutScenario } from './chat-layout-scenario.mjs'
+import { chatCodeFixture, chatCodeScenario } from './chat-code-scenario.mjs'
+import { paletteFixture, paletteScenario } from './palette-scenario.mjs'
 import { layoutFixture } from './chat-layout-bridge.mjs'
 import { rowfitBridge } from './rowfit-bridge.mjs'
 import { rowfitScenario } from './rowfit-scenario.mjs'
 import { shortcutsBridge } from './shortcuts-bridge.mjs'
 import { shortcutsScenario } from './shortcuts-scenario.mjs'
+import { chatDraftScenario } from './chat-draft-scenario.mjs'
 import { engineguideBridge } from './engineguide-bridge.mjs'
 import { voiceBridge } from './voice-bridge.mjs'
 import { chatVoiceBridge } from './chat-voice-bridge.mjs'
@@ -68,6 +75,8 @@ import { phoneScenario } from './phone-scenario.mjs'
 import { mcpguideBridge } from './mcpguide-bridge.mjs'
 import { mcpguideScenario } from './mcpguide-scenario.mjs'
 import { engineguideFixture, engineguideScenario } from './engineguide-scenario.mjs'
+import { basaltProgressScenario } from './basalt-progress-scenario.mjs'
+import { basaltReturnScenario } from './basalt-return-scenario.mjs'
 import { libraryTagsBridge } from './librarytags-bridge.mjs'
 import { libraryTagsScenario } from './librarytags-scenario.mjs'
 import { activityBridge } from './activity-bridge.mjs'
@@ -78,6 +87,14 @@ import { cloudBridge } from './cloud-bridge.mjs'
 import { cloudFixture, cloudScenario } from './cloud-scenario.mjs'
 import { pressureBridge } from './pressure-bridge.mjs'
 import { pressureScenario } from './pressure-scenario.mjs'
+import { systemMetricsScenario } from './system-metrics-scenario.mjs'
+import { homeCompositionScenario } from './home-composition-scenario.mjs'
+import { startupScenario } from './startup-scenario.mjs'
+import { localeAssetsScenario } from './locale-assets-scenario.mjs'
+import { chatReadingScenario, chatReadingFixture } from './chat-reading-scenario.mjs'
+import { chatResumeScenario, chatResumeFixture } from './chat-resume-scenario.mjs'
+import { chatFindScenario, chatFindFixture } from './chat-find-scenario.mjs'
+import { chatProjectSearchScenario, projectLookupFixture } from './chat-project-search-scenario.mjs'
 
 const origin = 'http://127.0.0.1:45454'
 const ids = Object.fromEntries([
@@ -128,15 +145,25 @@ async function intercept(context,dist,problems) {
   await context.setOffline(true)
 }
 
+// A named output keeps parallel work on independent synthetic UI builds
+// from overwriting the regular release bundle or one another's screenshots.
+function outputRoot() {
+  const name=process.env.EDEN_TEST_OUTPUT
+  if(!name)return resolve('.')
+  if(!/^qa-[a-z0-9-]{1,24}\/[a-z][a-z0-9-]{0,29}$/.test(name))throw Error('Invalid UI build name')
+  return resolve('.local',name)
+}
 async function capture(page,name) {
   if(process.env.EDEN_CAPTURE_FIXTURES!=='1')return
-  const root=resolve('.local','qa','ui-fixtures')
+  const root=process.env.EDEN_TEST_OUTPUT?resolve(outputRoot(),'images'):resolve('.local','qa','ui-fixtures')
   await mkdir(root,{recursive:true})
   if ((await realpath(root))!==root || !/^[a-z0-9-]+$/.test(name)) throw Error('Expected local fixture storage')
   await page.screenshot({path:resolve(root,name+'.png'),animations:'disabled',timeout:8500})
 }
 async function checkFit(page,expect,width,height,first) {
   await page.setViewportSize({width,height})
+  const layout=width<820?'drawer':width<1110?'icons':'expanded'
+  if(!first)await expect(page.locator('.hud-shell')).toHaveAttribute('data-hud-layout',layout)
   await page.evaluate(async()=>{ await document.fonts.ready; await new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f))) })
   const info=await page.evaluate(()=>{
     const shell=document.querySelector('.shell')?.getBoundingClientRect()
@@ -144,7 +171,7 @@ async function checkFit(page,expect,width,height,first) {
     const root=document.documentElement
     const box=active?.getBoundingClientRect()
     const top=document.querySelector('.topbar')?.getBoundingClientRect()
-    const nav=document.querySelector('.navstrip')
+    const nav=document.querySelector('.hud-shell > nav.hud-rail')
     return {extra:root.scrollWidth-root.clientWidth, gap:root.clientWidth-(shell?.width||0),left:shell?.x,
       dialogLeft:box?.x,dialogRight:box?.right,top:top?.width,client:root.clientWidth,
       navExtra:nav ? nav.scrollWidth-nav.clientWidth : 0}
@@ -155,9 +182,121 @@ async function checkFit(page,expect,width,height,first) {
   else {
     assert.ok(Math.abs(info.gap)<=1 && Math.abs(info.left)<=1 && Math.abs(info.top-info.client)<=1 && info.navExtra<=1,why)
     await expect(page.locator('.goal')).toBeVisible()
+    const rail=page.locator('.hud-shell > nav.hud-rail')
+    if(layout==='drawer'){
+      await expect(rail).toHaveCount(0)
+      await expect(page.locator('[data-hud-toggle]')).toBeVisible()
+    }else{
+      await expect(rail).toHaveAttribute('data-compact',String(layout==='icons'))
+      await expect(rail.locator('[data-view=home]')).toHaveAttribute('aria-current','page')
+      await expect(rail.locator('[data-view=downloads]')).toBeVisible()
+    }
   }
   console.log('PASS Fit',why)
 }
+
+async function homeNavigation(page,expect,drawerMode) {
+  const toggle=page.locator('[data-hud-toggle]')
+  const rail=page.getByRole('navigation',{name:'Sezioni',exact:true})
+  const direct=['home','chat','spaces','studio','automations','agents','hub','components','noca','downloads','settings']
+  if(drawerMode){
+    await expect(toggle).toHaveAttribute('aria-expanded','false')
+    await toggle.press('Enter')
+    await expect(rail).toHaveAttribute('data-drawer','true')
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded','true')
+  const links=rail.locator('button[data-view]:visible')
+  await expect(links).toHaveCount(direct.length)
+  assert.deepEqual(await links.evaluateAll(items=>items.map(item=>item.dataset.view)),direct)
+  await expect(rail.locator('[aria-current=page]')).toHaveAttribute('data-view','home')
+  const tools=rail.locator('[data-hud-tools]')
+  await expect(tools).toBeVisible()
+  await expect(tools).toHaveAccessibleName('Strumenti')
+  if(drawerMode){
+    await expect(rail.locator('.mode-switch [aria-pressed=true]')).toHaveText(drawerMode)
+    const downloads=rail.locator('[data-view=downloads]')
+    await downloads.scrollIntoViewIfNeeded()
+    await expect(downloads).toBeInViewport()
+    if(drawerMode==='Essenziale'){
+      await tools.press('Enter')
+      await expect(page.getByRole('dialog',{name:'Sezioni',exact:true})).toHaveCount(0)
+      const directory=page.getByRole('dialog',{name:'Strumenti',exact:true})
+      await expect(directory.getByRole('textbox',{name:'Cerca strumenti'})).toBeFocused()
+    }
+    await page.keyboard.press('Escape')
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await expect(toggle).toHaveAttribute('aria-expanded','false')
+    await expect(toggle).toBeFocused()
+    const question=page.locator('.easy-home .goal textarea')
+    await question.focus()
+    await page.keyboard.press('Control+Shift+b')
+    await expect(rail).toHaveAttribute('data-drawer','true')
+    await page.keyboard.press('Control+Shift+b')
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await expect(question).toBeFocused()
+  }
+}
+
+async function toolsDirectory(page,expect) {
+  const rail=page.locator('.hud-shell > nav.hud-rail')
+  const toggle=page.locator('[data-hud-toggle]')
+  await toggle.click()
+  await expect(rail).toHaveAttribute('data-compact','true')
+  await expect(toggle).toHaveAttribute('aria-expanded','false')
+  await expect(rail.locator('[data-view=studio] > span')).toBeHidden()
+  await expect(rail.locator('[data-view=studio]')).toHaveAccessibleName('Studio creativo')
+  await toggle.click()
+  await expect(rail.locator('[data-view=studio] > span')).toBeVisible()
+  const tools=rail.locator('[data-hud-tools]')
+  await tools.click()
+  const directory=page.getByRole('dialog',{name:'Strumenti',exact:true})
+  await expect(directory.getByRole('textbox',{name:'Cerca strumenti'})).toBeFocused()
+  const tabs=directory.locator('.hud-directory-tabs')
+  const groups=[
+    ['Note e ricerca',['library','search','research','graph','canvas','reports']],
+    ['Agenti e strumenti',['noca','desktop','voice','live','nodes','extensions']],
+    ['Modelli e servizi',['connections','bench','arena','map']],
+    ['Sistema',['system','storage','backup','remote']],
+  ]
+  await expect(tabs.locator('button:visible')).toHaveCount(groups.length)
+  for(const [name,views] of groups){
+    const tab=tabs.getByRole('button',{name,exact:true})
+    if(name!=='Note e ricerca')await tab.click()
+    await expect(tab).toHaveAttribute('aria-pressed','true')
+    const results=directory.locator('.hud-directory-results button[data-view]:visible')
+    await expect(results).toHaveCount(views.length)
+    assert.deepEqual(await results.evaluateAll(items=>items.map(item=>item.dataset.view)),views)
+  }
+  // Direct destinations are searchable even with the navigation rail reduced.
+  // Looking for an action must not run it or duplicate a destination.
+  const finder=directory.getByRole('textbox',{name:'Cerca strumenti',exact:true})
+  const layout=await page.locator('.hud-shell').getAttribute('data-hud-layout')
+  await finder.press('Control+Shift+b')
+  await expect(finder).toBeFocused()
+  assert.equal(await page.locator('.hud-shell').getAttribute('data-hud-layout'),layout)
+  const matches=directory.locator('.hud-directory-results button[data-view]')
+  for(const [text,view] of [
+    ['Modelli installati','hub'],['Cambia sfondo','settings'],['Elimina chat','chat'],
+    ['Nascondi agente','agents'],['Basalt','connections'],['NVIDIA NOCA','noca'],
+    ['Studio creativo','studio'],['Download','downloads'],['backup','backup'],
+  ]){
+    await finder.fill(text)
+    await expect(matches.first()).toHaveAttribute('data-view',view)
+    await expect(directory.locator('.hud-directory-results [data-view="'+view+'"]')).toHaveCount(1)
+    await expect(page.locator('dialog[open]')).toHaveCount(1)
+  }
+  await finder.fill('—nessuna-corrispondenza—')
+  await expect(matches).toHaveCount(0)
+  await finder.press('Enter')
+  await expect(directory).toBeVisible()
+  await finder.fill('')
+  await expect(tabs.locator('[aria-pressed=true]')).toHaveText('Sistema')
+  await capture(page,'home-tools')
+  await page.keyboard.press('Escape')
+  await expect(directory).toHaveCount(0)
+  await expect(tools).toBeFocused()
+}
+
 async function welcome(page,expect,problems) {
   const panel=page.locator('.intro-shell dialog[open]')
   await expect(panel).toBeVisible()
@@ -173,11 +312,15 @@ async function welcome(page,expect,problems) {
   await panel.getByRole('button',{name:'Chiaro',exact:true}).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme','light')
   await panel.getByRole('button',{name:'Continua',exact:true}).click()
-  await expect(panel.locator('.startchoice')).toHaveCount(3)
+  const shortcuts=panel.locator('.onboarding-shortcuts')
+  await expect(shortcuts.locator('button:visible')).toHaveCount(4)
+  for(const name of ['Scegli modello','Importa GGUF','Collega API','Dettatura e lettura']){
+    await expect(shortcuts.getByRole('button',{name,exact:true})).toBeVisible()
+  }
   await capture(page,'welcome')
   await checkFit(page,expect,520,680,true)
   // Hold a mode change. Finish must wait for the new profile before saving the name.
-  const modes=panel.locator('.intro-mode')
+  const modes=panel.getByRole('group',{name:'Modalità interfaccia',exact:true})
   const advanced=modes.getByRole('button',{name:'Avanzata',exact:true})
   const simple=modes.getByRole('button',{name:'Essenziale',exact:true})
   await advanced.click()
@@ -197,31 +340,26 @@ async function welcome(page,expect,problems) {
   await expect(page.locator('.intro-shell')).toHaveCount(0)
   await expect(page.locator('.shell')).toHaveAttribute('data-mode','easy')
   assert.deepEqual(await writes(),[...before,'profile','profile','preferences'])
-  for(const [w,h] of [[360,620],[520,680],[580,700],[750,680],[820,740],[950,670],[1440,900],[3200,1720]]){
+  for(const [w,h] of [[360,620],[520,680],[580,700],[750,680],[819,740],[820,740],[950,670],[1109,760],[1110,760],[1440,900],[3200,1720]]){
     await checkFit(page,expect,w,h,false)
+    if(w===360)await homeNavigation(page,expect,'Essenziale')
     if([520,950,1440].includes(w))await capture(page,'ready-'+w)
   }
   await page.setViewportSize({width:1440,height:900})
-  const primary=page.locator('nav.nav .navstrip button[data-view]')
-  await expect(primary).toHaveCount(7)
-  await expect(page.locator('nav.nav .navstrip [data-view=downloads]')).toBeVisible()
-  const more=page.getByRole('button',{name:'Altro',exact:true})
-  await more.click()
-  await expect(page.locator('#other-sections [data-view=studio]')).toBeVisible()
-  await expect(page.locator('#other-sections [data-view=spaces]')).toBeVisible()
-  await capture(page,'home-more')
-  await page.keyboard.press('Escape')
-  await expect(more).toBeFocused()
-  await expect(more).toHaveAttribute('aria-expanded','false')
+  await homeNavigation(page,expect)
+  await toolsDirectory(page,expect)
   await profileHelp(page,expect)
   await page.locator('.topbar .mode-switch').getByRole('button',{name:'Avanzata',exact:true}).click()
   await expect(page.locator('.shell')).toHaveAttribute('data-mode','hard')
-  await expect(primary).toHaveCount(9)
-  await expect(page.locator('nav.nav .navstrip [data-view=downloads]')).toBeVisible()
+  await homeNavigation(page,expect)
   for(const [w,h] of [[3200,1720],[1440,900],[1200,820],[1080,670],[820,670],[720,670],[360,620]]){
     await checkFit(page,expect,w,h,false)
+    if(w===820)await page.locator('.hud-shell > nav.hud-rail [data-view=spaces]').focus()
+    if(w===720)await expect(page.locator('[data-hud-toggle]')).toBeFocused()
     if(w!==3200)await capture(page,'advanced-'+w)
   }
+  await homeNavigation(page,expect,'Avanzata')
+  await drawerHelp(page,expect)
   const report=await page.evaluate(()=>window.__isolatedReport())
   assert.deepEqual([...report.faults,...problems],[])
   assert.equal(report.calls.filter(x=>x.method==='preferences').length,1)
@@ -237,7 +375,7 @@ async function scenario(page,expect,problems) {
   const goal = page.locator('.goal')
   const history = page.locator('.rt-history')
   const modeSwitch = page.locator('.topbar .mode-switch')
-  const api = page.locator('.topbar .tools .local')
+  const api = page.locator('.topbar .hud-source')
   async function check(label) {
     const data = await report()
     assert.deepEqual([...problems,...data.faults],[])
@@ -246,26 +384,39 @@ async function scenario(page,expect,problems) {
     console.log('PASS ' + label)
     return data.calls
   }
-  async function nav(name,{discard=false}={}) {
-    const item = page.locator('nav.nav button[data-view="' + name + '"]')
-    if (!await item.isVisible()) {
-      await button(page.locator('nav.nav'),'Altro').click()
-      if (!await item.isVisible()) await page.locator('.advanced-nav summary').click()
-    }
+  async function nav(name,{discard}={}) {
+    const item = await navButton(page,name)
+    await expect(item).toBeVisible()
     await item.click()
     if (discard) {
-      const confirm = page.getByRole('dialog',{name:'Modifiche non salvate',exact:true})
-      await button(confirm,'Scarta modifiche').click()
+      const [title,action] = discard==='studio'
+        ? ['Uscire da Genera?','Scarta ed esci'] : ['Modifiche non salvate','Scarta modifiche']
+      const confirm = page.getByRole('dialog',{name:title,exact:true})
+      await expect(confirm).toBeVisible()
+      await expect(view(discard)).toBeVisible()
+      await button(confirm,action).click()
     }
     await expect(view(name)).toBeVisible()
     await expect(page.locator('dialog[open]')).toHaveCount(0)
+  }
+  async function desktopRail(name,layout) {
+    const rail=page.locator('.hud-shell > nav.hud-rail')
+    const current=rail.locator('[aria-current=page]')
+    await expect(view(name)).toHaveAttribute('data-hud-layout',layout)
+    await expect(page.locator('[data-hud-toggle]')).toHaveAttribute('aria-expanded',String(layout==='expanded'))
+    await expect(rail).toHaveAttribute('data-compact',String(layout==='icons'))
+    await expect(current).toHaveAttribute('data-view',name)
+    await expect(current).toBeVisible()
+    if(layout==='expanded')await expect(current.locator('span')).toBeVisible()
+    else await expect(current.locator('span')).toBeHidden()
   }
   async function mode(label) {
     const choice = button(modeSwitch,label)
     await choice.click()
     await expect(choice).toHaveAttribute('aria-pressed','true')
     await expect(page.locator('.shell')).toHaveAttribute('data-mode',label === 'Avanzata' ? 'hard' : 'easy')
-    await expect(choice).toHaveAttribute('aria-disabled','false')
+    await expect(modeSwitch).not.toHaveAttribute('aria-busy','true')
+    await expect(choice).toBeEnabled()
   }
   async function homeChoice(label,cta,value) {
     await expect(view('home')).toBeVisible()
@@ -318,28 +469,54 @@ async function scenario(page,expect,problems) {
   await expect(view('home')).toHaveAttribute('data-mode','easy')
   await expect(button(modeSwitch,'Essenziale')).toHaveAttribute('aria-pressed','true')
   await expect(page.locator('.easy-home .goal')).toBeVisible()
-  await expect(button(goal,'Automatizza')).toHaveAttribute('aria-pressed','true')
-  await expect(page.locator('.config.panel')).toHaveCount(0)
+  await expect(button(goal.locator('.goal-modes'),'Chat')).toHaveAttribute('aria-pressed','true')
+  await expect(button(goal,'Nuova chat')).toBeVisible()
+  await expect(goal.locator('.hud-picker')).toContainText(words.api)
+  await expect(button(page.locator('.start-controls'),'Sistema')).toHaveCount(0)
+  const resumeChat=button(page.locator('.easy-recents'),'Riprendi chat')
+  await expect(resumeChat).toHaveCount(0)
   await capture(page,'essential')
-  await button(page.locator('.easy-links'),'Apri chat').click()
-  await expect(view('chat')).toBeVisible()
+  await desktopRail('home','expanded')
+  await nav('chat')
+  await desktopRail('chat','expanded')
   await expect(page.locator('textarea[aria-label="Messaggio"]')).toHaveValue('')
   await expect(page.locator('.connection-tag')).toContainText(words.api)
-  assert.ok(!(await check('Home opens the existing chat without creating a conversation'))
+  assert.equal((await report()).currentChat,ids.chat)
+  assert.ok(!(await check('The sidebar opens the current empty chat without creating a conversation'))
     .some(c=>c.method==='chat.new'))
+  const railToggle=page.locator('[data-hud-toggle]')
+  await expect(railToggle).toHaveAttribute('aria-keyshortcuts','Control+Shift+b')
+  const workspace={spaces:'.space-list',studio:'.studio-views',chat:'.composer'}
+  const savedRail=()=>page.evaluate(()=>localStorage.getItem('eden.hud.rail.v1:test'))
+  for(const [layout,path] of [['expanded',['spaces','studio','chat']],['icons',['studio','spaces']]]){
+    for(const name of path){
+      await nav(name)
+      await expect(view(name).locator(workspace[name])).toBeVisible()
+      await desktopRail(name,layout)
+    }
+    assert.equal(await savedRail(),layout==='expanded'?null:'icons')
+    const next=layout==='expanded'?'icons':'expanded'
+    if(layout==='expanded')await page.keyboard.press('Control+Shift+b')
+    else await railToggle.press('Enter')
+    await desktopRail(path.at(-1),next)
+    assert.equal(await savedRail(),next==='icons'?'icons':null)
+  }
   await nav('home')
+  await desktopRail('home','expanded')
   const objective = 'Ordina gli appunti della riunione.'
   await homeChoice('Automatizza','Prepara il piano',objective)
   await expect(view('automations')).toBeVisible()
   await expect(page.locator('.rt-fields textarea:not([data-task])')).toHaveValue(objective)
-  await expect(page.locator('.rt-local select')).toHaveValue(ids.alpha)
+  const local=page.locator('.rt-local')
+  const pick=combo(local,'Modello locale')
+  await expect(pick).toHaveValue(ids.alpha)
+  await expect(button(local,'Parametri del progetto')).toHaveCount(0)
   await expect(history.locator('.rt-goal')).toHaveText(words.newGoal)
   await expect(history.locator('.rt-text')).toHaveText(words.newOutput)
   await check('Home in Essential mode opens an editable, unsent plan')
   await mode('Avanzata')
-  await expect(page.locator('.rt-local')).toHaveCount(0)
+  await expect(button(local,'Parametri del progetto')).toBeVisible()
   await capture(page,'routine')
-  const pick = combo(page.locator('.config.panel'),'Modello locale')
   await expect(pick).toHaveValue(ids.alpha)
   await pick.selectOption(ids.beta)
   await expect(pick).toHaveValue(ids.beta)
@@ -349,21 +526,41 @@ async function scenario(page,expect,problems) {
     .filter(c=>c.method==='model.use').map(({project,id,scope})=>({project,id,scope}))
   assert.deepEqual(changes,[{project:ids.project,id:ids.beta,scope:'routine'}])
 
-  await nav('home',{discard:true})
+  await nav('home',{discard:'automations'})
   await expect(page.locator('.goal-compact')).toBeVisible()
+  await expect(button(page.locator('.start-controls'),'Sistema')).toBeVisible()
   // Home identifies the actual chat destination. The routine model keeps
   // its independent selection and should still be available in the picker.
-  const homeModel=combo(page.locator('.config.panel'),'Modello')
-  await expect(homeModel).toHaveValue('linked')
-  await expect(homeModel.locator('option:checked')).toContainText(words.api)
-  await expect(homeModel.locator('option[value="'+ids.beta+'"]')).toHaveText('Fixture Beta')
-  await homeChoice('Chat','Continua in chat',words.chat)
+  const chatMode=button(goal.locator('.goal-modes'),'Chat')
+  await chatMode.click()
+  await expect(chatMode).toHaveAttribute('aria-pressed','true')
+  const homeModel=goal.locator('.hud-picker')
+  await expect(homeModel).toContainText(words.api)
+  await homeModel.click()
+  const picker=page.getByRole('dialog',{name:'Scegli modello',exact:true})
+  await expect(picker.locator('.hud-current-service h3')).toContainText(words.api)
+  const beta=picker.locator('.model-picker-list button').filter({hasText:'Fixture Beta'})
+  await expect(beta).toBeVisible()
+  await expect(beta).toHaveAttribute('aria-pressed','false')
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await expect(homeModel).toBeFocused()
+  await goal.getByLabel('Obiettivo o richiesta',{exact:true}).fill(words.chat)
+  await button(goal,'Nuova chat').click()
   await expect(view('chat')).toBeVisible()
-  await expect(page.locator('.api-choice')).toHaveText(words.api)
-  await expect(combo(page.locator('.config.panel'),'Modello')).toHaveValue('linked')
+  await expect(page.locator('.chat-options .hud-picker')).toContainText(words.api)
+  await expect(page.locator('.connection-tag')).toContainText(words.api)
   await expect(page.locator('textarea[aria-label="Messaggio"]')).toHaveValue(words.chat)
   await capture(page,'chat')
   await check('Chat still shows the cloud service and a draft with no send')
+  await nav('home')
+  await expect(resumeChat).toBeVisible()
+  await resumeChat.click()
+  await expect(view('chat')).toBeVisible()
+  await expect(page.locator('textarea[aria-label="Messaggio"]')).toHaveValue(words.chat)
+  assert.equal((await report()).currentChat,ids.newChat)
+  assert.equal((await check('Home resumes the same draft without creating another chat'))
+    .filter(c=>c.method==='chat.new').length,1)
 
   for (const [command,label,text] of [
     ['/video Una barca al vento','Video','Una barca al vento'],
@@ -379,14 +576,14 @@ async function scenario(page,expect,problems) {
       await field.fill('/video')
       await expect(page.locator('#suggest-0')).toContainText('Genera video')
       await field.fill(command)
-      await expect(page.locator('.composer .primary')).toContainText('Genera video')
     }
+    await expect(page.locator('.composer .primary')).toHaveAccessibleName('Prepara '+label.toLowerCase())
     await field.press('Enter')
     await expect(view('studio')).toBeVisible()
     await expect(button(page.locator('.gen-switch'),label)).toHaveAttribute('aria-pressed','true')
     await expect(page.locator('.gen-prompt textarea').first()).toHaveValue(text)
     await check('Chat shortcut towards '+label+' preserves the prompt without using the provider')
-    await nav('chat')
+    await nav('chat',{discard:'studio'})
   }
   for (const key of ['plugins','mcp']) {
     const field=page.locator('textarea[aria-label="Messaggio"]')
@@ -429,12 +626,12 @@ async function scenario(page,expect,problems) {
   await expect(button(page.locator('.studio-views'),'Genera')).toHaveAttribute('aria-pressed','true')
   await expect(page.locator('.gen-prompt textarea').first()).toHaveValue('')
   await check('The Studio tab defaults to Genera without copying a previous draft')
+  await nav('home')
 
   for (const [label,cta,text] of [
-    ['Immagine','Genera immagine','Una serra nel bosco.'],
-    ['Video','Genera video','Una barca di carta sul lago.'],
+    ['Immagine','Prepara immagine','Una serra nel bosco.'],
+    ['Video','Prepara video','Una barca di carta sul lago.'],
   ]) {
-    await nav('home')
     await homeChoice(label,cta,text)
     await expect(view('studio')).toBeVisible()
     await expect(button(page.locator('.studio-views'),'Genera')).toHaveAttribute('aria-pressed','true')
@@ -557,6 +754,7 @@ async function scenario(page,expect,problems) {
       await check('Components guide restores video, prompt and port at 410px without starting or approving a service')
     }
     await check('Home to Genera / ' + label + (label==='Immagine' ? ' with nested Escape and cleared consent' : ''))
+    await nav('home',{discard:'studio'})
   }
 
   const titles = {skills:'Skill',plugins:'Plugin',mcp:'MCP'}
@@ -610,7 +808,8 @@ async function scenario(page,expect,problems) {
   await nav('home')
   await mode('Essenziale')
   await expect(page.locator('.easy-home .goal')).toBeVisible()
-  await expect(page.locator('.config.panel')).toHaveCount(0)
+  await expect(page.locator('.goal-compact')).toHaveCount(0)
+  await expect(button(page.locator('.start-controls'),'Sistema')).toHaveCount(0)
   const calls = await check('Back to Essential mode without any external action')
   assert.equal(calls.filter(c=>c.method==='comfypack.info').length,5)
   assert.deepEqual(calls.filter(c=>/^(generation|comfypack|weightkit)\./.test(c.method)
@@ -625,6 +824,22 @@ async function main() {
   const generationScenario = async (...args) => (await import('./generation-scenario.mjs')).generationScenario(...args)
   const cases={'--coordinator-run':coordinatorRunScenario,'--coordinator':coordinatorScenario,'--light-launch':lightLaunchScenario,'--generation':generationScenario,'--connection-guide':connectionGuideScenario,'--screens':screensScenario,'--library-view':libraryViewScenario,'--recall':recallScenario,'--history-view':historyViewScenario,'--voice':voiceScenario,'--voice-kit':voiceKitScenario,'--chat-voice':chatVoiceScenario,'--phone':phoneScenario,'--mcpguide':mcpguideScenario,'--first-run':welcome,'--context':contextScenario,'--notes':notesScenario,'--secondary':secondaryScenario,'--daily':dailyScenario,'--desktop':desktopScenario,'--flow':flowScenario,'--recovery':recoveryScenario,'--pressure':pressureScenario,'--cloud':cloudScenario,'--vault':vaultScenario,'--activity':activityScenario,'--librarytags':libraryTagsScenario,'--engineguide':engineguideScenario,'--shortcuts':shortcutsScenario,'--rowfit':rowfitScenario,'--chat-layout':chatLayoutScenario,'--benchguide':benchguideScenario,'--teamusage':teamusageScenario,'--managed':managedScenario,'--vision':visionScenario,'--graphite':graphiteScenario,'--nocachecks':nocachecksScenario,'--noca-screens':nocaScreensScenario,'--managed-media':managedMediaScenario,'--parallelteam':parallelteamScenario}
   cases['--assistant-tools']=assistantToolsScenario
+  cases['--organize']=organizeScenario
+  cases['--rail-alignment']=railAlignmentScenario
+  cases['--parameters']=parametersScenario
+  cases['--chat-code']=chatCodeScenario
+  cases['--chat-reading']=chatReadingScenario
+  cases['--chat-resume']=chatResumeScenario
+  cases['--chat-find']=chatFindScenario
+  cases['--chat-draft']=chatDraftScenario
+  cases['--chat-project-search']=chatProjectSearchScenario
+  cases['--basalt-progress']=basaltProgressScenario
+  cases['--basalt-return']=basaltReturnScenario
+  cases['--palette']=paletteScenario
+  cases['--system-metrics']=systemMetricsScenario
+  cases['--home-composition']=homeCompositionScenario
+  cases['--startup']=startupScenario
+  cases['--locale-assets']=localeAssetsScenario
   const suites=Object.keys(cases)
   const switches=process.argv.slice(2).filter(arg=>suites.includes(arg))
   if(switches.length>1)throw Error('Use one explicit scenario per process.')
@@ -634,8 +849,9 @@ async function main() {
   if (args[0] !== '--headless' || args.length > 2 || (args[1] && args[1] !== '--chromium')) {
     throw Error('Explicit --headless required. Optional --chromium selects a preinstalled Playwright browser.')
   }
-  const dist = await realpath(resolve('dist'))
-  if (dist !== resolve('dist')) throw Error('Run in the canonical repository root with a local dist directory.')
+  const expected=resolve(outputRoot(),'dist')
+  const dist = await realpath(expected)
+  if (dist !== expected) throw Error('Run in the canonical repository root with a local dist directory.')
   // Import only the static TypeScript catalogue, using the same native stripping as tests/comfypack.mjs.
   const {pins} = await import(pathToFileURL(resolve('src/studio/comfypack/archive.ts')).href)
   const {chromium,expect} = await import('@playwright/test')
@@ -686,20 +902,28 @@ async function main() {
     else if(run===managedMediaScenario)await page.addInitScript(managedMediaBridge,{origin})
     else if(run===nocachecksScenario)await page.addInitScript(nocachecksBridge,{origin})
     else if(run===nocaScreensScenario)await page.addInitScript(nocaScreensBridge,{origin})
-    else if(run===managedScenario)await page.addInitScript(managedBridge,{origin})
+    else if(run===managedScenario||run===parametersScenario)await page.addInitScript(managedBridge,{origin})
     else if(run===teamusageScenario)await page.addInitScript(teamusageBridge,{origin})
     else if(run===benchguideScenario)await page.addInitScript(benchguideBridge,{origin,fixture:benchguideFixture})
-    else if(run===chatLayoutScenario)await page.addInitScript(rowfitBridge,{origin,layout:layoutFixture()})
+    else if(run===chatReadingScenario)await page.addInitScript(rowfitBridge,{origin,layout:chatReadingFixture()})
+    else if(run===chatResumeScenario)await page.addInitScript(rowfitBridge,{origin,layout:chatResumeFixture()})
+    else if(run===chatFindScenario)await page.addInitScript(rowfitBridge,{origin,layout:chatFindFixture()})
+    else if(run===chatProjectSearchScenario)await page.addInitScript(rowfitBridge,{origin,layout:projectLookupFixture()})
+    else if(run===chatCodeScenario)await page.addInitScript(rowfitBridge,{origin,layout:chatCodeFixture()})
+    else if(run===paletteScenario)await page.addInitScript(rowfitBridge,{origin,layout:paletteFixture()})
+    else if(run===chatLayoutScenario)await page.addInitScript(rowfitBridge,{origin,layout:{...layoutFixture(),focusPicker:true}})
     else if(run===rowfitScenario)await page.addInitScript(rowfitBridge,{origin})
-    else if(run===shortcutsScenario)await page.addInitScript(shortcutsBridge,{origin})
-    else if(run===engineguideScenario)await page.addInitScript(engineguideBridge,{origin,fixture:engineguideFixture})
+    else if(run===shortcutsScenario||run===chatDraftScenario)await page.addInitScript(shortcutsBridge,{origin})
+    else if([engineguideScenario,basaltProgressScenario,basaltReturnScenario].includes(run))await page.addInitScript(engineguideBridge,{origin,fixture:engineguideFixture})
     else if(run===libraryTagsScenario)await page.addInitScript(libraryTagsBridge,{origin})
     else if(run===activityScenario)await page.addInitScript(activityBridge,{origin,fixture:activityFixture})
     else if(run===vaultScenario)await page.addInitScript(vaultBridge,{origin,fixture:vaultFixture})
     else if(run===cloudScenario)await page.addInitScript(cloudBridge,{origin,fixture:cloudFixture})
-    else if(run===pressureScenario)await page.addInitScript(pressureBridge,{origin})
-    else await page.addInitScript(isolatedBridge,{origin,pins,ids,words,
-      coordinatorTest:run===coordinatorScenario,firstRun:run===welcome||run===graphiteScenario,notesTest:run===notesScenario,secondaryTest:run===secondaryScenario,dailyTest:run===dailyScenario,lightLaunch:run===lightLaunchScenario})
+    else if(run===pressureScenario||run===systemMetricsScenario)await page.addInitScript(pressureBridge,{origin})
+    else await page.addInitScript(isolatedBridge,{origin,pins,ids,words,organizeTest:run===organizeScenario,
+      homeComposition:run===homeCompositionScenario,coordinatorTest:run===coordinatorScenario,
+      firstRun:run===welcome||run===graphiteScenario||run===localeAssetsScenario,
+      notesTest:run===notesScenario,secondaryTest:run===secondaryScenario,dailyTest:run===dailyScenario,lightLaunch:run===lightLaunchScenario})
     try {
       await page.goto(pageOrigin + '/', {waitUntil:'domcontentloaded',timeout:8500})
       await run(page,expect.configure({timeout:5000}),problems,capture)

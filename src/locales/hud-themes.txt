@@ -1,0 +1,8 @@
+Mezzanotte|Midnight|Medianoche|Minuit|Mitternacht
+Nebulosa|Nebula|Nebulosa|Nébuleuse|Nebel
+Alpino|Alpine|Alpino|Alpin|Alpin
+Brace|Cinder|Brasa|Braise|Glut
+Foresta|Forest|Bosque|Forêt|Wald
+Prugna|Plum|Ciruela|Prune|Pflaume
+Inchiostro|Ink|Tinta|Encre|Tinte
+Ardesia|Slate|Pizarra|Ardoise|Schiefer

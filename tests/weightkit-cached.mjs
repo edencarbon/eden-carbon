@@ -68,10 +68,12 @@ export async function prepareWeightKit(page,expect) {
   })
   // Use the ordinary application refresh to publish the cached transfer.
   for (const name of ['Avanzata','Essenziale']) {
-    const mode=page.locator('.topbar .mode-switch').getByRole('button',{name,exact:true})
+    const group=page.locator('.topbar .mode-switch')
+    const mode=group.getByRole('button',{name,exact:true})
     await mode.click()
     await expect(mode).toHaveAttribute('aria-pressed','true')
-    await expect(mode).toHaveAttribute('aria-disabled','false')
+    await expect(group).not.toHaveAttribute('aria-busy','true')
+    await expect(mode).toBeEnabled()
   }
 }
 

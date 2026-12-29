@@ -40,6 +40,16 @@ export async function fixture() {
                   },
                 },
                 {
+                  name: 'fixture.count',
+                  description: 'Count characters',
+                  inputSchema: {
+                    type: 'object',
+                    properties: { message: { type: 'string' } },
+                    required: ['message'],
+                    additionalProperties: false,
+                  },
+                },
+                {
                   name: 'nope',
                   inputSchema: {
                     type: 'object',
@@ -119,11 +129,41 @@ export async function scenario({ page, size, shot, click }, local) {
   assert.equal(local.calls.length, 1)
   assert.equal(await role('permission').getAttribute('aria-pressed'), 'false')
   assert.equal(await role('review').isDisabled(), true)
-  assert.equal(await root.locator('.mcp-tools button').count(), 1)
+  const tools = root.locator('.mcp-tools button')
+  const search = root.getByLabel('Cerca strumenti', { exact: true })
+  const details = root.locator('.mcp-tool')
+  const names = () => tools.locator('span.grow').allTextContents()
+  assert.equal(await tools.count(), 2)
+  assert.deepEqual(await names(), ['fixture.echo', 'fixture.count'])
+  assert.equal(await tools.first().getAttribute('aria-pressed'), 'true')
   await role('permission').click()
   await role('permission').and(page.locator('[aria-pressed=true]')).waitFor()
   const msg = root.getByLabel('message', { exact: true })
   await msg.fill('hello')
+  // Neither an empty result set nor a single remaining match selects a new tool.
+  for (const [query, matches, notice] of [
+    ['missing-tool', [], 'Nessun risultato. Prova con un altro nome.'],
+    ['  COUNT CHARACTERS  ', ['fixture.count'], 'Scegli uno strumento tra i risultati per vedere i parametri.'],
+  ]) {
+    await search.fill(query)
+    await root.getByText(notice, { exact: true }).waitFor()
+    assert.deepEqual(await names(), matches)
+    assert.equal(await root.locator('.mcp-tools button[aria-pressed=true]').count(), 0)
+    assert.equal(await details.isHidden(), true)
+    assert.equal(await role('permission').isDisabled(), true)
+    assert.equal(await role('review').isDisabled(), true)
+    assert.equal(await dialog.count(), 0)
+    assert.equal(local.calls.length, 1)
+    await click('Cancella filtro', root)
+    await details.waitFor()
+    assert.equal(await search.inputValue(), '')
+    assert.equal(await search.evaluate((el) => el.ownerDocument.activeElement === el), true)
+    assert.equal(await tools.first().getAttribute('aria-pressed'), 'true')
+    assert.equal(await details.locator('h3').innerText(), 'fixture.echo')
+    assert.equal(await msg.inputValue(), 'hello')
+    assert.equal(await role('permission').getAttribute('aria-pressed'), 'true')
+    assert.equal(await role('review').isEnabled(), true)
+  }
   await role('review').click()
   await dialog.waitFor()
   assert.equal(local.calls.length, 1)
@@ -157,11 +197,24 @@ export async function scenario({ page, size, shot, click }, local) {
   await role('stop').click()
   await role('stop').waitFor({ state: 'hidden', timeout: 4500 })
   assert.equal(await role('result').count(), 0)
+  await search.fill('fixture.count')
+  await tools.filter({ hasText: 'fixture.count' }).click()
+  await details.waitFor()
+  assert.equal(await details.locator('h3').innerText(), 'fixture.count')
+  assert.equal(await msg.inputValue(), '')
+  assert.equal(await role('permission').getAttribute('aria-pressed'), 'false')
+  assert.equal(await role('review').isDisabled(), true)
+  await search.fill('')
+  await tools.filter({ hasText: 'fixture.echo' }).click()
+  assert.equal(await details.locator('h3').innerText(), 'fixture.echo')
+  assert.equal(await role('permission').getAttribute('aria-pressed'), 'true')
+  assert.equal(local.calls.length, 3)
   await role('disable').click()
   await role('reconnect').waitFor()
   await role('reconnect').click()
   await authorize()
   await role('permission').waitFor()
+  assert.equal(await details.locator('h3').innerText(), 'fixture.echo')
   assert.equal(await role('permission').getAttribute('aria-pressed'), 'false')
   await role('forget').click()
   await click('Rimuovi', dialog)

@@ -6,6 +6,16 @@ export const accents = [
   ['amber', 'Ambra'],
   ['leaf', 'Foglia'],
   ['rose', 'Rosa'],
+  ['iris', 'Iris'],
+  ['sky', 'Cielo'],
+  ['cyan', 'Ciano'],
+  ['jade', 'Giada'],
+  ['lime', 'Lime'],
+  ['lemon', 'Limone'],
+  ['coral', 'Corallo'],
+  ['crimson', 'Cremisi'],
+  ['orchid', 'Orchidea'],
+  ['peach', 'Pesca'],
 ] as const
 
 export type Accent = (typeof accents)[number][0]

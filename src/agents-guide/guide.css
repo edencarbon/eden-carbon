@@ -1,42 +1,87 @@
-.agent-guide {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(18rem, 27vw, 27rem);
-  gap: var(--gap);
-  align-items: start;
-}
-.agent-nav .tabs, .view-agents .button.agent-project, .view-agents .pagehead .actions { min-width: 0; max-width: 100% }
-.agent-project bdi { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; min-width: 0; max-width: 22rem }
-.agent-guide :is(h2, ul, li, span, .button, div, small, strong, .panel),
 .agent-setup > *, .agent-model-picker > *, .agent-options > *, .agent-fields > *, .agent-goal,
 .agent-refs bdi, .agent-review :is(section, details, summary, h2, pre, bdi) {
   min-width: 0; max-width: 100%; overflow-wrap: anywhere;
 }
-.agent-guide .panel { padding: clamp(1rem, 1.65vw, 1.8rem) }
-.agent-guide h2, .agent-guide .agent-roles, .agent-team-model h2 { margin: 0 }
-.agent-guide h2, .agent-team-model h2 { font-size: 1.22rem; line-height: 1.3 }
-.agent-guide small, .agent-team-model small, .agent-model-picker small, .agent-options small, .agent-fields small {
+.agent-team-model h2 { margin: 0; font-size: 1.12rem; line-height: 1.3 }
+.agent-team-model small, .agent-model-picker small, .agent-task-footer small, .agent-fields small, .agent-goal small {
   color: var(--dim); font-size: .92rem; font-weight: 400; line-height: 1.45; display: block;
 }
-.agent-guide small, .agent-team-model small { margin-top: .18rem }
+.agent-team-model small { margin-top: .18rem }
+/* The project list shares the existing agent-list container with the
+   built-in roles. Keep action columns aligned even with a long model ID. */
+.agent-directory .agent-section-title {
+  gap: .55rem .85rem;
+  padding-bottom: .8rem;
+}
+.agent-directory .agent-section-title h2 { margin-inline-end: auto }
+.agent-directory .agent-section-title .searchbox {
+  flex: 0 1 16rem;
+  min-height: 34px;
+  padding: .18rem .58rem;
+  gap: .4rem;
+}
+.agent-directory .searchbox input { min-height: 1.8rem; font-size: .9rem; padding: 0 }
+.agent-directory .searchbox .button.icon { min-width: 1.65rem; min-height: 1.65rem; padding: .15rem }
+.agent-directory .searchbox:focus-within,
+.agent-directory :is(.button,summary):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.agent-directory .agent-group h3, .agent-directory .agent-hidden summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .88rem;
+  line-height: 1.4;
+  font-weight: 580;
+  color: var(--dim);
+}
+.agent-directory .agent-group h3 { margin: .85rem 0 .1rem }
+.agent-directory :is(h3,summary) span { font-variant-numeric: tabular-nums; font-weight: 400 }
+.agent-directory .agent-group + .agent-group,
+.agent-directory .agent-hidden { margin-top: .82rem; border-top: 1px solid var(--line) }
+.agent-directory .agent-role { gap: .55rem .7rem; padding-block: .72rem }
+.agent-directory .agent-role:last-child { padding-bottom: .12rem }
+.agent-directory .agent-role .agent-actions { justify-content: flex-end; gap: .2rem }
+.agent-directory .agent-actions .button.agent-remove {
+  color: var(--dim);
+  padding-inline: .5rem;
+  margin-inline-end: .36rem;
+}
+.agent-directory .agent-actions .button.agent-remove:hover { color: var(--ink) }
+.agent-directory .agent-hidden summary {
+  list-style: none;
+  cursor: pointer;
+  width: fit-content;
+  padding: .74rem 0 .18rem;
+}
+.agent-directory .agent-hidden summary:hover { color: var(--ink) }
+.agent-directory .agent-hidden[open] summary { margin-bottom: .28rem }
+.agent-directory .agent-hidden[open] summary svg { transform: rotate(90deg) }
+.agent-directory .agent-hidden li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem;
+  padding: .4rem 0;
+  font-size: .94rem;
+}
+.agent-directory .agent-hidden li + li { border-top: 1px solid var(--subline) }
+.agent-directory > p[role=status] { padding-block-start: .95rem; font-size: .94rem; color: var(--dim) }
+@container agent-list (max-width: 39rem) {
+  .agent-directory .agent-section-title .searchbox { order: 1; flex-basis: 100% }
+  .agent-directory .agent-role { grid-template-columns: auto minmax(0,1fr) }
+  .agent-directory .agent-role > svg { align-self: start; margin-top: .1rem }
+  .agent-directory .agent-role .agent-actions { grid-column: 2 }
+}
+@container agent-list (max-width: 23rem) {
+  .agent-directory .agent-role .agent-actions { grid-column: 1/-1; justify-content: flex-start }
+  .agent-directory .agent-actions [data-agent=assign] { margin-inline-start: auto }
+  .agent-directory .agent-actions .button.agent-remove { margin: 0; padding-inline: .3rem }
+}
 .agent-setup { display: grid; align-items: center; gap: .85rem 1.2rem }
 .agent-setup .button { justify-self: start }
-.agent-start { align-self: stretch; display: grid; align-content: center; gap: .9rem }
-.agent-next { display: grid; gap: 1.05rem }
-.agent-next small { max-width: 72ch }
-.agent-start-actions, .agent-section-title, .agent-chat-service {
-  display: flex; align-items: center; flex-wrap: wrap; gap: .65rem;
-}
-.agent-start-actions .agent-model-picker:has(.select) { flex: 1 1 16rem }
-.agent-start-actions .select { min-height: 2.8rem }
-.agent-start-actions .agent-model-picker[data-needs-selection] .select { border-color: var(--ink) }
-.agent-start-actions .select select { text-overflow: ellipsis }
-.agent-start-actions .button, .agent-section-title .button, .agent-chat-service .button { white-space: normal }
-.agent-section-title, .agent-chat-service { justify-content: space-between }
-.agent-section-title > div, .agent-chat-service > small { flex: 1 1 16rem }
-.agent-chat-service { padding-top: .8rem; border-top: 1px solid var(--subline) }
-.agent-guide .agent-links { align-self: stretch; display: grid; align-content: center; padding-block: .8rem }
-.agent-links > .agent-shortcut + .agent-shortcut { border-top: 1px solid var(--subline) }
-.agent-start:has(details[open]) + .agent-links { align-self: start }
 .agent-connect, .agent-connect .managed-layout, .agent-connect .callout {
   display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; gap: .9rem; overflow-wrap: anywhere;
 }
@@ -55,34 +100,18 @@
 .agent-model-picker .select, .agent-model-pin { border: 1px solid var(--line); background: var(--bg); border-radius: .6rem }
 .agent-model-picker .select:focus-within { outline: 2px solid var(--ink); outline-offset: 2px }
 .agent-model-pin { padding: .6rem .8rem; overflow-wrap: anywhere }
-.agent-section-title { padding-bottom: .9rem; margin-bottom: .3rem; border-bottom: 1px solid var(--subline) }
-.agent-tools h2:not(:first-child) { border-top: 1px solid var(--line); margin-block: .9rem .5rem; padding-top: 1rem }
 .agent-advanced summary, .agent-refs summary { width: fit-content; color: var(--dim); cursor: pointer; padding: .45rem 0 }
 .agent-advanced summary:hover, .agent-refs summary:hover { color: var(--ink) }
-.agent-guide .agent-roles { list-style: none; padding: 0 }
-.agent-role, .agent-tools .button.agent-shortcut {
-  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
-  gap: 1rem; text-align: start; width: 100%;
-}
-.agent-role { padding: .83rem 0 }
-.agent-role:last-child { padding-bottom: 0 }
-.agent-role + .agent-role { border-top: 1px solid var(--subline) }
-.agent-role > svg, .agent-shortcut > svg, .agent-actions .button.icon { color: var(--dim) }
-.agent-role strong, .agent-shortcut strong { font-weight: 590; font-size: 1.02rem; line-height: 1.35 }
-.agent-guide .agent-role small, .agent-fields label small {
+.agent-fields label small {
   overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
-.agent-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem }
-.agent-actions .button.icon { min-width: 2.25rem; min-height: 2.25rem; justify-content: center; padding: .38rem }
-.agent-actions .button.icon:hover { color: var(--ink) }
-.agent-tools h2 { margin-bottom: .6rem }
-.agent-tools .button.agent-shortcut { gap: .75rem; padding: .8rem .35rem; background: transparent }
-.agent-tools .button.agent-shortcut:hover { background: var(--tile) }
-.agent-tools .button.agent-shortcut svg:first-child { align-self: start; margin-top: .14rem }
-.agent-guide .agent-tools .button.agent-shortcut strong { font-size: 1rem }
 .agent-refs { border-top: 1px solid var(--line) }
 .agent-refs .check { margin-top: .5rem; align-items: start }
+.agent-refs .check small { color: var(--dim); overflow-wrap: anywhere }
 .agent-options { display: grid; grid-template-columns: minmax(8rem,.7fr) minmax(0,1.3fr); gap: 1rem; align-items: center }
+.agent-task-footer { border-top: 1px solid var(--subline); padding-top: .75rem }
+.agent-task-footer summary { font-size: .9rem }
+.agent-task-footer input[type=number] { display: block; max-width: min(12rem,100%) }
 .agent-options input, .agent-goal textarea { width: 100%; min-width: 0; max-width: 100% }
 .agent-fields { align-items: start }
 .agent-fields label, .agent-fields > div { gap: .4rem }
@@ -92,27 +121,8 @@
   margin: .75rem 0; padding: .85rem 1rem; background: var(--tile); border-radius: .6rem;
   font: inherit; white-space: pre-wrap; user-select: text; line-height: 1.55;
 }
-@media (max-width: 64rem) {
-  .agent-guide { grid-template-columns: minmax(0,1fr) }
-  .agent-guide .agent-tools { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .4rem 1rem }
-  .agent-tools h2 { grid-column: 1/-1 }
-  .agent-links > .agent-shortcut + .agent-shortcut { border-top: none }
-}
 @media (max-width: 42rem) {
-  .agent-guide .agent-tools, .agent-team-model, .agent-options, .agent-fields {
+  .agent-team-model, .agent-options, .agent-fields {
     grid-template-columns: minmax(0,1fr);
   }
-  .agent-guide .agent-links { gap: 0; padding-block: .45rem }
-  .agent-links > .agent-shortcut + .agent-shortcut { border-top: 1px solid var(--subline) }
-  .agent-start-actions { gap: .55rem }
-  .agent-start-actions .agent-model-picker:has(.select) { flex-basis: 100% }
-  .agent-start-actions > .button.primary, .agent-start-actions .agent-model-picker:has(.primary) { flex: 1 1 10rem }
-  .agent-start-actions > .button.plain, .agent-start-actions .agent-model-picker:has(.plain) { flex: 1 1 auto }
-  .agent-guide .agent-parked .actions { flex-wrap: wrap }
-  .agent-role { grid-template-columns: auto minmax(0,1fr); gap: .55rem .85rem }
-  .agent-role > svg { align-self: start; margin-top: .1rem }
-  .agent-actions { grid-column: 2; justify-content: end }
-  .agent-actions .button.icon { min-height: 2.5rem; min-width: 2.5rem }
-  .agent-nav .tabs .button { min-height: 2.5rem; padding: .5rem .65rem }
-  .agent-nav .button.agent-project { margin-inline: 0 }
 }

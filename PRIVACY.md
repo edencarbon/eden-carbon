@@ -15,6 +15,12 @@ Importing a folder reads supported local files, keeps a preview in memory, and w
 
 When you connect EDEN-managed Basalt, the profile keeps a pending model choice for that project. It contains a random identifier and, when available, the package digest. It does not store a server address, access key, prompt or recording. After disconnection EDEN checks this record before switching the chat to a local GGUF, including after a restart. Confirming the local choice clears it. Reconnecting replaces it. Permanently removing the project clears it. Project exports and EDEN Remote omit this record.
 
+## Local chat history and Windows controls
+
+In 0.5.12, an ordinary text conversation with built-in GGUF or EDEN-managed Basalt includes recent completed exchanges in the same chat by default. EDEN reads the history from this profile's database. It includes earlier question and reply text, which may contain sensitive details. It does not retrieve the earlier attachments again. Turn off **Use chat history** for one send or start a new chat. With managed Basalt, expand **Included context** before confirming. This default does not apply to a cloud API, a manually configured service, a voice call or NOCA.
+
+**This PC** opens local Windows controls. The app list shows application names. Window changes require a selection and confirmation. Opening Notepad can restore your existing tabs. EDEN does not pass a filename or read those tabs. These controls do not give the chat model the contents of your screen or permission to operate other applications on its own.
+
 ## Chat actions and model suggestions
 
 With the **Chat** task selected and no attachments or references, EDEN can recognize a direct request in English, Italian, Spanish, French or German. Check for **Local action** before sending. “Show me my models” opens Installed on this PC. “Start NOCA” opens local controls. EDEN handles the recognized action without sending the phrase to your chat provider. Text you type can still be saved as a local draft. Choosing **Send as text** puts the phrase back on the normal chat path.
@@ -125,6 +131,10 @@ Avvio, visualizzazione e controllo sono scelte separate. **Attiva controllo** in
 La ricerca per parole funziona senza un modello aggiuntivo. Se crei l’indice semantico, E5 usa la CPU e salva nel progetto rappresentazioni numeriche dei passaggi, riferimenti e scadenze. Puoi scegliere 7, 30 o 90 giorni oppure conservare i nuovi dati fino alla cancellazione. Le modifiche, l’archiviazione e le esclusioni rendono indisponibili i vecchi passaggi. Cancellare l’indice lascia intatte le note, le copie di sicurezza e le citazioni già inserite. Trovi i comandi nella [guida locale](docs/local-assistant.it.md).
 
 Le squadre conservano il piano e una copia del testo confermato per ogni incarico. EDEN Remote è facoltativo e parte spento. Serve un certificato HTTPS dedicato e attendibile. Questa versione richiede una chiave temporanea in memoria. Le anteprime precedenti potevano lasciare una chiave importata in Windows. Verifica il codice sui due schermi e controlla ogni richiesta. Un dispositivo può conservare i contenuti che gli hai già inviato.
+
+Nella 0.5.12 le chat di testo con GGUF integrato e Basalt gestito includono automaticamente gli scambi completi recenti della stessa chat. Il testo può contenere dati sensibili. Gli allegati passati non vengono ricaricati. Puoi togliere **Usa la cronologia della chat** per un invio o iniziare una nuova chat. Con Basalt gestito, espandi **Contesto inviato** prima di confermare. Questa impostazione automatica esclude API esterne, servizi manuali, chiamate vocali e NOCA.
+
+**Questo PC** apre controlli Windows locali. L’elenco delle app mostra i nomi delle applicazioni. Per intervenire scegli le finestre e conferma. Blocco note può riaprire le sue schede. EDEN lo avvia senza passare file e senza leggere le schede. Il modello non ottiene il contenuto dello schermo né il controllo autonomo di altre app.
 
 EDEN salva chat, note, versioni, modelli importati, preferenze e operazioni nell’account Windows. I dati non sono cifrati dall’app. La disinstallazione li conserva. Proteggi anche copie, cronologia degli appunti e file esportati.
 

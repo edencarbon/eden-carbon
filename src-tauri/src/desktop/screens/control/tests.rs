@@ -61,6 +61,26 @@ fn accepts_only_named_window_operations_and_never_raw_input() {
 }
 
 #[test]
+fn names_only_discards_both_kinds_of_authority() {
+    let owner = Workspace::default();
+    let state = &owner.window_actions;
+    for managed in [false, true] {
+        let stale = state.version().unwrap();
+        issue(&owner, managed);
+        assert!(state.names_only(&owner, stale).is_err());
+        assert!(owner.windows.lock().unwrap().is_some());
+        state.names_only(&owner, state.version().unwrap()).unwrap();
+        assert!(owner.windows.lock().unwrap().is_none());
+        assert!(state.claim(&owner, PROJECT, CHAT, &request()).is_err());
+        assert!(
+            state
+                .manual(&owner, PROJECT, CHAT, DISPLAY, SESSION, KEY)
+                .is_err()
+        );
+    }
+}
+
+#[test]
 fn switching_and_management_are_non_interchangeable() {
     let owner = Workspace::default();
     let state = &owner.window_actions;

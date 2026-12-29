@@ -43,12 +43,7 @@ export async function libraryTagsScenario(page,expect,problems,capture){
     })
     assert.ok(box.page<=1 && box.local<=1 && box.left>=-1 && box.right<=width+1,JSON.stringify(box))
   }
-  async function navigate(view){
-    const nav=page.locator('.nav')
-    const destination=nav.locator('[data-view="'+view+'"]')
-    if(!await destination.isVisible())await nav.locator('.more > button').click()
-    await destination.click()
-  }
+  const documents=page.getByRole('navigation',{name:'Project documents',exact:true})
 
   await expect(title).toHaveValue('Notebook')
   await expect(rows).toHaveCount(30)
@@ -175,8 +170,20 @@ export async function libraryTagsScenario(page,expect,problems,capture){
   assert.deepEqual(refreshed.reads,[1])
   assert.equal(refreshed.queries.length,before.queries.length+1)
 
+  // Clear a combined text, favourites and tag filter without replacing the draft.
+  await choices.getByText('#design/ready',{exact:true}).click()
+  await expect(tag('selection')).toContainText('#design/ready')
+  await button(filters,'Show in list').click()
+  await expect(query).toHaveValue('')
+  await expect(filter).toHaveValue('Tutte')
+  await expect(tag('selection')).toHaveCount(0)
+  await expect(rows.first()).toContainText('Notebook')
+  await expect(rows.first()).toBeFocused()
+  await expect(title).toHaveValue('Draft to keep')
+  assert.deepEqual((await clean()).reads,refreshed.reads)
+
   await fit(1440,900)
-  await navigate('reports')
+  await button(documents,'Reports').click()
   await expect(title).toHaveValue('Autumn plan')
   await expect(panel).toHaveCount(0)
   await expect(rows).toHaveCount(2)
@@ -191,7 +198,7 @@ export async function libraryTagsScenario(page,expect,problems,capture){
   await expect(button(page.locator('.minipanels'),'Use in chat')).toHaveCount(0)
   await expect(button(page.locator('.minipanels'),'Automate')).toHaveCount(0)
 
-  await navigate('library')
+  await button(documents,'Notes').click()
   await expect(title).toHaveValue('Draft to keep')
   await simulate('deferTags')
   await toggle.click()

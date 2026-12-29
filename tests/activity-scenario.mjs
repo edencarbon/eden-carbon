@@ -92,7 +92,10 @@ export async function activityScenario(page,expect,problems,capture){
   const reveal='Token counts for blind comparisons stay hidden until you reveal the models in Arena.'
 
   await expect(page.locator('html')).toHaveAttribute('lang','en')
-  await page.locator('.pagehead .api-choice').click()
+  await page.locator('.chat-heading').getByRole('button',{name:'Chat options',exact:true}).click()
+  const choice=page.getByRole('dialog',{name:'Chat options',exact:true}).locator('.api-choice')
+  await expect(choice).toHaveText('Connect API')
+  await choice.click()
   const tab=page.locator('[data-cloud-tab="activity"]')
   await expect(tab).toHaveText('API usage')
   await check()

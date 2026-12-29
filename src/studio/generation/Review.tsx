@@ -10,8 +10,9 @@ import { Port } from './Starter'
 const endpoint = (port: number) => '127.0.0.1:' + port
 const memory = (bytes: number | null) => bytes === null ? '—' : formatBytes(bytes)
 
-export function duration(frames: number, fps: number) {
-  return frames + ' · ' + (frames / fps).toLocaleString(regional(), { maximumFractionDigits: 2 }) + ' s'
+export function duration(frames: number, fps: number, showFrames = true) {
+  const seconds = (frames / fps).toLocaleString(regional(), { maximumFractionDigits: 2 }) + ' s'
+  return showFrames ? seconds + ' · ' + tr('{n} fotogrammi', { n: frames }) : seconds
 }
 
 export function Setup({ catalog, recipe, port, setPort, blocked, close, inspect, managed = false }: {
@@ -53,6 +54,9 @@ export function Setup({ catalog, recipe, port, setPort, blocked, close, inspect,
             <code dir="ltr">{file.folder}/{file.name}</code><span>{formatBytes(file.bytes)}</span>
           </li>)}
         </ul>
+        <small>{tr('Se manca un file, chiudi questa finestra e apri {path}.', {
+          path: (managed ? '' : tr('Prima volta') + ' → ') + tr('Pesi per ComfyUI'),
+        })}</small>
         <details>
           <summary>{tr('Origine, licenza e SHA-256')}</summary>
           <div className="gen-source">

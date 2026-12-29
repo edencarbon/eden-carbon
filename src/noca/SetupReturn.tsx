@@ -75,7 +75,7 @@ export function openNocaPanel(section?:'screens',slot?:number) {
 
 // Only an explicit setup button can continue this visit. A palette shortcut
 // to the same page, a deferred navigation or a different scope must drop it.
-export function followBasalt(view:'components'|'connections'|'hub',target:string) {
+export function followBasalt(...[view,target]:['components'|'connections'|'hub',string]|['noca']) {
   const item = visit, s = snapshot.get(), next = {view,target}
   if (!item || !s || item.back.kind!=='plan' || !current(item) || !basaltStep(item.page,next,s.transfers))
     return go(view,target)

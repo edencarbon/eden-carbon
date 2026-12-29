@@ -11,10 +11,23 @@ try {
     foreach ($path in '.local\rust\bin\rustc.exe','.local\w64devkit\bin\gcc.exe','node_modules\vite\package.json') {
         if (!(Test-Path -LiteralPath $path)) {throw "Missing $path. See docs/BUILD.md"}
     }
-    function Invoke-CheckedProgram([string]$Label, [string]$Command, [string[]]$Arguments) {
+    function Invoke-CheckedProgram([string]$Label, [string]$Command, [string[]]$Arguments, [string]$ExpectedRustTest) {
         Write-Host "== $Label =="
-        & $Command @Arguments
+        if ($ExpectedRustTest) {
+            # Cargo also exits successfully when an exact filter selects zero tests.
+            $testOutput = @(& $Command @Arguments)
+            $testOutput | Write-Output
+        } else {
+            & $Command @Arguments
+        }
         if ($LASTEXITCODE -ne 0) {throw "$Label returned $LASTEXITCODE"}
+        if ($ExpectedRustTest) {
+            $summary = @($testOutput -cmatch '^test result:')
+            if ($testOutput -cnotcontains "test $ExpectedRustTest ... ok" -or
+                $summary.Count -ne 1 -or $summary[0] -cnotmatch '^test result: ok\. 1 passed; 0 failed; 0 ignored;') {
+                throw "$Label did not confirm one passing test named $ExpectedRustTest"
+            }
+        }
         $script:steps += $Label
     }
     function Get-EdenToolVersion([string]$Command, [string[]]$Arguments) {
@@ -71,7 +84,11 @@ try {
     $originalNotices = $env:EDEN_TEST_NOTICES
     try {
         $env:EDEN_TEST_NOTICES = $dest
-        Invoke-CheckedProgram 'Bundled license inventory' 'cargo.exe' @('test','--manifest-path','src-tauri/Cargo.toml','--release','--locked','--bin','eden-carbon','notices::tests::actual_bundled_inventory','--','--ignored','--exact','--test-threads=1')
+        $inventoryTest = 'notices::tests::actual_bundled_inventory'
+        Invoke-CheckedProgram 'Bundled license inventory' 'cargo.exe' @(
+            'test','--manifest-path','src-tauri/Cargo.toml','--release','--locked','--bin','eden-carbon',
+            $inventoryTest,'--','--ignored','--exact','--test-threads=1','--format=pretty','--color=never'
+        ) -ExpectedRustTest $inventoryTest
     } finally { $env:EDEN_TEST_NOTICES = $originalNotices }
     $setup = Join-Path $dest "EDEN-Carbon-Setup-$ver-x64.exe"
     $signature = (Get-AuthenticodeSignature -LiteralPath $setup).Status.ToString()
@@ -92,6 +109,10 @@ try {
     foreach ($line in Get-Content -LiteralPath (Join-Path $dest 'SHA256SUMS')) {
         $hash,$file = $line -split '  ',2
         if ($hash -ne (Get-FileHash -LiteralPath (Join-Path $dest $file)).Hash) {throw "Hash check failed for $file"}
+    }
+    $finalSource = Get-EdenReleaseSource
+    if ($finalSource.revision -cne $commit -or $finalSource.tree -cne $status) {
+        throw 'The source revision or checkout state changed during preparation. The candidate remains in staging.'
     }
     Invoke-CheckedProgram 'Promote verified local preview' 'py.exe' @('-3.13','-B','tools/package.py','--promote',$stageId)
     Write-Output "Local test build verified ($signature). No upload performed."

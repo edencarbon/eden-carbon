@@ -57,7 +57,7 @@ export function historyViewBridge({origin}) {
     gpu:null,cpu:1,threads:2,cores:2,total:8e9,used:2e9,available:6e9,diskFree:200e9,diskTotal:500e9,
     threadProfiles:{eco:1,balanced:2,fast:2,available:2},engine:null,engineAvailable:true,adapters:[],
   }
-  let counter=0, permit=null, profileView='original', receiptRead='', releaseRead
+  let counter=0, permit=null, profileView='original', receiptRead='', releaseRead, releaseStop
   const historyReads=[]
   function command(msg) {
     if (Array.isArray(msg)) {
@@ -68,6 +68,17 @@ export function historyViewBridge({origin}) {
     if (['check-incomplete','check-final','check-package','model.inventory','model.recover','profiles.list'].includes(msg)) {
       check(!permit && state.profile.offline,'unapproved local review')
       permit=msg
+      return
+    }
+    if (['pause','stop','resume'].includes(msg)) {
+      check(!permit && !releaseStop && profileView==='original','unexpected queue command')
+      permit=msg
+      return
+    }
+    if (msg==='release-stop') {
+      check(!!releaseStop,'missing pending stop')
+      releaseStop()
+      releaseStop=undefined
       return
     }
     if(msg==='history-release'){
@@ -143,6 +154,22 @@ export function historyViewBridge({origin}) {
     }
     if (method==='system') return {...system,at:Date.now()}
     if (method==='remote.signal') return {running:false,expires:null,pending:0}
+    if (method==='global') {
+      check(['pause','stop','resume'].includes(permit) && permit===args.action &&
+        args.project===project && args.chat===chat &&
+        Object.keys(args).sort().join(' ')==='action chat project','unexpected global action')
+      permit=null
+      if (args.action==='stop') return new Promise(resolve=>{
+        releaseStop=()=>{
+          state.paused=true
+          state.stopped=true
+          resolve(null)
+        }
+      })
+      state.paused=args.action==='pause'
+      state.stopped=false
+      return null
+    }
     if (method==='profiles.list') {
       check(permit===method && profileView==='empty-standard' &&
         Object.keys(args).sort().join(' ')==='chat project' && args.project===project && args.chat===chat,

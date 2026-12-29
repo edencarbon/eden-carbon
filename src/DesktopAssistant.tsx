@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   AppWindow,
   Check,
+  ChevronRight,
   ClipboardPaste,
   FileImage,
+  LayoutGrid,
   LockKeyhole,
   Monitor,
   RefreshCw,
@@ -51,6 +53,45 @@ function friendly(tag: string) {
     return tag
   }
 }
+function ScreenChoices({paused, openWindows}: {paused: boolean; openWindows: () => void}) {
+  const id = useId()
+  return <nav className="desk-destinations" aria-label={tr('Schermi')}>
+    <Button className="plain" data-desk-screens="" disabled={paused} onClick={openWindows}
+      aria-labelledby={id+'-windows'} aria-describedby={id+'-windows-help'}>
+      <Monitor aria-hidden/>
+      <span>
+        <strong id={id+'-windows'}>{tr('Questo PC')} · Windows</strong>
+        <small id={id+'-windows-help'}>{tr('Passa tra le app, organizza le finestre o autorizza un’anteprima dello schermo.')}</small>
+      </span>
+      <ChevronRight aria-hidden/>
+    </Button>
+    <Button className="plain" data-desk-virtual="" disabled={paused} onClick={()=>go('noca','screens')}
+      aria-labelledby={id+'-linux'} aria-describedby={id+'-linux-help'}>
+      <LayoutGrid aria-hidden/>
+      <span>
+        <strong id={id+'-linux'}>{tr('Schermi virtuali NOCA')} · Linux</strong>
+        <small id={id+'-linux-help'}>{tr('Controlla fino a 8 desktop temporanei separati da Windows. Servono NOCA e WSL2.')}</small>
+      </span>
+      <ChevronRight aria-hidden/>
+    </Button>
+  </nav>
+}
+
+function ImageGuide() {
+  return <details className="desk-requirements">
+    <summary>{tr('Quale strumento mi serve?')}</summary>
+    <dl>
+      <dt>Windows OCR</dt>
+      <dd>{tr('Estrae il testo usando le lingue di Windows. Non serve un modello IA.')}</dd>
+      <dt>Qwen3-VL</dt>
+      <dd>{tr('Descrive foto e schermate. Servono il modello e il file immagini mmproj della stessa versione.')}</dd>
+      <dt>OmniParser</dt>
+      <dd>{tr('Individua pulsanti e icone. Servono il rilevatore e OmniVision-2.')}</dd>
+    </dl>
+    <p>{tr('Seleziona Visione locale per verificare i componenti di Qwen3-VL e OmniParser.')}</p>
+  </details>
+}
+
 function Workspace({ s, entry }: { s: State; entry?:string }) {
   const { project, chat } = s
   const scope = { project, chat }
@@ -320,9 +361,6 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
   return (
     <>
       <PageHead title={tr('Assistente desktop')}>
-        {!image&&!stage&&<Button disabled={paused} onClick={()=>{clear();setView('screens')}} data-desk-screens="">
-          <Monitor size={17}/>{tr('Schermi')}
-        </Button>}
         {(image || stage) && (
           <Button disabled={stage === 'save'} data-desk-clear="" onClick={() => {
             clear()
@@ -334,7 +372,8 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
         )}
       </PageHead>
       <div className="desk-root" aria-label={tr('Assistente desktop')} role="region">
-        <div className="desk-steps">
+        {!image&&!stage&&<ScreenChoices paused={paused} openWindows={()=>{clear();setView('screens')}}/>}
+        {(image||stage)&&<div className="desk-steps">
           <ol>
             {notes.map((title, i) => (
               <li key={title} aria-current={i === step ? 'step' : undefined}>
@@ -349,7 +388,7 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
             <LockKeyhole />
             {tr('Solo lettura')}
           </div>
-        </div>
+        </div>}
         {(error || paused) && (
           <p role={paused ? 'status' : 'alert'} className="desk-alert">
             {paused ? pauseNotice : tr(error)}
@@ -364,9 +403,10 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
         <div className="desk-layout" data-vision-phase={frame?.phase}>
           {!image ? (
             <section className="desk-card desk-start">
-              <div className="desk-glyph" aria-hidden="true">
-                <ScanText />
-              </div>
+              {!stage&&<div className="desk-image-mode">
+                <LockKeyhole aria-hidden/>
+                {tr('Una sola immagine · Solo lettura')}
+              </div>}
               <h2>{tr(vision ? 'Esamina un’immagine sul PC' : 'Leggi il testo da un’immagine')}</h2>
               <p>
                 {tr(vision
@@ -406,7 +446,7 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
                   {tr('Scegli una finestra')}
                 </Button>
               </div>
-              <small>PNG · JPEG · WebP · 32 MB</small>
+              <small>{tr('PNG, JPEG o WebP fino a 32 MB')}</small>
               <label className="desk-paste">
                 <ClipboardPaste aria-hidden="true" />
                 <input
@@ -455,7 +495,7 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
             {!lines && (
               <div className="vision-modes" role="group" aria-label={tr('Come esaminare l’immagine')}>
                 <Button data-vision-ocr="" aria-pressed={!vision} disabled={paused || !!stage} onClick={() => switchMode(false)}>
-                  <ScanText aria-hidden />OCR
+                  <ScanText aria-hidden />{tr('Testo')} · OCR
                 </Button>
                 <Button data-vision-open="" aria-pressed={vision} disabled={paused || !!stage} onClick={() => switchMode(true)}>
                   <ScanEye aria-hidden />{tr('Visione locale')}
@@ -580,6 +620,7 @@ function Workspace({ s, entry }: { s: State; entry?:string }) {
                 </small>
               </>
             )}
+            {!image&&!paused&&!stage&&<ImageGuide/>}
           </aside>
         </div>
       </div>

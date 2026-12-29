@@ -14,32 +14,28 @@ import {ModelChecks} from './noca/ModelChecks'
 import {Planning} from './noca/Planning'
 import {Overview,OverviewLinks} from './noca/Overview'
 import {VirtualScreens} from './noca/screens'
+import {nocaSetup} from './noca/SetupReturn'
+import {DockerDesktopHelp} from './noca/DockerDesktopHelp'
 import {SetupAction} from './setup/SetupAction'
-
-// Static help only. The warning belongs to Docker Desktop. Never infer
-// a distribution name or a change to the live NOCA session from it.
-function DockerDesktopHelp(){
- return <details className="noca-log" data-noca="docker-help">
-  <summary>{tr('Docker Desktop segnala un errore WSL?')}</summary>
-  <div className="column">
-   <p>{tr('Se l’avviso indica EDEN-NOCA-…, puoi scegliere «{skip}» solo per quella distribuzione.',{skip:'Skip EDEN-NOCA-… WSL distro'})}</p>
-   <p>{tr('Se ricompare, apri {path} in Docker Desktop. Disattiva solo l’integrazione della distribuzione «EDEN-NOCA-…» indicata.',{path:'Settings → Resources → WSL Integration'})}
-    {' '}{tr('Se WSL la usa come distribuzione predefinita, controlla anche la casella di integrazione automatica.')}</p>
-   <p>{tr('L’avviso riguarda l’integrazione WSL. NOCA usa il proprio Docker Engine. Per lo stato consulta «{session}» in EDEN. Non occorre inviare dati diagnostici o modificare altri sistemi.',{session:tr('Sessione NOCA')})}</p>
-  </div>
- </details>
-}
 
 export default function Noca(){
  const {target}=route.use()
  const match=/^screens(?::([1-8]))?$/.exec(target||'')
+ const returnSlot=useRef<number|undefined>(undefined)
+ const rememberSlot=useCallback((slot?:number)=>{returnSlot.current=slot},[])
+ const components=()=>{
+   const slot=returnSlot.current
+   if(slot!==undefined)return nocaSetup('noca',{kind:'desktop',slot})
+   go('components','noca')
+ }
  if(match)return <>
    <PageHead title={tr('Schermi virtuali NOCA')}>
      <Button onClick={()=>go('noca')}><ArrowLeft size={17}/>NVIDIA NOCA</Button>
-     <Button data-noca-pc="" onClick={()=>go('desktop','screens')}><Monitor size={17} aria-hidden/>{tr('Questo PC')}</Button>
-     <Button onClick={()=>go('components','noca')}>{tr('Componenti')}</Button>
+     <Button data-noca-pc="" label={tr('Questo PC')} hint={tr('Organizza le finestre di Windows. I desktop Linux restano separati.')}
+       onClick={()=>go('desktop','screens')}><Monitor size={17} aria-hidden/>{tr('Questo PC')} · Windows</Button>
+     <Button onClick={components}>{tr('Componenti')}</Button>
    </PageHead>
-   <VirtualScreens selected={match[1]?Number(match[1]):undefined} active/>
+   <VirtualScreens selected={match[1]?Number(match[1]):undefined} onSelection={rememberSlot} active/>
  </>
  return <Station/>
 }
@@ -96,8 +92,12 @@ function Station(){
  const complete=inv&&packageState(inv,'noca',s.transfers)?.complete
 
  const refresh=async()=>{error('');await load();await status.load();await managed.read()}
- const heading=<PageHead title="NVIDIA NOCA"><Button data-noca="virtual" disabled={inference||connecting} onClick={()=>go('noca','screens')}><Monitor size={17}/>{tr('Schermi virtuali NOCA')} · 8</Button><Button onClick={()=>go('components','noca')}>{tr('Componenti')}</Button><Button label={tr('Aggiorna')} className="icon" onClick={refresh}><RefreshCw size={17}/></Button></PageHead>
- if(!state)return <>{heading}<p role={stale?'alert':'status'}>{tr(stale||'Verifica in corso')}</p><OverviewLinks/><DockerDesktopHelp/></>
+ const heading=<PageHead title="NVIDIA NOCA">
+   <Button onClick={()=>go('components','noca')}>{tr('Componenti')}</Button>
+   <Button label={tr('Aggiorna')} className="icon" onClick={refresh}><RefreshCw size={17}/></Button>
+ </PageHead>
+ if(!state)return <>{heading}<p role={stale?'alert':'status'}>{tr(stale||'Verifica in corso')}</p>
+   <OverviewLinks virtualDisabled={inference||connecting}/><DockerDesktopHelp/></>
  const {host:h,record:r}=state,lock=busy||connecting||inference||!!inv?.stage,offline=s.profile.offline||s.stopped
  const c=nocaControls(state,port,planning,general)
  const {params,validPort,ready}=c
@@ -124,24 +124,29 @@ function Station(){
  {err&&<div className="noca-warning" role="alert">{tr(err)}</div>}
  {c.needsStop&&<p className="noca-warning" role="alert">{tr('Ferma la sessione NOCA prima di riavviare.')}</p>}
  {c.phase==='forced'&&<p className="noca-warning" role="status">{tr('Sospensione NOCA non confermata.')}</p>}
+ <div className="noca-station">
+ <div className="noca-grid noca-workbench">
+ <div>
  <Overview state={state} controls={c} service={managed} complete={!!complete} stale={!!stale}
   busy={busy||!!inv?.stage} connecting={connecting} inference={inference} uncertain={uncertain} session={session}
   stop={stop} refresh={refresh} mayBorrow={mayBorrow} setup={<SetupAction state={state} inventory={inv} code="noca" disabled={block||s.paused} onComplete={refresh}/>}/>
- <DockerDesktopHelp/>
- <div className="noca-grid">
- <div>
  {c.bridge&&c.linked&&c.canTestModels&&!stale&&!offline&&<Planning
    key={JSON.stringify([scope,c.bridge.model,c.bridge.port,c.bridge.borrow,r.routes])}
    bridge={c.bridge} enabled={!unavailable} otherWork={otherWork} onBusy={working} refresh={load}/>}
- {showBridge&&<BasaltBridge
+ {showBridge&&<BasaltBridge guided
    key={JSON.stringify([scope,managed.status?.model,managed.status?.port])}
    service={managed} owned={state.owned} bridge={c.bridge} connected={c.linked&&ready&&!stale}
    connecting={connecting} blocked={!!block||s.paused||testing} onConnect={connect}
    mayBorrow={mayBorrow} onMissing={error}/>}
- <details className="noca-installation" open={!h.ready||h.pending||!!stale||!!err||c.needsStop}>
+ </div>
+ <OverviewLinks virtualDisabled={inference||connecting} disabled={lock||testing||c.moving}/>
+ </div>
+ <div className="noca-grid noca-settings">
+ <div>
+ <details className="noca-installation" open={!h.ready||h.pending}>
  <summary>{tr('Installazione e manutenzione')}<small>{tr(installationDone?'Ambiente installato':'Da configurare')}</small></summary>
  <div>
- <section className="panel column" data-step="host" tabIndex={-1}><h2><span>01</span>{tr('Verifica Windows')}</h2>
+ <section className="panel column" data-step="host" tabIndex={-1}><h2>{tr('Verifica Windows')}</h2>
  <p className="muted">{tr('NOCA usa Linux in WSL2. La chat locale e gli agenti EDEN funzionano anche senza NOCA.')}</p>
  <div className="rows"><Row label="WSL">{yes(h.wsl)}</Row><Row label={tr('Piattaforma macchina virtuale')}>{h.pending&&!h.compute?tr('Riavvio in attesa'):yes(h.compute)}</Row>
  <Row label={tr('Hypervisor Windows')}>{yes(h.hypervisor)}</Row><Row label="Ubuntu · EDEN">{tr(state.registered?'Registrata':s.managedInstalled?'Assente nel profilo':'Da installare')}</Row></div>
@@ -157,12 +162,10 @@ function Station(){
    </div>
  </section>
  </div></details>
- </div>
- <div>
- <details className="noca-installation" open={!!(ready&&!c.managed&&!s.managedInstalled)||!!err}>
+ <details className="noca-installation" open={!!(ready&&!c.managed&&!s.managedInstalled)}>
  <summary>{tr(c.managed?'Prove facoltative':'Configurazione manuale Linux')}</summary>
  <div>
- <section className="panel column" data-step="routes"><h2>{tr(c.managed?'Modelli collegati':'Modelli in Linux')}</h2>
+ <section className="panel column" data-step="routes" tabIndex={-1}><h2>{tr(c.managed?'Modelli collegati':'Modelli in Linux')}</h2>
  {c.managed?<p className="muted">{tr('I due ruoli usano Basalt. Ferma NOCA per tornare alla configurazione manuale.')}</p>:<>
  <p className="muted">{tr('Usa un servizio locale compatibile con Chat Completions raggiungibile da Ubuntu. Entrambi i modelli devono supportare gli strumenti. Il modello generale deve anche leggere immagini.')}</p>
  <label>{tr('Porta locale')} · 127.0.0.1<input disabled={lock||testing} type="number" min={1024} max={65535} value={port} onChange={e=>P(e.target.value)}/></label>
@@ -184,8 +187,13 @@ function Station(){
    refresh={load} onBusy={working} report={c.canTestModels&&!stale ? state.live?.capabilities : undefined}/>
  </section>
  </div></details>
- <section className="panel column" data-step="status">
- <div className="inline spread wrap"><h2>{tr('Ultimi controlli')}</h2>
+ <DockerDesktopHelp/>
+ </div>
+ <div>
+ <details className="panel noca-diagnostics" data-step="status" open={ready&&!stale}>
+ <summary>{tr('Controlli facoltativi della sessione')}</summary>
+ <div className="column">
+ <div className="inline wrap">
  <Button disabled={checksBlocked||(!c.managed&&desktops)||!c.canProbe} onClick={()=>start('probe',params)}><ShieldCheck size={17}/>{tr('Verifica collegamento')}</Button>
  </div>
  {c.agentTicket?<div className="column">
@@ -209,6 +217,6 @@ function Station(){
  <Row label={tr('Collegamento agente')}>{stamp(r.probe,c.connectionChecked&&c.same)}</Row>
  </div>
  <p className="muted">{tr('Le date mostrano gli ultimi successi. Il segno di spunta indica una verifica in questa sessione. Il collegamento usa una risposta fissa.')}</p>
- </details></section>
- </div></div></>
+ </details></div></details>
+ </div></div></div></>
 }

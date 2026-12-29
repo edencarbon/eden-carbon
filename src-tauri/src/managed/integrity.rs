@@ -1,5 +1,6 @@
 //! Runtime files live outside the Windows installer and outside the model
 //! catalog. Model metadata and local JSON must never choose what to execute.
+use super::hybrid;
 use crate::{Service, media::locked_local_input, util::*};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -83,18 +84,24 @@ fn digest(
     id: &str,
     keep: &dyn Fn() -> bool,
     buf: &mut [u8],
+    progress: &dyn Fn(u64),
 ) -> Result<()> {
     let mut reader = file;
     ensure!(file.metadata()?.len() == bytes, INVALID);
     ensure!(!buf.is_empty(), INVALID);
     let mut digest = Sha256::new();
     let mut total = 0;
+    let mut reported = 0;
     while total < bytes {
         ensure!(keep(), "Verifica interrotta");
         let size = buf.len().min((bytes - total) as usize);
         reader.read_exact(&mut buf[..size])?;
         digest.update(&buf[..size]);
         total += size as u64;
+        if total == bytes || total - reported >= 32 * 1024 * 1024 {
+            progress(total);
+            reported = total;
+        }
     }
     ensure!(
         reader.read(&mut buf[..1])? == 0 && format!("{:x}", digest.finalize()) == id,
@@ -125,7 +132,7 @@ fn visit(
         } else {
             let (bytes, id) = files.remove(&name).context(INVALID)?;
             let handle = locked_local_input(&path)?;
-            digest(&handle, bytes, &id, keep, buf)?;
+            digest(&handle, bytes, &id, keep, buf, &|_| {})?;
             locks.push(handle);
         }
     }
@@ -172,6 +179,7 @@ pub(super) struct Candidate {
     pub name: String,
     pub bytes: u64,
     pub path: PathBuf,
+    pub hybrid: bool,
 }
 
 impl Candidate {
@@ -189,7 +197,7 @@ impl Candidate {
         let dir = root.join("Modelli/Pacchetti").join(&fingerprint[..20]);
         let path = dir.join(name);
         let size = item["bytes"].as_u64().context(INVALID)?;
-        let input = locked_local_input(&path)?;
+        let mut input = locked_local_input(&path)?;
         ensure!(input.metadata()?.len() == size, INVALID);
         let label = path.file_stem().and_then(|v| v.to_str()).context(INVALID)?;
         let label = cut(label, 110);
@@ -205,17 +213,44 @@ impl Candidate {
             id: string(item, "id").into(),
             name: label,
             bytes: size,
+            hybrid: hybrid::nano(&mut input, size),
             path,
         })
     }
-    pub fn lock(&self, keep: &dyn Fn() -> bool) -> Result<File> {
-        let file = locked_local_input(&self.path)?;
-        digest(&file, self.bytes, &self.id, keep, &mut vec![0; 1024 * 1024])?;
+    pub fn lock(&self, keep: &dyn Fn() -> bool, progress: &dyn Fn(u64)) -> Result<File> {
+        let mut file = locked_local_input(&self.path)?;
+        digest(
+            &file,
+            self.bytes,
+            &self.id,
+            keep,
+            &mut vec![0; 1024 * 1024],
+            progress,
+        )?;
+        ensure!(hybrid::nano(&mut file, self.bytes) == self.hybrid, INVALID);
         Ok(file)
     }
+    pub fn required(&self, settings: &super::Plan) -> u64 {
+        if self.hybrid {
+            hybrid::GPU_START_MIB
+        } else {
+            settings.estimate(self.bytes)
+        }
+    }
+    pub fn spec(&self) -> u64 {
+        if self.hybrid { 4 } else { 16 }
+    }
     pub fn view(&self, settings: &super::Plan) -> Value {
-        json!({"id":self.id,"name":self.name,"bytes":self.bytes,
-             "requiredMiB":settings.estimate(self.bytes),"reserveMiB":super::RESERVE})
+        let mut value = json!({"id":self.id,"name":self.name,"bytes":self.bytes,
+             "requiredMiB":self.required(settings),"reserveMiB":super::RESERVE});
+        if self.hybrid {
+            value["hybrid"] = json!(true);
+            value["spec"] = json!(self.spec());
+            value["contextLimit"] = json!(hybrid::CONTEXT);
+            value["parallelLimit"] = json!(hybrid::PARALLEL);
+            value["hostRequiredMiB"] = json!(hybrid::HOST_START_MIB);
+        }
+        value
     }
 }
 

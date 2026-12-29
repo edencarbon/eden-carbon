@@ -67,9 +67,16 @@
   .shell .nav>.more>.button.navitem { padding-inline:.35rem; font-size:.86rem }
 }
 
-/* The project list and the conversation scroll separately. Changing the
-   reading view never unmounts the thread or its active editor. */
-.shell.view-chat { --chat-inset:clamp(1rem,2vw,2.45rem); --reading-width:clamp(52rem,67vw,72rem) }
+/* History and conversation scroll independently. The grid already excludes
+   both sidebars, so the inset follows the available pane. */
+.shell.view-chat {
+  --chat-inset:clamp(.85rem,1.65%,2rem);
+  --reading-width:69rem;
+  --chat-hit:max(32px,2.1rem);
+}
+@media (pointer:coarse) {
+  .shell.view-chat { --chat-hit:44px }
+}
 .shell.view-chat > .content {
   display:grid;
   min-width:0;
@@ -81,42 +88,53 @@
 }
 .shell.view-chat .chat-heading,
 .shell.view-chat .conversation { margin-inline:var(--chat-inset); min-width:0 }
-.shell.view-chat .conversation { padding-block:.45rem 1rem }
-.shell.view-chat .chat-heading { display:grid; gap:.34rem; padding-block:.58rem .42rem }
-.shell.view-chat .chat-heading .pagehead { align-items:center; gap:.55rem; min-height:2.25rem }
+.shell.view-chat .conversation { padding-block:.25rem .86rem }
+.shell.view-chat .chat-heading {
+  container:chat-header / inline-size;
+  padding-block:.43rem; border-bottom:1px solid var(--subline)
+}
+.shell.view-chat .chat-heading .pagehead {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(22rem,43%,35rem) auto;
+  align-items:center; gap:.56rem; min-height:2.25rem; margin:0
+}
+.shell.view-chat .chat-heading .pagehead>.actions { grid-column:-2; grid-row:1; justify-self:end }
+.shell.view-chat .chat-heading .pagehead:has(.chat-options[hidden],.hud-config[data-hud-expanded]) {
+  grid-template-columns:minmax(0,1fr) auto
+}
+.shell.view-chat .chat-heading .pagehead:has(.hud-config[data-hud-expanded]) .chat-options {
+  grid-column:1/-1; grid-row:2
+}
+@container chat-header (max-width:51rem) {
+  .shell.view-chat .chat-heading .pagehead { grid-template-columns:minmax(0,1fr) auto }
+  .chat-heading .chat-options { grid-column:1/-1; grid-row:2 }
+}
 .chat-heading .chat-ident { display:flex; gap:.6rem; align-items:center; min-width:0; flex:1 1 11rem }
 .shell.view-chat .chat-heading h1 {
-  min-width:0; letter-spacing:-.018em; font-weight:610; line-height:1.32;
-  font-size:clamp(1.06rem,1.37vw,1.28rem); overflow:hidden; text-overflow:ellipsis
+  min-width:0; letter-spacing:-.015em; font-weight:590; line-height:1.32;
+  font-size:1.01rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap
 }
 .shell.view-chat .chat-heading .pagehead>.actions { gap:.28rem; max-width:100%; min-width:0; flex-wrap:wrap }
-.shell.view-chat .chat-heading .pagehead .button {
+.shell.view-chat .chat-heading .pagehead :is(.chat-ident,.actions)>.button {
   min-height:2.15rem; min-width:0; padding:.38rem .74rem; border-radius:.52rem;
   font-size:.88rem; font-weight:490; gap:.38rem
 }
-.shell.view-chat .chat-heading .pagehead .button.icon {
+.shell.view-chat .chat-heading .pagehead :is(.chat-ident,.actions)>.button.icon {
   background:transparent; color:var(--dim); padding:.38rem; min-width:2.15rem
 }
-.shell.view-chat .chat-heading .pagehead .button.icon:hover { color:var(--ink); background:var(--soft) }
-.shell.view-chat .chat-heading .pagehead .button.icon svg { width:1.13rem; height:1.13rem }
-.shell.view-chat .chat-heading .api-choice { background:var(--tile); color:var(--ink) }
-.shell.view-chat .chat-heading .api-choice:hover { background:var(--hover) }
-.shell.view-chat .chat-heading .pagehead .button[aria-pressed=true],
-.shell.view-chat .chat-heading .pagehead .button[aria-expanded=true] { color:var(--selection-fg); background:var(--selection-bg) }
+.shell.view-chat .chat-heading .pagehead :is(.chat-ident,.actions)>.button.icon:is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true]) {
+  color:var(--ink); background:var(--soft)
+}
+.shell.view-chat .chat-heading .pagehead :is(.chat-ident,.actions)>.button.icon svg { width:1.12rem; height:1.12rem }
+.shell.view-chat .chat-heading .pagehead>.actions>.model-memory-button {
+  background:transparent; color:var(--dim); font-size:.8rem; padding-inline:.4rem;
+  white-space:normal; overflow-wrap:anywhere; max-width:min(10rem,100%)
+}
+.shell.view-chat .chat-heading .pagehead>.actions>.model-memory-button:hover { background:var(--soft); color:var(--ink) }
 .chat-heading .chat-options { min-width:0; display:block; margin:0; padding:0; border:0 }
 .chat-heading .chat-options[hidden] { display:none }
-.shell.view-chat .chat-options .summarybar { margin:0; padding:.06rem 0 .4rem; border-bottom:1px solid var(--subline) }
-.shell.view-chat .chat-options .summarybar .plain { min-height:1.85rem; font-size:.9rem; gap:.45rem }
-.shell.view-chat .chat-options .summarybar .plain:first-child { color:var(--dim) }
-.shell.view-chat .chat-options .config { margin:0; padding:.5rem 1rem; min-height:0; gap:.7rem; border-radius:.72rem }
-.shell.view-chat .chat-options .config>div { gap:.08rem; min-width:0 }
-.shell.view-chat .chat-options .config label { font-size:.8rem; gap:.6rem }
-.shell.view-chat .chat-options .config .question { width:1.12rem; height:1.12rem; min-width:1.12rem; min-height:1.12rem; font-size:.74rem }
-.shell.view-chat .chat-options .config select { font-size:.935rem; font-weight:500; line-height:1.38 }
-.shell.view-chat .chat-options .config .select { min-width:0 }
 @media (min-width:1080px) {
   .shell.view-chat .content:has(>.chat-shelf) {
-    grid-template-columns:clamp(13.45rem,16.3vw,17rem) minmax(0,1fr);
+    grid-template-columns:clamp(13rem,16.8vw,16rem) minmax(0,1fr);
   }
   .shell.view-chat .chat-shelf { grid-column:1; grid-row:1 / 3 }
   .shell.view-chat .chat-heading { grid-column:-2; grid-row:1 }
@@ -127,64 +145,177 @@
   flex-direction:column;
   min-width:0;
   min-height:0;
-  gap:.75rem;
-  background:var(--darker);
-  padding:1rem .68rem .65rem;
+  gap:.62rem;
+  background:var(--panel);
+  padding:.55rem .68rem .65rem;
   border-right:1px solid var(--subline)
 }
 .chat-shelf .button {
-  flex-shrink:0; justify-content:flex-start; text-align:left; font-size:.91rem; line-height:1.4;
-  min-width:0; max-width:100%; border-radius:.55rem; padding:.5rem .68rem; min-height:2.35rem
+  flex-shrink:0; justify-content:flex-start; text-align:left; font-size:.875rem; line-height:1.4;
+  min-width:0; max-width:100%; border-radius:.55rem; padding:.4rem .62rem; min-height:2.18rem
 }
+.chat-shelf .button.shelf-new {
+  font-weight:560; background:var(--soft); border:1px solid var(--line); gap:.56rem; min-height:2.34rem
+}
+.chat-shelf .button.shelf-new:hover { background:var(--hover) }
 .chat-shelf .shelf-project {
   background:transparent; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.65rem
 }
 .chat-shelf .shelf-project:hover { background:var(--soft) }
 .chat-shelf .shelf-project>span { display:grid; gap:.14rem; min-width:0 }
 .chat-shelf .shelf-project>span>*,
-.chat-shelf .shelf-chat>span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.chat-shelf .shelf-name>bdi { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .chat-shelf .shelf-project>span>strong { font-size:.96rem; font-weight:560 }
 .chat-shelf .shelf-project small { font-size:.81rem; color:var(--dim) }
 .shelf-search {
   display:flex; flex:none; gap:.45rem; align-items:center; color:var(--dim);
-  background:var(--panel); border:1px solid var(--subline); padding-inline:.6rem .24rem; border-radius:.58rem
+  background:var(--bg); border:1px solid var(--subline); padding-inline:.6rem .24rem; border-radius:.58rem
 }
 .shelf-search svg { flex:none }
 .shelf-search input { font-size:.89rem; min-width:0; min-height:2.25rem; color:var(--ink); padding:.32rem 0; border:0; outline:0; background:none }
 .shelf-search:focus-within { outline:2px solid var(--accent); outline-offset:1px }
 .shelf-search .button.icon { min-height:1.85rem; min-width:1.85rem; padding:.28rem; justify-content:center }
 .shelf-search .button.icon svg { width:1rem;height:1rem }
+.chat-shelf .shelf-summary {
+  color:var(--dim); padding-inline:.5rem; font-size:.8rem; line-height:1.35;
+  overflow-wrap:anywhere; font-variant-numeric:tabular-nums
+}
 .shelf-list { overflow:auto; flex:1; min-height:0; overscroll-behavior:contain; scrollbar-width:thin }
-.shelf-list>div { display:grid; gap:.13rem }
+.shelf-list>div { display:grid; grid-template-columns:minmax(0,1fr); gap:.1rem }
+/* The scroll offset rounds to a pixel even when the last row doesn't. */
+.shelf-list>div:last-child { padding-block-end:.36rem }
 .shelf-list h2 { margin:.75rem .68rem .35rem; font-size:.81rem; color:var(--dim); font-weight:540; line-height:1.45 }
+.shelf-summary+.shelf-list>div:first-child h2 { margin-top:.15rem }
 .shelf-list>p { font-size:.9rem; padding-inline:.68rem; color:var(--dim) }
-.shelf-list .shelf-chat { background:transparent; width:100%; color:var(--dim); min-height:2.3rem }
+.shelf-list .shelf-chat {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:.12rem;
+  background:transparent; width:100%; color:var(--dim); min-height:2.06rem;
+  padding-inline:.5rem .34rem; text-align:start
+}
+.shelf-chat .shelf-name,.shelf-chat .shelf-meta {
+  display:flex; align-items:baseline; gap:.1rem .35rem; min-width:0;
+  justify-content:space-between
+}
+.shelf-chat .shelf-meta,.shelf-chat .shelf-name>small {
+  color:inherit; font-size:.78rem; line-height:1.35
+}
+.shelf-chat .shelf-name>small { flex:none; font-weight:600 }
+.shelf-chat .shelf-meta { flex-wrap:wrap; font-variant-numeric:tabular-nums }
+.shelf-chat .shelf-meta>span:last-child { margin-inline-start:auto; font-weight:550 }
 .shelf-list .shelf-chat:hover { color:var(--ink); background:var(--soft) }
 .shelf-list .shelf-chat[aria-current] { color:var(--selection-fg); background:var(--selection-bg); font-weight:530 }
 .shelf-list .shelf-chat:focus-visible { outline-offset:-2px }
 .shelf-all.button { display:flex; gap:.64rem; align-items:center; color:var(--dim) }
+@media (max-height:580px) {
+  .chat-shelf { gap:.36rem; padding-block:.35rem }
+  .chat-shelf .shelf-project>span { gap:0 }
+  .shelf-list h2 { margin-block:.45rem .22rem }
+}
 
 .shell.view-chat:has(.chat-heading[data-chat-expanded]) > .nav { display:none }
-.shell.view-chat:has(.chat-heading[data-chat-expanded]) .thread { --reading-width:clamp(52rem,78vw,78rem) }
+.shell.view-chat:has(.chat-heading[data-chat-expanded]) .thread { --reading-width:78rem }
+/* The first conversation track excludes both the detail pane and its handle.
+   Give the reader and editor one shared center within that track. */
 .shell.view-chat .conversation .thread {
-  width:100%; min-width:0; max-width:var(--reading-width); justify-self:center;
-  gap:.68rem; margin-inline:auto
+  width:min(100%,var(--reading-width)); min-width:0; max-width:100%;
+  justify-self:center; align-items:stretch; gap:.68rem; margin-inline:auto
 }
-.shell.view-chat .conversation .messages { padding:.8rem .72rem .5rem; gap:1.8rem; scrollbar-gutter:stable both-edges }
-.shell.view-chat .conversation .bubble { font-size:clamp(1rem,1.10vw,1.09rem); line-height:1.66 }
+.shell.view-chat .thread .chat-log { display:flex; flex-direction:column; flex:1; position:relative; min-height:0; min-width:0; container:chat-log / inline-size }
+.shell.view-chat .thread .chat-log .messages { min-width:0; min-height:0 }
+/* The jump button precedes the transcript in the tab order. Give it a
+   separate line below so it never covers the last visible line or action. */
+.shell.view-chat .thread .chat-log .jump-latest {
+  order:1; align-self:center; flex:none; margin-top:.4rem;
+  min-height:max(2.28rem,var(--chat-hit)); max-width:100%;
+  padding:.32rem .86rem .32rem .7rem; gap:.4rem; font-size:.9rem; font-weight:530;
+  background:var(--panel); border:1px solid var(--line); border-radius:1.4rem; color:var(--ink)
+}
+.shell.view-chat .thread .chat-log .jump-latest:hover { background:var(--soft) }
+.shell.view-chat .thread .chat-search-notice {
+  display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .6rem;
+  padding:.42rem .64rem; font-size:.88rem; color:var(--dim)
+}
+.shell.view-chat .thread .chat-search-notice>span { flex:1 1 11rem; overflow-wrap:anywhere }
+.shell.view-chat .thread .chat-search-notice>.button { min-height:2rem; padding:.3rem .5rem; font-size:.85rem }
+.shell.view-chat .thread .messages .bubble[data-chat-result] {
+  outline:2px solid color-mix(in srgb,var(--accent) 68%,var(--line)); outline-offset:3px
+}
+.shell.view-chat .thread .messages .assistant[data-chat-result] { border-radius:.6rem }
+@media (forced-colors:active) {
+  .shell.view-chat .thread .messages .bubble[data-chat-result] { outline-color:Highlight }
+}
+.shell.view-chat .thread .chat-log .chat-earlier {
+  align-self:center; flex:none; min-height:2.22rem; max-width:100%;
+  padding:.42rem .8rem; gap:.45rem; color:var(--dim); border-radius:1.15rem;
+  white-space:normal; overflow-wrap:anywhere; font-size:.88rem
+}
+.shell.view-chat .thread .chat-log .chat-earlier:hover { color:var(--ink); background:var(--soft) }
+.shell.view-chat .thread .chat-log .chat-earlier[data-gap-before] {
+  border:1px solid var(--line); color:var(--ink); padding-inline:1rem
+}
+.shell.view-chat .thread .chat-log .chat-earlier[data-gap-before] svg { flex:none; color:var(--accent) }
+.shell.view-chat .thread .chat-log [data-earlier-message]:focus-visible {
+  outline:2px solid var(--accent); outline-offset:3px; border-radius:.6rem
+}
+.shell.view-chat .conversation .messages {
+  --chat-log-inset:1rem;
+  padding:var(--chat-log-inset) .72rem .5rem; gap:clamp(1.4rem,3dvh,2.2rem);
+  scroll-padding-block:.6rem; scrollbar-gutter:stable both-edges
+}
+.shell.view-chat .conversation .messages:focus-visible {
+  outline:2px solid var(--accent); outline-offset:-2px; border-radius:.6rem
+}
+.shell.view-chat .conversation .bubble {
+  font-size:clamp(1.045rem,1.1vw,1.09rem); line-height:1.66; min-width:0; max-width:100%
+}
+/* The editor and rich content benefit from the full pane. Keep ordinary
+   prose at the same measure while it streams and after Markdown renders. */
+.shell.view-chat .bubble.assistant>.stream,
+.shell.view-chat .bubble.assistant>.markdown>:is(p,ul,ol,blockquote) {
+  max-inline-size:60ch; line-height:1.66
+}
+.shell.view-chat .bubble.assistant>.markdown>p { text-wrap:pretty }
+.shell.view-chat .bubble.assistant>.stream .cursor {
+  display:inline-block; height:.94em; margin-inline-start:.2em;
+  vertical-align:-.08em; border-inline-start:.4em solid var(--accent); border-radius:.08em
+}
+.shell.view-chat .bubble.assistant>small { display:block; margin-block-start:.46rem; line-height:1.48 }
+.shell.view-chat .messages .markdown :is(table,pre) { overscroll-behavior-inline:contain; scrollbar-width:thin }
+.shell.view-chat .messages .markdown .link { white-space:normal; overflow-wrap:anywhere; text-align:start }
 .shell.view-chat .conversation .bubble.user {
-  max-width:min(82%,52rem); border:0; background:var(--soft);
-  padding:.75rem 1.05rem; border-radius:1.15rem 1.15rem .38rem 1.15rem; line-height:1.52
+  max-width:min(86%,62ch); border:1px solid var(--line); background:var(--soft);
+  padding:.68rem 1rem; border-radius:1.13rem 1.13rem .5rem 1.13rem; line-height:1.55;
+  text-wrap:pretty
 }
-.shell.view-chat .conversation .author { margin:0 0 .55rem; gap:.6rem; font-size:.93rem }
-.shell.view-chat .conversation .author>svg { width:1.28rem;height:1.28rem;color:var(--accent) }
-.shell.view-chat .conversation .answer-actions { margin-top:.68rem; gap:.32rem }
+.shell.view-chat .conversation .bubble.user>small { font-size:.84rem; line-height:1.4 }
+.shell.view-chat .conversation .author {
+  margin:0 0 .58rem; gap:.35rem .55rem; font-size:.97rem; font-weight:605;
+  letter-spacing:-.014em; flex-wrap:wrap
+}
+.shell.view-chat .conversation .author :is(small,.loading) {
+  font-size:.84rem; font-weight:430; color:var(--dim); letter-spacing:normal
+}
+.shell.view-chat .conversation .author>svg { width:1.42rem; height:1.42rem; color:var(--accent) }
+.shell.view-chat .conversation .answer-actions {
+  margin-top:.56rem; gap:.18rem;
+  font-variant-numeric:tabular-nums
+}
 .shell.view-chat .conversation .answer-actions>.button {
-  color:var(--dim); background:transparent; min-width:0; min-height:2rem;
-  padding:.32rem .56rem; font-size:.855rem; border-radius:.46rem
+  color:var(--dim); background:transparent; min-width:var(--chat-hit); min-height:var(--chat-hit);
+  padding:.32rem .53rem; font-size:.875rem; border-radius:.5rem
 }
-.shell.view-chat .conversation .answer-actions>.button:hover { background:var(--soft); color:var(--ink) }
-.shell.view-chat .conversation .answer-actions>.button svg { width:1.02rem; height:1.02rem }
+.shell.view-chat .conversation .answer-actions>.button.plain {
+  white-space:normal; overflow-wrap:anywhere; max-width:100%;
+  margin-inline-start:.36rem; font-size:.84rem
+}
+.shell.view-chat .conversation .answer-actions>.button:enabled:is(:hover,:focus-visible) { background:var(--soft); color:var(--ink) }
+.shell.view-chat .conversation .answer-actions>.button svg { width:1.07rem; height:1.07rem }
+.shell.view-chat .conversation .answer-actions>.button.answer-label { min-width:var(--chat-hit); gap:.4rem }
+@container chat-log (max-width:30rem) {
+  .shell.view-chat .conversation .answer-actions>.button.answer-label span { display:none }
+  .shell.view-chat .conversation .answer-actions>.button { padding-inline:.35rem }
+  .shell.view-chat .conversation .answer-actions>.button.plain { margin-inline-start:auto }
+}
 .shell.view-chat .conversation .column { padding:1.1rem; gap:.82rem }
 .shell.view-chat .conversation .column .kv { font-size:.925rem; min-height:2.72rem }
 .shell.view-chat .conversation .column h2 { font-size:1.17rem }
@@ -192,65 +323,220 @@
 .shell.view-chat .messages .empty>svg { color:var(--accent) }
 .shell.view-chat .messages .empty h3 { font-weight:590; letter-spacing:-.025em; font-size:clamp(1.3rem,1.9vw,1.8rem) }
 .shell.view-chat .messages .empty p { font-size:.965rem; line-height:1.58 }
-.shell.view-chat .conversation .composearea { min-width:0 }
+/* The editor's available width follows the actual thread, including a
+   resized detail pane. The input and controls remain mounted during reflow. */
+.shell.view-chat .conversation .composearea { min-width:0; container:chat-editor / inline-size }
+.composearea>[data-chat-draft-warning] {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.3rem .6rem; align-items:center;
+  padding:.55rem .7rem; margin-bottom:.45rem; border:1px solid var(--edge-strong);
+  border-radius:.8rem; background:var(--panel); line-height:1.42; overflow-wrap:anywhere
+}
+[data-chat-draft-warning]>svg { align-self:start; margin-top:.12rem }
+[data-chat-draft-warning] small span { display:block; color:var(--dim) }
+[data-chat-draft-warning] small bdi { font-variant-numeric:tabular-nums }
+[data-chat-draft-warning]>div { display:flex; flex-wrap:wrap; gap:.4rem }
+[data-chat-draft-warning]>div:has([role=alert]) { grid-column:2/-1 }
+[data-chat-draft-warning]>div [role=alert] { order:1; flex-basis:100% }
+@container chat-editor (max-width:37rem) {
+  .composearea>[data-chat-draft-warning] { grid-template-columns:auto minmax(0,1fr) }
+  [data-chat-draft-warning]>div { grid-column:2; margin-top:.2rem }
+}
+.shell.view-chat .thread .composearea>.chips>.button { max-width:min(100%,30rem); white-space:normal; overflow-wrap:anywhere }
+.shell.view-chat .thread .composearea>.chips>.button svg { flex:none }
 .shell.view-chat .conversation .composer {
-  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.44rem .6rem;
-  padding:.64rem .8rem .6rem; min-height:0; background:var(--panel); border:1px solid var(--line); border-radius:1.2rem
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:.52rem .45rem; padding:.68rem .76rem; min-height:0;
+  background:var(--panel); border:1px solid var(--line); border-radius:1.24rem
 }
-.shell.view-chat .conversation .composer:focus-within { border-color:var(--edge-strong) }
+:root:not([data-accent]) .shell.view-chat .conversation .composer:focus-within { border-color:var(--edge-strong) }
+.shell.view-chat .conversation .composer:has(>textarea:focus-visible) {
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)
+}
+html[data-motion=on] .shell.view-chat .conversation .composer {
+  transition:border-color var(--eden-feedback),box-shadow var(--eden-feedback)
+}
+.shell.view-chat .conversation :is(.answer-actions,.composer) button:focus-visible { outline-offset:1px }
+/* Keep the editor grid scoped to .composearea so the voice module's base
+   grid cannot replace it when Chat loads after the workspace stylesheet. */
+.shell.view-chat .conversation .composearea>.composer:has(>[data-chat-voice="idle"]) {
+  grid-template-columns:minmax(0,1fr) max-content auto
+}
 .shell.view-chat .conversation .composer textarea {
-  grid-column:1/-1; grid-row:1; min-width:0; font-size:1.045rem; min-height:2.2rem; line-height:1.52;
-  max-height:min(9rem,20dvh); padding:.29rem .34rem; border-radius:.25rem; scroll-padding-block:.3rem
+  grid-column:1/-1; grid-row:1; min-width:0; font-size:1.04rem; min-height:2.55rem; line-height:1.52;
+  field-sizing:content; width:100%; max-height:min(12rem,23dvh); padding:.3rem .42rem; border-radius:.25rem; scroll-padding-block:.3rem;
+  caret-color:var(--accent)
 }
-.shell.view-chat .conversation .composer .attachbuttons { grid-row:2; justify-self:start; gap:.14rem }
-.shell.view-chat .conversation .composer .attachbuttons .icon {
-  padding:.3rem; min-width:2.1rem; min-height:2.1rem; color:var(--dim); border-radius:.55rem
+.shell.view-chat .conversation .composer textarea::placeholder { color:var(--dim); opacity:1 }
+.shell.view-chat .conversation .composearea>.composer:not(:has(>[data-chat-voice="live"]))>.attachbuttons {
+  grid-column:1; grid-row:2; justify-self:stretch; align-items:center; min-width:0; gap:.18rem;
+  display:flex; flex-wrap:wrap
 }
-.shell.view-chat .conversation .composer .attachbuttons .icon:hover { color:var(--ink); background:var(--hover) }
+.shell.view-chat .conversation .composer .attachbuttons>.button {
+  background:transparent; color:var(--dim); border:0; padding:.36rem .46rem; gap:.4rem;
+  font-size:.875rem; min-height:var(--chat-hit); min-width:var(--chat-hit); max-width:100%;
+  border-radius:.56rem; white-space:normal; overflow-wrap:anywhere; height:auto
+}
+.shell.view-chat .conversation .composer .attachbuttons>.button:hover {
+  background:var(--soft); color:var(--ink)
+}
+.shell.view-chat .conversation .composer .attachbuttons>.button svg { flex:none; width:1.08rem; height:1.08rem }
+.shell.view-chat .conversation .composer .attachbuttons>.button[data-chat-attach] {
+  background:var(--soft); color:var(--ink); border-radius:50%
+}
+.shell.view-chat .conversation .composer .attachbuttons>.button[data-chat-attach]:hover { background:var(--hover) }
+.shell.view-chat .conversation .composer :is([data-chat-voice="idle"]>.button[data-voice],.chat-memory-row>.chat-effort,.chat-memory-row>.chat-memory) {
+  min-width:var(--chat-hit); min-height:var(--chat-hit)
+}
 .shell.view-chat .conversation .composer>.button.primary {
-  min-width:0; min-height:2.24rem; max-width:42vw;
-  border-radius:.68rem; font-weight:550; padding:.4rem .82rem; gap:.44rem; font-size:.93rem
+  min-width:var(--chat-hit); min-height:max(var(--chat-hit),2.24rem); max-width:min(36cqi,16rem);
+  border-radius:1.15rem; font-weight:550; padding:.4rem .82rem; gap:.4rem; font-size:.9rem;
+  overflow-wrap:anywhere; white-space:normal
 }
 .shell.view-chat .conversation .composer>.button.primary svg { flex:none; width:1.05rem; height:1.05rem }
-.shell.view-chat .thread .chat-launchers { margin-bottom:.22rem; gap:.2rem }
+.shell.view-chat .conversation .composer>.button.primary.send-direct {
+  padding:.42rem; min-width:max(var(--chat-hit),2.38rem); min-height:max(var(--chat-hit),2.38rem);
+  max-width:none; border-radius:50%
+}
+.shell.view-chat .conversation .composer>.button.primary.send-direct span { display:none }
+.shell.view-chat .conversation .composer>.button.primary.send-direct svg { display:block; width:1.19rem; height:1.19rem }
+/* The progress glyph occupies the same slot as the resting icon. */
+.shell.view-chat .conversation .answer-actions>.button[aria-busy=true]>.spin~svg,
+.shell.view-chat .conversation .composer>.button.primary.send-direct[aria-busy=true]>.spin~svg { display:none }
+.shell.view-chat .thread .chat-launchers { justify-content:center; margin-bottom:.45rem; gap:.24rem }
 .shell.view-chat .thread .chat-launchers>.button,
-.shell.view-chat .thread .managed-chat-row>.button,
-.shell.view-chat .thread .connection-tag.button { font-size:.86rem; padding:.3rem .44rem; min-height:2rem }
+.shell.view-chat .thread .connection-tag.button { font-size:.84rem; padding:.3rem .48rem; min-height:2rem }
+.shell.view-chat .thread .connection-tag.button { margin:0 0 .28rem; color:var(--dim) }
+.shell.view-chat .chat-heading:not([data-chat-expanded])~.conversation .connection-tag[data-managed],
+.shell.view-chat .chat-heading:not([data-chat-expanded])~.conversation .connection-tag bdi { display:none }
 .shell.view-chat .thread .composearea>.check { font-size:.85rem; margin-block:.14rem .44rem; color:var(--dim) }
-@media (min-width:901px) and (max-height:680px) {
-  .shell.view-chat .conversation .composer { display:flex; gap:.3rem }
-  .shell.view-chat .conversation .composer .attachbuttons { flex-shrink:0 }
-  .shell.view-chat .conversation .composer textarea { flex:1 }
+@container chat-editor (max-width:59rem) {
+  .shell.view-chat .composer .attachbuttons .recall-open span { display:none }
+}
+@container chat-editor (max-width:54rem) {
+  .shell.view-chat .conversation .composer .attachbuttons>.button.managed-media-open { font-size:0; gap:0 }
+  .shell.view-chat .conversation .composer .attachbuttons>.button { padding-inline:.34rem }
+}
+@container chat-editor (max-width:48rem) {
+  .shell.view-chat .composer .attachbuttons .tools-trigger span { display:none }
+}
+@container chat-editor (max-width:42rem) {
+  .shell.view-chat .composer .chat-effort span { display:none }
+}
+@container chat-editor (max-width:34rem) {
+  .shell.view-chat .conversation .composer:not(:has(>[data-chat-voice="live"]))>.attachbuttons .chat-memory-row {
+    flex-basis:100%; margin:0; border:0; padding:0
+  }
+  .shell.view-chat .conversation .composearea>.composer:has(>[data-chat-voice="idle"])>.button.primary {
+    padding-inline:.48rem; max-width:29cqi
+  }
+}
+@container chat-editor (max-width:27rem) {
+  .shell.view-chat .conversation .composearea>.composer:has(>[data-chat-voice="idle"]) {
+    grid-template-columns:minmax(0,1fr) auto
+  }
+  .shell.view-chat .conversation .composearea>.composer:not(:has(>[data-chat-voice="live"]))>.attachbuttons {
+    grid-column:1/-1; grid-row:2
+  }
+  .shell.view-chat .conversation .composer:has(>[data-chat-voice="idle"])>[data-chat-voice="idle"] {
+    grid-column:1; grid-row:3; justify-content:flex-start; flex-wrap:wrap
+  }
+  .shell.view-chat .conversation .composearea>.composer:has(>[data-chat-voice="idle"])>.button.primary {
+    grid-column:2/-1; grid-row:3; max-width:52cqi; width:auto; justify-self:end
+  }
+  .shell.view-chat .conversation .composer:not(:has(>[data-chat-voice="live"]))>.attachbuttons .chat-memory-row {
+    flex-basis:auto; margin-inline-start:auto
+  }
+}
+/* Voice has its own row beside the compact send icon at this width. */
+@container chat-editor (min-width:22rem) and (max-width:27rem) {
+  .shell.view-chat .conversation .composer:has(>.send-direct) [data-chat-voice="idle"] :is([data-voice="dictate"],[data-voice="call"]) span {
+    display:inline
+  }
+}
+@container voice-composer (max-width:18rem) {
+  .shell.view-chat .conversation .composer:has(>[data-chat-voice="idle"])>[data-chat-voice="idle"] {
+    grid-column:1/-1
+  }
+  .shell.view-chat .conversation .composearea>.composer:has(>[data-chat-voice="idle"])>.button.primary {
+    grid-column:1/-1; grid-row:4; max-width:100%
+  }
+}
+.chat-more-list,.chat-tool-sections { display:grid; grid-template-columns:minmax(0,1fr); gap:.24rem }
+.chat-tool-sections { gap:.8rem }
+.chat-tool-sections .tabs { display:flex; flex-wrap:wrap; width:100%; gap:.22rem }
+.chat-tool-sections .tabs .button {
+  font-size:.86rem; padding:.4rem .48rem; min-height:2.18rem; white-space:normal; flex:1 1 auto
+}
+.chat-tool-sections .chat-toolbox { gap:.25rem; grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr)) }
+.chat-tool-sections .chat-toolbox .button,.chat-more-list>.button {
+  display:flex; align-items:center; justify-content:flex-start; text-align:left; height:auto;
+  gap:.62rem; min-width:0; min-height:2.52rem; padding:.52rem .7rem;
+  font-size:.925rem; background:transparent; color:var(--ink); white-space:normal; overflow-wrap:anywhere
+}
+.chat-tool-sections .chat-toolbox .button:hover,.chat-more-list>.button:hover { background:var(--soft) }
+.chat-tool-sections .chat-toolbox .button svg,.chat-more-list>.button svg {
+  color:var(--dim); width:1.13rem; height:1.13rem; flex:none
+}
+.chat-tool-sections>small { color:var(--dim); padding-top:.64rem; border-top:1px solid var(--line) }
+.chat-tool-sections .eden-plain-switch { gap:.36rem; padding:.4rem .7rem; font-size:.91rem }
+.chat-tool-sections .eden-plain-switch small { color:var(--dim); line-height:1.5 }
+@media (max-height:680px) {
+  .shell.view-chat .conversation .composer { padding:.42rem .56rem; gap:.2rem .36rem }
+  .shell.view-chat .conversation .composer textarea { min-height:1.95rem }
 }
 @media (max-width:900px) {
   .shell.view-chat>.content { display:flex }
   .shell.view-chat .chat-heading { gap:.32rem; padding-block:.44rem .2rem }
   .shell.view-chat .chat-heading .chat-ident { flex:1 1 6rem }
   .shell.view-chat .chat-heading .pagehead>.actions { justify-content:flex-start; gap:.15rem }
-  .shell.view-chat .chat-heading .pagehead .button { font-size:.875rem; padding-inline:.58rem }
-  .shell.view-chat .chat-heading .pagehead .button.icon { min-width:2rem; padding:.32rem }
-  .shell.view-chat .conversation .thread { min-width:0; max-width:100%; gap:.44rem }
-  .shell.view-chat .conversation .messages { padding-inline:.16rem; scrollbar-gutter:auto; gap:1.25rem }
+  .shell.view-chat .chat-heading .pagehead :is(.chat-ident,.actions)>.button.icon { min-width:2rem; padding:.32rem }
+  .shell.view-chat .conversation .thread { gap:.44rem }
+}
+/* A wide window can still contain a narrow thread. Keep matching gutters
+   on both sides when the history first grows a vertical scrollbar. */
+@container chat-log (max-width:56rem) {
+  .shell.view-chat .conversation .messages { padding-inline:.16rem; scrollbar-width:thin; gap:1.25rem }
   .shell.view-chat .messages .empty { padding-block:.45rem }
-  .shell.view-chat .chat-options .summarybar { gap:.3rem }
-  .shell.view-chat .thread .composer .attachbuttons .icon { min-width:1.9rem;min-height:1.9rem }
+}
+@container chat-editor (max-width:56rem) {
   .shell.view-chat .conversation .composer { padding:.42rem .5rem; gap:.2rem .4rem }
 }
 @media (max-width:540px) {
   .shell.view-chat { --chat-inset:.72rem }
   .shell.view-chat .chat-heading .pagehead { gap:.22rem; flex-wrap:wrap }
   .shell.view-chat .chat-heading .pagehead>.actions { row-gap:.18rem }
-  .shell.view-chat .chat-heading .pagehead .button { min-height:2rem; font-size:.83rem }
-  .shell.view-chat .chat-heading .pagehead .button.icon { min-width:1.9rem }
+  .shell.view-chat .chat-heading .pagehead :is(.chat-ident,.actions)>.button.icon { min-width:1.9rem; min-height:2rem }
   .shell.view-chat .chat-heading h1 { font-size:1.04rem }
-  .shell.view-chat .chat-options .config { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  .shell.view-chat .chat-options .config label { overflow-wrap:anywhere; gap:.35rem }
   .shell.view-chat .conversation .composer textarea { font-size:1rem }
-  .shell.view-chat .conversation .composer .attachbuttons .icon { min-width:1.8rem; min-height:1.94rem; padding:.22rem }
+  .shell.view-chat .conversation .composer .attachbuttons .icon { padding:.22rem }
   .shell.view-chat .conversation .composer .attachbuttons .icon svg { width:1.04rem; height:1.04rem }
-  .shell.view-chat .conversation .composer>.button.primary { min-height:2rem; max-width:46vw; font-size:.84rem;padding:.38rem .6rem }
+  .shell.view-chat .conversation .composer>.button.primary { max-width:46cqi; font-size:.84rem;padding:.38rem .6rem }
+}
+@container chat-header (max-width:27rem) {
+  .shell.view-chat .chat-heading .pagehead>.actions { max-width:56cqi; justify-content:flex-end; gap:.08rem }
 }
 @media (forced-colors:active) {
   .shelf-list .shelf-chat[aria-current],.shell .nav .navstrip>.button.navitem.selected { outline:2px solid Highlight;outline-offset:-2px }
   .shelf-search:focus-within { outline-color:Highlight }
+}
+
+/* Without a second panel, the header and composer can simply share the
+   available height. Stacked details still use the measured thread offset. */
+.shell.hud-shell.view-chat:has(.chat-only) { height:100dvh }
+.shell.hud-shell.view-chat .content:has(.chat-only) { min-height:0 }
+.shell.hud-shell.view-chat .content:has(.chat-only)>.chat-heading { flex:none }
+.shell.hud-shell.view-chat .conversation.chat-only {
+  grid-template-rows:minmax(0,1fr);
+  min-height:min(20rem,56dvh);
+}
+.shell.hud-shell.view-chat .conversation.chat-only .thread { height:auto; min-height:0 }
+.shell.hud-shell.view-chat .chat-heading .pagehead .actions>.chat-detail-toggle { aspect-ratio:auto }
+.chat-heading .chat-detail-caption { display:none }
+@container chat-header (min-width:67rem) {
+  .chat-heading .chat-detail-caption { display:inline; font-size:.86rem }
+  .shell.hud-shell.view-chat .chat-heading .pagehead .actions>.chat-detail-toggle { padding-inline:.55rem }
+}
+@media (max-height:465px) {
+  .shell.hud-shell.view-chat:has(.chat-only) { height:auto }
+  .shell.hud-shell.view-chat .conversation.chat-only .thread { min-height:17rem }
 }

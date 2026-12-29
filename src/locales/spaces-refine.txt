@@ -1,0 +1,3 @@
+{shown} su {total}|{shown} of {total}|{shown} de {total}|{shown} sur {total}|{shown} von {total}
+Spazio attivo|Active space|Espacio activo|Espace actif|Aktiver Bereich
+Mostra il progetto attivo|Show active project|Mostrar el proyecto activo|Afficher le projet actif|Aktives Projekt anzeigen

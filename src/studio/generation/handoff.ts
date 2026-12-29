@@ -1,5 +1,5 @@
 import type { Clip } from '../media/edit'
-import { api, go, route, snapshot } from '../../client'
+import { api, route, snapshot, transferStudioResult } from '../../client'
 import { generationPage } from '../../launch/intent'
 import { forbidden } from './recipe'
 import { closeClip } from './session'
@@ -41,7 +41,7 @@ function handoff(project: string, data: Transfer) {
   const offer: Offer = { project, data }
   pending = offer
   timer = setTimeout(release, 90_000)
-  go('studio', data.target)
+  transferStudioResult(data.target)
   offer.page = route.get()
 }
 export function editGeneratedImage(project: string, png: string) {

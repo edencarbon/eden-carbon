@@ -13,6 +13,12 @@ from release_files import checksums, digest, documents, members, publish_local, 
 from notices import cargo_notices
 
 VER = "9.9.9"
+# Keep the example report independent of the validator's list.
+STANDARD_CHECKS = (
+    "Engine file verification", "TypeScript and production UI", "Offline UI fixtures",
+    "Package file and documentation checks", "Local preview checks", "Rust checks",
+    "Rust production build", "NSIS, notices and manifest", "Bundled license inventory",
+)
 
 class ReleaseTest(unittest.TestCase):
     def setUp(self):
@@ -32,7 +38,7 @@ class ReleaseTest(unittest.TestCase):
     def complete(self, tag):
         stage = self.stage(tag)
         data = {"version": VER, "product": "EDEN Carbon", "installerSha256": digest(stage / self.setup),
-                "channel": "local-test", "signature": "NotSigned", "passed": ["Bundled license inventory"]}
+                "channel": "local-test", "signature": "NotSigned", "passed": list(STANDARD_CHECKS)}
         (stage / "build.json").write_text(json.dumps(data), "ascii")
         (stage / "RELEASE-NOTES.md").write_text("Notes " + tag, "utf8")
         checksums(stage, VER)
@@ -54,6 +60,10 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(len(json.loads(files["src\\assistant\\actions.json"].read_text("utf8"))), 41)
         self.assertIn("docs\\FIRST-STEPS.it.md", files)
         self.assertIn("docs\\FIRST-STEPS.md", files)
+        self.assertIn("docs\\HUD.md", files)
+        hud = files["docs\\HUD.md"].read_text("utf8")
+        for heading in ("## Italiano", "## English"):
+            self.assertIn(heading, hud)
         self.assertIn("docs\\CONNECTIONS.md", files)
         self.assertIn("docs\\START.md", files)
         self.assertIn("docs\\local-assistant.md", files)
@@ -137,6 +147,32 @@ class ReleaseTest(unittest.TestCase):
                     checksums(stage, VER)
                 self.assertFalse((stage / "SHA256SUMS").exists())
                 self.assertFalse(self.out.exists())
+
+    def test_each_required_check_needs_its_exact_label(self):
+        stage = self.complete("A")
+        (stage / "SHA256SUMS").unlink()
+        report = stage / "build.json"
+        data = json.loads(report.read_text("ascii"))
+        for i, label in enumerate(STANDARD_CHECKS):
+            with self.subTest(missing=label):
+                data["passed"] = list(STANDARD_CHECKS)
+                data["passed"][i] = label.swapcase()
+                data["passed"].append("Isolated installer")
+                report.write_text(json.dumps(data), "ascii")
+                with self.assertRaisesRegex(ValueError, label):
+                    checksums(stage, VER)
+                self.assertFalse((stage / "SHA256SUMS").exists())
+
+    def test_passed_must_be_a_list_of_names(self):
+        stage = self.complete("A")
+        report = stage / "build.json"
+        data = json.loads(report.read_text("ascii"))
+        for passed in (", ".join(STANDARD_CHECKS), [*STANDARD_CHECKS, {}]):
+            with self.subTest(passed=passed):
+                data["passed"] = passed
+                report.write_text(json.dumps(data), "ascii")
+                with self.assertRaises(ValueError):
+                    checksums(stage, VER)
 
     def test_empty_notes_cannot_replace_the_previous_manifest(self):
         stage = self.complete("A")

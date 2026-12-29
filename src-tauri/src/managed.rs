@@ -2,7 +2,9 @@
 //! launch preferences. A running process is not consent to route a project.
 mod autostart;
 mod engine;
+mod hybrid;
 mod integrity;
+mod progress;
 #[cfg(test)]
 mod tests;
 mod transport;
@@ -39,6 +41,10 @@ pub(crate) fn basalt_present(root: &std::path::Path) -> bool {
     integrity::present(root)
 }
 
+pub(crate) fn basalt_bin(root: &std::path::Path) -> std::path::PathBuf {
+    root.join("Componenti").join(integrity::BASALT).join("bin")
+}
+
 pub(crate) fn verify_basalt_bundle(
     root: &std::path::Path,
     keep: &dyn Fn() -> bool,
@@ -57,6 +63,7 @@ use engine::Resident;
 #[cfg(test)]
 use integrity::verified_tool;
 pub(crate) use integrity::{VISION, installed_pin};
+use progress::Pending;
 use serde_json::{Value, json};
 use std::{
     sync::{Arc, Mutex, atomic::Ordering::SeqCst},
@@ -122,18 +129,53 @@ impl Plan {
     }
 }
 
+// A check is session-local. Only its category crosses the UI bridge. The
+// cache fingerprint binds a repair to the files found on explicit verification.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum RuntimeIssue {
+    Cache([u8; 32]),
+    Damaged,
+}
+
+// A manual retry belongs to the originating conversation. It is never a
+// persisted preference, a grant to auto-start, or evidence of residency.
+struct Attempt {
+    project: String,
+    chat: String,
+    plan: Plan,
+}
+
 #[derive(Default)]
 struct Slot {
-    pending: Option<(String, Plan)>,
+    pending: Option<Pending>,
+    attempt: Option<Attempt>,
     live: Option<Resident>,
     stopping: bool,
     reason: Option<String>,
+    runtime_issue: Option<RuntimeIssue>,
 }
 #[derive(Default)]
 pub(crate) struct Workspace {
     inner: Mutex<Slot>,
 }
 impl Workspace {
+    pub(crate) fn runtime_issue(&self) -> Option<RuntimeIssue> {
+        self.inner.lock().unwrap().runtime_issue
+    }
+
+    pub(crate) fn record_verification(&self, issue: Option<RuntimeIssue>) {
+        let mut slot = self.inner.lock().unwrap();
+        slot.runtime_issue = issue;
+        if issue.is_none()
+            && slot.live.is_none()
+            && slot.pending.is_none()
+            && !slot.stopping
+            && slot.reason.as_deref() == Some(engine::RUNTIME_FAILED)
+        {
+            slot.reason = None;
+        }
+    }
+
     // The removal caller also holds installation.lane, just like startup.
     // During shutdown the resident has moved out of the slot but its file
     // handles may still be open. Wait until the process has been reaped.
@@ -144,7 +186,7 @@ impl Workspace {
             || slot
                 .pending
                 .as_ref()
-                .is_some_and(|(_, plan)| plan.id == mid)
+                .is_some_and(|pending| pending.plan.id == mid)
     }
 
     pub(crate) fn busy(&self) -> bool {
@@ -160,7 +202,7 @@ impl Workspace {
             context: 8192,
             reasoning: "none".into(),
         };
-        self.inner.lock().unwrap().pending = Some((new_id(), plan));
+        self.inner.lock().unwrap().pending = Some(Pending::new(new_id(), plan));
     }
 }
 
@@ -208,7 +250,7 @@ impl Service {
             && slot
                 .pending
                 .as_ref()
-                .is_some_and(|(id, _)| id == generation)
+                .is_some_and(|pending| pending.generation == generation)
     }
     pub(crate) fn managed_basalt(&self) -> Result<LocalModel> {
         let mut slot = self.managed.inner.lock().unwrap();
@@ -224,11 +266,16 @@ impl Service {
             );
         }
         let items = integrity::catalog(self)?;
-        let (saved, auto_start) = {
+        let (saved, auto_start, active_chat) = {
             let db = self.conn()?;
             let saved = setting(&db, "managedBasalt");
             let enabled = autostart::allowed(&db, p, &saved);
-            (saved, enabled)
+            let chat = if setting(&db, "project") == p {
+                setting(&db, &format!("chat:{p}"))
+            } else {
+                Value::Null
+            };
+            (saved, enabled, chat)
         };
         let prefs = Plan::read(&saved).unwrap_or_else(|_| Plan {
             id: if items.len() == 1 {
@@ -238,16 +285,31 @@ impl Service {
             },
             parallel: 1,
             context: 8192,
-            reasoning: "none".into(),
+            reasoning: (if items.len() == 1 && items[0].hybrid {
+                "high"
+            } else {
+                "none"
+            })
+            .into(),
         });
-        let (state, plan, port, model, reason, attached, identity) = {
+        let (state, plan, port, model, reason, attached, identity, retrying) = {
             let mut slot = self.managed.inner.lock().unwrap();
             // A release may finish after the initiating command timed out.
             slot.reap_release()?;
             let live = slot.live.as_ref();
+            let attempt = slot
+                .attempt
+                .as_ref()
+                .filter(|a| a.project == p && active_chat.as_str() == Some(a.chat.as_str()));
+            let reason = if slot.attempt.is_some() && attempt.is_none() {
+                None
+            } else {
+                slot.reason.clone()
+            };
             let plan = live
                 .map(|l| &l.plan)
-                .or_else(|| slot.pending.as_ref().map(|(_, plan)| plan))
+                .or_else(|| slot.pending.as_ref().map(|pending| &pending.plan))
+                .or_else(|| attempt.map(|a| &a.plan))
                 .cloned()
                 .unwrap_or(prefs);
             let state = if slot.stopping {
@@ -256,7 +318,7 @@ impl Service {
                 "starting"
             } else if live.is_some() {
                 "ready"
-            } else if slot.reason.is_some() {
+            } else if reason.is_some() {
                 "error"
             } else {
                 "idle"
@@ -268,17 +330,22 @@ impl Service {
                 plan,
                 live.map(|l| l.model.port),
                 live.map(|l| l.model.id.clone()),
-                slot.reason.clone(),
+                reason,
                 attached,
                 live.map(|resident| {
                     json!({
                         "id":resident.plan.id,"generation":resident.model.generation
                     })
                 }),
+                attempt.is_some(),
             )
         };
         let choices = items.iter().map(|v| v.view(&plan)).collect::<Vec<_>>();
         let current = items.iter().find(|x| x.id == plan.id);
+        // Keep a vanished choice only for a retry. A sole remaining file
+        // would otherwise become its default. An unlisted resident has a
+        // separate live identity and must not appear as a catalog choice.
+        let selected = (retrying || current.is_some()).then_some(&plan.id);
         let free = if self.suspend_gpu_monitor
             || !self.gpu_monitor.load(SeqCst) && state != "ready" && state != "starting"
         {
@@ -290,23 +357,26 @@ impl Service {
         };
         Ok(json!({
             "installed":true,"ready":state=="ready","state":state,"autoStart":auto_start,
+            "autoStartDifferent":auto_start && plan.save() != saved,
             "model":model,"port":port,"reason":reason,"attached":attached,"live":identity,
-            "selected":current.map(|c|c.id.clone()),"name":current.map(|c|c.name.clone()),
-            "context":plan.context,"parallel":plan.parallel,"reasoning":plan.reasoning,"kv":"int8","spec":16,"checkpointPoolMiB":512,
-            "freeMiB":free,"requiredMiB":current.map(|c|plan.estimate(c.bytes)),"reserveMiB":RESERVE,
+            "selected":selected,"name":current.map(|c|c.name.clone()),
+            "context":plan.context,"parallel":plan.parallel,"reasoning":plan.reasoning,"kv":"int8","spec":current.map_or(16,|c|c.spec()),"checkpointPoolMiB":512,
+            "hostFreeMiB":crate::runtime::memory::usable_mib(),
+            "freeMiB":free,"requiredMiB":current.map(|c|c.required(&plan)),"reserveMiB":RESERVE,
             "choices":choices
         }))
     }
     fn attach_locked(&self, db: &rusqlite::Connection, p: &str, live: &Resident) -> Result<()> {
         ensure!(self.can_run_managed(), STOPPED);
         crate::loopback::listener(live.model.port, live.model.pid)?;
-        self.link_managed(
+        self.bind_managed(
             db,
             p,
             &live.model,
             &live.plan.reasoning,
             live.plan.context,
             live.plan.save(),
+            live.hybrid,
         )
     }
 
@@ -329,8 +399,9 @@ impl Service {
             if at_open {
                 autostart::consume(&db, p, ch, &plan)?
             }
+            slot.attempt = None;
             slot.reason = None;
-            slot.pending = Some((generation.clone(), plan.clone()));
+            slot.pending = Some(Pending::new(generation.clone(), plan.clone()));
         }
         if at_open {
             self.emit(json!({"kind":"refresh"}))
@@ -363,7 +434,7 @@ impl Service {
                     && slot
                         .pending
                         .as_ref()
-                        .is_some_and(|(id, _)| id == &generation),
+                        .is_some_and(|pending| pending.generation == generation),
                 STOPPED
             );
             self.attach_locked(&db, p, &live)?;
@@ -372,6 +443,7 @@ impl Service {
                 let _ = autostart::rearm(&db, p, &plan);
             }
             slot.pending = None;
+            slot.runtime_issue = None;
             slot.live = Some(live);
             Ok(())
         };
@@ -380,13 +452,29 @@ impl Service {
             if slot
                 .pending
                 .as_ref()
-                .is_some_and(|(id, _)| id == &generation)
+                .is_some_and(|pending| pending.generation == generation)
             {
                 slot.pending = None;
                 if !slot.stopping {
-                    slot.reason = Some(safe_reason(&e))
+                    let reason = safe_reason(&e);
+                    if reason == engine::RUNTIME_FAILED && slot.runtime_issue.is_none() {
+                        slot.runtime_issue = Some(RuntimeIssue::Damaged);
+                    }
+                    slot.attempt = Some(Attempt {
+                        project: p.to_owned(),
+                        chat: ch.to_owned(),
+                        plan,
+                    });
+                    slot.reason = Some(reason);
                 }
                 slot.stopping = false;
+                // Stop can return before the verifier or child has exited.
+                // Notify the current view after releasing the pending slot,
+                // even if the original controller has already been unmounted.
+                drop(slot);
+                if !at_open && !self.closing.load(SeqCst) {
+                    self.emit(json!({"kind":"refresh"}));
+                }
             }
             bail!("{}", safe_reason(&e))
         }
@@ -451,6 +539,7 @@ impl Service {
             if slot.stopping {
                 return Ok(());
             }
+            slot.attempt = None;
             slot.reason = reason;
             if slot.pending.is_some() {
                 slot.stopping = true;
@@ -509,11 +598,57 @@ impl Service {
     }
 }
 
+// Only fixed diagnostics can be retained in status and sent to the UI.
+// Native errors may also carry paths, user content or process details.
 fn safe_reason(error: &anyhow::Error) -> String {
-    let msg = error.to_string();
-    if msg.contains(['\\', '/']) || msg.contains("Bearer") || msg.len() > 220 {
-        "Controlla i componenti, il modello e le risorse disponibili".into()
-    } else {
-        msg
-    }
+    const KNOWN: &[&str] = &[
+        BUSY,
+        EXPIRED,
+        STOPPED,
+        "Scollega il servizio corrente",
+        "Scollega il servizio corrente prima di collegare Basalt",
+        "Memoria di sistema insufficiente per avviare o mantenere il motore",
+        "Impossibile verificare la memoria disponibile su Windows",
+        "VRAM insufficiente. Riduci contesto o sessioni simultanee",
+        "Dati GPU non disponibili. Verifica il driver NVIDIA",
+        "Dati sulla memoria GPU non disponibili",
+        "Temperatura della GPU troppo alta",
+        "Temperatura della GPU non disponibile",
+        "Temperatura della GPU elevata o non disponibile",
+        "Verifica del modello Basalt non riuscita",
+        engine::RUNTIME_FAILED,
+        "Componenti del motore mancanti o modificati",
+        "Modello Basalt non disponibile",
+        "Impossibile applicare i limiti di memoria e CPU",
+        "Impossibile creare il gruppo di processi",
+        "Protezione del processo di inferenza non disponibile",
+        "Cartella di sistema non disponibile",
+        "Cartella Windows non valida",
+        "Avvio di Basalt non riuscito",
+        "Avvio del servizio non disponibile",
+        "Avvio annullato",
+        "Basalt si è chiuso durante il caricamento",
+        "Basalt si è chiuso. Verifica il modello, il driver e la memoria disponibile",
+        "Il processo Basalt si è chiuso",
+        "Basalt non ha confermato il caricamento entro il tempo previsto",
+        "Impossibile confermare la porta locale di Basalt entro il tempo previsto",
+        "Basalt non ha confermato il modello sulla porta locale entro il tempo previsto",
+        "Impossibile riservare la porta locale per Basalt",
+        "Impossibile inizializzare il collegamento locale a Basalt",
+        "Impossibile verificare il processo Basalt",
+        "Impossibile verificare il processo locale",
+        "Scarica dalla memoria il modello GGUF prima di avviare Basalt",
+        "Installazione in corso",
+        "Contesto non disponibile",
+        "Sessioni non valide",
+        "Livello di ragionamento non valido",
+        "Per Mistral 5 Nano usa 8K di contesto e una richiesta alla volta",
+    ];
+    let message = error.to_string();
+    KNOWN
+        .iter()
+        .copied()
+        .find(|candidate| *candidate == message)
+        .unwrap_or("Controlla i componenti, il modello e le risorse disponibili")
+        .into()
 }

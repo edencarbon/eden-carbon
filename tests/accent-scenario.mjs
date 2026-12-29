@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 
+export const themeIds = ['dark','light','system','graphite','midnight','nebula','alpine','cinder','forest','plum','ink','slate']
+const accentIds = ['default','amethyst','ocean','amber','leaf','rose','iris','sky','cyan','jade','lime','lemon','coral','crimson','orchid','peach']
+
 // Starts in the same intercepted settings session as the Graphite test.
 // Exercise real keyboard behavior and the resulting cascade, not just data attributes.
 export async function accentScenario(page, expect, preferences, readable, capture) {
@@ -16,6 +19,7 @@ export async function accentScenario(page, expect, preferences, readable, captur
     await expect(picker.locator('input:checked')).toHaveCount(1)
     await expect(radio(id)).toBeChecked()
     await expect(chip(id).locator('svg')).toHaveCount(1)
+    assert.equal((await report()).accent, id)
     if (id === 'default') {
       assert.equal(await html.getAttribute('data-accent'), null)
       return
@@ -24,6 +28,7 @@ export async function accentScenario(page, expect, preferences, readable, captur
     const dot = await chip(id).locator('.accent-dot').evaluate(el => getComputedStyle(el).backgroundColor)
     await expect(chip(id)).toHaveCSS('color',dot)
     await expect(currentTheme).toHaveCSS('color',dot)
+    await expect(currentTheme.locator('.theme-glimpse circle')).toHaveCSS('fill',dot)
     await readable(currentTheme,expect)
     await readable(chip(id),expect)
     await readable(chip(id).locator('.accent-dot'),expect)
@@ -45,13 +50,21 @@ export async function accentScenario(page, expect, preferences, readable, captur
     assert.deepEqual(failed,[], 'Accent picker overflow at '+width)
   }
 
-  await expect(picker.locator('input[type=radio]')).toHaveCount(6)
+  const radios = picker.locator('input[type=radio]')
+  await expect(radios).toHaveCount(accentIds.length)
+  assert.deepEqual(await radios.evaluateAll(items => items.map(item => item.value)),accentIds)
   await applied('default')
+  await fit(390)
   await fit(520)
   const before = await writes()
   await radio('default').click()
   assert.equal(await writes(), before)
   await radio('default').focus()
+  await page.keyboard.press('ArrowLeft')
+  await applied('peach')
+  await expect(radio('peach')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await applied('default')
   await page.keyboard.press('ArrowRight')
   await applied('amethyst')
   await expect(radio('amethyst')).toBeFocused()
@@ -64,14 +77,22 @@ export async function accentScenario(page, expect, preferences, readable, captur
   await page.emulateMedia({forcedColors:'none',colorScheme:'dark'})
   await fit(1440)
 
-  for (const id of ['dark','graphite','light']) {
+  // The static contrast check pairs every swatch with every palette. Sample
+  // every control on each original theme and check overrides on all new ones.
+  for (const id of themeIds.filter(id=>id!=='system')) {
     await theme(id).click()
     await expect(html).toHaveAttribute('data-theme',id)
-    for (const choice of ['amethyst','ocean','leaf','rose','amber']) {
+    await expect(currentTheme).toHaveAttribute('data-theme-choice',id)
+    assert.equal((await report()).theme,id)
+    const choices=['dark','graphite','light'].includes(id) ? accentIds : ['default','cyan','peach']
+    for (const choice of choices) {
       await radio(choice).check()
       await applied(choice)
+      if(choice==='default')await readable(currentTheme,expect)
     }
   }
+  await radio('amber').check()
+  await applied('amber')
   await theme('system').click()
   await expect(html).toHaveAttribute('data-theme','dark')
   await applied('amber')
@@ -85,11 +106,13 @@ export async function accentScenario(page, expect, preferences, readable, captur
   await picker.scrollIntoViewIfNeeded()
   await capture(page,'accent-light-ocean')
 
-  const labels = { it:'Ametista', fr:'Améthyste', de:'Amethyst', es:'Amatista', en:'Amethyst' }
-  for (const [locale,name] of Object.entries(labels)) {
+  const labels = { it:['Ametista','Pesca'], fr:['Améthyste','Pêche'], de:['Amethyst','Pfirsich'],
+    es:['Amatista','Melocotón'], en:['Amethyst','Peach'] }
+  for (const [locale,[name,peach]] of Object.entries(labels)) {
     await preferences.locator('.languagegrid [lang='+locale+']').click()
     await expect(html).toHaveAttribute('lang',locale)
     await expect(radio('amethyst')).toHaveAccessibleName(name)
+    await expect(radio('peach')).toHaveAccessibleName(peach)
     await applied('ocean')
     await fit(520)
   }
@@ -103,5 +126,5 @@ export async function accentScenario(page, expect, preferences, readable, captur
   await preferences.getByRole('button',{name:'Reset appearance',exact:true}).click()
   await expect(html).toHaveAttribute('data-theme','dark')
   await applied('default')
-  console.log('PASS accent selection, arrow keys, five languages, system contrast, Graphite and reset')
+  console.log('PASS 16 accent choices, 12 themes, arrow keys, five languages, system contrast and reset')
 }

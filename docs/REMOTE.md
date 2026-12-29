@@ -1,6 +1,6 @@
 # EDEN Remote
 
-Open **More → EDEN Remote** on the PC to connect a phone or another computer on your private network. The host starts off and never renews automatically. You need a trusted HTTPS certificate and permission to use the network. The feature is experimental and needs validation on your device.
+Open **Tools → System → EDEN Remote** on the PC to connect a phone or another computer on your private network. The host starts off and never renews automatically. You need a trusted HTTPS certificate and permission to use the network. The feature is experimental and needs validation on your device.
 
 ## Before you start
 

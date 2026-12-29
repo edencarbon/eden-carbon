@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { AlertCircle, ArrowRight, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { go, open, telemetry, time, useStateData } from '../client'
 import { regional, tr } from '../i18n'
+import { settingsTarget } from '../serviceLimits'
 import { Button } from '../ui'
 import { assess, binarySize, counter, type Assessment, type Counter } from './logic'
 import { useFreshReading } from './fresh'
@@ -30,7 +31,7 @@ function Meter({label,value}:{label:string;value?:Counter}){
   </div>
 }
 
-function LoadAdvice({status,advanced}:{status:Assessment;advanced:boolean}){
+function LoadAdvice({status,advanced,adjust}:{status:Assessment;advanced:boolean;adjust:()=>void}){
   const {state,name,context,required}=status
   const low=state==='ram' || state==='commit' || state==='both'
   const edit=low||state==='invalid'
@@ -50,7 +51,7 @@ function LoadAdvice({status,advanced}:{status:Assessment;advanced:boolean}){
     </p>}
     {hint && <p>{tr(hint)}</p>}
     {(edit || state==='choose') && <div className="wm-options">
-      {edit && advanced && <Button className="small" onClick={()=>open('settings')}>
+      {edit && advanced && <Button className="small" onClick={adjust}>
         <SlidersHorizontal size={15} aria-hidden="true"/>{tr('Parametri del progetto')}
       </Button>}
       <Button className="small" onClick={()=>go('hub')}>
@@ -83,7 +84,8 @@ export default function WindowsMemory(){
           <p>{tr('I due valori non si sommano. La stima include una riserva per Windows. Il consumo reale varia e la memoria video si misura a parte.')}</p>
         </details>
       </div>
-      <LoadAdvice status={status} advanced={s.profile.mode==='advanced'}/>
+      <LoadAdvice status={status} advanced={s.profile.mode==='advanced'}
+        adjust={()=>open('settings',{...settingsTarget(s,true),expanded:true})}/>
     </div>
   </section>
 }

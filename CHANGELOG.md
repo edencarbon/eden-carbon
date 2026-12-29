@@ -6,6 +6,48 @@
 
 These are Windows x64 development previews. Starting with 0.5.10, [Releases](https://github.com/edencarbon/eden-carbon/releases) offers an unsigned test installer with a SHA-256 checksum. Back up your work before updating.
 
+### 0.5.16
+
+**[Windows x64 preview and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16)** · This release also includes the changes listed below for 0.5.12 through 0.5.15.
+
+- **[Find a passage in chat](docs/CHAT-AND-PROFILES.md).** Select a phrase and press **Ctrl+F**, or type a search term. **F3** and **Shift+F3** move through matches. **Esc** closes Find while a reply continues. Project search takes you to the matching passage and offers **Back to results**.
+- **Keep your draft.** You can choose a model in expanded chat. A reference search stays separate from the message. Opening a shortcut or changing chats keeps unfinished work with its original conversation.
+- **Recover an unsaved message.** Chat keeps the latest text and references in this window after a failed write. Copy the text before reloading or closing EDEN. Choose **Retry** to save again.
+- **Switch projects during a reply.** The part already saved stays visible on return. Late fragments from a previous attempt stay out of the new answer.
+- **[Check long requests](docs/FIRST-STEPS.md).** Home and Coordinate keep the end of pasted text visible for editing. Home shows a counter near the limit and warns you if a draft can only stay in memory.
+- **[Read model status](docs/MODELS.md).** The picker distinguishes a selected GGUF from one already in memory or in use. An idle Basalt model can show **Not running**.
+- **Less work while idle.** The decorative dots behind other views settle when the pointer stops. Components pauses routine inventory checks in the background when no operation is active.
+
+### 0.5.15
+
+- **[First launch and system resources](docs/FIRST-STEPS.md).** Open **Help** with **F1** at either setup step. Home and chat controls adapt to narrow windows. In **Tools → System**, select a gauge for a graph and details. A dash marks an unavailable reading.
+- **[Pause the Home wave](docs/HUD.md#english).** The control moved from Home to **Settings → General → Appearance → Home wave**. Press **Ctrl+K** and search for `Home wave` to jump there. Pausing the wave leaves menu animations unchanged.
+- **[Find a chat and copy code](docs/CHAT-AND-PROFILES.md).** **Ctrl+K** matches words in any order, even if you leave out accents. Use **Copy code** on a single block to keep its indentation without copying the rest of the reply.
+- **Read at your own pace.** Scroll up during a reply to keep your place. **Follow reply** takes you back to the incoming text. With **Conversation** focused, **Home** and **End** jump to the top and bottom of the loaded messages.
+- **[Track Basalt startup](docs/local-assistant.md#connect-a-model).** EDEN shows elapsed time across four phases and bytes read during the model file check. **Parameters** shows the context limit for the selected model.
+- **[Check Basalt after a failed launch](docs/local-assistant.md#if-basalt-verification-fails).** EDEN distinguishes the model you tried to start from the model selected for chat. If all original engine files pass verification and only recognized Python cache files are in the way, you can move those files aside, verify again and start Basalt manually.
+
+### 0.5.14
+
+- **Home and navigation.** The interactive logo gained a wave of moving dots. Profiles can follow Windows animation settings or choose their own. Sidebar icons stay in place when labels are hidden.
+- **Project settings and Basalt.** **Parameters** on Home brings together presets, generation settings and model information. Basalt reports more specific launch failures and refreshes the service state after an interruption.
+
+### 0.5.13
+
+- **[Find a draft](docs/HUD.md#english).** Open Chat options (⋯) → History → Drafts, even in expanded chat. Check the date and position to distinguish conversations with identical titles.
+
+- **Keep your layout.** Opening Studio, Chat or Spaces keeps the same sidebar choice. The conversation list has its own toggle. Pick a theme, accent and interactive, static or plain background in Settings.
+- **Find a setting.** Press **Ctrl+K**, type “background”, “language” or “zoom” and press Enter to go to the current choice. You can also search all 30 destinations in Tools.
+- **[Delete a conversation](docs/CHAT-AND-PROFILES.md).** Check the title, project and last edit before confirming. Independent notes, files, job records and backups remain. History keeps the title filter from the chat list.
+- **[Manage agents](docs/AGENTS-GUIDE.md).** Remove custom agents or hide and restore built-in roles. If a team, job or saved plan needs an agent, open the relevant section to review it.
+- **Recover a model.** A shortcut for a missing profile stops before creating an empty library. A disconnected chat offers a single way back to its known Basalt package.
+
+### 0.5.12
+
+- **[Chat memory](docs/CHAT-AND-PROFILES.md).** Local chat reuses recent complete exchanges. The project dialog puts thinking effort up front on managed Basalt and removes the budget field. Open **This PC** for Windows controls.
+- **[Mistral 5 Nano MXFP4](docs/MODELS.md#mistral-5-nano-mxfp4-on-windows).** Select a compatible package in Model Hub to review the GPU and RAM requirements for managed Basalt 0.11.0. The hybrid profile uses an 8K context and one request at a time. Choose low or high reasoning.
+- **From Basalt to NOCA.** Once chat is connected, **Open NOCA** shows the next setup step and preserves a pending NOCA plan draft. Starting NOCA requires separate confirmation. After use, stop NOCA and choose **Free VRAM** to unload the model while keeping the download.
+
 ### 0.5.11
 
 - **[Open tools from Chat](README.md#open-tools-from-chat).** EDEN recognizes direct requests in five languages. “Show me my models” opens Installed locally. “Start NOCA” opens the controls for you to confirm or decline.
@@ -86,6 +128,48 @@ These are Windows x64 development previews. Starting with 0.5.10, [Releases](htt
 ## Cronologia delle versioni
 
 Queste versioni sono anteprime per Windows x64. Dalla 0.5.10 trovi in [Release](https://github.com/edencarbon/eden-carbon/releases) un installer di prova senza firma e il codice SHA-256. Prima di aggiornare, salva una copia del tuo lavoro.
+
+### Versione 0.5.16
+
+**[Anteprima Windows x64 e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16)** · Questa versione include anche le modifiche descritte qui sotto dalla 0.5.12 alla 0.5.15.
+
+- **[Trova un passaggio nella chat](docs/CHAT-AND-PROFILES.it.md).** Seleziona una frase e premi **Ctrl+F** oppure digita il testo da cercare. **F3** e **Maiusc+F3** scorrono i risultati. **Esc** chiude la ricerca e lascia proseguire la risposta. La ricerca nel progetto porta alla frase e offre **Torna ai risultati**.
+- **Conserva la bozza.** Puoi scegliere un modello anche con la chat espansa. La ricerca di un riferimento resta separata dal messaggio. Se apri un comando o cambi chat, il lavoro in corso resta nella conversazione di partenza.
+- **Recupera un messaggio non salvato.** Se il salvataggio fallisce, la chat conserva testo e riferimenti nella finestra. Copia il testo prima di ricaricare o chiudere EDEN. Scegli **Riprova** per salvare di nuovo.
+- **Cambia progetto mentre EDEN risponde.** Al ritorno resta visibile la parte già salvata. Un nuovo tentativo ignora i frammenti arrivati in ritardo da quello precedente.
+- **[Controlla i testi lunghi](docs/FIRST-STEPS.it.md).** Home e Coordina mantengono modificabile anche la parte finale del testo incollato. La Home mostra un contatore vicino al limite e avvisa se può tenere la bozza solo in memoria.
+- **[Leggi lo stato del modello](docs/MODELS.md).** Il selettore distingue un GGUF selezionato da uno già in memoria o in uso. Per un modello Basalt inattivo può comparire **Da avviare**.
+- **Meno lavoro a riposo.** I punti sullo sfondo delle altre viste si fermano quando il puntatore resta immobile. In secondo piano, Componenti sospende i controlli periodici se non ci sono operazioni in corso.
+
+### Versione 0.5.15
+
+- **[Primo avvio e risorse di sistema](docs/FIRST-STEPS.it.md).** Apri **Aiuto** con **F1** in entrambi i passaggi della configurazione. I comandi della Home e della chat si adattano alle finestre strette. In **Strumenti → Sistema** seleziona un indicatore per vedere grafico e dettagli. Un trattino segnala un dato mancante.
+- **[Metti in pausa l’onda della Home](docs/HUD.md#italiano).** Il comando si è spostato dalla Home a **Impostazioni → Generali → Aspetto → Onda della Home**. Per raggiungerlo premi **Ctrl+K** e cerca `onda`. La pausa lascia invariate le animazioni dei menu.
+- **[Trova una chat e copia il codice](docs/CHAT-AND-PROFILES.it.md).** Con **Ctrl+K** puoi cercare più parole in qualsiasi ordine, anche senza accenti. **Copia codice** copia un singolo blocco mantenendo i rientri, senza il resto della risposta.
+- **Leggi al tuo ritmo.** Scorri indietro mentre EDEN risponde per mantenere il punto di lettura. **Segui risposta** ti riporta al testo in arrivo. Nel pannello **Conversazione**, **Inizio** e **Fine** portano in cima e in fondo ai messaggi caricati.
+- **[Segui l’avvio di Basalt](docs/local-assistant.it.md#collega-il-modello).** EDEN mostra il tempo trascorso nelle quattro fasi e i byte letti durante la verifica del file del modello. **Parametri** mostra il limite di contesto del modello selezionato.
+- **[Controlla Basalt dopo un avvio fallito](docs/local-assistant.it.md#se-la-verifica-di-basalt-fallisce).** EDEN distingue il modello che hai provato ad avviare da quello selezionato per la chat. Se tutti i file originali del motore superano la verifica e l’unico ostacolo sono i file riconosciuti della cache di Python, puoi spostarli, ripetere la verifica e avviare Basalt manualmente.
+
+### Versione 0.5.14
+
+- **Home e navigazione.** Il logo interattivo mostra un’onda di puntini in movimento. Ogni profilo può seguire le impostazioni di Windows per le animazioni o usare le proprie. Le icone della barra restano allineate quando nascondi le etichette.
+- **Impostazioni del progetto e Basalt.** **Parametri** nella Home riunisce preset, impostazioni di generazione e informazioni sul modello. Basalt distingue le cause degli errori di avvio e aggiorna lo stato del servizio dopo un’interruzione.
+
+### Versione 0.5.13
+
+- **[Ritrova una bozza](docs/HUD.md#italiano).** Apri Opzioni della chat (⋯) → Cronologia → Bozze anche nella vista espansa. Confronta data e posizione per distinguere le conversazioni con lo stesso titolo.
+
+- **Mantieni la disposizione scelta.** La barra laterale resta uguale quando apri Studio, Chat o Spazi. L’elenco delle conversazioni ha un pulsante separato. Nelle impostazioni puoi scegliere tema, colore e sfondo interattivo, statico o spento.
+- **Trova un’impostazione.** Premi **Ctrl+K**, scrivi “sfondo”, “lingua” o “zoom” e premi Invio per raggiungere la scelta attuale. Da Strumenti puoi cercare in tutte le 30 sezioni.
+- **[Elimina una conversazione](docs/CHAT-AND-PROFILES.it.md).** Controlla titolo, progetto e ultima modifica prima di confermare. Restano le note separate, i file, i registri dei lavori e le copie di backup. La cronologia conserva il filtro applicato ai titoli.
+- **[Gestisci gli agenti](docs/AGENTS-GUIDE.md#il-tuo-primo-agente-locale).** Puoi eliminare gli agenti personalizzati e nascondere o ripristinare quelli integrati. Se un agente serve ancora a una squadra, a un lavoro o a un piano salvato, puoi aprire la sezione corrispondente.
+- **Ritrova il modello.** Se il collegamento punta a un profilo mancante, l’avvio si ferma prima di creare una libreria vuota. Una chat scollegata mostra un solo comando per tornare al pacchetto Basalt già usato.
+
+### Versione 0.5.12
+
+- **[Memoria della chat](docs/CHAT-AND-PROFILES.it.md).** La chat locale recupera gli ultimi scambi completi. I parametri del progetto mostrano il ragionamento con Basalt gestito ed eliminano il campo del budget. Apri **Questo PC** per usare i controlli Windows.
+- **[Mistral 5 Nano MXFP4](docs/MODELS.md#mistral-5-nano-mxfp4-su-windows).** Seleziona un pacchetto compatibile in Model Hub per controllare i requisiti di GPU e RAM di Basalt 0.11.0 gestito da EDEN. Il profilo ibrido usa un contesto di 8K e gestisce una richiesta alla volta. Puoi scegliere il ragionamento basso o alto.
+- **Da Basalt a NOCA.** Dopo aver collegato la chat, premi **Apri NOCA** per vedere il prossimo passaggio e conservare l’eventuale bozza del piano NOCA. L’avvio di NOCA richiede una conferma separata. Dopo l’uso, ferma NOCA e scegli **Libera VRAM** per liberare la memoria conservando il file scaricato.
 
 ### Versione 0.5.11
 

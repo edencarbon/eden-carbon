@@ -1,0 +1,49 @@
+.chat-review{display:grid;min-width:0;gap:.45rem}
+.chat-review .connection-preview{max-height:24vh;margin:0}
+.chat-review summary{cursor:pointer;padding:.5rem .1rem;font-weight:600;overflow-wrap:anywhere}
+.chat-review small,.chat-review-turns b{color:var(--dim)}
+.chat-review-turns{max-height:26vh;overflow:auto;overscroll-behavior:contain}
+.chat-review-turns>div{padding:.45rem .25rem;border-bottom:1px solid var(--line)}
+.chat-review-turns pre{margin:.25rem 0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-memory-row{display:flex;align-items:center;flex-wrap:wrap;gap:.12rem .5rem;min-width:0}
+.chat-memory-row.cloud-memory{padding:0 .4rem .3rem}
+.composer .attachbuttons .chat-memory-row{margin-left:.24rem;padding-left:.6rem;border-left:1px solid var(--line)}
+.chat-memory-row .chat-effort.button{min-height:2rem;padding:.25rem .4rem;gap:.28rem;color:var(--ink);font-size:.84rem;white-space:normal;overflow-wrap:anywhere}
+.chat-memory-row .chat-effort.button:is(:hover,:focus-visible){background:var(--soft)}
+.chat-memory-row .chat-effort svg{flex:none;color:var(--dim)}
+.chat-memory-row>.check.chat-memory{align-items:center;width:fit-content;max-width:100%;min-height:1.9rem;gap:.4rem;font-size:.83rem;color:var(--dim);cursor:pointer;overflow-wrap:anywhere}
+.chat-memory-row>.check.chat-memory:focus-within,.chat-memory-row>.check.chat-memory:hover{color:var(--ink)}
+.chat-memory-row>.check.chat-memory input{margin:0;flex-shrink:0;width:.95rem;height:.95rem;accent-color:var(--silver)}
+
+/* Leave the native switch in high contrast. The local toggle and per-send
+   cloud permission use separate shapes so the latter remains explicit. */
+@media not (forced-colors:active) {
+  .chat-memory-row:not(.cloud-memory)>.check.chat-memory input {
+    appearance:none;
+    display:inline-flex;
+    align-items:center;
+    padding:2px;
+    background:var(--line);
+    border:1px solid var(--quiet);
+    border-radius:1rem;
+    cursor:pointer;
+    width:1.88rem;
+    height:1.09rem;
+    min-height:0;
+  }
+  .chat-memory-row:not(.cloud-memory)>.check.chat-memory input::before {
+    content:'';
+    display:block;
+    height:100%;
+    aspect-ratio:1;
+    border-radius:100%;
+    background:var(--ink);
+  }
+  .chat-memory-row:not(.cloud-memory)>.check.chat-memory input:checked {
+    background:var(--silver);
+    border-color:var(--silver);
+    justify-content:flex-end;
+  }
+  .chat-memory-row:not(.cloud-memory)>.check.chat-memory input:checked::before { background:var(--inverse) }
+  .chat-memory-row:not(.cloud-memory)>.check.chat-memory input:disabled { opacity:.63; cursor:default }
+}

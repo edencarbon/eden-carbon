@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {cudaAvailability,packageProblem,packageState} from '../src/package-state.ts'
+import {invalid,localPackageChecks,planSetup} from '../src/setup/plan.ts'
 import {componentMatcher,dependencyMatch,setupAliases} from '../src/setup/find.ts'
 import {memoryAccess,memoryRoute,offerMemory,takeMemory} from '../src/recall/access.ts'
 import './setup-coordinator.mjs'
@@ -9,7 +10,9 @@ import './voice-kit.mjs'
 import './package-check.mjs'
 import './vision-setup.mjs'
 
-const pin=(code,n,bytes)=>({code,id:String(n).repeat(64),bytes,component:'package'})
+const pin=(code,n,bytes)=>({code,id:String(n).repeat(64),bytes,component:'package',origin:'vendor',
+  name:code,file:code+'.zip',repo:'fixture',revision:'v1',license:'test',
+  source:'https://example.invalid/'+code,url:'https://example.invalid'})
 const runtime=pin('whisper',1,20),weight=pin('whisper-tiny',2,80),memory=pin('recall-e5',3,90)
 const items=[runtime,weight,memory]
 const groups={whisper:['whisper','whisper-tiny'],'recall-e5':['recall-e5']}
@@ -75,6 +78,51 @@ test('inaccessible files and conflicting receipts must not authorize overwrites'
   }
   assert.equal(status({},[], 'unknown'),undefined)
   assert.equal(packageState({items:[runtime],groups},'whisper',transfers),undefined)
+})
+
+const setupInput=rows=>({
+  s:{profile:{id:'local'},project:'p',chat:'c',transfers:rows},
+  inv:{items,groups,stage:'',installed:{}},diskFree:1e9,
+})
+
+test('the inventory and the setup plan reject the same ambiguous or mismatched receipts',()=>{
+  const file=receipt(weight)
+  const variants=[
+    [file,{...file}],
+    [{...file,state:'paused',done:file.size+1}],
+    [{...file,state:'error',done:-1}],
+    [{...file,updated:NaN}],
+    [{...file,state:'unexpected'}],
+  ]
+  for(const field of ['code','revision','file','repo','source','license','url','bytes']){
+    const meta={...weight,[field]:field==='bytes'?weight.bytes+1:'different'}
+    for(const state of ['done','paused'])variants.push([{...file,state,meta}])
+  }
+  for(const rows of variants){
+    const input=setupInput([receipt(runtime),...rows])
+    const group=status({},input.s.transfers)
+    assert.equal(group.blocked,true)
+    assert.equal(group.complete,false)
+    assert.equal(group.done,runtime.bytes)
+    assert.throws(()=>planSetup('whisper',input),{message:invalid})
+    assert.deepEqual(localPackageChecks(input.s,input.inv),[])
+  }
+})
+
+test('zero bytes remaining still requires a check or resume after an interruption',()=>{
+  for(const state of ['paused','error']){
+    const input=setupInput([receipt(runtime),{...receipt(weight),state}])
+    const group=status({},input.s.transfers)
+    const plan=planSetup('whisper',input)
+    assert.equal(group.size-group.done,0)
+    assert.equal(group.complete,false)
+    assert.equal(group.blocked,false)
+    assert.deepEqual(group.missing,[weight])
+    assert.equal(plan.bytes,0)
+    assert.equal(plan.online,true)
+    assert.equal(plan.files[1].ready,false)
+    assert.deepEqual(localPackageChecks(input.s,input.inv).map(item=>item.pin),[weight])
+  }
 })
 
 test('an old poll cannot mask a new transfer, its partial or a subsequent completion',()=>{

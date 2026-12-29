@@ -4,7 +4,7 @@
 
 Select **Coordinate** on **Home**, in **Agents** or beside the empty message box in **Chat**. The **Coordinator** suggests a next step on your PC. You can review it without a model. Nothing starts automatically.
 
-Already typing a message? Choose **Chat tools → Coordinate** to work on a copy of the text. Attachments and references stay in Chat. You can also press **Ctrl+K** and enter `/coordinate` followed by your goal.
+Already typing a message? Select **Tools** beside the message box, then **Chat → Coordinate** to work on a copy of the text. Attachments and references stay in Chat. You can also press **Ctrl+K** and enter `/coordinate` followed by your goal.
 
 ## Ask in your own words
 
@@ -14,7 +14,7 @@ EDEN labels recognized local actions before you submit them. They work without l
 
 For other requests, compatible chat models can select a tool from a fixed catalog. Only a complete response in the current chat can display an interactive suggestion. The app supplies local status, checks the destination and handles confirmation. A model cannot supply an executable, address or credential. Suggestions vary by model. Look for an actual status change in EDEN before relying on a result.
 
-Turn off **Chat tools → EDEN actions in chat** for ordinary conversation in this window. EDEN omits the model guide for attachments, very small contexts, long messages, other tasks and live voice calls. For linked services the preview includes the exact guide when used. It consumes part of the context and may count towards API usage.
+For ordinary conversation in this window, open **Tools** beside the message box and turn off **EDEN actions in chat** on the **Chat** tab. EDEN omits the model guide for attachments, very small contexts, long messages, other tasks and live voice calls. For linked services the preview includes the exact guide when used. It consumes part of the context and may count towards API usage.
 
 ## Try a sales report
 
@@ -26,7 +26,7 @@ In **Chat**, enter this command and press **Enter**.
 
 1. Under **Choose how to proceed**, choose **Sequential plan with GGUF**. Review the three steps. A02 compares the data, A05 checks the figures and A06 writes the report. **Ask A01 for a plan** opens a separate assignment for one agent.
 2. Select **Edit the plan**. In **Automations**, edit the tasks if needed. To run them, select an installed GGUF model and make sure the queue is running. Each agent receives the goal and its own task. Only the first gets an optional **Source note**. Later agents get the preceding result.
-3. Select **Preview and costs**. Check the model, token budget and instructions. If you approve the steps and sharing between agents, tick the box and select **Run once**. Check the final answer in **Recent runs**. The increase should be **20 orders (25%)**.
+3. Select **Review plan**. Check the model, token budget and instructions. If you approve the steps and sharing between agents, tick the box and select **Run once**. Check the final answer in **Recent runs**. The increase should be **20 orders (25%)**.
 
 ## Prepare a NOCA task
 
@@ -35,7 +35,7 @@ In **Chat**, enter this command and press **Enter**.
 
 ## Continue from a result
 
-Choose **Open as draft** beneath a completed **Chat** reply, a local agent’s text result in **Agents → Jobs**, or a completed step in **Automations → Recent runs**.
+Choose **Open as draft** beneath a completed **Chat** reply, a local agent’s text result in **Agents → Jobs**, or a completed step in **Automations → History and results → Recent runs**.
 
 Select **Coordinator**, edit the text and add your next request. For example, ask for a chart caption. Tick **I reviewed the draft text and destination.** Then select **Open in Coordinator**. Only the reviewed text carries over. The original page stays open. No message is sent.
 

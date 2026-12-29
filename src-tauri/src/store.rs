@@ -13,7 +13,16 @@ fn appearance_only(mut stored: Value, next: &Value) -> bool {
     if !stored.is_object() || stored == *next {
         return false;
     }
-    for key in ["accent", "theme", "density", "zoom"] {
+    for key in [
+        "accent",
+        "theme",
+        "density",
+        "zoom",
+        "backdrop",
+        "motion",
+        "motionOverride",
+        "wavePaused",
+    ] {
         if stored.get(key) == next.get(key) {
             continue;
         }
@@ -23,6 +32,7 @@ fn appearance_only(mut stored: Value, next: &Value) -> bool {
         let valid = match key {
             "density" => matches!(value.as_str(), Some("normal" | "compact")),
             "zoom" => value.is_u64(),
+            "motion" | "motionOverride" | "wavePaused" => value.is_boolean(),
             _ => value.is_string(),
         };
         if !valid {
@@ -31,6 +41,19 @@ fn appearance_only(mut stored: Value, next: &Value) -> bool {
         stored[key] = value.clone();
     }
     stored == *next
+}
+
+#[test]
+fn home_wave_does_not_invalidate_work_but_other_profile_changes_do() {
+    let base = json!({"locale":"it", "motion":true});
+    let mut next = base.clone();
+    next["wavePaused"] = json!(true);
+    assert!(appearance_only(base.clone(), &next));
+    next["locale"] = json!("fr");
+    assert!(!appearance_only(base.clone(), &next));
+    next["locale"] = json!("it");
+    next["wavePaused"] = json!("false");
+    assert!(!appearance_only(base, &next));
 }
 
 const DEFAULTS: [(&str, &str); 7] = [
@@ -227,7 +250,81 @@ pub fn validate_options(v: &Value) -> Result<()> {
     ensure!(v.to_string().len() < 20000, "Configurazione troppo lunga");
     Ok(())
 }
+
+// Keep the initial window and older pages identical in shape. The (chat, seq)
+// index lets both reads seek directly, even when other chats interleave or
+// new replies arrive. Never read an extra message body just to check for more.
+fn add_message_page(
+    db: &Connection,
+    chat: &str,
+    through: i64,
+    limit: i64,
+    result: &mut Value,
+) -> Result<()> {
+    let mut messages = rows(
+        db,
+        "SELECT seq,id,role,text,status,created,meta meta_json FROM messages
+         WHERE chat=?1 AND seq<=?2 ORDER BY seq DESC LIMIT ?3",
+        params![chat, through, limit],
+    )?;
+    let earlier = if messages.len() == limit as usize {
+        let oldest = messages
+            .last()
+            .and_then(|row| row["seq"].as_i64())
+            .context("Messaggio non disponibile")?;
+        db.has_row(
+            "SELECT 1 FROM messages WHERE chat=?1 AND seq<?2",
+            params![chat, oldest],
+        )?
+    } else {
+        false
+    };
+    messages.reverse();
+    result["messages"] = Value::Array(messages);
+    result["hasEarlier"] = Value::Bool(earlier);
+    Ok(())
+}
+
 impl Service {
+    pub(crate) fn chat_history(&self, a: &Value) -> Result<Value> {
+        const STALE: &str = "Cronologia non disponibile. Riapri la chat e riprova.";
+        let project = id(a, "project")?;
+        let chat = id(a, "chat")?;
+        // Scrolling excludes the visible boundary. A search jump includes
+        // the matched row. Treat even a null second cursor as ambiguous.
+        let (cursor, inclusive) = match (a.get("before"), a.get("through")) {
+            (Some(value), None) => (value, false),
+            (None, Some(value)) => (value, true),
+            _ => bail!(STALE),
+        };
+        let seq = cursor
+            .as_i64()
+            .filter(|seq| (1..=9_007_199_254_740_991).contains(seq))
+            .context(STALE)?;
+
+        // Use only this window's profile database. Validate the active scope
+        // and the cursor in the same read transaction as the page itself.
+        let mut db = self.conn()?;
+        let tx = db.transaction()?;
+        ensure!(
+            setting(&tx, "project") == project && setting(&tx, &format!("chat:{project}")) == chat,
+            STALE
+        );
+        ensure_chat(&tx, project, chat)?;
+        ensure!(
+            tx.has_row(
+                "SELECT 1 FROM messages WHERE chat=?1 AND seq=?2",
+                params![chat, seq],
+            )?,
+            STALE
+        );
+        let through = if inclusive { seq } else { seq - 1 };
+        let mut result = json!({});
+        add_message_page(&tx, chat, through, 48, &mut result)?;
+        tx.commit()?;
+        Ok(result)
+    }
+
     pub fn snapshot(&self) -> Result<Value> {
         let c = self.conn()?;
         let p = setting(&c, "project")
@@ -240,6 +337,13 @@ impl Service {
             .context("Chat assente")?
             .to_owned();
         ensure_chat(&c, &p, &ch)?;
+        // Keep the draft flag in step with String.trim() in the composer.
+        // SQLite's one-argument trim removes ASCII spaces only.
+        const DRAFT_SPACES: &str = concat!(
+            "\u{0009}\u{000a}\u{000b}\u{000c}\u{000d} \u{00a0}\u{1680}",
+            "\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}",
+            "\u{2008}\u{2009}\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}"
+        );
         let mut result = json!({
             "personalProfile":setting(&c,"setupOwner").as_str().is_some_and(|id|self.root.parent().and_then(Path::file_name).is_some_and(|name|name==id)),
             "startupFallback":self.startup_fallback.load(std::sync::atomic::Ordering::SeqCst),
@@ -252,18 +356,30 @@ impl Service {
             "spaces":rows(&c,"SELECT id,name,icon,private FROM spaces WHERE id NOT IN(SELECT space FROM space_bin) ORDER BY rowid",[])?,
             "removedSpaces":c.query_row("SELECT count(*) FROM space_bin",[],|r|r.get::<_,i64>(0))?,
             "projects":rows(&c,"SELECT id,space,name,modified,archived,favorite,CASE WHEN id=? THEN data ELSE '{}' END AS data_json FROM projects WHERE archived IN (0,1) ORDER BY favorite DESC,modified DESC,rowid",[&p])?,
-            "chats":rows(&c,"SELECT id,title,modified,CASE WHEN id=? THEN draft ELSE '' END draft, CASE WHEN id=? THEN refs ELSE '[]' END refs_json FROM chats WHERE project=? ORDER BY modified DESC,rowid DESC",params![ch,ch,p])?,
+            "chats":rows(&c,"SELECT id,title,modified,
+                CASE WHEN id=?1 THEN draft ELSE '' END AS draft,
+                CASE WHEN id=?1 THEN refs ELSE '[]' END AS refs_json,
+                CASE WHEN (draft<>'' AND trim(draft,?3)<>'')
+                     OR refs NOT IN ('[]','','null') THEN 'true' ELSE 'false' END AS hasDraft_json
+                FROM chats WHERE project=?2 ORDER BY modified DESC,rowid DESC",params![ch,p,DRAFT_SPACES])?,
             "models":rows(&c,"SELECT * FROM models ORDER BY installed DESC",[])?,
-            "messages":rows(&c,"SELECT * FROM (SELECT seq,id,role,text,status,created,meta meta_json FROM messages WHERE chat=? ORDER BY seq DESC LIMIT 200) ORDER BY seq",[&ch])?,
             "transfers":rows(&c,"SELECT t.id,t.state,t.size,t.done,t.updated,t.reason,t.meta meta_json,h.entry historyEntry FROM transfers t LEFT JOIN download_history h ON h.id=t.id ORDER BY t.updated DESC",[])?,
             "notes":rows(&c,"SELECT id,title,kind,modified,rev,excluded,favorite,archived,substr(content,1,145) excerpt FROM notes WHERE project=? ORDER BY favorite DESC,modified DESC",[&p])?,
             "objects":rows(&c,"SELECT id,name,kind,modified,rev,CASE WHEN kind IN ('preset','agent','delegation','flow','bookmark','canvas','arena','benchmark','schedule') THEN data WHEN kind='studio' THEN json_object('type',substr(json_extract(data,'$.type'),1,16),'version',cast(json_extract(data,'$.version') as integer)) ELSE '{}' END AS data_json FROM objects WHERE project=? ORDER BY modified DESC",[&p])?,
             "assets":rows(&c,"SELECT id,name,kind,bytes,created FROM assets WHERE project=? ORDER BY created DESC",[&p])?,
-            "jobs":rows(&c,"SELECT id,kind,title,status,priority,created,modified,CASE WHEN kind='routine' THEN json_remove(spec,'$.frozen','$.prompt','$.settings.instructions','$.chainKey','$.identity') ELSE spec END spec_json,result result_json,attempt,parent FROM jobs WHERE project=? ORDER BY created DESC LIMIT 150",[&p])?,
+            "jobs":rows(&c,"SELECT id,kind,title,status,priority,created,modified,CASE WHEN kind='routine' THEN json_remove(spec,'$.frozen','$.prompt','$.settings.instructions','$.chainKey','$.identity') ELSE spec END spec_json,result result_json,attempt,parent,
+                CASE WHEN kind='chat' AND NOT EXISTS (
+                    SELECT 1 FROM chats c WHERE c.id=jobs.chat AND c.project=jobs.project
+                ) THEN 'true' ELSE 'false' END AS chatDeleted_json
+                FROM jobs WHERE project=?1 AND (
+                    status IN ('queued','starting','running','writing','paused') OR
+                    rowid IN (SELECT rowid FROM jobs WHERE project=?1 ORDER BY created DESC,rowid DESC LIMIT 150)
+                ) ORDER BY created DESC,rowid DESC",[&p])?,
             "stopped":self.emergency.load(std::sync::atomic::Ordering::Acquire),"paused":self.paused.load(std::sync::atomic::Ordering::Acquire),
             "portable":self.portable,
             "catalog":crate::models::catalog(),
         });
+        add_message_page(&c, &ch, i64::MAX, 200, &mut result)?;
         let (used, estimated) = crate::connectors::chat_usage(&c, &ch)?;
         result["usage"] = json!(used);
         result["usageEstimated"] = json!(estimated);
@@ -314,16 +430,53 @@ impl Service {
                 ensure!(
                     matches!(
                         string(&v, "theme"),
-                        "" | "system" | "light" | "dark" | "graphite"
+                        "" | "system"
+                            | "light"
+                            | "dark"
+                            | "graphite"
+                            | "midnight"
+                            | "nebula"
+                            | "alpine"
+                            | "cinder"
+                            | "forest"
+                            | "plum"
+                            | "ink"
+                            | "slate"
                     ),
                     "Tema non disponibile"
                 );
                 ensure!(
                     v.get("accent").is_none_or(|value| matches!(
                         value.as_str(),
-                        Some("default" | "amethyst" | "ocean" | "amber" | "leaf" | "rose")
+                        Some(
+                            "default"
+                                | "amethyst"
+                                | "ocean"
+                                | "amber"
+                                | "leaf"
+                                | "rose"
+                                | "iris"
+                                | "sky"
+                                | "cyan"
+                                | "jade"
+                                | "lime"
+                                | "lemon"
+                                | "coral"
+                                | "crimson"
+                                | "orchid"
+                                | "peach"
+                        )
                     )),
                     "Colore non disponibile"
+                );
+                ensure!(
+                    v.get("motion").is_none_or(Value::is_boolean)
+                        && v.get("motionOverride").is_none_or(Value::is_boolean)
+                        && v.get("wavePaused").is_none_or(Value::is_boolean)
+                        && v.get("backdrop").is_none_or(|value| {
+                            matches!(value.as_str(), Some("interactive" | "still" | "off"))
+                        }),
+                    "Sfondo non disponibile"
                 );
                 ensure!(
                     matches!(string(&v, "energy"), "" | "eco" | "balanced" | "fast"),
@@ -411,6 +564,7 @@ impl Service {
                     params![a["data"].to_string(), a["favorite"] == true, now(), p],
                 )?;
             }
+            "chat.delete" => out = crate::chat_delete::delete(&tx, a)?,
             "chat.new" => {
                 if let Some(source) = a.get("contextSource") {
                     self.authorize_context_draft(&tx, a, source)?;
@@ -602,6 +756,7 @@ impl Service {
             }
             "object.delete" => {
                 let oid = id(a, "id")?;
+                crate::agent_delete::check(&tx, p, oid, a)?;
                 if tx.has_row(
                     "SELECT 1 FROM objects WHERE id=? AND project=? AND kind='routineTemplate'",
                     [oid, p],
@@ -638,6 +793,7 @@ impl Service {
         // the same chat cannot bring an earlier recognition or worker back.
         let selected_chat = match method {
             "chat.new" => Some(string(&out, "id")),
+            "chat.delete" => out["selected"].as_str(),
             "chat.select" => Some(id(a, "chat")?),
             _ => None,
         };

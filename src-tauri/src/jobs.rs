@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 pub(crate) mod eden_tools;
 #[cfg(test)]
 mod recovery_tests;
+mod stream;
 
 #[derive(Clone)]
 pub struct Active {
@@ -249,38 +250,59 @@ impl Service {
                 self.confirm_local_send(&tx, p, &opts, a)?;
             }
         }
-        let (prompt, refs, src) = if regenerate {
+        let (prompt, refs, src, local_history) = if regenerate {
             let last=rows(&tx,"SELECT id,text,meta meta_json FROM messages WHERE chat=? AND role='user' ORDER BY seq DESC LIMIT 1",[ch])?.pop().context("Nessuna richiesta da rigenerare")?;
             (
                 string(&last, "text").to_owned(),
                 last["meta"]["refs"].clone(),
                 string(&last, "id").to_owned(),
+                last["meta"]["history"] != false,
             )
         } else {
             (
                 required(a, "text", 256000)?.to_owned(),
                 a["refs"].clone(),
                 new_id(),
+                true,
             )
         };
         let attachments = crate::connectors::message_refs(&refs, &link)?;
         let attached = self.references(&tx, p, &attachments)?;
         let mut tools = !voice && eden_tools::enabled(a, &opts);
-        let history = a["history"] == true;
+        let managed_chat = linked && !voice && link["managed"] == true;
+        let history =
+            crate::connectors::wants_history(a, (!linked && local_history) || managed_chat)?;
         ensure!(
-            !history || linked && (link["cloud"] == true || link["managed"] == true),
+            !history || !linked || link["cloud"] == true || managed_chat,
             "Cronologia non autorizzata"
         );
         if linked {
             let mut display = crate::connectors::reference_prompt(&prompt, &attached);
-            if history {
-                display = crate::connectors::include_history(&tx, ch, i64::MAX, &display)?;
-            }
             // Reject changed data or limits before saving or clearing a draft.
-            tools =
-                crate::connectors::chat_preflight(&tx, ch, &link, &mut display, &opts, tools)?.0;
+            let approved = if managed_chat {
+                let turn = crate::connectors::managed_conversation(
+                    &tx,
+                    ch,
+                    i64::MAX,
+                    &display,
+                    &link,
+                    &opts,
+                    history,
+                    tools,
+                )?;
+                tools = turn.tools;
+                turn.digest
+            } else {
+                if history {
+                    display = crate::connectors::include_history(&tx, ch, i64::MAX, &display)?;
+                }
+                tools =
+                    crate::connectors::chat_preflight(&tx, ch, &link, &mut display, &opts, tools)?
+                        .0;
+                crate::connectors::digest(&display, &opts)
+            };
             ensure!(
-                a["digest"] == crate::connectors::digest(&display, &opts),
+                a["digest"] == approved,
                 "Richiesta cambiata. Riapri l’anteprima"
             );
         }
@@ -292,7 +314,13 @@ impl Service {
         );
         let title = cut(prompt.lines().next().unwrap_or("Chat"), 65);
         if !regenerate {
-            tx.execute("INSERT INTO messages(id,chat,role,text,created,status,meta) VALUES(?,?,'user',?,?,'done',?)",params![src,ch,prompt,now(),json!({"refs":refs}).to_string()])?;
+            let mut meta = json!({"refs":refs});
+            if !linked && !voice && !history {
+                // Regenerate reuses this user row. Keep its explicit exclusion
+                // even if the original queued job has long since been removed.
+                meta["history"] = json!(false);
+            }
+            tx.execute("INSERT INTO messages(id,chat,role,text,created,status,meta) VALUES(?,?,'user',?,?,'done',?)",params![src,ch,prompt,now(),meta.to_string()])?;
             tx.execute("UPDATE chats SET draft='',refs='[]',title=CASE WHEN title='Nuova chat' THEN ? ELSE title END,modified=? WHERE id=?",params![title,now(),ch])?;
         }
         let msg = new_id();
@@ -301,12 +329,17 @@ impl Service {
         if tools {
             spec["edenTools"] = json!(true);
         }
+        if managed_chat {
+            spec["managedChat"] = json!(true);
+        }
         if linked {
             spec["connection"] = link["id"].clone();
             spec["history"] = json!(history);
             spec["engine"] = link["engine"].clone();
             spec["digest"] = a["digest"].clone();
             spec["consented"] = json!(now());
+        } else if !voice && !history {
+            spec["history"] = json!(false);
         }
         if voice {
             spec["voiceCall"] = json!(true);
@@ -479,18 +512,20 @@ impl Service {
         };
         let tools = job["kind"] == "chat" && spec["edenTools"] == true && spec["voiceCall"] != true;
         let mut optional_system = None;
-        let mut messages = if arena {
+        let mut messages = if arena || linked {
             vec![]
         } else {
             let base = task_prompt(opts);
-            if tools && !linked {
-                optional_system = Some(eden_tools::system(base.clone()));
+            if tools {
+                optional_system = Some(eden_tools::gguf_system(&base));
             }
             vec![json!({"role":"system","content":base})]
         };
         let msg = string(spec, "message");
         let ch = string(job, "chat");
         let mut previous = 0u64;
+        let mut managed = None;
+        let mut skipped = 0usize;
         let mut prompt;
         let mut before = i64::MAX;
         {
@@ -510,26 +545,10 @@ impl Service {
                 )?;
                 before = seq;
                 prompt = request;
-                if !linked {
-                    let history = rows(
-                        &c,
-                        "SELECT role,text FROM (SELECT seq,role,text FROM messages WHERE chat=? AND seq<? AND status='done' ORDER BY seq DESC LIMIT 100) ORDER BY seq",
-                        params![ch, seq],
-                    )?;
-                    let mut user = None;
-                    for item in history {
-                        if item["role"] == "user" {
-                            user = Some(item)
-                        } else if let Some(q) = user.take() {
-                            messages.push(json!({"role":"user","content":q["text"]}));
-                            messages.push(json!({"role":"assistant","content":item["text"]}));
-                        } else if messages.len() > 1 {
-                            *messages.last_mut().unwrap() =
-                                json!({"role":"assistant","content":item["text"]});
-                        }
-                    }
-                }
-                previous = crate::connectors::chat_usage(&c, ch)?.0;
+                let (history, debit) = crate::connectors::queued_chat_context(&c, ch, seq, spec)?;
+                previous = debit;
+                skipped = history.omitted * 2;
+                messages.extend(history.messages);
             } else {
                 prompt = required(spec, "prompt", 256000)?.into();
             }
@@ -542,13 +561,32 @@ impl Service {
             }
             let refs = self.references(&c, p, &spec["refs"])?;
             prompt = crate::connectors::reference_prompt(&prompt, &refs);
-            if linked && spec["history"] == true {
-                prompt = crate::connectors::include_history(&c, ch, before, &prompt)?;
-            }
-            if linked && tools {
-                // Replay only the reviewed variant. connector_generate verifies
-                // its digest and budget again, never downgrading after consent.
-                prompt = eden_tools::link_prompt(&prompt);
+            if linked && spec["managedChat"] == true {
+                ensure!(
+                    !arena && spec["voiceCall"] != true,
+                    "Richiesta Basalt non valida"
+                );
+                let turn = crate::connectors::managed_conversation(
+                    &c,
+                    ch,
+                    before,
+                    &prompt,
+                    &self.connection_info(p),
+                    opts,
+                    spec["history"] == true,
+                    tools,
+                )?;
+                skipped = turn.skipped_messages();
+                managed = Some(turn);
+            } else if linked {
+                if spec["history"] == true {
+                    prompt = crate::connectors::include_history(&c, ch, before, &prompt)?;
+                }
+                if tools {
+                    // Replay only the reviewed variant. connector_generate verifies
+                    // its digest and budget again, never downgrading after consent.
+                    prompt = eden_tools::link_prompt(&prompt);
+                }
             }
         }
         if arena {
@@ -556,6 +594,19 @@ impl Service {
                 spec["digest"] == crate::connectors::digest(&prompt, opts),
                 "Le fonti sono cambiate. Prepara un nuovo confronto"
             );
+            // Older Arena jobs have no saved effort. The connector blocks
+            // changes to the effort while a request is queued or running.
+            if let Some(expected) = opts.get("reasoning") {
+                let info = self.connection_info(p);
+                ensure!(
+                    linked
+                        && spec["engine"] == "Basalt"
+                        && info["id"] == spec["connection"]
+                        && crate::arena::basalt_effort(&info)?
+                            .is_some_and(|level| expected.as_str() == Some(level)),
+                    "La sessione Basalt è cambiata. Aggiorna lo stato e riprova."
+                );
+            }
         }
         if job["kind"] == "flow" && spec["digest"].is_string() {
             ensure!(
@@ -565,23 +616,16 @@ impl Service {
         }
         let mut last = Instant::now();
         let mut saved = Instant::now();
-        let mut pending = String::new();
+        let mut pending = stream::Batch::new(job);
         let mut partial = String::new();
-        let event = |s: &str| {
-            self.emit(
-                json!({"kind":"chunk","id":active.id,"chat":ch,"project":p,"message":msg,"text":s}),
-            )
-        };
         let delta = |s: &str, full: &str| -> Result<()> {
             if let Some(turn) = call {
                 turn.check()?;
             }
-            pending.push_str(s);
+            pending.push(s);
             partial.push_str(s);
-            if last.elapsed().as_millis() >= 40 || pending.len() == s.len() && full.len() == s.len()
-            {
-                event(&pending);
-                pending.clear();
+            if last.elapsed().as_millis() >= 40 || full.len() == s.len() {
+                self.emit(pending.take(&active.id, ch, p, msg));
                 last = Instant::now();
             }
             if saved.elapsed().as_millis() >= 300 {
@@ -591,10 +635,13 @@ impl Service {
                         params![json!({"text":full}).to_string(), now(), active.id],
                     )?;
                 } else {
-                    self.conn()?.execute(
+                    let written = self.conn()?.execute(
                         "UPDATE messages SET text=? WHERE id=? AND chat=?",
                         [full, msg, ch],
                     )?;
+                    if written == 1 {
+                        pending.saved();
+                    }
                 }
                 saved = Instant::now();
             }
@@ -602,9 +649,13 @@ impl Service {
         };
         let response = if let Some(model_path) = model_path {
             messages.push(json!({"role":"user","content":prompt}));
+            let window = crate::connectors::window_options(
+                opts,
+                job["kind"] == "chat" && call.is_none() && spec["voiceCall"] != true,
+            );
             self.generate_checked(
                 Inference {
-                    settings: opts,
+                    settings: &window,
                     messages,
                     flag: &active.flag,
                     previous,
@@ -626,12 +677,15 @@ impl Service {
                     Ok(())
                 },
             )
+        } else if let Some(turn) = managed {
+            self.connector_generate_chat(p, spec, &turn, &active.flag, delta)
+                .map(|generated| (generated, tools))
         } else {
             self.connector_generate(p, spec, &prompt, previous, &active.flag, delta)
                 .map(|generated| (generated, tools))
         };
         if !pending.is_empty() && call.is_none_or(|turn| turn.check().is_ok()) {
-            event(&pending);
+            self.emit(pending.take(&active.id, ch, p, msg));
         }
         if response.is_err() && !partial.is_empty() {
             if msg.is_empty() {
@@ -647,6 +701,10 @@ impl Service {
             }
         }
         let (mut generated, used_guide) = response?;
+        if skipped > 0 {
+            generated.metrics["skipped"] =
+                json!(generated.metrics["skipped"].as_u64().unwrap_or(0) + skipped as u64);
+        }
         if used_guide {
             eden_tools::summarize(&mut generated.text, &mut generated.metrics, opts);
         }
@@ -891,6 +949,16 @@ impl Service {
         }
         if action == "resume" || action == "start" {
             ensure!(!self.emergency.load(SeqCst), "Arresto globale attivo");
+            // A past job stays in Activity when its conversation is removed.
+            // Never queue a retry against a missing thread.
+            ensure!(
+                !tx.has_row(
+                    "SELECT 1 FROM jobs j WHERE j.id=? AND j.project=? AND j.kind='chat'
+                     AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.id=j.chat AND c.project=j.project)",
+                    [j, p],
+                )?,
+                "Questa chat è stata eliminata. Apri una nuova chat."
+            );
             ensure!(
                 matches!(state.as_str(), "draft" | "paused" | "interrupted" | "error"),
                 "Lavoro già avviato o concluso"

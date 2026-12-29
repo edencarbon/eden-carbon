@@ -3,7 +3,7 @@ import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {
   changedTarget, chatSettings, contextChoice, matchesPreview, optionsFor,
-  presetData, responseMaximum, serviceMaximum, settingsTarget, targetReady,
+  presetData, reasoningChoices, responseMaximum, serviceMaximum, settingsTarget, targetReady,
 } from '../src/serviceLimits.ts'
 
 const settings = Object.freeze({model:'gguf-a', backend:'CPU', task:'Chat', context:4096, limit:512,
@@ -13,6 +13,41 @@ const managed = Object.freeze({id:'link', engine:'Basalt', model:'remote', port:
   pending:false, managed:true, residentContext:32768, requestLimits:{context:16384,limit:4096}})
 const chat = Object.freeze({...project, connection:managed})
 const link = changes => ({...chat, connection:{...managed,...changes}})
+
+test('only an explicit managed chat edit can change the thinking effort', () => {
+  for (const [hybrid, allowed] of [[false,['none','medium','high']],[true,['none','high','max']]]) {
+    const state=link({hybrid,reasoning:'high'}), target=settingsTarget(state)
+    assert.deepEqual(reasoningChoices(state.connection),allowed)
+    assert.equal('reasoning' in optionsFor(state,{task:'Studio'},target),false)
+    for (const reasoning of allowed) {
+      const request=optionsFor(state,{limit:864},target,reasoning)
+      assert.equal(request.connection,managed.id)
+      assert.equal(request.reasoning,reasoning)
+      assert.equal(request.value.limit,864)
+      assert.equal('reasoning' in request.value,false)
+      assert.equal(request.value.budget,settings.budget)
+    }
+    for(const level of [hybrid?'medium':'max','off',null,2,'HIGH']){
+      assert.throws(()=>optionsFor(state,{},target,level),{message:changedTarget})
+    }
+    assert.throws(()=>optionsFor(state,{},settingsTarget(state,true),'high'),{message:changedTarget})
+    assert.throws(()=>optionsFor(state,{reasoning:'high'},target),{message:changedTarget})
+    assert.equal('reasoning' in presetData(state,target,{reasoning:'high'},true),false)
+    assert.equal(matchesPreview(state,link({hybrid,reasoning:'high'})),true)
+    assert.equal(matchesPreview(state,link({hybrid,reasoning:'none'})),false)
+    assert.equal(targetReady(link({hybrid:!hybrid,reasoning:'high'}),target),false)
+  }
+})
+
+test('GGUF, manual services, cloud and unavailable connections cannot set thinking effort',()=>{
+  const states=[project,chat,...[{cloud:true},{managed:false},{engine:'Strata'},{id:''},
+    {active:false},{pending:true},{reasoning:'unsupported'},{hybrid:true,reasoning:'medium'}]
+    .map(change=>link({reasoning:'high',...change}))]
+  for(const s of states){
+    assert.deepEqual(reasoningChoices(s.connection),[])
+    assert.throws(()=>optionsFor(s,{},settingsTarget(s),'none'),{message:changedTarget})
+  }
+})
 
 test('local options and automation keep the original protocol and project limits', () => {
   assert.equal(chatSettings(project),settings)

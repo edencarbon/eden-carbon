@@ -191,16 +191,25 @@ export function voiceBridge({origin}){
       const managed=!!state.connection
       requireAction(preview?'preview':managed?'send':'send-local')
       check(!!session&&!running&&Array.isArray(a.refs)&&!a.refs.length&&a.text==='Sample text','unexpected voice route')
-      const fields='project chat text refs'
+      const fields='project chat text refs history'
+      check(a.history===false,'a reviewed transcript must not include earlier chat turns')
       if(managed){
-        const linked=fields+' connection history'
+        const linked=fields+' connection'
         check(state.connection.managed&&!state.connection.cloud&&state.connection.active&&
           state.connection.id===a.connection&&a.history===false&&exact(a,preview?linked:linked+' digest consent'),
           'unexpected managed voice route')
       }else check(!preview&&settings.model===model.id&&exact(a,fields),'unexpected GGUF route')
       if(preview){
         await gate('preview')
-        return {text:a.text,digest:'c'.repeat(64),bytes:11,reserve:100}
+        const extra=expected.delete('expanded-preview')
+        const messages=[
+          {role:'system',content:'Synthetic local instructions.\nUse concise wording.'},
+          ...(extra?[{role:'user',content:'Previous question'},{role:'assistant',content:'Previous reply'}]:[]),
+          {role:'user',content:a.text},
+        ]
+        const text=JSON.stringify(messages)
+        return {text,messages,digest:'c'.repeat(64),bytes:text.length,reserve:800,
+          historyIncluded:extra?1:0,historyOmitted:0,edenTools:false}
       }
       if(managed)check(a.consent===true&&a.digest==='c'.repeat(64),'missing reviewed digest')
       if(expected.delete('reject-send'))throw Error('Synthetic submission refused')

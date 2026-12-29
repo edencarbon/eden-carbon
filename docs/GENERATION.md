@@ -1,6 +1,6 @@
 # Generate images and short clips on your PC
 
-On **Home**, choose **Image** or **Video**, describe the scene and select **Generate image** or **Generate video**. This opens a draft in **Creative studio → Generate**. ComfyUI is the Windows program that creates the result on your PC. Choose the path that fits your setup.
+On **Home**, choose **Image** or **Video**, describe the scene and select **Prepare image** or **Prepare video**. This opens a draft in **Creative studio → Generate**. ComfyUI is the Windows program that creates the result on your PC. Choose the path that fits your setup.
 
 - **First time** walks you through getting ComfyUI, preparing the model files and choosing how to start the program.
 - **Start from EDEN** lets you review and start a trusted copy of ComfyUI Windows Portable that you have already extracted.

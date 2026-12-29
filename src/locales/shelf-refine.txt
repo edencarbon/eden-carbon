@@ -1,0 +1,3 @@
+{index} di {total}|{index} of {total}|{index} de {total}|{index} sur {total}|{index} von {total}
+Chat mostrate · {shown} su {total}|Chats shown · {shown} of {total}|Chats visibles · {shown} de {total}|Discussions affichées · {shown} sur {total}|Angezeigte Chats · {shown} von {total}
+Apri la cronologia con questo filtro|Open history with this filter|Abrir el historial con este filtro|Ouvrir l’historique avec ce filtre|Verlauf mit diesem Filter öffnen

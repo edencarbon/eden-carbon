@@ -92,7 +92,7 @@ export default function Proposal({run,id,planner,disabled}:{
             <h3><span className="rt-index">{i+1}</span>{tr(roles.find(([agent])=>agent===step.agent)?.[1] || 'Agente')}</h3>
             <p dir="auto">{step.task}</p>
           </section>)}
-          <small>{tr('Sostituisci i passaggi in una nuova bozza. Potrai modificarli e selezionare di nuovo la nota. I modelli salvati restano invariati.')}</small>
+          <small>{tr('Sostituisci i passaggi in una nuova bozza. Potrai modificarli e selezionare di nuovo la nota. I piani salvati restano invariati.')}</small>
           <label className="check"><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>
             {tr('Ho verificato i passaggi e voglio inserirli senza avviare la routine.')}
           </label>

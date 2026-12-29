@@ -10,6 +10,7 @@ export async function rowfitScenario(page,expect,problems,capture){
   const resultRows=results.getByRole('row')
   const active=results.locator('[role="row"][aria-selected="true"]')
   const modelRows=results.locator('[data-palette-kind="model"]')
+  const savedDraft='Unsent text for ThreadVault 24.'
   const frames=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
   const report=()=>page.evaluate(()=>window.__isolatedReport())
   async function check(){
@@ -89,14 +90,32 @@ export async function rowfitScenario(page,expect,problems,capture){
     return result
   }
 
-  // Tab through real controls. Do not scroll content into place from the test.
-  async function keyboard(list,selector,full=false){
+  // Follow each widget's keyboard order without scrolling it from the test.
+  async function keyboard(list,selector,{full=false,grid=false,deleteButtons}={}){
     const buttons=list.locator(selector)
     const n=await buttons.count()
     assert.ok(n>=20)
+    if(deleteButtons)await expect(deleteButtons).toHaveCount(n)
     const first=full?0:n-3
     await buttons.nth(first).focus()
-    for(let i=first+1;i<n;i++)await page.keyboard.press('Tab')
+    if(grid){
+      // Only the active result is in the tab order. The clear button
+      // precedes the grid when the search field has a value.
+      await expect(list.locator('[data-palette-pick][tabindex="0"]')).toHaveCount(1)
+      await expect(buttons.nth(first)).toHaveAttribute('tabindex','0')
+      await page.keyboard.press('Shift+Tab')
+      await expect(palette.locator('.searchbox button')).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(buttons.nth(first)).toBeFocused()
+    }
+    for(let i=first+1;i<n;i++){
+      await page.keyboard.press(grid?'ArrowDown':'Tab')
+      if(deleteButtons){
+        await expect(deleteButtons.nth(i-1)).toBeFocused()
+        await page.keyboard.press('Tab')
+      }
+      if(grid||deleteButtons)await expect(buttons.nth(i)).toBeFocused()
+    }
     await expect(buttons.last()).toBeFocused()
     await frames()
     const result=await list.evaluate(area=>{
@@ -108,7 +127,15 @@ export async function rowfitScenario(page,expect,problems,capture){
         scrolled:area.scrollTop>0}
     })
     assert.deepEqual(result,{inside:true,focusVisible:true,scrolled:true},selector+' '+JSON.stringify(result))
-    await page.keyboard.press('Shift+Tab')
+    if(deleteButtons){
+      await page.keyboard.press('Tab')
+      await expect(deleteButtons.last()).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(buttons.last()).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(deleteButtons.nth(n-2)).toBeFocused()
+    }
+    await page.keyboard.press(grid?'ArrowUp':'Shift+Tab')
     await expect(buttons.nth(n-2)).toBeFocused()
   }
 
@@ -164,21 +191,27 @@ export async function rowfitScenario(page,expect,problems,capture){
   await fit(results,'.suggestion')
   await search.fill('ThreadVault')
   assert.ok((await fit(results,'.listrow',24)).scroll>0)
-  await keyboard(results,'.listrow',true)
+  await keyboard(results,'.listrow',{grid:true,full:true})
   await capture(page,'rowfit-palette')
   await search.fill('BranchDesk')
   assert.ok((await fit(results,'.listrow',23)).scroll>0)
   await expect(results).not.toContainText('private item')
   await expect(results).not.toContainText('archived item')
   await expect(results).not.toContainText('BranchDesk 01')
-  await keyboard(results,'.listrow')
+  await keyboard(results,'.listrow',{grid:true})
   await close()
 
   await page.locator('.pagehead').getByRole('button',{name:'History',exact:true}).click()
   const history=front.locator('.dialogbody')
   await expect(history.getByPlaceholder('Search by title')).toBeFocused()
+  await expect(history.locator('[data-history-drafts]')).toContainText('Drafts · 2')
+  await expect(history.locator('.history-draft')).toHaveText(['Draft','Draft'])
+  await expect(history).not.toContainText(savedDraft)
+  await expect(history).not.toContainText('Catalogue')
   assert.ok((await fit(history,'.listrow',24)).scroll>0)
-  await keyboard(history,'.listrow')
+  await keyboard(history,'.listrow',{
+    full:true,deleteButtons:history.locator('.history-chats .listrow + [data-delete-chat]'),
+  })
   await capture(page,'rowfit-history')
   await close()
   await check()
@@ -219,9 +252,13 @@ export async function rowfitScenario(page,expect,problems,capture){
   await marked(0)
   await search.press('ArrowUp')
   await marked(23)
+  await expect(active).toContainText('24 · Draft')
+  await expect(results).not.toContainText(savedDraft)
+  await expect(results).not.toContainText('Catalogue')
   await search.press('Enter')
   await expect(front).toHaveCount(0)
   await expect(page.locator('.pagehead h1')).toContainText('24')
+  await expect(page.locator('.conversation .composer textarea')).toHaveValue(savedDraft)
   assert.deepEqual((await report()).selected,['chat/24'])
 
   // Guide rows always open the command description, never its action.
@@ -294,7 +331,7 @@ export async function rowfitScenario(page,expect,problems,capture){
   await navigate('mcp')
   const tools=page.locator('.mcp-tools')
   assert.ok((await fit(tools,'button',24)).scroll>0)
-  await keyboard(tools,'button',true)
+  await keyboard(tools,'button',{full:true})
   await page.keyboard.press('Enter')
   await expect(tools.locator('button').nth(22)).toHaveAttribute('aria-pressed','true')
   await capture(page,'rowfit-tools')

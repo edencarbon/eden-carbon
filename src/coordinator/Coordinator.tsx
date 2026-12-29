@@ -8,6 +8,8 @@ import {cardRoute} from '../noca/command'
 import {openNocaPanel} from '../noca/SetupReturn'
 import type {View} from '../types'
 import {managedSession} from '../agents-guide/routing'
+import {useInventory} from '../model-library/checks'
+import {fileIssue} from '../model-library/logic'
 import {canCoordinate, openCoordinatedTeam, openCoordinatedMedia, openPlan} from '../launch/open'
 import {roles} from '../routines/plan'
 import {Activity} from './Activity'
@@ -57,17 +59,26 @@ export function Coordinator({initial}:{initial?:string}){
   const suggestion=useMemo(()=>recommend(prompt,tr),[prompt,locale])
   const project=getProject(s)
   const next=project?.data?.next?.trim()||project?.data?.goal?.trim()
-  const linked=managedSession(s), model=getModel(s)
+  const linked=managedSession(s), selected=getModel(s)
+  const inventory=useInventory(s)
+  const fileProblem=selected ? fileIssue(inventory,selected.id) : ''
+  const model=fileProblem ? undefined : selected
   const {destination,agent}=pickRoute(suggestion,choice,!!linked,!!model)
   const page=view||sections[destination]
+  const showFileProblem=!!fileProblem&&!page&&(
+    destination==='plan'||(choice==='auto'&&suggestion.destination==='plan')||
+    (destination==='delegate'&&!linked)||(destination==='chat'&&!s.connection?.active)
+  )
   const setup=!page&&destination==='team'&&!linked
   const active=book.epoch()===owner.epoch && scopeKey(s)===owner.key && !!project && !project.archived
-  const issue=draftIssue(destination,prompt,!!linked)
+  // Opening a section keeps this goal in the chat notebook. Don't claim
+  // that it will be available on return if the notebook cannot retain it.
+  const issue=page?draftIssue('chat',prompt,false):draftIssue(destination,prompt,!!linked)
   const checkExit=owner.page.target===cardRoute && destination==='noca-plan' && !page ||
     page!==owner.page.view && ['canvas','nodes','research','library','studio'].includes(owner.page.view)
   const sameEditor=destination==='plan'&&owner.page.view==='automations'||
     (destination==='image'||destination==='video')&&owner.page.view==='studio'
-  const reason=issue||(sameEditor?'Per preparare una nuova bozza, riapri Coordina dalla Home o dalla chat. L’obiettivo resta in memoria.':'')||(!page && (destination==='plan'||destination==='team') && (s.paused||s.stopped)
+  const reason=issue||(!page&&sameEditor?'Per preparare una nuova bozza, riapri Coordina dalla Home o dalla chat. L’obiettivo resta in memoria.':'')||(!page && (destination==='plan'||destination==='team') && (s.paused||s.stopped)
     ?'Riattiva coda':'')
   const launch=page&&view?'Apri sezione':setup?(s.managedInstalled?'Collega Basalt':'Apri Componenti'):actions[destination]
   const fieldLabel=page&&view?tr(pages[page][0]):tr(names[destination])
@@ -111,7 +122,7 @@ export function Coordinator({initial}:{initial?:string}){
     const now=current()
     if(previous||checkExit&&!allowExit||owner.epoch!==book.epoch())return
     if(busy||!active||!now||scopeKey(now)!==owner.key||modal.get().at(-1)!==owner.dialog||
-      route.get()!==owner.page||stopping.get()||(!page&&(!prompt||reason)))return
+      route.get()!==owner.page||stopping.get()||reason||(!page&&!prompt))return
     const blocked=()=>warn('Concludi la modifica in corso prima di cambiare pagina. Il tuo obiettivo resta qui.')
     if(!canCoordinate(s))return blocked()
     if(page){
@@ -164,7 +175,7 @@ export function Coordinator({initial}:{initial?:string}){
       <RotateCcw size={15}/>{tr('Ricomincia')}
     </Button>
     <Button primary data-coord-continue aria-describedby={id+'-summary'} type="submit"
-      disabled={locked||!!previous||checkExit&&!allowExit||(!page&&(!prompt||!!reason))}>
+      disabled={locked||!!previous||checkExit&&!allowExit||!!reason||(!page&&!prompt)}>
       {tr(launch)}<ArrowRight size={16}/>
     </Button>
   </>}>
@@ -173,9 +184,9 @@ export function Coordinator({initial}:{initial?:string}){
         <span>{tr('Solo anteprima')}</span></div>
       <label className="coord-goal">{tr('Obiettivo')}
         <textarea data-focus data-coord-goal rows={3} ref={input} value={goal} readOnly={locked}
-          maxLength={20000} autoComplete="off" autoCorrect="off" spellCheck={false}
+          autoComplete="off" autoCorrect="off" spellCheck={false}
           placeholder={tr('Descrivi cosa vuoi ottenere…')} aria-describedby={id+'-summary'}
-          aria-invalid={!!issue&&!page} onChange={e=>edit(e.currentTarget.value)}/>
+          aria-invalid={!!issue} onChange={e=>edit(e.currentTarget.value)}/>
       </label>
       {previous&&<div className="coord-conflict" data-coord-conflict>
         <strong>{tr('Hai già una bozza in questa chat.')}</strong>
@@ -223,8 +234,11 @@ export function Coordinator({initial}:{initial?:string}){
             <span>{i+1}</span><strong>{roleName(step.agent)}</strong><span>{step.task}</span>
           </li>)}
         </ol>}
-        <p>{tr(!prompt&&!page?'La proposta viene preparata sul PC. Nessun lavoro parte da qui.':hint)}</p>
-        {(notice||!page&&reason)&&<strong className="coord-warning" role="alert">{tr(notice||reason)}</strong>}
+        {!issue&&<p>{tr(!prompt&&!page?'La proposta viene preparata sul PC. Nessun lavoro parte da qui.':hint)}</p>}
+        {prompt && showFileProblem && selected && <small>
+          GGUF · <bdi>{selected.name}</bdi> · {tr(fileProblem)}. {tr('Controlla il file in Model Hub → Installati.')}
+        </small>}
+        {(notice||reason)&&<strong className="coord-warning" role="alert">{tr(notice||reason)}</strong>}
       </div>
       {checkExit&&<label className="check coord-leave">
         <input type="checkbox" checked={allowExit} onChange={e=>approveExit(e.currentTarget.checked)}/>

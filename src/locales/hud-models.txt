@@ -1,0 +1,11 @@
+Componente immagini|Image component|Componente de imágenes|Composant d’image|Bildkomponente
+Questo file aggiunge le immagini a Qwen3-VL. Per la chat scegli il modello Qwen3-VL.|This file adds image support to Qwen3-VL. Select the Qwen3-VL model for chat.|Este archivo permite usar imágenes en Qwen3-VL. Para el chat, elige el modelo Qwen3-VL.|Ce fichier permet à Qwen3-VL de traiter des images. Pour le chat, choisissez le modèle Qwen3-VL.|Diese Datei ergänzt Qwen3-VL um die Bildanalyse. Wähle für den Chat das Modell Qwen3-VL.
+In Basalt premi «{action}», poi «{chat}».|In Basalt, choose “{action}”, then “{chat}”.|En Basalt, pulsa «{action}» y luego «{chat}».|Dans Basalt, cliquez sur « {action} », puis sur « {chat} ».|Wähle in Basalt „{action}“ und dann „{chat}“.
+Altro modello in memoria|Another model loaded|Otro modelo en memoria|Autre modèle en mémoire|Anderes Modell geladen
+Il file del modello resta sul disco.|The model file stays on disk.|El archivo del modelo permanece en el disco.|Le fichier du modèle reste sur le disque.|Die Modelldatei bleibt auf dem Datenträger.
+Provato sul PC|Tested on this PC|Probado en este PC|Testé sur ce PC|Auf diesem PC getestet
+Scaricato sul PC|Downloaded|Descargado en el PC|Téléchargé sur le PC|Heruntergeladen
+Cerca nel catalogo online|Search the online catalog|Buscar en el catálogo en línea|Rechercher dans le catalogue en ligne|Online-Katalog durchsuchen
+Filtra i file|Filter files|Filtrar archivos|Filtrer les fichiers|Dateien filtern
+Filtra i risultati|Filter results|Filtrar resultados|Filtrer les résultats|Ergebnisse filtern
+Memoria disponibile|Available memory|Memoria disponible|Mémoire disponible|Verfügbarer Speicher

@@ -18,6 +18,7 @@ const features = new Set((
   'agents agent team coordinator workflows automation automations jobs tasks components tools extensions '+
   'connections providers projects workspaces notes graph backups backup storage disk history nodes vision '+
   'voice microphone dictation call screen screens desktops desktop chat comparison app launcher '+
+  'windows computer pc finestra finestre ventanas ordenador fenetre fenetres ordinateur fenster rechner '+
   'impostazioni preferenze tema colori aspetto lingua caratteri modello modelli scaricati libreria biblioteca '+
   'agenti agente squadra coordinatore flussi automazione automazioni lavori incarichi componenti strumenti estensioni '+
   'connessioni servizi progetti progetto spazi note grafo archivio spazio disco cronologia nodi visione '+

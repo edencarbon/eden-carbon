@@ -4,9 +4,10 @@ import {change, chunks, getProject, go, open, refresh, snapshot, statusLabel, us
 import {localTitle, regional, tr} from '../i18n'
 import type {Job, State} from '../types'
 import {Button, Empty, SearchBox} from '../ui'
-import {actions, bench, excerpt, group, groups, isVoiceTurn, linked, matches, move, ordered, sameTarget} from './jobs'
+import {actions, allowedNow, bench, canRepeat, excerpt, group, groups, linked, matches, move, ordered} from './jobs'
 import type {Group, JobAction} from './jobs'
 import Journal from './Journal'
+import {BlindArena,blindRound} from './BlindArena'
 import './live.css'
 
 type Props = {agentName:(job:Job)=>string}
@@ -27,15 +28,12 @@ function Controls({job,s}:{job:Job; s:State}) {
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const allowed = actions(job,s.stopped)
-  const repeatable = !linked(job) && !isVoiceTurn(job)
+  const repeatable = canRepeat(job)
   const last = job.attempt >= 3 && repeatable
   const blocked = repeatable && ['draft','paused','interrupted','error'].includes(job.status)
   async function act(action:JobAction) {
     if (lock.current) return
-    const state = snapshot.get()
-    const target = state?.jobs.find(row => row.id === job.id)
-    if (!state || !target || !sameTarget(s.project,job,state.project,target) ||
-        !actions(target,state.stopped).includes(action)) throw Error(tr('Il lavoro è cambiato. Controlla lo stato.'))
+    if (!allowedNow(s,job,snapshot.get(),action)) throw Error(tr('Il lavoro è cambiato. Controlla lo stato.'))
     lock.current = true
     setBusy(true)
     try { await change('job.action',{project:s.project,id:job.id,action}) }
@@ -52,7 +50,8 @@ function Controls({job,s}:{job:Job; s:State}) {
         {job.status === 'approval' ? tr('Esamina anteprima') : tr('Dettagli lavoro')}<ArrowRight size={16}/>
       </Button>
     </div>
-    {blocked && last ? <small>{tr('Limite tentativi raggiunto')}</small> :
+    {job.chatDeleted ? <small>{tr('Chat eliminata')}</small> :
+      blocked && last ? <small>{tr('Limite tentativi raggiunto')}</small> :
       blocked && s.stopped ? <small>{tr('Riabilita le richieste')}</small> :
       last && job.status === 'running' ? <small>{tr('Ultimo tentativo. Dopo una pausa dovrai creare un nuovo lavoro.')}</small> :
       allowed.includes('start') && job.attempt > 0 ? <small>{tr('La ripresa ripete la richiesta salvata.')}</small> :
@@ -76,6 +75,8 @@ function Stream({job,s}:{job:Job; s:State}) {
 }
 
 function Detail({job,s,revision,agentName}:{job:Job; s:State; revision:number} & Props) {
+  const round = blindRound(s,job)
+  if (round) return <div className="lv-head"><BlindArena s={s} job={job} round={round}/></div>
   const metrics = resultReady(job) && job.result?.metrics || undefined
   const model = linked(job) ? undefined : s.models.find(m => m.id === job.spec?.settings?.model)?.name
   const environment = linked(job) ? tr('Tramite connettore') : tr('Ambiente locale')
@@ -118,8 +119,9 @@ function ProjectJobs({s,agentName}:{s:State} & Props) {
   const uid = useId()
   const selected = jobs.find(j=>j.id === id)
   const current = jobs.find(j=>group(j.status) === 'active')
+  const title = (job:Job) => blindRound(s,job)?.title ?? job.title
   const visible = jobs.filter(j => (filter === 'all' || filter === group(j.status)) &&
-    matches(query, j.title, label(j,agentName), statusLabel(j.status)))
+    matches(query, title(j), label(j,agentName), statusLabel(j.status)))
   const index = visible.findIndex(j=>j.id === id)
   const itemId = (key:string) => uid+'-job-'+key
   function reset() {
@@ -212,7 +214,7 @@ function ProjectJobs({s,agentName}:{s:State} & Props) {
               }}>
               <span className="lv-between"><strong><Icon size={15} aria-hidden/>{statusLabel(j.status)}</strong>
                 <span>{label(j,agentName)}</span></span>
-              <span className="lv-title">{j.title}</span>
+              <span className="lv-title">{title(j)}</span>
             </div>
           })}
         </div>}

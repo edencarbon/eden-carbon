@@ -26,6 +26,8 @@ export function managedBridge({origin}) {
     threadProfiles:{eco:1,balanced:2,performance:2},at:now,engine:null,engineAvailable:true,adapters:[]}
   const first={id:'a'.repeat(64),name:'Sample A',bytes:8e9,requiredMiB:12288,reserveMiB:2048}
   const second={id:'b'.repeat(64),name:'Sample B',bytes:11e9,requiredMiB:18432,reserveMiB:2048}
+  const hybrid={id:'c'.repeat(64),name:'Mistral-5-Nano-95B-Unbound-MXFP4',bytes:59e9,
+    requiredMiB:24576,reserveMiB:4096,hostRequiredMiB:39936,hybrid:true,contextLimit:8192,parallelLimit:1,spec:4}
   const local={id:'7'.repeat(64),name:'Available local sample',bytes:16777216,context:8192,
     source:'fixture',installed:now,tested:0,architecture:'sample'}
   const weight=({id,name,bytes})=>({
@@ -82,6 +84,11 @@ export function managedBridge({origin}) {
       return
     }
     switch(name){
+      case 'released-only':case 'released-missing':case 'released-with-gguf':
+        check(reopened&&state.previousManaged?.model===first.id&&!state.connection,'unexpected released model')
+        state.settings.model=name==='released-with-gguf'?local.id:''
+        state.transfers=status.choices.filter(item=>name!=='released-missing'||item.id!==first.id).map(weight)
+        break
       case 'remove-bound-preset':
         check(!state.objects.length&&state.models[0]?.id===local.id,'unexpected preset setup')
         state.objects=[{kind:'preset',id:id(519),name:'Work',rev:2,modified:now,data:{...state.settings,model:local.id,preset:'Work'}}]
@@ -122,6 +129,12 @@ export function managedBridge({origin}) {
         check(state.connection?.managed&&state.connection.active&&status.context===32768,'expected managed chat')
         state.models=[local]
         state.settings.model=local.id
+        break
+      case 'history-pair':
+        check(state.connection?.managed && !state.messages.length,'managed history fixture needs a live chat')
+        state.messages=['Remember ORANGE.','Understood.'].map((text,seq)=>({
+          id:id(154+seq),seq,text,role:seq?'assistant':'user',status:'done',meta:{},created:now+seq
+        }))
         break
       case 'clear-local':state.models=[];state.settings.model='';state.messages=[];break
       case 'gguf-already-live':
@@ -181,12 +194,45 @@ export function managedBridge({origin}) {
         state.transfers=[weight(first)]
         status.choices=[first]
         break
+      case 'parameters-large':
+        check(!state.connection&&status.state==='error'&&!state.settings.model,'unexpected earlier project limits')
+        state.settings.context=32768
+        break
+      case 'parameters-missing':
+        check(!state.connection&&status.state==='error'&&state.models[0]?.id===local.id,'unexpected missing selection')
+        state.settings.context=4096
+        state.settings.model=other
+        break
+      case 'parameters-failed':case 'parameters-ready':{
+        const model={...hybrid,name:'Sample-95B-A7B-MXFP4'}
+        state.profile.motion=true
+        state.profile.motionOverride=true
+        state.managedInstalled=true
+        state.settings.model=''
+        state.models=[{...local,context:32768}]
+        state.transfers=[weight(model)]
+        state.connection=null
+        Object.assign(status,{choices:[model],selected:model.id,state:'error',context:8192,parallel:1,
+          freeMiB:29000,hostFreeMiB:48000,reasoning:'high',reason:'Temperatura della GPU troppo alta'})
+        if(name==='parameters-ready'){delete status.reason;attach()}
+        break
+      }
       case 'enable':
         state.managedInstalled=true
         state.profile.locale='en'
         state.transfers=[weight(first),weight(second)]
         Object.assign(status,{choices:[first,second],selected:first.id})
         break
+      case 'hybrid':
+        check(!status.ready&&!state.connection&&status.selected===second.id&&status.context===32768&&status.parallel===3,
+          'expected a previous large context and parallel settings')
+        state.transfers=[weight(first),weight(second),weight(hybrid)]
+        Object.assign(status,{choices:[first,second,hybrid],hostFreeMiB:32000,freeMiB:28500,spec:16})
+        break
+      case 'more-ram':
+        check(status.hostFreeMiB===32000,'expected constrained host')
+        status.hostFreeMiB=48000
+        return
       case 'absent':status.installed=false;return
       case 'present':status.installed=true;return
       case 'hold-start':case 'hold-status':hold=name.slice(5);return
@@ -224,6 +270,7 @@ export function managedBridge({origin}) {
     status.live??={id:status.selected,generation:id(++revision)}
     status.model=status.choices.find(item=>item.id===status.selected).name
     state.connection={id:id(++revision),managed:true,cloud:false,engine:'Basalt',model:status.model,
+      reasoning:status.reasoning,hybrid:status.selected===hybrid.id,
       residentContext:status.context,active:true,authenticated:false,tested:now,port:status.port,latency:1,pending:false}
   }
   function call(method,a){
@@ -291,13 +338,16 @@ export function managedBridge({origin}) {
     }
     if(method==='options'){
       const link=state.connection
-      check(exact(a,base+' value connection')&&link?.managed&&link.active&&!link.pending&&
+      const effort=a.value?.limit===1024
+      check(exact(a,base+' value connection'+(effort?' reasoning':''))&&link?.managed&&link.active&&!link.pending&&
+        (!effort||a.reasoning==='medium')&&!('reasoning' in a.value)&&a.value.budget===state.settings.budget&&
         link.id===a.connection&&a.value.model===local.id&&state.settings.model===local.id&&
         state.settings.context===4096&&state.settings.limit===512&&
         link.residentContext===32768&&[16384,32768].includes(a.value.context)&&
         [512,1024].includes(a.value.limit)&&a.value.limit+128<=a.value.context,
         'unexpected service request limits or changed GGUF')
       link.requestLimits={context:a.value.context,limit:a.value.limit}
+      if(effort)link.reasoning=a.reasoning
       return {}
     }
     if(method==='model.unpinPreset'){
@@ -368,7 +418,10 @@ export function managedBridge({origin}) {
       check(exact(a,base+' consent id context parallel reasoning')&&a.consent===true &&
         !state.connection&&status.state==='idle','invalid start')
       check(a.id===first.id && a.context===8192 && a.parallel===1 && a.reasoning==='none' ||
-        a.id===second.id && a.context===32768 && a.parallel===3 && a.reasoning==='high','unreviewed model settings')
+        a.id===second.id && a.context===32768 && a.parallel===3 && a.reasoning==='high' ||
+        a.id===hybrid.id && status.choices.includes(hybrid) && status.hostFreeMiB===48000 &&
+        a.context===8192 && a.parallel===1 && a.reasoning==='none','unreviewed model settings')
+      if(a.id===hybrid.id)status.spec=4
       Object.assign(status,{selected:a.id,context:a.context,parallel:a.parallel,reasoning:a.reasoning})
       if(hold==='start'){
         status.state='starting'
@@ -392,8 +445,14 @@ export function managedBridge({origin}) {
     if(method==='connection.preview'){
       check(exact(a,base+' text refs connection history edenTools') && a.edenTools===true && state.connection?.managed &&
         a.connection===state.connection.id && a.text===thread.draft && a.text===prompt &&
-        Array.isArray(a.refs) && !a.refs.length && a.history===false,'unreviewed text')
+        Array.isArray(a.refs) && !a.refs.length && typeof a.history==='boolean' && (a.history||!!state.messages.length),'unreviewed text')
       const text='Approved tool guide fixture.\n\nUser message:\n'+a.text
+      if(state.messages.length){
+        const messages=[{role:'system',content:'Fixture guide'},
+          ...(a.history?state.messages.map(row=>({role:row.role,content:row.text})):[]),{role:'user',content:a.text}]
+        return {text:JSON.stringify(messages),messages,historyIncluded:a.history?1:0,historyOmitted:0,
+          bytes:JSON.stringify(messages).length,digest:'e'.repeat(64),edenTools:true}
+      }
       return {text,bytes:text.length,digest:'f'.repeat(64),edenTools:true}
     }
     reject('unknown method')
@@ -429,6 +488,7 @@ export function managedBridge({origin}) {
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
     faults,changes,approval,reads,pending:pending?.kind,offline:state.profile.offline,
     active:state.connection?.active===true,managed:state.connection?.managed===true,
+    chatReasoning:state.connection?.reasoning,
     localContext:state.settings.context,localLimit:state.settings.limit,requestLimits:state.connection?.requestLimits||null,
     state:status.state,hasDraft:thread.draft===prompt,autoStart:status.autoStart,
     ggufLoaded:!!system.engine,modelCount:state.models.length,packageCount:state.transfers.length,
