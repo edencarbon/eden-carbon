@@ -2,7 +2,7 @@
 
 [English](VOICE-AND-VISION.md) · [Primi passi](FIRST-STEPS.it.md) · [Chat e profili](CHAT-AND-PROFILES.it.md)
 
-> [Anteprima pubblicata 0.5.16 per Windows x64 e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) · L’installer è senza firma digitale.
+> [Anteprima 0.5.17 per Windows x64 e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.17) · L’installer è senza firma digitale.
 
 In **Chat** digita `/voce` per aprire **Voce locale**, `/visione` per un’immagine o `/noca pc` per Windows. Premi **Invio**. Aprire una pagina non avvia download, registrazioni o catture dello schermo. Per una conversazione a voce scegli **Chiamata** in Chat.
 

@@ -20,7 +20,7 @@ The built-in comparison supports files up to **128 MiB**. Use the manual check f
 
 ### Check a file manually
 
-1. Open PowerShell in the folder containing both downloads. For version 0.5.16, run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\EDEN-Carbon-Setup-0.5.16-x64.exe'`. For another version, use its exact filename. This command only reads the file.
+1. Open PowerShell in the folder containing both downloads. For version 0.5.17, run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\EDEN-Carbon-Setup-0.5.17-x64.exe'`. For another version, use its exact filename. This command only reads the file.
 2. Compare all 64 hexadecimal characters with the line for that filename in `SHA256SUMS.txt` and the release notes. Letter case does not matter. **Stop if a reference is missing, the values differ or you have doubts about the source.**
 3. Installation is a separate step. Save your work, back up your projects and close EDEN before starting the verified installer yourself. Check the file again if it changes.
 
@@ -40,7 +40,7 @@ La verifica integrata funziona con file fino a **128 MiB**. Per file più grandi
 
 ### Controllo manuale
 
-1. Apri PowerShell nella cartella dei due file scaricati. Per la versione 0.5.16 esegui `Get-FileHash -Algorithm SHA256 -LiteralPath '.\EDEN-Carbon-Setup-0.5.16-x64.exe'`. Per un’altra versione usa il nome esatto del relativo file. Il comando legge soltanto il file.
+1. Apri PowerShell nella cartella dei due file scaricati. Per la versione 0.5.17 esegui `Get-FileHash -Algorithm SHA256 -LiteralPath '.\EDEN-Carbon-Setup-0.5.17-x64.exe'`. Per un’altra versione usa il nome esatto del relativo file. Il comando legge soltanto il file.
 2. Confronta tutti i 64 caratteri esadecimali con la riga dello stesso file in `SHA256SUMS.txt` e con le note della versione. Maiuscole e minuscole sono equivalenti. **Fermati se manca un riferimento, i valori differiscono o hai dubbi sull’origine del file.**
 3. L’installazione è un passaggio separato. Salva il lavoro, esegui una copia di sicurezza dei progetti e chiudi EDEN prima di avviare il Setup verificato. Se il file cambia, ripeti il controllo.
 
@@ -64,11 +64,11 @@ The two limits apply to that connection. Save a preset to reuse them later. Disc
 
 ## Why does Basalt read from the SSD after startup?
 
-A loaded model can still read parts of its file from storage when GPU memory and RAM cannot hold it all. This may slow replies even if the engine stays running. In the local 0.5.17 build, [Mistral 5 Nano](MODELS.md#mistral-5-nano-mxfp4-on-windows) uses one slot. If memory is tight, choose a smaller context before loading it. **Context per request** and **Response limit** adjust the current chat within the loaded window.
+A loaded model can still read parts of its file from storage when GPU memory and RAM cannot hold it all. This may slow replies even if the engine stays running. In EDEN Carbon 0.5.17, [Mistral 5 Nano](MODELS.md#mistral-5-nano-mxfp4-on-windows) uses one slot. If memory is tight, choose a smaller context before loading it. **Context per request** and **Response limit** adjust the current chat within the loaded window.
 
 ## Perché Basalt legge dall’SSD dopo l’avvio?
 
-Se la memoria della GPU e la RAM non contengono tutto il modello, Basalt può continuare a leggerne alcune parti dal file. Le risposte possono rallentare anche se il motore resta attivo. Nella versione locale 0.5.17 [Mistral 5 Nano](MODELS.md#mistral-5-nano-mxfp4-su-windows) usa un solo slot. Se hai poca memoria, scegli un contesto più piccolo al caricamento. **Contesto per richiesta** e **Limite risposta** regolano la chat entro la finestra caricata.
+Se la memoria della GPU e la RAM non contengono tutto il modello, Basalt può continuare a leggerne alcune parti dal file. Le risposte possono rallentare anche se il motore resta attivo. In EDEN Carbon 0.5.17 [Mistral 5 Nano](MODELS.md#mistral-5-nano-mxfp4-su-windows) usa un solo slot. Se hai poca memoria, scegli un contesto più piccolo al caricamento. **Contesto per richiesta** e **Limite risposta** regolano la chat entro la finestra caricata.
 
 ## Why is my model missing or slow?
 

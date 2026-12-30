@@ -4,7 +4,7 @@
 
 ## Italiano
 
-> [Anteprima pubblicata 0.5.16 per Windows x64 e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) · L’installer è senza firma digitale.
+> [Anteprima 0.5.17 per Windows x64 e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.17) · L’installer è senza firma digitale.
 
 ### Regola il modello
 
@@ -65,7 +65,7 @@ In **Impostazioni → Generali → Aspetto → Onda della Home** scegli **Metti 
 
 ## English
 
-> [Published 0.5.16 Windows x64 preview and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) · The installer is unsigned.
+> [Windows x64 preview 0.5.17 and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.17) · The installer is unsigned.
 
 ### Adjust the model
 

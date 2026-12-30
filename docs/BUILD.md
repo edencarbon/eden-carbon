@@ -169,11 +169,11 @@ Review the source, dependencies, licenses, payload, installation and checksum be
 Build from a clean Git checkout. After a successful build, check the candidate against that same checkout before copying files. The local check compares the version, commit, signature status and hashes. If the tag exists locally it must point to that commit. The check creates no tag and contacts no service. Stop if the build failed, even when retrying the same commit.
 
 ```powershell
-py -3.13 -B tools/check_preview.py --tag v0.5.16
+py -3.13 -B tools/check_preview.py --tag v0.5.17
 if ($LASTEXITCODE -ne 0) { throw 'Preview check failed. Stop before copying the installer.' }
 ```
 
-1. Match the tag to the version in the project manifests. For example, a candidate for `v0.5.16` would use `EDEN-Carbon-Setup-0.5.16-x64.exe` and `SHA256SUMS.txt`. Keep them outside the source tree and use a separate folder for this review.
+1. Match the tag to the version in the project manifests. For example, a candidate for `v0.5.17` would use `EDEN-Carbon-Setup-0.5.17-x64.exe` and `SHA256SUMS.txt`. Keep them outside the source tree and use a separate folder for this review.
 2. Copy the reviewed EXE into that folder. From the local `SHA256SUMS`, copy **only the line for this installer** into a plain ASCII file named `SHA256SUMS.txt`. Use the 64 lowercase hexadecimal characters, two spaces and the exact public filename. Omit all paths, other build entries and the checksum file’s own hash.
 3. Put the same installer name and SHA-256 in the release notes. The public file is created separately from the local build inventory. Keep binaries and build reports out of source commits.
 
@@ -182,7 +182,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Preview check failed. Stop before copying the 
 In PowerShell, open the folder containing the two files. Change only the example installer name for another version. This check reads both files and rejects extra lines, paths or an incorrect digest. It neither runs the EXE nor publishes anything.
 
 ```powershell
-$installerName = 'EDEN-Carbon-Setup-0.5.16-x64.exe'
+$installerName = 'EDEN-Carbon-Setup-0.5.17-x64.exe'
 $sumsName = 'SHA256SUMS.txt'
 $installerHash = (Get-FileHash -LiteralPath $installerName -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
 $lines = @(Get-Content -LiteralPath $sumsName -Encoding ASCII -ErrorAction Stop)
@@ -211,11 +211,11 @@ Le [prove facoltative su CPU](#optional-native-cpu-tests) caricano un modello re
 
 ### Preparare e controllare un’anteprima pubblica
 
-Compila da una copia Git senza modifiche locali. Interrompi la preparazione se la compilazione fallisce. Potresti trovare ancora la copia precedente, con lo stesso numero di versione. Dopo la compilazione riuscita, usa il tag della versione da controllare, per esempio `py -3.13 -B tools/check_preview.py --tag v0.5.16`. Il controllo verifica revisione, stato della firma e impronte dei file. Se il tag esiste già in locale, deve corrispondere alla revisione corrente. Un esito diverso da zero richiede una verifica prima della pubblicazione.
+Compila da una copia Git senza modifiche locali. Interrompi la preparazione se la compilazione fallisce. Potresti trovare ancora la copia precedente, con lo stesso numero di versione. Dopo la compilazione riuscita, usa il tag della versione da controllare, per esempio `py -3.13 -B tools/check_preview.py --tag v0.5.17`. Il controllo verifica revisione, stato della firma e impronte dei file. Se il tag esiste già in locale, deve corrispondere alla revisione corrente. Un esito diverso da zero richiede una verifica prima della pubblicazione.
 
 Prima di preparare un’anteprima controlla sorgenti, dipendenze, licenze, contenuto del pacchetto, installazione e codice SHA-256. Su GitHub usa una pre-release con l’avviso **Setup di anteprima senza firma digitale**. Per avvisare chi ha già installato la versione precedente serve un numero di versione più alto.
 
-1. Controlla che il tag corrisponda ai manifesti del progetto. Per un’eventuale anteprima `v0.5.16` prepara in una cartella separata dai sorgenti soltanto `EDEN-Carbon-Setup-0.5.16-x64.exe` e `SHA256SUMS.txt`.
+1. Controlla che il tag corrisponda ai manifesti del progetto. Per un’eventuale anteprima `v0.5.17` prepara in una cartella separata dai sorgenti soltanto `EDEN-Carbon-Setup-0.5.17-x64.exe` e `SHA256SUMS.txt`.
 2. Dal file locale `SHA256SUMS` copia **solo la riga del Setup verificato**. Salvala in `SHA256SUMS.txt` come testo ASCII con 64 caratteri esadecimali minuscoli, due spazi e il nome pubblico esatto dell’EXE. Escludi percorsi, altre voci della build e il codice dello stesso file delle somme. Ripeti il nome del Setup e il suo codice nelle note di rilascio.
 3. Apri PowerShell nella cartella dei due file e usa il [controllo dei file pubblici](#verify-the-two-public-files). Per un’altra versione modifica solo il nome dell’installer. Il comando legge entrambi i file, senza eseguirli o pubblicarli. `InstallerSHA256` identifica l’EXE, `ChecksumFileSHA256` identifica `SHA256SUMS.txt`.
 4. Dopo il caricamento autorizzato, controlla nei [metadati GitHub](https://api.github.com/repos/edencarbon/eden-carbon/releases) che ciascun file compaia una sola volta, con stato `uploaded` e dimensione corretta. Confronta ciascun risultato con il relativo valore `sha256:`. Ripeti il controllo su copie scaricate dalla [pagina della versione](https://github.com/edencarbon/eden-carbon/releases) tramite HTTPS. Fermati se i dati differiscono.

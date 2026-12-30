@@ -2,7 +2,7 @@
 
 [Italiano](VOICE-AND-VISION.it.md) · [First steps](FIRST-STEPS.md) · [Chat and profiles](CHAT-AND-PROFILES.md)
 
-> [Published 0.5.16 Windows x64 preview and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) · The installer is unsigned.
+> [Windows x64 preview 0.5.17 and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.17) · The installer is unsigned.
 
 In **Chat**, type `/voice` for **Local voice**, `/vision` for an image or `/noca pc` for Windows. Press **Enter**. Opening a page leaves downloads, the microphone and screen capture off. To speak with a model, choose **Call** in Chat.
 

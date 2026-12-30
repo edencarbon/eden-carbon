@@ -19,7 +19,7 @@ When you connect EDEN-managed Basalt, the profile keeps a pending model choice f
 
 Since 0.5.12, an ordinary text conversation with built-in GGUF or EDEN-managed Basalt includes recent completed exchanges in the same chat by default. EDEN reads the history from this profile's database. It includes earlier question and reply text, which may contain sensitive details. It does not retrieve the earlier attachments again. Turn off **Use chat history** for one send or start a new chat. This default does not apply to a cloud API, a manually configured service, a voice call or NOCA.
 
-In the local 0.5.17 development build, **Send** or **Enter** sends an ordinary chat message directly to the connected Basalt model managed by EDEN on this PC. Check the selected model, text, attachments, references and history setting first. There is no second confirmation. A manual server, including Basalt on the same PC, or a cloud API still shows a preview and requires confirmation for each message.
+When EDEN manages Basalt on this PC, pressing **Enter** or choosing **Send** delivers your chat message directly to the connected model. Check the selected model, text, attachments, references and history setting first. There is no second confirmation. For manual connections, including Basalt on the same PC, and cloud APIs, EDEN shows a preview and asks you to confirm each message.
 
 **This PC** opens local Windows controls. The app list shows application names. Window changes require a selection and confirmation. Opening Notepad can restore your existing tabs. EDEN does not pass a filename or read those tabs. These controls do not give the chat model the contents of your screen or permission to operate other applications on its own.
 
@@ -136,7 +136,7 @@ Le squadre conservano il piano e una copia del testo confermato per ogni incaric
 
 Dalla 0.5.12 le chat di testo con GGUF integrato e Basalt gestito includono automaticamente gli scambi completi recenti della stessa chat. Il testo può contenere dati sensibili. Gli allegati passati non vengono ricaricati. Puoi disattivare **Usa la cronologia** per un invio o iniziare una nuova chat. Questa impostazione automatica esclude API esterne, servizi manuali, chiamate vocali e NOCA.
 
-Nella versione locale di sviluppo 0.5.17, se usi Basalt gestito da EDEN, premendo **Invia** o **Invio** mandi il messaggio di chat direttamente al modello collegato su questo PC. Controlla prima modello, testo, allegati, riferimenti e cronologia. Non c’è una seconda conferma. Con un server manuale, anche Basalt sullo stesso PC, o un’API cloud, ogni messaggio richiede ancora l’anteprima e la conferma.
+Quando EDEN gestisce Basalt su questo PC, premi il tasto **Invio** o scegli **Invia** per mandare il messaggio direttamente al modello collegato. Controlla prima modello, testo, allegati, riferimenti e cronologia. Non c’è una seconda conferma. Con un server collegato manualmente, anche Basalt sullo stesso PC, o un’API cloud, EDEN mostra l’anteprima e chiede conferma per ogni messaggio.
 
 **Questo PC** apre controlli Windows locali. L’elenco delle app mostra i nomi delle applicazioni. Per intervenire scegli le finestre e conferma. Blocco note può riaprire le sue schede. EDEN lo avvia senza passare file e senza leggere le schede. Il modello non ottiene il contenuto dello schermo né il controllo autonomo di altre app.
 

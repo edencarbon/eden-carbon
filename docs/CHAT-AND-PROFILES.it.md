@@ -105,7 +105,7 @@ Quando scrivi, la scelta sulla cronologia vale per **un solo invio**. Dopo l’i
 | Destinazione | Messaggi precedenti |
 |---|---|
 | GGUF integrato | **Usa la cronologia** è selezionato per impostazione predefinita. EDEN include gli scambi completi più recenti che entrano nel contesto. |
-| Basalt gestito da EDEN | La cronologia è già attiva. Nella versione locale di sviluppo 0.5.17, **Invia** manda il messaggio direttamente al modello sul PC. Controlla prima bozza, allegati e **Usa la cronologia**. La 0.5.16 mostra un’anteprima. |
+| Basalt gestito da EDEN | La cronologia è già attiva. Controlla bozza, allegati e **Usa la cronologia** prima di premere **Invia**. Il messaggio arriva direttamente al modello su questo PC. |
 | Servizio collegato manualmente, incluso Basalt | La cronologia automatica è disattivata. Controlla messaggio e allegati nell’anteprima e conferma ogni invio. |
 | API cloud | La cronologia è disattivata per impostazione predefinita. **Includi fino a 8 messaggi precedenti** aggiunge fino a quattro scambi completi. Prima di confermare, controlla il testo e le eventuali risposte dei modelli locali. |
 

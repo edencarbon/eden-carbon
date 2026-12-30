@@ -2,7 +2,7 @@
 
 [Italiano](FIRST-STEPS.it.md) · [Guided first project](START.md) · [Voice and vision](VOICE-AND-VISION.md) · [Controls and shortcuts](HUD.md#english)
 
-> In the [0.5.16 preview](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16), use the sidebar to switch views. Press **Ctrl+K** to find a command by name.
+> In the [0.5.17 preview](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.17), use the sidebar to switch views. Press **Ctrl+K** to find a command by name.
 
 ## First launch
 
@@ -67,7 +67,7 @@ With a GGUF or EDEN-managed Basalt, **Use chat history** includes recent exchang
 
 Open **Components → All** and search for what you need, such as *CUDA*, *Basalt*, *Local vision* or *Dictation and read-aloud*. Open the entry and check requirements, download sizes and licenses before installing. Chat models are in **Model Hub**.
 
-In the local 0.5.17 development build, ordinary chat messages go straight to Basalt managed by EDEN on this PC. Check the draft, attachments and history setting before pressing **Enter**. With a manual server or cloud API, review the preview and choose **Confirm send** for each message.
+When EDEN manages Basalt on this PC, ordinary chat messages go straight to the connected model. Check the draft, attachments and history setting before pressing **Enter**. With a manual server or cloud API, review the preview and choose **Confirm send** for each message.
 
 To use a service, open **Home → Connections**. If a connected service appears, select **Choose a service** to return to the list. Let active requests finish before disconnecting.
 

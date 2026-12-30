@@ -1,16 +1,64 @@
 ![EDEN Carbon. La tua IA sul tuo PC.](docs/art/eden-carbon-it.svg)
 
-**[Compila per Windows](docs/BUILD.md)** · [Cronologia delle versioni](CHANGELOG.md#cronologia-delle-versioni) · [English](README.md) · [Licenza](LICENSE)
+<p align="center">Chatta offline, confronta i modelli e trasforma le risposte in note e flussi di lavoro.</p>
 
-[Primi passi](docs/FIRST-STEPS.it.md) · [Guida ai comandi](docs/HUD.md#italiano) · [Chat, profili e memoria](docs/CHAT-AND-PROFILES.it.md) · [Voce e visione](docs/VOICE-AND-VISION.it.md) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Privacy](PRIVACY.md)
+<p align="center">
+  <a href="https://github.com/edencarbon/eden-carbon/releases/download/v0.5.17/EDEN-Carbon-Setup-0.5.17-x64.exe"><img src="docs/art/download-it.svg" width="270" alt="Scarica EDEN Carbon 0.5.17 per Windows x64"></a>
+</p>
 
-EDEN Carbon riunisce modelli, agenti e strumenti per i progetti su Windows. Puoi [trasformare una nota in un piano di lavoro](docs/AUTOMATIONS.md#dalla-riunione-al-piano-di-lavoro), chattare in locale, collegare un’API o generare immagini e brevi video con ComfyUI.
+<p align="center"><a href="https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.17">0.5.17 · SHA-256</a> · <a href="docs/GALLERY.it.md">Galleria</a> · <a href="docs/FIRST-STEPS.it.md">Guida</a> · <a href="README.md">English</a></p>
 
-> **[Scarica l’anteprima 0.5.16 per Windows x64](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.16/EDEN-Carbon-Setup-0.5.16-x64.exe)** · [Novità e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16)
->
-> **Installer di prova senza firma digitale.** Windows potrebbe mostrare un avviso. [Verifica il file prima di eseguirlo](docs/FAQ.md#verifica-del-download) e fai una copia dei progetti. I modelli si scaricano separatamente dopo averne controllato le licenze.
+<p align="center"><strong>Anteprima senza firma.</strong> <a href="docs/FAQ.md#verifica-del-download">Verifica il file</a> e fai un backup prima di aggiornare. Modelli a parte.</p>
 
-[Novità della 0.5.16](CHANGELOG.md#versione-0516) · [Comandi e scorciatoie](docs/HUD.md#italiano) · [Primi passi](docs/FIRST-STEPS.it.md)
+![Chat di EDEN Carbon con un piano per fotografare il faro all’ora blu, tempo di ragionamento e una nuova domanda in bozza](docs/gallery/chat-it.png)
+
+*Terra · Ora blu.* Chat, tempi e token di esempio. [Apri la chat con Python](docs/gallery/code-it.png).
+
+## Esplora EDEN Carbon
+
+<p align="center">
+  <a href="docs/GALLERY.it.md#chat-locale"><img src="docs/art/tour-chat-it.svg" width="49%" alt="01 · Chat locale e Python"></a>
+  <a href="docs/GALLERY.it.md#model-hub"><img src="docs/art/tour-hub-it.svg" width="49%" alt="02 · Home e Model Hub"></a><br>
+  <a href="docs/GALLERY.it.md#contesto"><img src="docs/art/tour-context-it.svg" width="49%" alt="03 · Caricamento e contesto del modello"></a>
+  <a href="docs/GALLERY.it.md#arena"><img src="docs/art/tour-arena-it.svg" width="49%" alt="04 · Confronto alla cieca in Arena"></a><br>
+  <a href="docs/GALLERY.it.md#flussi"><img src="docs/art/tour-flows-it.svg" width="49%" alt="05 · Flussi in Studio nodi"></a>
+  <a href="docs/GALLERY.it.md#studio"><img src="docs/art/tour-studio-it.svg" width="49%" alt="06 · Canvas e Studio creativo"></a>
+</p>
+
+**[Tutte e 10 le schermate](docs/GALLERY.it.md)** · [Chat e memoria](docs/CHAT-AND-PROFILES.it.md) · [Voce e visione](docs/VOICE-AND-VISION.it.md) · [Scorciatoie](docs/HUD.md#italiano)
+
+## Novità della 0.5.17
+
+- **Scegli il contesto all’avvio.** Premi **Carica** per riusare i parametri dell’ultimo avvio riuscito di Basalt. Apri la freccia per cambiare token e ragionamento. [Confronta il contesto caricato con il massimo del modello](docs/GALLERY.it.md#contesto).
+- **Invia in un passaggio.** I messaggi normali vanno direttamente a Basalt quando lo gestisce EDEN sul PC. Per i server manuali e le API cloud rimane la conferma prima di ogni invio.
+- **Controlla i tempi.** Accanto alla risposta leggi i secondi di ragionamento. Nei dettagli trovi anche quanti token sono stati riutilizzati, se il modello lo comunica.
+
+[Cronologia](CHANGELOG.md#versione-0517) · [Primo progetto](docs/START.it.md) · [Domande frequenti](docs/FAQ.md) · [Compila per Windows](docs/BUILD.md) · [Privacy](PRIVACY.md) · [Licenza](LICENSE)
+
+<details>
+<summary><strong>Da dove iniziare</strong></summary>
+
+- [Inizia una chat](#prima-chat) con un modello che hai già sul PC o scegline uno da Model Hub.
+- [Apri uno strumento dalla chat](#apri-gli-strumenti-dalla-chat) con una richiesta come “Mostrami i miei modelli”.
+- [Trasforma una nota in un piano di lavoro](docs/AUTOMATIONS.md#dalla-riunione-al-piano-di-lavoro) con attività e scadenze.
+- [Confronta i modelli](#confronti-e-backup) alla cieca prima di scoprirne i nomi.
+- [Importa appunti nella Biblioteca](#scambio-con-la-biblioteca) e porta con te una copia in Markdown.
+- [Apri Studio creativo](#studio-creativo) per modificare un’immagine, lavorare con un video o costruire una scena 3D.
+
+[Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md) · [Cronologia delle versioni](CHANGELOG.md#cronologia-delle-versioni)
+
+</details>
+
+<details>
+<summary><strong>Come funziona la chat locale</strong></summary>
+
+![L’interfaccia React gira in una finestra Tauri. Il servizio Rust gestisce llama.cpp per il modello GGUF e SQLite per i dati del progetto.](docs/art/local-path.svg)
+
+Quando invii un messaggio a un GGUF locale, il [servizio Rust](src-tauri/src/jobs.rs) lo mette in coda e lo passa a un [processo llama.cpp sul PC](src-tauri/src/runtime.rs). La risposta appare mentre il modello la genera. SQLite conserva sul PC la cronologia e le impostazioni del progetto.
+
+EDEN non cifra i dati del progetto. Leggi la [guida a dati e rete](PRIVACY.md#sintesi-in-italiano) prima di collegare un servizio esterno o condividere un’esportazione.
+
+</details>
 
 ## Prima chat
 
@@ -44,7 +92,7 @@ Con il campo del messaggio vuoto, apri **Strumenti della chat → Azioni di EDEN
 - Da **Impostazioni → Motori e componenti** puoi spegnere **Monitoraggio GPU**. Restano visibili i dati di CPU e memoria. Il rilevamento dei motori e i benchmark possono ancora interrogare la scheda.
 - In **Chat** digita `/componenti` per aprire **[Componenti](docs/DOWNLOADS.md#download-in-italiano)**. Cerca lo strumento e apri **Dettagli** per controllare fonte, dimensioni e licenza. Usa **Scarica e configura** per gli strumenti compatibili oppure **Importa cartella** se hai già i file. Per Basalt scegli **Gestito da EDEN** o **Solo ZIP**. Strata usa il proprio installer per Windows.
 - Con l’**[assistente locale](docs/local-assistant.it.md)** puoi caricare un modello Basalt verificato all’apertura di un progetto, confrontare più ruoli e fare domande su una foto o un breve video. La visione locale può anche descrivere un’area o trovare i controlli dell’interfaccia.
-- In **Connessioni** puoi verificare un servizio locale compatibile come Basalt, Strata o Ollama. La presenza nel catalogo non garantisce il supporto di un formato. Per la chat online puoi scegliere Anthropic, OpenAI, Google Gemini, OpenRouter o Azure OpenAI. Il riepilogo ti mostra il testo prima di inviarlo. Il salvataggio della chiave in Windows è facoltativo. [Guida](docs/START.it.md#prova-un-altro-strumento)
+- In **Connessioni** puoi verificare un servizio locale compatibile come Basalt, Strata o Ollama. La presenza nel catalogo non garantisce il supporto di un formato. Per la chat online puoi scegliere Anthropic, OpenAI, Google Gemini, OpenRouter o Azure OpenAI. I server manuali e le API cloud chiedono conferma prima di ogni messaggio. Con Basalt gestito da EDEN, **Invia** spedisce subito il messaggio al modello locale. Il salvataggio della chiave in Windows è facoltativo. [Guida](docs/START.it.md#prova-un-altro-strumento)
 - **Connessioni → Utilizzo API** mostra le richieste per servizio e modello nel progetto attivo. Separa i token comunicati dal fornitore dalle stime e segnala i conteggi mancanti. Funziona anche in modalità Solo locale. Per gli importi effettivi controlla il tuo account presso il fornitore.
 - In **Chat** digita [`/noca aiuto`](docs/NOCA-CONTROLS.md#comandi-e-schermi-noca) oppure `/noca help` e premi **Invio**. Scegli un esempio, modificalo e premi di nuovo **Invio** per aprire i controlli. Prova `/noca stato` per verificare la sessione. Per avviare un servizio o chiedere un piano serve un altro passaggio.
 - L’integrazione sperimentale con **[NVIDIA NOCA](docs/NOCA.md)** può proporre un piano con un modello Basalt gestito da EDEN. Decidi tu quali passaggi eseguire. La configurazione richiede WSL2, una distribuzione Linux dedicata, Docker, OpenShell e accesso a Internet. In **Componenti → NVIDIA NOCA** puoi scegliere separatamente i desktop Linux e l’agente NVIDIA. Entrambe le opzioni sono inizialmente disattivate. Gli agenti non vedono né controllano i desktop Windows o Linux.
@@ -53,21 +101,21 @@ Con il campo del messaggio vuoto, apri **Strumenti della chat → Azioni di EDEN
 
 | Obiettivo | Dove andare | Cosa puoi controllare |
 | --- | --- | --- |
-| Trasformare un obiettivo in un piano | [Coordina](docs/COORDINATOR.it.md) | Scrivi `/coordina` seguito dall’obiettivo. Rivedi i passaggi o scegli un agente. Ritrovi i risultati in **Attività del progetto**. |
+| Creare un piano | [Coordina](docs/COORDINATOR.it.md) | Scrivi `/coordina` e il tuo obiettivo. Rivedi i passaggi o scegli un agente. Ritrovi i risultati in **Attività del progetto**. |
 | Ritrovare un modello scaricato | [Model Hub → Installati](docs/MODELS.md#modelli-locali) | Verifica il profilo e premi **Controlla i file locali**. Per un file completo ancora da registrare scegli **Verifica e recupera**. |
-| Cancellare le voci dei download | [Download → Cronologia](docs/DOWNLOADS.md#download-in-italiano) | Rimuovi una voce, filtra i risultati o scegli **Svuota cronologia**. I file e i modelli restano sul PC. |
+| Pulire la lista dei download | [Download → Cronologia](docs/DOWNLOADS.md#download-in-italiano) | Rimuovi una voce, filtra i risultati o scegli **Svuota cronologia**. I file e i modelli restano sul PC. |
 | Chiedere una risposta a un agente | [Agenti → Profili](docs/AGENTS-GUIDE.md#il-tuo-primo-agente-locale) | Controlla il modello, premi **Assegna** accanto a un ruolo e descrivi il risultato che vuoi ottenere. |
-| Confrontare più risposte alla stessa domanda | [Agenti → Squadra parallela](docs/local-assistant.it.md#confronta-più-ruoli) | Controlla le istruzioni di ogni ruolo. Tutti usano lo stesso modello Basalt e rispondono separatamente. |
+| Valutare più risposte alla stessa domanda | [Agenti → Squadra parallela](docs/local-assistant.it.md#confronta-più-ruoli) | Controlla le istruzioni di ogni ruolo. Ogni ruolo risponde per conto suo con lo stesso modello Basalt. |
 | Lavorare su più monitor | [Schermi](docs/DESKTOP.md#schermi-in-italiano) | Con `/noca pc` scegli lo schermo, passa a un’app o affianca due finestre. Conferma ogni operazione. |
-| Usare un desktop Linux temporaneo | [Comandi e schermi NOCA](docs/NOCA-CONTROLS.md#comandi-e-schermi-noca) | In Chat scrivi `/noca schermi 2`. Avvio, visualizzazione e controllo si scelgono separatamente. Perdi i file temporanei quando fermi il desktop o NOCA oppure chiudi EDEN. Ferma i desktop prima di cambiare progetto. |
-| Parlare con un modello locale | [Chat → Detta o Chiamata](docs/VOICE-AND-VISION.it.md) | Detta una bozza modificabile o ascolta le risposte durante una chiamata con GGUF locale o Basalt gestito da EDEN. |
-| Descrivere un’immagine o trovare icone | [Chat → +](docs/VOICE-AND-VISION.it.md) | Rivedi un’immagine sul PC. Puoi aggiungere la descrizione o l’elenco dei rilevamenti a una bozza. |
+| Aprire un desktop Linux di prova | [Comandi e schermi NOCA](docs/NOCA-CONTROLS.md#comandi-e-schermi-noca) | In Chat scrivi `/noca schermi 2`. Scegli quando avviare, vedere o gestire il desktop. Perdi i file temporanei quando fermi il desktop o NOCA oppure chiudi EDEN. Ferma i desktop prima di cambiare progetto. |
+| Parlare con un modello locale | [Chat → Detta o Chiamata](docs/VOICE-AND-VISION.it.md) | Detta una bozza e correggila o ascolta le risposte durante una chiamata con un GGUF locale o Basalt gestito da EDEN. |
+| Descrivere una foto o trovare icone | [Chat → +](docs/VOICE-AND-VISION.it.md) | Apri una foto sul PC. Aggiungi alla bozza la descrizione o le icone trovate. |
 | Estrarre testo da una schermata | [Assistente desktop](docs/DESKTOP.md) | Ritaglia e oscura i dati privati prima della lettura OCR. Seleziona le righe per la bozza. |
 | Trovare una fonte | Ricerca web | Controlla la richiesta prima dell’invio. Scegli una fonte e salvala con il report. |
 | Ripetere una procedura | Studio nodi | Collega nota, modello e destinazione. Verifica il grafo e leggi l’anteprima. |
-| Suddividere il lavoro tra più agenti | [Agenti → Squadra](docs/DELEGATION.md) | Assegna i profili locali, scegli quali risultati condividere e conferma un incarico alla volta. |
-| Riutilizzare istruzioni o collegare uno strumento | [Plugin e skill](docs/EXTENSIONS.md) | Importa un pacchetto dichiarativo, scrivi una skill o collega un server MCP. Controlla i permessi del progetto e ogni richiesta. |
-| Inviare una domanda dal telefono | [EDEN Remote](docs/REMOTE.md) | La funzione sperimentale parte disattivata. Richiede rete privata e certificato HTTPS attendibile. Abbina il telefono e approva dal PC la domanda e la risposta separatamente. |
+| Dividere il lavoro fra agenti | [Agenti → Squadra](docs/DELEGATION.md) | Assegna i profili locali, scegli quali risultati condividere e conferma un incarico alla volta. |
+| Riusare istruzioni o collegare uno strumento | [Plugin e skill](docs/EXTENSIONS.md) | Importa un pacchetto dichiarativo, scrivi una skill o collega un server MCP. Controlla i permessi del progetto e ogni richiesta. |
+| Inviare una domanda dal telefono | [EDEN Remote](docs/REMOTE.md) | La funzione è in prova e parte disattivata. Richiede rete privata e certificato HTTPS attendibile. Abbina il telefono e approva dal PC prima la domanda, poi la risposta. |
 
 Puoi provare un plugin con [Unique lines](docs/extensions/unique-lines.json) e una breve lista. Le squadre locali funzionano anche senza NVIDIA NOCA.
 

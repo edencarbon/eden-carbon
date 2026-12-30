@@ -65,7 +65,7 @@ Choose **Retry** or reopen the file to check again. Review the name and size bef
 
 ## Set up Basalt in EDEN
 
-The local EDEN Carbon 0.5.17 development build requires **Basalt 0.12.0**. Install it through **Components** even if you have the engine from EDEN 0.5.16. EDEN keeps the earlier installation separate. Your model files stay in **Model Hub → Installed**.
+To run Basalt through EDEN Carbon 0.5.17, use **Basalt 0.12.0**. Install it through **Components** even if you have the engine from EDEN 0.5.16. EDEN keeps the earlier installation separate. Your model files stay in **Model Hub → Installed**.
 
 This Windows x64 build targets **NVIDIA Blackwell with Compute Capability 12.0**. Installing the files does not establish GPU compatibility. EDEN checks the GPU and available memory when you start the engine. Without a suitable GPU and driver, use a text GGUF with the CPU engine.
 
@@ -172,7 +172,7 @@ Premi **Riprova** o riapri la scheda del file. Verifica nome e dimensioni prima 
 
 ## Configurare Basalt in EDEN
 
-La versione locale di sviluppo EDEN Carbon 0.5.17 richiede **Basalt 0.12.0**. Installalo da **Componenti** anche se hai il motore di EDEN 0.5.16. La versione precedente resta separata. I modelli rimangono in **Model Hub → Installati**.
+Per avviare Basalt da EDEN Carbon 0.5.17 serve **Basalt 0.12.0**. Installalo da **Componenti** anche se hai il motore di EDEN 0.5.16. La versione precedente resta separata. I modelli rimangono in **Model Hub → Installati**.
 
 Questa versione per Windows x64 richiede una **GPU NVIDIA Blackwell con Compute Capability 12.0**. L’installazione dei file da sola non conferma la compatibilità. EDEN controlla la GPU e la memoria disponibile all’avvio del motore. Se non hai una GPU e un driver adatti, usa un GGUF di testo con il motore CPU.
 

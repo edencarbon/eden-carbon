@@ -6,7 +6,7 @@ Open the project you want to use. Managing Basalt from EDEN requires a verified 
 
 ## Install Basalt
 
-The local EDEN Carbon 0.5.17 development build requires **Basalt 0.12.0**. Earlier versions stay in their own folders. Install the new engine from **Components**. Your model files stay in the current profile.
+To run Basalt through EDEN Carbon 0.5.17, use **Basalt 0.12.0**. Earlier versions stay in their own folders. Install the new engine from **Components**. Your model files stay in the current profile.
 
 The managed engine requires Windows x64 and an NVIDIA Blackwell GPU with Compute 12.0. EDEN checks the hardware when you start the engine.
 
@@ -35,7 +35,7 @@ If EDEN reports an incomplete installation, select **Open Components folder** an
 2. Select **Start and connect Basalt**. EDEN verifies the runtime and model and checks memory and GPU temperature. Keep this project open until the status changes to **Chat connected**. If memory is low, close unused apps and refresh Basalt status. For models with adjustable settings, you can also reduce the context length or parallel requests.
    - During startup, EDEN shows elapsed time and the current phase. The four phases are **Checking the engine**, **Checking the model file**, **Loading the model** and **Waiting for a connection**.
    - Only the model file check shows a progress bar. It compares actual bytes read with the file size. Once the bar fills, Basalt still needs to load the model and connect.
-3. Choose **Open chat**. Try “Give me two ways to organize my study notes.” Check the draft and attachments before pressing **Enter**. In the local 0.5.17 build, ordinary chat messages go straight to the connected EDEN-managed model. **Use chat history** includes recent exchanges that fit the context. Turn it off for one send if you want to omit them. Manual servers and cloud APIs still require a preview and confirmation.
+3. Choose **Open chat**. Try “Give me two ways to organize my study notes.” Check the draft and attachments before pressing **Enter**. With EDEN-managed Basalt, ordinary chat messages go straight to the connected model on this PC. **Use chat history** includes recent exchanges that fit the context. Turn it off for one send if you want to omit them. Manual servers and cloud APIs still require a preview and confirmation.
 4. To reuse this setup, return to **Connections → Basalt on this PC**. Under **Autostart and more actions**, turn on **Load the model when EDEN opens to this project**. It uses GPU memory on launch. The option starts off, applies to the selected project and turns off if automatic loading fails. Restored copies never load automatically.
 
 If a manual launch fails and you see **Auto-start uses the previous settings**, EDEN has kept the settings you already approved. To replace them, load the model with the options you want and turn auto-start back on.

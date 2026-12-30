@@ -2,7 +2,7 @@
 
 [English](FIRST-STEPS.md) · [Primo progetto guidato](START.it.md) · [Voce e visione](VOICE-AND-VISION.it.md) · [Guida ai comandi](HUD.md#italiano)
 
-> Nell’[anteprima 0.5.16](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) puoi cambiare schermata dalla barra laterale. Premi **Ctrl+K** per cercare un comando per nome.
+> Nell’[anteprima 0.5.17](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.17) puoi cambiare schermata dalla barra laterale. Premi **Ctrl+K** per cercare un comando per nome.
 
 ## Primo avvio
 
@@ -67,7 +67,7 @@ Con un GGUF o Basalt gestito da EDEN, **Usa la cronologia** include gli scambi r
 
 In **Componenti → Tutti** cerca ciò che ti serve, per esempio *CUDA*, *Basalt*, *Visione locale* o *Dettatura e lettura*. Apri la scheda, controlla requisiti, dimensioni e licenze, poi scegli se installare. Trovi i modelli di chat nel **Model Hub**.
 
-Nella versione locale di sviluppo 0.5.17 i normali messaggi di chat arrivano direttamente a Basalt gestito da EDEN su questo PC. Controlla bozza, allegati e cronologia prima di premere **Invio**. Se usi un server manuale o un’API cloud, controlla l’anteprima e premi **Conferma invio** per ogni messaggio.
+Con Basalt gestito da EDEN, i messaggi di chat arrivano direttamente al modello collegato su questo PC. Controlla bozza, allegati e cronologia prima di premere **Invio**. Se usi un server manuale o un’API cloud, controlla l’anteprima e premi **Conferma invio** per ogni messaggio.
 
 Per usare un servizio, apri **Home → Connessioni**. Se compare un servizio già collegato, premi **Scegli un servizio** per tornare all’elenco. Prima di scollegarlo concludi le richieste in corso.
 

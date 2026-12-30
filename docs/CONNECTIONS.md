@@ -2,7 +2,7 @@
 
 EDEN Carbon starts with local chat. You can connect one service at a time for the current project. **Settings → Data and privacy → Local only** blocks outbound connections. An existing local GGUF can still run through the built-in engine. A cloud service never takes over a failed local request.
 
-When [Basalt managed by EDEN](local-assistant.md#connect-a-model) is connected in the local 0.5.17 development build, pressing **Enter** or choosing **Send** delivers your chat message directly to the model on this PC. Check the model, draft, attachments and **Use chat history** first. With a manual server, including Basalt on the same PC, or a cloud API, review the preview and choose **Confirm send** for each message.
+When [Basalt managed by EDEN](local-assistant.md#connect-a-model) is connected to your project, pressing **Enter** or choosing **Send** delivers your chat message directly to the model on this PC. Check the model, draft, attachments and **Use chat history** first. With a manual server, including Basalt on the same PC, or a cloud API, review the preview and choose **Confirm send** for each message.
 
 ## First connection
 

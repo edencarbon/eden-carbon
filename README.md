@@ -1,18 +1,42 @@
 ![EDEN Carbon. Local AI for Windows.](docs/art/eden-carbon.svg)
 
-**[Build on Windows](docs/BUILD.md)** · [Version history](CHANGELOG.md#version-history) · [Italiano](README.it.md) · [Privacy](PRIVACY.md) · [License](LICENSE)
+<p align="center">Chat offline, compare models and turn replies into notes and workflows.</p>
 
-[First steps](docs/FIRST-STEPS.md) · [Controls and shortcuts](docs/HUD.md#english) · [Chat, profiles and memory](docs/CHAT-AND-PROFILES.md) · [Voice and vision](docs/VOICE-AND-VISION.md) · [First project](docs/START.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+<p align="center">
+  <a href="https://github.com/edencarbon/eden-carbon/releases/download/v0.5.17/EDEN-Carbon-Setup-0.5.17-x64.exe"><img src="docs/art/download.svg" width="270" alt="Download EDEN Carbon 0.5.17 for Windows x64"></a>
+</p>
 
-EDEN Carbon brings models, agents and project tools into one Windows x64 app. Give it a goal, review the steps and let local agents turn your notes into a plan. You can also chat offline with a GGUF model, connect an API or generate images and short clips through a separate local ComfyUI service.
+<p align="center"><a href="https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.17">0.5.17 · SHA-256</a> · <a href="docs/GALLERY.md">Gallery</a> · <a href="docs/FIRST-STEPS.md">Guide</a> · <a href="README.it.md">Italiano</a></p>
 
-> **[Download the Windows x64 preview 0.5.16](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.16/EDEN-Carbon-Setup-0.5.16-x64.exe)** · [Release notes and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16)
->
-> **Unsigned test installer.** Windows may display a warning. [Check the file before running it](docs/FAQ.md#where-is-the-windows-installer) and back up your projects. Choose and download model weights separately after reviewing their licenses.
+<p align="center"><strong>Unsigned preview.</strong> <a href="docs/FAQ.md#where-is-the-windows-installer">Verify the file</a> and back up before updating. Models are separate.</p>
 
-[What’s new in 0.5.16](CHANGELOG.md#0516) · [Controls and keyboard shortcuts](docs/HUD.md#english) · [First steps](docs/FIRST-STEPS.md)
+![EDEN Carbon chat showing a three-shot plan for a lighthouse at blue hour, thinking time and an unsent follow-up](docs/gallery/chat-en.png)
 
-## Find your starting point
+*Terra · Blue hour.* Sample chat, timing and token counts. [See the Python example](docs/gallery/code-en.png).
+
+## Explore EDEN Carbon
+
+<p align="center">
+  <a href="docs/GALLERY.md#local-chat"><img src="docs/art/tour-chat.svg" width="49%" alt="01 · Local chat and Python"></a>
+  <a href="docs/GALLERY.md#model-hub"><img src="docs/art/tour-hub.svg" width="49%" alt="02 · Home and Model Hub"></a><br>
+  <a href="docs/GALLERY.md#context"><img src="docs/art/tour-context.svg" width="49%" alt="03 · Loading a model and choosing context"></a>
+  <a href="docs/GALLERY.md#arena"><img src="docs/art/tour-arena.svg" width="49%" alt="04 · Blind comparison in Arena"></a><br>
+  <a href="docs/GALLERY.md#workflows"><img src="docs/art/tour-flows.svg" width="49%" alt="05 · Workflows in Node studio"></a>
+  <a href="docs/GALLERY.md#studio"><img src="docs/art/tour-studio.svg" width="49%" alt="06 · Canvas and Creative studio"></a>
+</p>
+
+**[All 10 screenshots](docs/GALLERY.md)** · [Chat and memory](docs/CHAT-AND-PROFILES.md) · [Voice and vision](docs/VOICE-AND-VISION.md) · [Keyboard shortcuts](docs/HUD.md#english)
+
+## What’s new in 0.5.17
+
+- **Choose context at launch.** Click **Load** to reuse the last successful Basalt settings. Open the arrow to change tokens and reasoning. [See the difference between the loaded window and the model maximum](docs/GALLERY.md#context).
+- **Send in one step.** Ordinary messages go straight to Basalt when EDEN manages it locally. Manual servers and cloud APIs still ask you to review each message.
+- **See where time goes.** Read the thinking time beside the answer. Open reply details to check how much of the prompt the model reused, when available.
+
+[Full changes](CHANGELOG.md#0517) · [First project](docs/START.md) · [FAQ](docs/FAQ.md) · [Build on Windows](docs/BUILD.md) · [Privacy](PRIVACY.md) · [License](LICENSE)
+
+<details>
+<summary><strong>Find your starting point</strong></summary>
 
 - **[Automate a task](docs/AUTOMATIONS.md)** with a worked example. Extract deadlines, check assignments and save an action plan.
 - **[Start a conversation](#start-a-conversation)** with a model you already have or select one in Model Hub.
@@ -25,7 +49,12 @@ EDEN Carbon brings models, agents and project tools into one Windows x64 app. Gi
 - **[View a screen](docs/DESKTOP.md)** by choosing a source in Windows. Move EDEN between monitors, switch to an app, or review one frame locally.
 - **[Open Creative studio](#creative-studio)** to turn a prompt into an image or short clip, edit a file or arrange a 3D scene.
 
-## How local chat works
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Version history](CHANGELOG.md#version-history)
+
+</details>
+
+<details>
+<summary><strong>How local chat works</strong></summary>
 
 ![The React interface runs in a Tauri window. The Rust service manages llama.cpp for the local GGUF model and SQLite for project data.](docs/art/local-path.svg)
 
@@ -33,9 +62,11 @@ When you send a message to a local GGUF model, the [Rust service](src-tauri/src/
 
 EDEN does not encrypt the workspace. Review the [data and network guide](PRIVACY.md) before connecting an external service or sharing an export.
 
+</details>
+
 ## Start a conversation
 
-1. Launch **EDEN Carbon** from Start after building and installing the test package. The first screen defaults to English. Choose English, Italiano, Español, Français or Deutsch. Some diagnostics can appear in the system language.
+1. Launch **EDEN Carbon** from Start after installing the Windows preview. The first screen defaults to English. Choose English, Italiano, Español, Français or Deutsch. Some diagnostics can appear in the system language.
 2. Open **Model Hub**. Import a compatible GGUF that you are allowed to use, or search the public catalog, review the exact file, license, size and compatibility, then confirm the download. Model weights are separate. Check the source and its terms before use.
 3. Pick the local model. Send a short message. Stop generation from Chat or use **Ctrl+Shift+X** to stop active work. A global stop can be resumed from the controls.
 4. Save a reply as a note. Open **Library** to edit Markdown, search and create links such as `[[Project outline]]`. Projects have separate conversations, notes and settings.
@@ -63,7 +94,7 @@ With the message box empty, use **Chat tools → EDEN actions in chat** to turn 
 - The test package includes llama.cpp for CPU and the Vulkan backend. Available RAM, graphics memory, drivers and model support determine what will load. Start with a small text model and a short context.
 - **Engines and GPU** can compare supported devices with the same model. Keep the model, context and prompt fixed when comparing. The recommendation comes from local measurements. It is specific to the workload. CUDA is optional and requires compatible hardware and drivers. Never install a driver on the basis of a model name alone.
 - Enter `/components` in **Chat** to open **[Components](docs/DOWNLOADS.md)**. Search for a tool and open **Details** to review its source, size and license. Use **Download and set up** for supported tools or **Import folder** for files you already have. For Basalt, choose **Managed by EDEN** or **ZIP only**. Strata uses its own Windows installer.
-- **[Local assistant](docs/local-assistant.md)** can start a verified Basalt model for one project, compare independent roles on one instance and answer questions about an image or short video. Optional local vision can describe a reviewed region or locate interface controls. In the local 0.5.17 development build, **Send** goes straight to the EDEN-managed Basalt model on your PC. Check the draft, attachments and history setting first.
+- **[Local assistant](docs/local-assistant.md)** can start a verified Basalt model for one project, compare independent roles on one instance and answer questions about an image or short video. Optional local vision can describe a reviewed region or locate interface controls. In 0.5.17, **Send** goes straight to the EDEN-managed Basalt model on your PC. Check the draft, attachments and history setting first.
 - **[Connections](docs/CONNECTIONS.md)** supports compatible local endpoints such as Basalt, Strata and Ollama. For optional hosted text chat, choose Anthropic, OpenAI, Google Gemini, OpenRouter or Azure OpenAI. Keep a key in the session or explicitly save it in Windows. Manual servers and cloud APIs require a preview and confirmation for each chat message. The provider may charge for use.
 - **[API usage](docs/CONNECTIONS.md#review-token-usage)** shows project totals by model and provider. Review reported tokens, estimates and gaps in the saved history while offline. Press **Ctrl+K** and type *API usage* to open it.
 - In **Chat**, enter [`/noca help`](docs/NOCA-CONTROLS.md) and press **Enter**. Pick an example, edit it and press **Enter** again to open its controls. Try `/noca status` to check the session. Starting a service or requesting a plan requires another action.

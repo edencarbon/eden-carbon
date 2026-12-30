@@ -105,7 +105,7 @@ For typed messages, the history choice applies to **one send**. It resets after 
 | Destination | Earlier messages |
 |---|---|
 | Built-in GGUF | **Use chat history** starts on. EDEN includes the most recent complete exchanges that fit the model’s context. |
-| Basalt managed by EDEN | History starts on. In the local 0.5.17 development build, **Send** goes directly to the model on this PC. Check your draft, attachments and **Use chat history** first. Version 0.5.16 shows a preview. |
+| Basalt managed by EDEN | History starts on. Check your draft, attachments and **Use chat history** before choosing **Send**. The message goes directly to the model on this PC. |
 | Manually connected service, including Basalt | Automatic history is off. Review the message and attachments in the preview and confirm each send. |
 | Cloud API | History starts off. **Include up to 8 earlier messages** adds up to four complete exchanges. Review the text, including any earlier local replies, before confirming. |
 

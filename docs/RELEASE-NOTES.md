@@ -2,6 +2,14 @@
 
 ## 0.5.17
 
+[Windows x64 pre-release](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.17) · [Download the installer](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.17/EDEN-Carbon-Setup-0.5.17-x64.exe) · [SHA256SUMS.txt](https://github.com/edencarbon/eden-carbon/releases/download/v0.5.17/SHA256SUMS.txt)
+
+**The installer is unsigned.** Windows may warn that the publisher is unknown. [Verify the download](FAQ.md#where-is-the-windows-installer) and back up your projects before updating.
+
+```text
+a2b9a3a82b061cc039c03cb7fdd271a3e63cbb59b0e84616195054c4ab51bfc9  EDEN-Carbon-Setup-0.5.17-x64.exe
+```
+
 ### Load a model
 
 - In **Home** or **Chat → Choose a model**, press **Load** to reuse the last successful Basalt settings for that file in this profile. Use the arrow beside it to choose the context and reasoning first. **Esc** discards your changes. The model stays loaded between messages. In **System resources**, the GGUF arrow edits the project's context and reply limit.
@@ -11,17 +19,13 @@
 
 ### Chat and navigation
 
-- **Enter** sends ordinary messages directly to the local Basalt instance that EDEN started and connected to this project. Check the draft, selected references and chat history before sending. Manual servers and cloud APIs keep their previews.
+- **Enter** sends ordinary messages directly to the local Basalt instance that EDEN started and connected to this project. Check the draft, selected references and chat history before sending. Manual servers, including Basalt started outside EDEN, and cloud APIs still require you to review the preview and confirm each send.
 - Chat distinguishes waiting time from the seconds spent reasoning when the engine reports a separate reasoning stream. Saved replies keep the duration without storing the reasoning text. **Reply details** shows reported counts of reused input tokens and reasoning tokens when available.
 - The sidebar, active section and page now animate together. The reduced motion preference still applies.
 
-This is an unsigned local test build. The latest published installer is listed below.
-
-### Previous published preview
+## 0.5.16
 
 [Download 0.5.16 and check the SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16). The Windows installer is unsigned and Windows may show a warning. [Verify the download](FAQ.md#where-is-the-windows-installer) and back up your work before updating. This preview includes the changes listed for 0.5.12 through 0.5.15.
-
-## 0.5.16
 
 ### Search and reading
 
