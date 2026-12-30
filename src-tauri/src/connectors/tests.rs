@@ -73,6 +73,89 @@ fn activate(service: &Service, p: &str) -> Result<Value> {
 }
 
 #[test]
+fn direct_managed_chat_cannot_authorize_manual_basalt_or_a_cloud_request() -> Result<()> {
+    for cloud in [false, true] {
+        let temp = tempfile::tempdir()?;
+        let app = isolated(&temp)?;
+        let state = app.snapshot()?;
+        let p = id(&state, "project")?;
+        let chat = id(&state, "chat")?;
+        let link = if cloud {
+            activate(&app, p)?
+        } else {
+            // Same engine name and loopback port as an owned instance.
+            let mut manual = ConnectionInfo::new(
+                &json!({"engine":"Basalt","port":8082,"model":"example","managed":true}),
+            )?;
+            manual.pending = false;
+            manual.active = true;
+            app.connections.lock().unwrap().insert(p.into(), manual);
+            app.connection_info(p)
+        };
+        assert_eq!(link["managed"], false);
+        let mut args = json!({"project":p, "chat":chat, "connection":link["id"],
+            "text":"keep this draft", "history":false, "refs":[]});
+        app.store("draft", &args)?;
+        let preview = app.connector_action("connection.preview", &args)?;
+        args["digest"] = preview["digest"].clone();
+        assert!(app.send(&args).is_err());
+        args["directManaged"] = json!(true);
+        assert!(app.send(&args).is_err());
+        args["consent"] = json!(true);
+        assert!(app.send(&args).is_err());
+        assert_eq!(app.snapshot()?["messages"], json!([]));
+        assert!(app.conn()?.has_row(
+            "SELECT 1 FROM chats WHERE id=? AND draft='keep this draft'",
+            [chat]
+        )?);
+        args.as_object_mut().unwrap().remove("directManaged");
+        app.send(&args)?;
+        assert_eq!(app.snapshot()?["messages"].as_array().unwrap().len(), 2);
+    }
+    Ok(())
+}
+
+#[test]
+fn direct_managed_chat_requires_a_live_resident_and_never_falls_back_to_gguf() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let app = isolated(&temp)?;
+    let state = app.snapshot()?;
+    let p = id(&state, "project")?;
+    let chat = id(&state, "chat")?;
+    let mut args = json!({"project":p,"chat":chat,"text":"fixture","history":true,
+        "refs":[],"directManaged":true});
+    {
+        let db = app.conn()?;
+        let mut opts = state["settings"].clone();
+        opts["model"] = json!("c".repeat(64));
+        db.execute(
+            "INSERT INTO models(id,name,bytes,source,installed,context)
+             VALUES(?,'Synthetic',4096,'fixture',1,8192)",
+            [string(&opts, "model")],
+        )?;
+        set(&db, &format!("options:{p}"), &opts)?;
+    }
+    assert!(app.send(&args).is_err());
+    let model = crate::managed::LocalModel {
+        id: "example".into(),
+        generation: new_id(),
+        token: new_id(),
+        port: 8082,
+        pid: 4401,
+    };
+    app.link_managed(&*app.conn()?, p, &model, "none", 8192, json!({}))?;
+    args["connection"] = app.connection_info(p)["id"].clone();
+    args["digest"] = app.connector_action("connection.preview", &args)?["digest"].clone();
+    // A disconnected worker can briefly leave a binding with a valid digest.
+    assert!(app.send(&args).is_err());
+    app.forget_connection(p);
+    assert!(app.send(&args).is_err());
+    assert_eq!(app.snapshot()?["messages"], json!([]));
+    assert_eq!(app.snapshot()?["jobs"], json!([]));
+    Ok(())
+}
+
+#[test]
 fn service_request_limits_are_scoped_to_the_selected_api_model() -> Result<()> {
     let mut info = catalog();
     cloud::activate(&mut info, &json!({"model":"claude-example-a"}))?;

@@ -104,16 +104,52 @@ test('a group link requires the current plan, scope, transfer and exact pinned r
  }
 })
 
-test('Basalt reserves extraction plus 32 MiB before any transfer, including a retry with all source files cached',async()=>{
- const minimum=1_197_128_580+32*1024**2
+function basaltFixture(cached=0){
+ const f=fixture('basalt')
  const codes=['basalt','python','numpy','psutil','pyyaml','pillow','jinja2','markupsafe','colorama',
-  'pypdf','regex','tqdm','basalt-cuda','basalt-ffmpeg']
- for(const cached of [0,5,14]){
-  const f=fixture('basalt')
-  const items=codes.map((code,i)=>({...pkg(code,20+i),component:code==='basalt-cuda'?'cuda':'package'}))
-  f.inv.groups.basalt=codes
-  f.inv.items.push(...items)
-  f.s.transfers.push(...items.slice(0,cached).map(m=>receipt(m)))
+  'pypdf','regex','tqdm','attrs','jsonschema','jsonschema-specifications','referencing','rpds-py','basalt-cuda','basalt-ffmpeg']
+ const items=codes.map((code,i)=>({...pkg(code,20+i),component:code==='basalt-cuda'?'cuda':'package'}))
+ items[0].revision='v0.12.0'
+ f.inv.groups.basalt=codes
+ f.inv.items.push(...items)
+ f.s.transfers.push(...items.slice(0,cached).map(m=>receipt(m)))
+ return {...f,items}
+}
+test('Basalt 0.12.0 needs the ordered 19-file runtime while ZIP only still selects one archive',()=>{
+ const f=basaltFixture()
+ assert.deepEqual(f.plan().files.map(file=>file.pin.code),f.items.map(item=>item.code))
+ assert.deepEqual(planSetup('basalt-zip',f.data).files.map(file=>file.pin.code),['basalt'])
+ const codes=f.inv.groups.basalt
+ codes.splice(12,5)
+ assert.throws(f.plan,{message:invalid})
+ f.inv.groups.basalt=f.items.map(item=>item.code)
+ f.inv.groups.basalt.reverse()
+ assert.throws(f.plan,{message:invalid})
+ f.inv.groups.basalt.reverse()
+ f.items[0].revision='v0.11.0'
+ assert.throws(f.plan,{message:invalid})
+})
+test('Basalt only confirms an intact 0.12.0 runtime after installation',async()=>{
+ for(const [version,issue] of [['0.11.0'],[undefined],['0.12.0','incomplete'],['0.12.0']]){
+  const f=basaltFixture(19)
+  f.driver.install=async()=>{
+   f.actions.push('install')
+   f.s.managedInstalled=true
+   f.inv.basaltIssue=issue
+   f.inv.installed.basalt={version,hash:'d'.repeat(64)}
+   return f.inv.installed.basalt
+  }
+  const setup=runSetup(f.plan(),f.driver)
+  if(version==='0.12.0'&&!issue)await setup
+  else await assert.rejects(setup,{message:changed})
+  assert.deepEqual(f.actions,['install'])
+ }
+})
+test('Basalt reserves extraction plus 32 MiB before any transfer, including a retry with all source files cached',async()=>{
+ const minimum=1_165_991_983+32*1024**2
+ for(const cached of [0,5,14,19]){
+  const f=basaltFixture(cached)
+  const {items}=f
   const remaining=items.slice(cached).reduce((sum,m)=>sum+m.bytes,0)
   f.data.diskFree=minimum+remaining-1
   assert.equal(f.plan().lowSpace,true)
@@ -122,7 +158,7 @@ test('Basalt reserves extraction plus 32 MiB before any transfer, including a re
   if(!cached)assert.equal(planSetup('basalt-zip',f.data).lowSpace,false)
   f.data.diskFree++
   const accepted=f.plan()
-  if(cached===14){
+  if(cached===items.length){
    const cuda=f.s.transfers.find(t=>t.meta.code==='basalt-cuda')
    const task={plan:accepted,work:{phase:'download'}}
    cuda.meta={...cuda.meta,code:undefined}

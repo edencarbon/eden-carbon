@@ -63,7 +63,7 @@ fn metadata(db: &Connection, p: &str, ch: &str, row: &Value) -> Result<Value> {
     let capacity = m["context"].as_u64().unwrap_or_default();
     if !local_reply(row)
         || id(row, "id").is_err()
-        || !(512..=100_000).contains(&capacity)
+        || !(512..=crate::store::MAX_CONTEXT).contains(&capacity)
         || used > capacity
         || used * 4 < capacity * 3
     {

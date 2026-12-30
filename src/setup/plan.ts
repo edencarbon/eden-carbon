@@ -32,23 +32,25 @@ export const windows='WSL2 non pronto. Controlla la virtualizzazione e il riavvi
 const stopFirst='Ferma la sessione NOCA prima di riavviare.'
 export const stopDesktops='Termina prima il lavoro sui desktop Linux e fermali per continuare.'
 const installed='Componente già installato'
+export const basaltVersion='0.12.0'
 export const runtimes=['python','torch-cpu','torch-cu130','ffmpeg','basalt','omnivision',voiceKit]
 const torch=['python','filelock','typing-extensions','setuptools','sympy','networkx','jinja2','fsspec','mpmath','markupsafe']
 const parts:Record<string,string[]>={
- 'basalt':['basalt','python','numpy','psutil','pyyaml','pillow','jinja2','markupsafe','colorama','pypdf','regex','tqdm','basalt-cuda','basalt-ffmpeg'],
+ 'basalt':['basalt','python','numpy','psutil','pyyaml','pillow','jinja2','markupsafe','colorama','pypdf','regex','tqdm',
+  'attrs','jsonschema','jsonschema-specifications','referencing','rpds-py','basalt-cuda','basalt-ffmpeg'],
  'omnivision':['omnivision','python','numpy','flatbuffers','protobuf','packaging'],
  [voiceKit]:voiceParts,
  'torch-cpu':[...torch,'torch-cpu'],'torch-cu130':[...torch,'torch-cu130'],
  'whisper':['whisper','whisper-tiny'],'noca':['ubuntu','noca','cosign'],
 }
 // util::space_ok adds a 32 MiB safety margin even for a fully cached install.
-// The first four allowances mirror components.rs. Basalt 0.11.0 checks the full
-// uncompressed size of the 14 pinned archives before extracting. For
+// The first four allowances mirror components.rs. Basalt checks the full
+// uncompressed size of the 19 pinned archives before extracting. For
 // OmniVision-2, round 117,467,548 bytes plus script, manifest and margin up.
 const diskMargin=32*1024**2
 export const extraction:Readonly<Record<string,number>>={
  python:65e6+diskMargin,'torch-cpu':850e6+diskMargin,'torch-cu130':9e9+diskMargin,ffmpeg:480e6+diskMargin,
- basalt:1_197_128_580+diskMargin,omnivision:150*1024**2,[voiceKit]:200*1024**2+diskMargin,
+ basalt:1_165_991_983+diskMargin,omnivision:150*1024**2,[voiceKit]:200*1024**2+diskMargin,
 }
 // A repair reuses the installed runtime, but each download still needs
 // util::space_ok's margin. Pure verification needs no extra disk space.
@@ -198,7 +200,7 @@ export function planSetup(code:string,{s,inv,cuda,noca,diskFree}:SetupInput,opti
  if(method==='files'||method==='noca.setup'||method==='component.install'){
   const keys=code==='basalt-zip'?[group]:inv.groups[group]
   const expected=code==='basalt-zip'?[group]:parts[group]||[group]
-  requireSetup(keys&&keys.length===expected.length&&expected.every(key=>keys.includes(key)))
+  requireSetup(keys&&keys.length===expected.length&&expected.every((key,i)=>code==='basalt'?keys[i]===key:keys.includes(key)))
   // Validate the full group before narrowing a repair to the external files.
   const selected=engineOnly?['whisper']:code===voiceKit?(method==='files'?voiceAssets:voiceParts):keys
   pins=selected.map(key=>{
@@ -206,6 +208,7 @@ export function planSetup(code:string,{s,inv,cuda,noca,diskFree}:SetupInput,opti
    requireSetup(matches.length===1&&matches[0].component===(key==='basalt-cuda'?'cuda':'package'))
    return matches[0]
   })
+  if(code==='basalt')requireSetup(pins[0].revision==='v'+basaltVersion)
  }
  requireSetup(new Set(pins.map(p=>p.id)).size===pins.length)
  const files=pins.map(pin=>fileFor(pin,s,issues))
@@ -249,7 +252,7 @@ export function completed(plan:SetupPlan,{inv,s,cuda,noca}:SetupInput){
      plan.files.some(original=>original.pin.id===pin.id&&original.pin.code===pin.code))
    }catch{return false}
   }
-  return plan.code!=='basalt'||s.managedInstalled===true
+  return plan.code!=='basalt'||s.managedInstalled===true&&result.version===basaltVersion&&inv.basaltIssue===undefined
  }
  if(plan.method==='files')return true
  if(!noca?.record.gateway||!noca.host.ready||noca.host.pending)return false

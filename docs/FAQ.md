@@ -62,6 +62,14 @@ Yes. Connect the service and open **Chat → Parameters → Project settings →
 
 The two limits apply to that connection. Save a preset to reuse them later. Disconnecting or switching to a different API model clears the override and restores the local defaults, capped by the new service's window if known. Your GGUF keeps its original limits. The project's token budget still applies to the whole chat. A token budget does not set a spending limit with the provider.
 
+## Why does Basalt read from the SSD after startup?
+
+A loaded model can still read parts of its file from storage when GPU memory and RAM cannot hold it all. This may slow replies even if the engine stays running. In the local 0.5.17 build, [Mistral 5 Nano](MODELS.md#mistral-5-nano-mxfp4-on-windows) uses one slot. If memory is tight, choose a smaller context before loading it. **Context per request** and **Response limit** adjust the current chat within the loaded window.
+
+## Perché Basalt legge dall’SSD dopo l’avvio?
+
+Se la memoria della GPU e la RAM non contengono tutto il modello, Basalt può continuare a leggerne alcune parti dal file. Le risposte possono rallentare anche se il motore resta attivo. Nella versione locale 0.5.17 [Mistral 5 Nano](MODELS.md#mistral-5-nano-mxfp4-su-windows) usa un solo slot. Se hai poca memoria, scegli un contesto più piccolo al caricamento. **Contesto per richiesta** e **Limite risposta** regolano la chat entro la finestra caricata.
+
 ## Why is my model missing or slow?
 
 Check the active profile in **Model Hub → Installed**. Clear the search, choose **All** if shown and select **Check local files**. If your models belong to another profile, use **Switch profile**. [Find an existing model](FIRST-STEPS.md#already-have-a-model) before downloading it again.

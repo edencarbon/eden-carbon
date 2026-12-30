@@ -65,10 +65,12 @@ Choose **Retry** or reopen the file to check again. Review the name and size bef
 
 ## Set up Basalt in EDEN
 
+The local EDEN Carbon 0.5.17 development build requires **Basalt 0.12.0**. Install it through **Components** even if you have the engine from EDEN 0.5.16. EDEN keeps the earlier installation separate. Your model files stay in **Model Hub → Installed**.
+
 This Windows x64 build targets **NVIDIA Blackwell with Compute Capability 12.0**. Installing the files does not establish GPU compatibility. EDEN checks the GPU and available memory when you start the engine. Without a suitable GPU and driver, use a text GGUF with the CPU engine.
 
-1. Open **Components → Engines → Basalt → Managed by EDEN**. Review the 14 packages in **Details**. Choose **Download and set up** once. If you have the files already, use **Import folder** and **Verify and install**.
-2. EDEN automatically checks the packages and the complete file inventory. The installation includes a separate Python interpreter, libraries, CUDA and FFmpeg DLLs for this profile. It leaves drivers unchanged and launches no model. Use **Verify** to recheck the installation later.
+1. Open **Components → Engines → Basalt → Managed by EDEN**. Review the **19 archives** in **Details**. Choose **Download and set up** once. If you have the files already, use **Import folder** and **Verify and install**.
+2. EDEN checks the SHA-256 digest of each archive and verifies the installed files against the manifest. The installation includes a separate Python interpreter, libraries, CUDA and FFmpeg DLLs for this profile. It leaves drivers unchanged and launches no model. Use **Verify** to recheck the installation later.
 3. Choose **Manage Basalt** to open **Connections → Basalt on this PC**. Select a compatible model. If the list is empty, check the profile in **Model Hub → Installed** first. Use **Find Basalt models** if you need a download and online access is enabled. Check the memory estimate and select **Start and connect Basalt**.
 
 If the engine fails verification at startup, follow the [Basalt recovery steps](local-assistant.md#if-basalt-verification-fails) before trying again.
@@ -77,13 +79,25 @@ The managed engine supports [local agents](AGENTS-GUIDE.md) and [NOCA planning](
 
 ### Mistral 5 Nano MXFP4 on Windows
 
-**This model profile is still under validation in the 0.5.16 preview.** It targets Mistral 5 Nano 95B Unbound MXFP4 in the Basalt v2 format with **Basalt 0.11.0** managed by EDEN on Windows x64.
+These steps cover **Mistral 5 Nano 95B Unbound MXFP4** in Basalt v2 format on Windows x64. The profile is still under validation. [Basalt 0.12.0](https://github.com/jesdga95/basalt/releases/tag/v0.12.0) fixes a crash that could occur while reading long prompts (#4180).
 
 1. In **Model Hub → Installed**, select the `.basalt` file and choose **Open Basalt setup for this model**. If you need the file, use the **Basalt** filter in **Online catalog** and review the source, license and download size first. Switching from another loaded model requires a separate unload.
-2. Expand **Memory and model details** and look for **GPU + RAM**. EDEN checks the package layout to select this profile. If the label is missing, check the file and engine version before starting. The panel shows separate startup requirements for VRAM and usable RAM, including reserves. File size describes disk space. If either memory reading is low, close unused apps and choose **Refresh Basalt status**.
-3. This profile uses **8,192 tokens** and **one request at a time**. Expand **Reasoning and startup settings**, choose **High reasoning** or **Low reasoning**, then select **Start and connect Basalt**. Once you see **Chat connected**, choose **Open chat** and review the message before sending. To use a smaller window, choose **Parameters → Context per request** in Chat.
+2. Expand **Memory and model details** and look for **GPU + RAM**. If the label is missing, check the file and engine version. Check available VRAM and RAM separately. If either is low, close unused apps and choose **Refresh Basalt status**.
+3. Open **Reasoning and startup settings**. Choose the context before loading. Presets include **8K**, **16K**, **32K**, **64K**, **100,000 tokens**, **128K**, **256K**, **512K** and **1M**. Nano uses **one slot**. Start with 8K if memory is tight. Choose a reasoning level and select **Start and connect Basalt**. Once you see **Chat connected**, choose **Open chat**. Check your draft, attachments and history setting before pressing **Enter**. Ordinary chat messages go directly to the local model.
 4. For an optional plan, choose **Open NOCA** in Basalt. Follow the [NOCA setup and connection steps](local-assistant.md#plan-a-task-with-noca). Opening the page keeps the model running and leaves the connection for you to approve.
 5. To release memory, wait for requests to finish. If NOCA is connected, save any temporary desktop work and choose **Stop NOCA**. In Chat, enter `/unload` and choose **Free VRAM** beside Basalt. This unloads the model from GPU and system memory and keeps its file.
+
+From **Home** or **Chat → Choose a model**, **Load** uses the last successful startup settings for that Basalt file in your profile. The arrow beside the button lets you choose tokens and reasoning before starting. Cancel or press **Esc** to keep your old settings. For the first manual Nano launch, EDEN suggests **100,000 tokens** by default. Existing automatic startup plans keep their settings.
+
+**Which limit should I change?**
+
+| What you need | Where to change it |
+|---|---|
+| More room for history, instructions and the reply | Unload the model and choose a larger window in **Reasoning and startup settings**. The **1M** preset uses **1,048,576 tokens**, the [Mistral 5 architecture limit](https://github.com/jesdga95/basalt/blob/v0.12.0/docs/models/mistral5.md). |
+| Less context for a request | In **Chat → Parameters → Context per request**, choose a value within the loaded window. Instructions, history, attachments, your message and the reply share this space. |
+| A shorter reply | Lower **Response limit**. This caps the reply and can leave more room for history. Changing either chat limit keeps the model loaded. |
+
+Basalt can read parts of the model from its file on the SSD when they do not fit in GPU memory and RAM. These reads can slow down later replies even while the engine stays loaded. Disk activity alone does not mean Basalt restarts for each message.
 
 ## Missing a personal profile after an update?
 
@@ -158,10 +172,12 @@ Premi **Riprova** o riapri la scheda del file. Verifica nome e dimensioni prima 
 
 ## Configurare Basalt in EDEN
 
+La versione locale di sviluppo EDEN Carbon 0.5.17 richiede **Basalt 0.12.0**. Installalo da **Componenti** anche se hai il motore di EDEN 0.5.16. La versione precedente resta separata. I modelli rimangono in **Model Hub → Installati**.
+
 Questa versione per Windows x64 richiede una **GPU NVIDIA Blackwell con Compute Capability 12.0**. L’installazione dei file da sola non conferma la compatibilità. EDEN controlla la GPU e la memoria disponibile all’avvio del motore. Se non hai una GPU e un driver adatti, usa un GGUF di testo con il motore CPU.
 
-1. Apri **Componenti → Motori → Basalt → Gestito da EDEN**. Controlla i 14 pacchetti in **Dettagli**. Premi una volta **Scarica e configura**. Se hai già i file, scegli **Importa cartella** e **Verifica e installa**.
-2. EDEN controlla automaticamente i pacchetti e l’inventario completo dei file. L’installazione include un interprete Python separato, le librerie e le DLL CUDA e FFmpeg per questo profilo. Lascia invariati i driver e non avvia modelli. Puoi ripetere il controllo con **Verifica**.
+1. Apri **Componenti → Motori → Basalt → Gestito da EDEN**. Controlla i **19 archivi** in **Dettagli**. Premi una volta **Scarica e configura**. Se hai già i file, scegli **Importa cartella** e **Verifica e installa**.
+2. EDEN controlla l’impronta SHA-256 di ciascun archivio e confronta i file installati con il manifesto. L’installazione include un interprete Python separato, le librerie e le DLL CUDA e FFmpeg per questo profilo. Lascia invariati i driver e non avvia modelli. Puoi ripetere il controllo con **Verifica**.
 3. Premi **Gestisci Basalt** per aprire **Connessioni → Basalt sul PC**. Seleziona un modello compatibile. Se la lista è vuota, controlla prima il profilo in **Model Hub → Installati**. Se ti serve un download e l’accesso online è attivo, scegli **Cerca modelli Basalt**. Controlla la stima della memoria e premi **Avvia e collega Basalt**.
 
 Se la verifica del motore fallisce all’avvio, segui la [procedura di recupero di Basalt](local-assistant.it.md#se-la-verifica-di-basalt-fallisce) prima di riprovare.
@@ -170,13 +186,25 @@ Con il motore gestito puoi usare gli [agenti locali](AGENTS-GUIDE.md#il-tuo-prim
 
 ### Mistral 5 Nano MXFP4 su Windows
 
-**Questo profilo del modello è ancora in fase di verifica nell’anteprima 0.5.16.** È previsto per Mistral 5 Nano 95B Unbound MXFP4 in formato Basalt v2 con **Basalt 0.11.0** gestito da EDEN su Windows x64.
+Questi passaggi riguardano **Mistral 5 Nano 95B Unbound MXFP4** in formato Basalt v2 su Windows x64. Il profilo è ancora in fase di verifica. [Basalt 0.12.0](https://github.com/jesdga95/basalt/releases/tag/v0.12.0) corregge un problema che poteva arrestare il motore durante la lettura di richieste lunghe (#4180).
 
 1. In **Model Hub → Installati** seleziona il file `.basalt` e scegli **Apri Basalt con questo modello**. Se ti manca il file, usa il filtro **Basalt** in **Catalogo online** e controlla origine, licenza e dimensioni prima di scaricarlo. Se hai già un altro modello in memoria, liberala prima di passare a Mistral.
-2. Apri **Memoria e dettagli del modello** e cerca la dicitura **GPU + RAM**. EDEN verifica la struttura del pacchetto per scegliere il profilo. Se la dicitura manca, controlla il file e la versione del motore prima di avviarlo. Il pannello mostra separatamente le soglie di avvio per VRAM e RAM utilizzabile, riserve comprese. Le dimensioni del file indicano lo spazio su disco. Se una delle due memorie è sotto soglia, chiudi le app inutilizzate e premi **Aggiorna stato di Basalt**.
-3. Il profilo usa **8.192 token** e gestisce **una richiesta alla volta**. Apri **Ragionamento e impostazioni di avvio**, scegli **Ragionamento alto** o **Ragionamento basso**, poi premi **Avvia e collega Basalt**. Quando leggi **Chat collegata**, premi **Apri chat** e controlla il messaggio prima di inviarlo. Per ridurre il contesto, scegli **Parametri → Contesto per richiesta** in Chat.
+2. Apri **Memoria e dettagli del modello** e cerca la dicitura **GPU + RAM**. Se manca, controlla il file e la versione del motore. Verifica separatamente VRAM e RAM disponibili. Se una delle due è insufficiente, chiudi le app inutilizzate e premi **Aggiorna stato di Basalt**.
+3. Apri **Ragionamento e impostazioni di avvio**. Prima di caricare il modello scegli tra **8K**, **16K**, **32K**, **64K**, **100.000 token**, **128K**, **256K**, **512K** e **1M**. Nano usa **un solo slot**. Se hai poca memoria, parti da 8K. Scegli il livello di ragionamento e premi **Avvia e collega Basalt**. Quando leggi **Chat collegata**, premi **Apri chat**. Controlla bozza, allegati e cronologia prima di premere **Invio**. I normali messaggi di chat arrivano direttamente al modello locale.
 4. Se vuoi preparare un piano, premi **Apri NOCA** in Basalt. Segui i [passaggi per configurare e collegare NOCA](local-assistant.it.md#prepara-un-piano-con-noca). Aprire la pagina lascia il modello in esecuzione. Il collegamento richiede una conferma separata.
 5. Per liberare memoria, attendi la fine delle richieste. Se NOCA è collegato, salva il lavoro dei desktop temporanei e premi **Ferma NOCA**. In Chat digita `/libera` e scegli **Libera VRAM** accanto a Basalt. Il comando libera la memoria della GPU e la RAM occupate dal modello e conserva il file.
+
+Da **Home** o **Chat → Scegli modello**, **Carica** usa le impostazioni dell’ultimo avvio riuscito per quel file Basalt nel profilo. La freccia accanto al pulsante permette di scegliere token e ragionamento prima di partire. Annulla o premi **Esc** per mantenere le impostazioni precedenti. Al primo avvio manuale di Nano, EDEN propone **100.000 token** come valore predefinito. I piani di avvio automatico esistenti conservano le proprie impostazioni.
+
+**Quale limite devo cambiare?**
+
+| Obiettivo | Dove intervenire |
+|---|---|
+| Più spazio per cronologia, istruzioni e risposta | Libera il modello dalla memoria e scegli una finestra più ampia in **Ragionamento e impostazioni di avvio**. Con **1M** usi **1.048.576 token**, il [limite dell’architettura di Mistral 5](https://github.com/jesdga95/basalt/blob/v0.12.0/docs/models/mistral5.md). |
+| Meno contesto per una richiesta | In **Chat → Parametri → Contesto per richiesta** scegli un valore entro la finestra caricata. Istruzioni, cronologia, allegati, messaggio e risposta condividono questo spazio. |
+| Una risposta più breve | Riduci **Limite risposta** per fissare la lunghezza massima della risposta e lasciare più spazio alla cronologia. Puoi regolare entrambi i limiti della chat lasciando il modello in memoria. |
+
+Quando la memoria della GPU e la RAM non bastano a contenere tutto il modello, Basalt può leggere alcune parti dal file sull’SSD. Queste letture possono rallentare anche le risposte successive mentre il motore resta in memoria. L’attività del disco da sola non indica un riavvio a ogni messaggio.
 
 ## Manca un profilo personale dopo l’aggiornamento?
 

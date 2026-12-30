@@ -14,7 +14,7 @@ Se riconosce l’azione, EDEN la mostra sopra il messaggio. Funziona anche senza
 
 Per le altre richieste, i modelli compatibili possono proporre uno strumento da un elenco predefinito. Solo una risposta completa nella chat corrente può offrire pulsanti attivi. EDEN controlla la destinazione, mostra lo stato locale e gestisce le conferme. Il modello non può indicare programmi, indirizzi o credenziali da utilizzare. Le proposte dipendono dal modello. Controlla sempre lo stato mostrato dall’app per sapere se il lavoro è riuscito.
 
-Apri **Strumenti** accanto al campo del messaggio. Nella scheda **Chat** puoi disattivare **Azioni di EDEN nella chat** per questa finestra. La guida per il modello è esclusa con allegati, contesti molto piccoli, messaggi lunghi, compiti diversi da Chat e chiamate vocali continue. Se usi un servizio collegato, puoi leggere nell’anteprima la guida esatta quando viene inclusa. Occupa una parte del contesto e può incidere sui costi delle API.
+Apri **Strumenti** accanto al campo del messaggio. Nella scheda **Chat** puoi disattivare **Azioni di EDEN nella chat** per questa finestra. La guida per il modello è esclusa con allegati, contesti molto piccoli, messaggi lunghi, compiti diversi da Chat e chiamate vocali continue. Se usi un server manuale o un’API cloud, puoi leggere nell’anteprima la guida esatta quando viene inclusa. Occupa una parte del contesto e può incidere sui costi delle API.
 
 ## Prova con un report sulle vendite
 

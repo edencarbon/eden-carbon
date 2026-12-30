@@ -1,4 +1,23 @@
-# EDEN Carbon 0.5.16 · Windows x64 preview
+# EDEN Carbon 0.5.17 · Windows x64 development preview
+
+## 0.5.17
+
+### Load a model
+
+- In **Home** or **Chat → Choose a model**, press **Load** to reuse the last successful Basalt settings for that file in this profile. Use the arrow beside it to choose the context and reasoning first. **Esc** discards your changes. The model stays loaded between messages. In **System resources**, the GGUF arrow edits the project's context and reply limit.
+- Mistral 5 Nano on [Basalt 0.12.0](https://github.com/jesdga95/basalt/releases/tag/v0.12.0) uses one slot. The first manual launch defaults to **100,000 tokens**. Larger presets include **128K**, **256K**, **512K** and **1M** (1,048,576 tokens). **Components** verifies the new runtime separately from older versions. See [Models](MODELS.md) for setup and memory requirements.
+- **Project settings** shows how much room is available for input and for the reply. A request above the loaded window can be prepared for the next launch. EDEN waits for you to free the current model and start it again.
+- The hybrid launcher sizes its Windows memory limit from free RAM and commit and gives the engine more room to reuse earlier turns. Some experts can still be read from the SSD during generation.
+
+### Chat and navigation
+
+- **Enter** sends ordinary messages directly to the local Basalt instance that EDEN started and connected to this project. Check the draft, selected references and chat history before sending. Manual servers and cloud APIs keep their previews.
+- Chat distinguishes waiting time from the seconds spent reasoning when the engine reports a separate reasoning stream. Saved replies keep the duration without storing the reasoning text. **Reply details** shows reported counts of reused input tokens and reasoning tokens when available.
+- The sidebar, active section and page now animate together. The reduced motion preference still applies.
+
+This is an unsigned local test build. The latest published installer is listed below.
+
+### Previous published preview
 
 [Download 0.5.16 and check the SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16). The Windows installer is unsigned and Windows may show a warning. [Verify the download](FAQ.md#where-is-the-windows-installer) and back up your work before updating. This preview includes the changes listed for 0.5.12 through 0.5.15.
 

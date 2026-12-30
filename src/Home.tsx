@@ -2,7 +2,7 @@ import {contextHistory, fixedPoints, measurement, metricHistory, readings, resou
 import EasyHome from './EasyHome'
 import SystemService,{activeService} from './managed/SystemService'
 import {useManaged} from './managed/useManaged'
-import {basaltState,noGguf} from './managed/engineSwitch'
+import GgufLoad from './model-library/GgufLoad'
 import {useEngineSwitch} from './managed/useEngineSwitch'
 import {MemoryButton} from './model-memory'
 import WindowsMemory from './pressure'
@@ -13,7 +13,7 @@ import {ArrowRight,Check,Activity,Monitor} from 'lucide-react'
 import {Button,Help,PageHead,Row} from './ui'
 import {ConfigBar} from './controls'
 import './system-hud.css'
-import {api,current,measure,notify,getModel,go,time,kilo,telemetry,useStateData,route,open} from './client'
+import {api,measure,notify,getModel,go,time,kilo,telemetry,useStateData,route,open} from './client'
 import {tr,regional} from './i18n'
 
 function percentage(n?:number) {
@@ -152,14 +152,6 @@ function Processes({manager}:{manager:ReturnType<typeof useManaged>}){
  const gpuSuspended=s.lightLaunch||sys?.gpuMonitorSuspended
  const context=loaded?loaded.context:service?undefined:s.settings.context
  const busy=s.jobs.filter(j=>j.status==='running').length
- async function engine(){
-  if(!selected)return go('hub')
-  const now=current()
-  if(now.profile.id!==s.profile.id||now.project!==s.project||now.chat!==s.chat||getModel(now)?.id!==selected.id)return
-  if(gguf.kind!=='clear'||!noGguf(telemetry.get().at(-1))||basaltState(now,manager).kind!=='clear')return review()
-  await api('engine.load')
-  await measure();notify('Modello pronto')
- }
  return <article className="panel processes"><h2>{tr("Processi locali")}</h2>
  {!waiting&&(detached||switchNeeded)&&basalt.kind==='release'&&
   <div className="managed-note" data-engine-switch="basalt">
@@ -192,9 +184,10 @@ function Processes({manager}:{manager:ReturnType<typeof useManaged>}){
  </div>
  <div className="actions stretch"><Button onClick={()=>open('settings')}>{tr("Parametri del progetto")}</Button>
    {model ? <MemoryButton manager={manager} kind="gguf" modelId={model.id}/> :
-    (!selected||gguf.kind==='clear'&&basalt.kind==='clear')&&
-    <Button primary data-gguf-action={selected?'load':'choose'} onClick={engine} disabled={busy>0} hint={busy?tr("Attendi la fine del lavoro"):selected?tr("Avvia il motore locale"):tr('Apri Model Hub')}>
-     {service?tr(selected?'Carica GGUF':'Scegli GGUF'):tr(selected?'Carica modello':'Scegli modello')}
+    selected?gguf.kind==='clear'&&basalt.kind==='clear'&&
+      <GgufLoad model={selected} manager={manager} review={review} label={tr(service?'Carica GGUF':'Carica modello')}/>:
+    <Button primary data-gguf-action="choose" onClick={()=>go('hub')} disabled={busy>0} hint={busy?tr("Attendi la fine del lavoro"):tr('Apri Model Hub')}>
+     {tr(service?'Scegli GGUF':'Scegli modello')}
     </Button>}
  </div></article>
 }

@@ -22,6 +22,8 @@ fn confirmed_removal_checks_scope_locks_and_retires_only_matching_launch_grants(
     let updated: i64 = {
         let db = s.conn()?;
         set(&db, "managedBasalt", &plan)?;
+        set(&db, &format!("managedBasaltLast:{mid}"), &plan)?;
+        set(&db, "managedBasaltLast:other", &other)?;
         set(&db, &auto, &plan)?;
         set(&db, &unrelated, &other)?;
         set(&db, "anotherSetting", &plan)?;
@@ -67,6 +69,8 @@ fn confirmed_removal_checks_scope_locks_and_retires_only_matching_launch_grants(
     assert!(remove(&request).is_err());
     let db = s.conn()?;
     assert!(setting(&db, "managedBasalt").is_null());
+    assert!(setting(&db, &format!("managedBasaltLast:{mid}")).is_null());
+    assert_eq!(setting(&db, "managedBasaltLast:other"), other);
     assert!(setting(&db, &auto).is_null());
     assert_eq!(setting(&db, &unrelated), other);
     assert_eq!(setting(&db, "anotherSetting"), plan);

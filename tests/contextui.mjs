@@ -21,9 +21,11 @@ test('show only a local marker at or above three quarters of its own context',()
   assert.equal(marker(s),m)
   assert.ok(marker(state({used:4096,estimated:true})))
   assert.ok(marker(state({capacity:513,used:385})))
+  for(const capacity of [100_001,1_048_576,2_147_483_647])
+    assert.ok(marker(state({capacity,used:Math.ceil(capacity*0.75)})))
   for(const patch of [
     {used:3071},{used:4097},{used:3072.5},{used:NaN},{used:-1},{used:384,capacity:511},
-    {capacity:513,used:384},{capacity:100001,used:100001},{project:'other'},{chat:'other'},
+    {capacity:513,used:384},{capacity:2_147_483_648,used:2_147_483_648},{project:'other'},{chat:'other'},
     {through:''},{revision:-1},{revision:1.5},{revoked:null},{estimated:1}
   ])assert.equal(marker(state(patch)),undefined)
   for(const next of [null,{...s,contextSummary:null},{...s,contextSummary:undefined},

@@ -1,5 +1,5 @@
 import {useEffect, useEffectEvent, useLayoutEffect, useRef, useState} from 'react'
-import {AlertTriangle, ChevronRight, CircleHelp, Download, Feather, Layers, Menu, PanelLeftClose, PanelLeftOpen, Pause, Play, Search, Square} from 'lucide-react'
+import {AlertTriangle, ChevronRight, CircleHelp, Download, Feather, Layers, Menu, PanelLeftOpen, Pause, Play, Search, Square} from 'lucide-react'
 import {Button, Dialog, Mark} from '../ui'
 import {Avatar} from '../Dialogs'
 import {change, current, go, modal, open, route, useStateData} from '../client'
@@ -33,7 +33,7 @@ export function useNavigation(profile:string, focus=false){
   const overlay=focus||width<1110
   const layout:Layout=focus||width<820?'drawer':overlay||!expanded?'icons':'expanded'
   function toggle(){if(!overlay)togglePanel()}
-  return {layout,overlay,toggle}
+  return {layout,overlay,toggle,expanded}
 }
 
 function QueueButtons({show}:{show:boolean}){
@@ -54,6 +54,21 @@ type RailProps={view:View;compact:boolean;drawer?:boolean;tools:()=>void;hide:()
 function Rail({view,compact,drawer,tools,hide,select}:RailProps){
   const s=useStateData()
   const rail=useRef<HTMLElement>(null)
+  const previous=useRef<HTMLButtonElement|null>(null)
+  useLayoutEffect(()=>{
+    // Both destinations live in the same rail. Only move the marker, never
+    // a button, and keep long jumps near the destination in a tall window.
+    const node=rail.current
+    if(!node||drawer)return
+    const from=previous.current
+    const to=node.querySelector<HTMLButtonElement>('.hud-link:is([aria-current=page],[data-selected=true])')
+    previous.current=to
+    if(!from||!to||from===to||!node.contains(from)||document.documentElement.dataset.motion!=='on')return
+    const start=from.getBoundingClientRect(),end=to.getBoundingClientRect(),bounds=node.getBoundingClientRect()
+    if(start.bottom<=bounds.top||start.top>=bounds.bottom||end.bottom<=bounds.top||end.top>=bounds.bottom)return
+    to.style.setProperty('--hud-marker-y',Math.max(-64,Math.min(64,start.top-end.top))+'px')
+    return ()=>{to.style.removeProperty('--hud-marker-y')}
+  },[view,drawer])
   useLayoutEffect(()=>{
     // At 820 px the persistent navigation becomes a menu. If zoom removes
     // the focused link, leave keyboard users at the button that reopens it.
@@ -113,7 +128,7 @@ function Rail({view,compact,drawer,tools,hide,select}:RailProps){
     <Button className="plain hud-profile" label={tr('Profilo')} hint={profileIdentity} aria-haspopup="dialog"
       onClick={()=>open('profile')}>
       <Avatar profile={s.profile}/>
-      {!compact&&<><span><strong>{name}</strong><small>{profile}</small></span><ChevronRight size={14} aria-hidden/></>}
+      <span><strong>{name}</strong><small>{profile}</small></span><ChevronRight size={14} aria-hidden/>
     </Button>
   </nav>
 }
@@ -197,14 +212,15 @@ export function Navigation({view,nav}:{view:View;nav:ReturnType<typeof useNaviga
   const local=s.connection?.active?s.connection.engine:s.profile.offline?tr('Solo locale'):tr('Locale')
   const props={view,hide,tools,select:choose}
   return <>
-    <header className="topbar hud-titlebar" data-tauri-drag-region data-has-queue={transport||undefined}>
+    <header className="topbar hud-titlebar" data-tauri-drag-region data-has-queue={transport||undefined}
+      data-rail-folded={!nav.expanded||undefined}>
       <div className="hud-title" data-tauri-drag-region>
         <Button className="plain hud-icon" data-hud-toggle="" label={label}
           aria-keyshortcuts="Control+Shift+b" hint={label+' · '+tr('Ctrl + Maiusc + B')}
           aria-controls={drawer?'hud-drawer-nav':overlay?undefined:'hud-desktop-nav'}
           aria-expanded={overlay?drawer:!compact} aria-haspopup={overlay?'dialog':undefined}
           onClick={e=>{if(overlay){opener.current=e.currentTarget;setSurface('drawer')}else toggle()}}>
-          {overlay?<Menu size={19}/>:compact?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}
+          {overlay?<Menu size={19}/>:<PanelLeftOpen size={18} aria-hidden/>}
         </Button>
         <Button className="plain hud-brand" label="EDEN Carbon" onClick={()=>go('home')}>
           <Mark size={23}/><span>EDEN Carbon</span>

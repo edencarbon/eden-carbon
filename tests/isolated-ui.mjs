@@ -911,7 +911,7 @@ async function main() {
     else if(run===chatProjectSearchScenario)await page.addInitScript(rowfitBridge,{origin,layout:projectLookupFixture()})
     else if(run===chatCodeScenario)await page.addInitScript(rowfitBridge,{origin,layout:chatCodeFixture()})
     else if(run===paletteScenario)await page.addInitScript(rowfitBridge,{origin,layout:paletteFixture()})
-    else if(run===chatLayoutScenario)await page.addInitScript(rowfitBridge,{origin,layout:{...layoutFixture(),focusPicker:true}})
+    else if(run===chatLayoutScenario)await page.addInitScript(rowfitBridge,{origin,layout:{...layoutFixture({replyUsage:true}),focusPicker:true}})
     else if(run===rowfitScenario)await page.addInitScript(rowfitBridge,{origin})
     else if(run===shortcutsScenario||run===chatDraftScenario)await page.addInitScript(shortcutsBridge,{origin})
     else if([engineguideScenario,basaltProgressScenario,basaltReturnScenario].includes(run))await page.addInitScript(engineguideBridge,{origin,fixture:engineguideFixture})

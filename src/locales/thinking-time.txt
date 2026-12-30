@@ -1,0 +1,3 @@
+Sta ragionando|Thinking|Pensando|Réflexion|Denkt nach
+Ha ragionato per {time} s|Thought for {time} s|Pensó durante {time} s|Réflexion pendant {time} s|{time} s nachgedacht
+Nessun testo di risposta. Prova ad aumentare il limite della risposta.|No reply text. Try increasing the reply limit.|No hay texto de respuesta. Prueba a aumentar el límite de respuesta.|Aucun texte de réponse. Essayez d’augmenter la limite de réponse.|Kein Antworttext. Versuche, das Antwortlimit zu erhöhen.

@@ -26,7 +26,7 @@
   /* main is keyed by destination. Wait for lazy pages to replace the
      initial Suspense placeholder before starting the page transition. */
   html[data-motion="on"] .hud-shell>main.content:not(:has(>.splash:only-child)) {
-    animation:eden-arrive 220ms var(--eden-ease);
+    animation:eden-view 245ms var(--eden-ease);
   }
 
   /* The fixed caption is a sibling of the form. Use [open] so returning
@@ -37,13 +37,24 @@
   html[data-motion="on"] dialog[open]>form {
     animation:eden-open 215ms var(--eden-ease);
   }
-  /* The drawer uses the dialog entrance. On desktop reveal just the
-     labels, leaving the icon column and the avatar in place. */
-  html[data-motion="on"] :is(.popup,[role=menu],.composearea>.suggest,.toast),
-  html[data-motion="on"] .hud-shell>.hud-rail[data-compact=false] :is(
-    .hud-link>span,.hud-profile>span:not(.avatar),.hud-more,.hud-subview
-  ) {
+  html[data-motion="on"] :is(.popup,[role=menu],.composearea>.suggest,.toast) {
     animation:eden-open 175ms var(--eden-ease);
+  }
+  html[data-motion="on"] dialog[open] #hud-drawer-nav {
+    animation:eden-drawer 215ms var(--eden-ease);
+  }
+  @media (min-width:1110px) {
+    html[data-motion="on"] .shell.hud-shell:not([data-hud-layout=drawer]) {
+      transition:--hud-unfold 230ms var(--eden-ease);
+    }
+    /* Reveal text only after there is space for it. Let it fade before
+       compact mode hides it. Reversing the toggle reverses the same motion. */
+    html[data-motion="on"] .hud-shell>.hud-rail :is(
+      .hud-link>span,.hud-more,.hud-profile>span:not(.avatar),.hud-profile>svg,.hud-subview
+    ) {
+      opacity:clamp(0,calc((var(--hud-unfold) - .25) * 1.65),1);
+      transition:visibility 150ms;
+    }
   }
 
   /* Only the newly mounted section changes. Keep the navigation, editors,
@@ -74,7 +85,7 @@
   html[data-motion="on"] .hud-rail .hud-link:is([aria-current=page],[data-selected=true])::before {
     animation:eden-marker 190ms var(--eden-ease);
   }
-  html[data-motion="on"] :is([data-hud-toggle],[data-chat-shelf-toggle],.chat-detail-toggle,[data-chat-focus])>svg:not(.spin),
+  html[data-motion="on"] :is([data-chat-shelf-toggle],.chat-detail-toggle,[data-chat-focus])>svg:not(.spin),
   html[data-motion="on"] :is(.theme-check,.accent-dot>svg,.mode-switch .lucide-check,.languagegrid .lucide-check),
   html[data-motion="on"] :is(.prefsnav,.hud-directory-tabs,.backdrop-choice) .button[aria-pressed=true]>svg:not(.spin) {
     animation:var(--eden-panel);
@@ -111,9 +122,11 @@
   }
 }
 @keyframes eden-arrive { from {opacity:.54} }
+@keyframes eden-view { from {opacity:.12} }
+@keyframes eden-drawer { from {opacity:.4;translate:-10px 0} }
 @keyframes eden-dim { from {opacity:0} }
 @keyframes eden-open { from {opacity:.2} }
-@keyframes eden-marker { from {opacity:.36;scale:1 .15} }
+@keyframes eden-marker { from {opacity:.45;scale:1 .5;translate:0 var(--hud-marker-y,0px)} }
 
 /* Keep the native select, keyboard handling and form semantics. WebView2
    builds without a stylable picker keep the platform popup. */

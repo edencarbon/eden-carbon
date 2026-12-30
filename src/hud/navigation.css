@@ -1,5 +1,10 @@
 /* One title row, one set of destinations. The webview scales the entire
    interface, so a change of window size must not cancel the user's zoom. */
+@property --hud-unfold {
+  syntax:"<number>";
+  inherits:true;
+  initial-value:1;
+}
 :root:has(.hud-shell) {
   font-size:clamp(14.5px,calc(13px + .12vw * var(--native-zoom)),15.75px);
   --hud-h:clamp(48px,3.35rem,54px);
@@ -11,7 +16,8 @@
 }
 .shell.hud-shell {
   --hud-expanded-w:clamp(205px,14.4rem,232px);
-  --hud-w:var(--hud-expanded-w);
+  --hud-unfold:1;
+  --hud-w:calc(58px + (var(--hud-expanded-w) - 58px) * var(--hud-unfold));
   --radius:.82rem;
   --gap:1.04rem;
   --pad:clamp(1rem,1.31vw,1.46rem);
@@ -20,7 +26,13 @@
   width:100%;
   max-width:none;
 }
-.shell.hud-shell[data-hud-layout=icons] { --hud-w:58px }
+/* The saved desktop choice does not change on zoom, resize or chat focus.
+   One progress value keeps the rail, titlebar and workspace in sync. */
+.shell.hud-shell:has(>.hud-titlebar[data-rail-folded]) { --hud-unfold:0 }
+@media (width < 1110px) {
+  .shell.hud-shell[data-hud-layout=icons] { --hud-w:58px }
+  .hud-shell>.hud-rail { --hud-unfold:0 }
+}
 .shell.hud-shell[data-hud-layout=drawer] { --hud-w:0px; --gap:.82rem; --pad:1rem }
 .shell.hud-shell:not(.view-chat) .content>.pagehead h1 {
   letter-spacing:-.036em;
@@ -63,6 +75,12 @@
 /* The rail toggle and the brand keep their own boxes when the workspace changes width. */
 .hud-titlebar .hud-title>.button { flex:none }
 .hud-titlebar [data-hud-toggle]>svg { width:18px; height:18px }
+/* The Lucide frame and divider stay still. Rotate only the chevron. */
+.hud-titlebar [data-hud-toggle]>.lucide-panel-left-open>path:last-child {
+  transform-box:fill-box;
+  transform-origin:center;
+  rotate:calc(.5turn * var(--hud-unfold));
+}
 .hud-titlebar .hud-brand>svg { width:23px; height:23px }
 .hud-titlebar .button.plain.hud-icon,
 .hud-titlebar .hud-queue .button.plain {
@@ -170,7 +188,11 @@
   border-inline-end:1px solid var(--hud-line);
   z-index:15;
   /* The 8px inset and the 40px column put each icon on the toggle's 28px axis. */
-  padding:.85rem 8px .68rem;
+  padding:.85rem calc(8px * var(--hud-unfold)) .68rem 8px;
+}
+.hud-shell>.hud-rail>:is(.hud-rail-set,.hud-profile) {
+  /* The collapsed column reserves the rest of the 58px for a scrollbar. */
+  max-width:calc(var(--hud-icon-column) + (var(--hud-expanded-w) - var(--hud-icon-column) - 17px) * var(--hud-unfold));
 }
 .hud-rail-set { display:flex; flex-direction:column; gap:.18rem; flex:none }
 .hud-rail-set+.hud-rail-set { border-top:1px solid var(--hud-line); padding-block-start:.74rem }
@@ -180,9 +202,9 @@
   position:relative;
   flex:none;
   display:grid;
-  grid-template-columns:var(--hud-icon-column) minmax(0,1fr) auto;
+  grid-template-columns:var(--hud-icon-column) minmax(0,1fr);
   align-items:center;
-  padding:0 .72rem 0 0;
+  padding:0 calc(.72rem * var(--hud-unfold)) 0 0;
   width:100%;
   height:var(--hud-link-height);
   gap:0;
@@ -224,7 +246,13 @@
   border-radius:3px;
   background:currentColor;
 }
-.hud-rail .hud-more,.hud-rail .hud-badge,.hud-profile>svg { margin-inline-start:.45rem }
+.hud-rail .button.plain:is([data-hud-tools],.hud-profile) {
+  grid-template-columns:var(--hud-icon-column) minmax(0,1fr) calc((14px + .45rem) * var(--hud-unfold));
+}
+.hud-rail :is(.hud-more,.hud-profile>svg) { justify-self:end }
+.hud-rail .button.plain.hud-link:has(.hud-badge) {
+  padding-inline-end:calc(3.2rem * var(--hud-unfold));
+}
 .hud-badge {
   font-weight:650;
   font-size:.76rem;
@@ -236,6 +264,7 @@
   background:var(--silver);
   font-variant-numeric:tabular-nums;
 }
+.hud-rail .hud-badge { position:absolute; inset-inline-end:calc(.72rem * var(--hud-unfold)) }
 .hud-rail .hud-subview {
   margin-inline:calc(var(--hud-icon-column) / 2) .48rem;
   padding:.38rem 0 .38rem 1.12rem;
@@ -249,31 +278,23 @@
 .hud-rail .button.plain.hud-profile { height:3.45rem }
 .hud-profile>.avatar { justify-self:center; width:1.99rem; height:1.99rem; font-size:.86rem; font-weight:650 }
 .hud-profile>span:not(.avatar),.hud-directory-results .button span { display:grid; gap:.1rem; text-align:start }
-.hud-profile>span:not(.avatar) { padding-inline-start:.36rem }
+.hud-profile>span:not(.avatar) { padding-inline-start:calc(.36rem * var(--hud-unfold)) }
 .hud-profile strong,.hud-profile small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .hud-profile strong { font-weight:600; color:var(--ink) }
 .hud-profile small { font-size:.8rem }
-.hud-rail[data-compact=true] { padding-inline-end:0 }
-.hud-rail[data-compact=true] .hud-rail-set { max-width:var(--hud-icon-column) }
-.hud-rail[data-compact=true] .button.plain:is(.hud-profile,.hud-link) {
-  grid-template-columns:var(--hud-icon-column);
-  max-width:var(--hud-icon-column);
-  padding-inline-end:0;
+/* Keep the same rows and icon positions in both directions. */
+.hud-rail[data-compact=true] :is(.hud-link>span,.hud-more,.hud-profile>span:not(.avatar),.hud-profile>svg,.hud-subview) {
+  visibility:hidden;
 }
-/* Keep the tool's caption row in the scroll height, even in a short window. */
-.hud-rail[data-compact=true] .hud-subview { visibility:hidden; margin-inline:0; padding-inline:0 }
-.hud-rail[data-compact=true] .hud-link>span,
-.hud-rail[data-compact=true] .hud-link>.hud-more { display:none }
+.hud-rail[data-compact=true] .hud-subview { margin-inline:0; padding-inline:0 }
 .hud-rail[data-compact=true] .hud-badge {
-  position:absolute;
   top:0;
-  right:0;
   font-size:.67rem;
   padding:.04rem .23rem;
   min-width:1rem;
   box-shadow:0 0 0 2px var(--hud-surface);
 }
-.hud-rail[data-drawer=true] { background:transparent; overflow:visible; gap:.54rem }
+.hud-rail[data-drawer=true] { --hud-unfold:1; background:transparent; overflow:visible; gap:.54rem }
 .hud-rail[data-drawer=true] .mode-switch .button { flex:1 }
 .hud-rail[data-drawer=true] .hud-rail-set+.hud-rail-set { padding-block-start:.54rem }
 dialog:has(.hud-rail[data-drawer]) { width:min(22rem,calc(100vw - 1.4rem)) }

@@ -5,7 +5,7 @@ mod release;
 mod startup;
 mod voice;
 
-use crate::{Service, devices, util::*};
+use crate::{Service, devices, jobs::stream::Thinking, util::*};
 use anyhow::{Context, Result, bail, ensure};
 use reqwest::blocking::Client;
 use serde_json::{Value, json};
@@ -792,7 +792,7 @@ impl Service {
         run: Inference,
         delta: impl FnMut(&str, &str) -> Result<()>,
     ) -> Result<Generation> {
-        self.generate_checked(run, None, None, delta, |_, _| Ok(()))
+        self.generate_checked(run, None, None, Thinking::default(), delta, |_, _| Ok(()))
             .map(|(generated, _)| generated)
     }
 
@@ -801,6 +801,7 @@ impl Service {
         run: Inference,
         call: VoiceRequest<'_>,
         optional_system: Option<String>,
+        mut thinking: Thinking<'_>,
         mut delta: impl FnMut(&str, &str) -> Result<()>,
         admit: impl FnOnce(u64, u64) -> Result<()>,
     ) -> Result<(Generation, bool)> {
@@ -917,18 +918,21 @@ impl Service {
                 .as_str()
                 .filter(|s| !s.is_empty());
             turn.observe(choice, &finish, content.is_some(), false);
+            let elapsed = start.elapsed().as_millis() as u64;
+            thinking.observe(&choice["delta"], content, elapsed);
             if let Some(s) = content {
-                first.get_or_insert_with(|| start.elapsed().as_millis() as u64);
+                first.get_or_insert(elapsed);
                 output.push_str(s);
                 ensure!(output.len() <= 2_000_000, "Risposta troppo lunga");
                 delta(s, &output)?;
             }
         }
-        ensure!(
-            ended && !output.trim().is_empty(),
-            "Risposta vuota o incompleta. Riprova con impostazioni diverse"
-        );
+        const EMPTY: &str = "Risposta vuota o incompleta. Riprova con impostazioni diverse";
+        ensure!(ended, "{EMPTY}");
         let finish = turn.finish(&finish);
+        if output.trim().is_empty() {
+            return Err(thinking.empty_reply(start.elapsed().as_millis() as u64, finish, EMPTY));
+        }
         let out_tokens = usage["completion_tokens"].as_u64();
         let total = usage["total_tokens"]
             .as_u64()
@@ -936,8 +940,9 @@ impl Service {
         let reported = usage["prompt_tokens"].as_u64();
         let estimated =
             reported.is_none() || out_tokens.is_none() || usage["total_tokens"].as_u64().is_none();
-        let metrics = json!({"model":mid,"prompt":reported.unwrap_or(prompt),"output":out_tokens,"total":total,"estimated":estimated,
+        let mut metrics = json!({"model":mid,"prompt":reported.unwrap_or(prompt),"output":out_tokens,"total":total,"estimated":estimated,
             "ttft":first,"loadMs":load_ms,"duration":begin.elapsed().as_millis() as u64,"tps":timings["predicted_per_second"],"prefill":timings["prompt_per_second"],"skipped":skipped,"finish":finish,"context":ctx,"engine":"llama.cpp b13665","backend":ep.backend});
+        thinking.record(&mut metrics);
         if let Some(r) = self.runtime.child.lock().unwrap().as_mut() {
             r.touched = Instant::now();
         }

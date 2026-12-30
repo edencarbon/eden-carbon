@@ -194,6 +194,41 @@ fn managed_chat_effort_belongs_to_one_project_and_package() -> Result<()> {
 }
 
 #[test]
+fn new_hybrid_chat_uses_the_verified_window_and_leaves_local_preferences_alone() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let f = Fixture::new(&temp)?;
+    for size in [8192, 100_000, 1_048_576] {
+        let model = LocalModel {
+            id: "Synthetic hybrid".into(),
+            generation: new_id(),
+            token: new_id(),
+            port: 31213,
+            pid: 4402,
+        };
+        let plan = json!({"id":"b".repeat(64),"parallel":1,"context":size,"reasoning":"high"});
+        f.app.bind_managed(
+            &*f.app.conn()?,
+            &f.project,
+            &model,
+            "high",
+            size,
+            plan,
+            true,
+        )?;
+        let live = f.app.connection_info(&f.project);
+        f.check_limits(size, 512)?;
+        assert!(f.set_limits(&live, size + 1, 512).is_err());
+        f.set_limits(&live, 4096, 1024)?;
+        f.check_limits(4096, 1024)?;
+        f.set_limits(&live, size, 1024)?;
+        f.check_limits(size, 1024)?;
+        f.detach(&live)?;
+        f.check_limits(4096, 512)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn a_stale_link_cannot_write_into_local_or_reconnected_settings() -> Result<()> {
     let temp = tempfile::tempdir()?;
     let f = Fixture::new(&temp)?;

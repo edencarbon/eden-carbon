@@ -219,7 +219,7 @@ export function recallBridge({origin}) {
       check(attached() && exact(a,scope+' text refs history connection') &&
         a.history===true && a.connection===state.connection.id && a.text===expectedDraft &&
         a.text===thread.draft && Array.isArray(a.refs) && a.refs.length===0,'unexpected local preview')
-      return {text:a.text,bytes:bytes(a.text),digest:'f'.repeat(64)}
+      return hold('preview',a,{text:a.text,bytes:bytes(a.text),digest:'f'.repeat(64)})
     }
     if(method==='parallel.review') {
       const {agents:expected,goal}=claim('review')

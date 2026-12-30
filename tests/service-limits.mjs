@@ -67,7 +67,13 @@ test('Basalt inherits bounded limits until its own first change', () => {
     assert.equal(state.settings.limit,16384)
   }
   assert.equal(responseMaximum(512),384)
-  assert.equal(serviceMaximum({...managed,residentContext:131072}),100000)
+  for(const size of [131072,262144,524288,1048576]){
+    const state=link({residentContext:size,requestLimits:{context:size,limit:4096}})
+    assert.equal(serviceMaximum(state.connection),size)
+    assert.equal(chatSettings(state).context,size)
+    assert.equal(optionsFor(state,{context:size}).value.context,size)
+    assert.throws(()=>optionsFor(state,{context:size+1}),/Contesto superiore/)
+  }
   assert.equal(responseMaximum(100000),16384)
 })
 
@@ -77,7 +83,7 @@ test('service values override a smaller GGUF window and stay scoped to the conne
     const config={...settings,context:16384,limit:4096}
     assert.deepEqual(chatSettings(s),config)
     assert.deepEqual(optionsFor(s,{task:'Studio'}),{connection:managed.id,value:{...config,task:'Studio'}})
-    const maximum=s.connection.managed?32768:100000
+    const maximum=s.connection.managed?32768:2147483647
     assert.equal(serviceMaximum(s.connection),maximum)
     assert.deepEqual(optionsFor(s,{context:maximum}),{connection:managed.id,value:{...config,context:maximum}})
     assert.deepEqual(chatSettings({...s,connection:undefined}),settings)

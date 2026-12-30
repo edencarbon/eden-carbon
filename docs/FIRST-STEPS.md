@@ -67,12 +67,14 @@ With a GGUF or EDEN-managed Basalt, **Use chat history** includes recent exchang
 
 Open **Components → All** and search for what you need, such as *CUDA*, *Basalt*, *Local vision* or *Dictation and read-aloud*. Open the entry and check requirements, download sizes and licenses before installing. Chat models are in **Model Hub**.
 
+In the local 0.5.17 development build, ordinary chat messages go straight to Basalt managed by EDEN on this PC. Check the draft, attachments and history setting before pressing **Enter**. With a manual server or cloud API, review the preview and choose **Confirm send** for each message.
+
 To use a service, open **Home → Connections**. If a connected service appears, select **Choose a service** to return to the list. Let active requests finish before disconnecting.
 
 | To use | What to do |
 | --- | --- |
 | **Install Basalt** | On Windows x64 with NVIDIA Blackwell (Compute 12.0), choose **Managed by EDEN**. Review **Details** and choose **Download and set up**. If all files are already available, choose **Verify and install**. Continue with **Manage Basalt**. [Installation details](local-assistant.md#install-basalt) |
-| **Basalt on this PC** | Choose a verified model and check video memory. Select **Start and connect Basalt** or **Connect to chat** if the model is already loaded. With **Light start**, you start the model manually. Wait for the connection before switching chats. [If Basalt verification fails](local-assistant.md#if-basalt-verification-fails) |
+| **Basalt on this PC** | Choose a verified model and check available RAM and video memory. Select **Start and connect Basalt** or **Connect to chat** if the model is already loaded. With **Light start**, you start the model manually. Wait for the connection before switching chats. [If Basalt verification fails](local-assistant.md#if-basalt-verification-fails) |
 | **Cloud API** | Choose the provider, enter your API key and review the terms. For Azure OpenAI, also enter **Azure resource name** and **Deployment name**. If you agree, choose **Check access** for Azure or **Load models** for other providers. Check the selected model and choose **Use in chat**. Review what will leave your PC before sending. Charges may apply. |
 | **Manual server** | In **Components → Engines → Strata**, **Installer downloaded** means you have the Strata EXE. To install it, select **Verify and show installer** and open the file. In Strata, load a model and start the server. Return to **Connections → Manual server**, select Strata and enter the port and model ID. Select **Test connection**, review the address and request, then choose **Send test → Use in chat**. The server may forward the text or charge fees. |
 | **MCP tools** | Choose **Add MCP server**. Enter the name and address of a trusted server that's already running. Choose **Review connection → Connect and list tools**. Enable only the tools you need. |

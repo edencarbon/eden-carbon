@@ -4,6 +4,7 @@ import {useSyncExternalStore} from 'react'
 import type {State,View,Dialog,DialogName,System,EventData,Settings,Job,ChatReasoning} from './types'
 import {draftBuffer,draftKey,draftOverflow,type PendingDraft} from './chat-layout/draftBuffer'
 import {ReplyStreams} from './chat-layout/liveText'
+import {receiveTime,reconcileTimes,type ReplyTimes} from './chat-layout/replyTime'
 
 import {deferRoutineExit} from './routines/leave'
 import {continuity, studioExitWarning, type Page, type StudioExit} from './continuity/session'
@@ -39,6 +40,7 @@ export const telemetry=observable<System[]>([])
 export const basaltChecks=observable(0)
 export const importProgress=observable(0)
 export const chunks=observable<Record<string,string>>({})
+export const replyTimes=observable<ReplyTimes>(new Map())
 const replies=new ReplyStreams()
 export const bootError=observable('')
 let timer=0,request=0,started=false
@@ -207,11 +209,13 @@ async function readSnapshot(ticket:number):Promise<void>{
  for(const draft of overlay.values())next=reflectDraft(next,draft)
  const prev=snapshot.get()
  if(prev && (prev.project!==next.project||prev.profile.id!==next.profile.id)){
-   continuity.clear();replies.clear();chunks.set({})
+   continuity.clear();replies.clear();chunks.set({});replyTimes.set(new Map())
  }else{
    const restored=replies.reconcile(next,chunks.get())
    if(restored!==chunks.get())chunks.set(restored)
  }
+ const timings=reconcileTimes(next,replyTimes.get(),chunks.get())
+ if(timings!==replyTimes.get())replyTimes.set(timings)
  const available=applyLanguage(next.profile.locale)
  observeChatService(next);snapshot.set(next)
  if(!available&&prev?.profile.locale!==next.profile.locale){
@@ -302,6 +306,13 @@ function received(e:EventData){
    window.dispatchEvent(new CustomEvent('eden-daily',{detail:e.project}))
   }
   break
+ case 'thinking':{
+  const state=snapshot.get()
+  if(!state)return
+  const next=receiveTime(state,replyTimes.get(),chunks.get(),e)
+  if(next!==replyTimes.get())replyTimes.set(next)
+  break
+ }
  case 'chunk':{
   const state=snapshot.get()
   if(!state)return

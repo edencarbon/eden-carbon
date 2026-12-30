@@ -7,8 +7,9 @@ import {ChevronDown,ChevronUp,Plus,SlidersHorizontal,Folder,ArrowRight,Box,Cpu,C
 import {Button,Help,Select,Row,Dialog,SearchBox} from './ui'
 import {getProject,getSpace,getModel,route,open,go,newChat,kilo,change,setSettings,useStateData,listObjects,modal,snapshot,stopping} from './client'
 import type {ChatReasoning,ServiceConnection,Settings} from './types'
-import {chatSettings,contextChoice,reasoningChoices,serviceMaximum} from './serviceLimits'
+import {chatSettings,contextCeiling,contextChoice,contextSteps,reasoningChoices,serviceMaximum} from './serviceLimits'
 import {ManagedPicker,managedLabel} from './managed'
+import {PickerLaunch} from './managed/PickerLaunch'
 import {useManaged, type Managed} from './managed/useManaged'
 import {defaults as managedDefaults, type Status} from './managed/logic'
 import {homeStart} from './managed/engineSwitch'
@@ -78,8 +79,10 @@ export function ConfigBar({expanded,routineModel,managed,controller}:{expanded?:
    // A server connection uses its own resident window. A previously selected
    // GGUF must never narrow its settings, or hide the current request limit.
    const resident=linked?.managed&&!linked.cloud?linked.residentContext:null
-   const maximum=linked?serviceMaximum(linked):target.basalt?.contextLimit??(model?.context||100000)
-   const contexts=[...new Set([2048,4096,8192,16384,32768,65536,100000,cfg.context,...(linked?[maximum]:[])])].sort((a,b)=>a-b).filter(x=>x<=maximum)
+   const maximum=linked?serviceMaximum(linked):target.basalt?.residentContext??target.basalt?.modelContext??
+     target.basalt?.contextLimit??(model?.context||contextCeiling)
+   const contexts=[...new Set([...contextSteps,cfg.context,maximum])].sort((a,b)=>a-b)
+     .filter(x=>x>=512&&x<=maximum&&x<contextCeiling)
    const ctxLabel=resident?tr('Contesto per richiesta'):tr('Contesto')
    const contextItems=contexts.map(n=>{
      const label=tr('{count} token',{count:kilo(n)})
@@ -248,8 +251,9 @@ export function ModelChoice({manager,basalt=manager.status,profile,inventory,dis
    </Button>
  }
  const dialog=visible&&<Dialog newNoticesOnly title={tr('Scegli modello')} onClose={close}>
+ <PickerLaunch manager={manager} status={basalt} inventory={inventory} close={close}>{withLaunch=><>
  {single&&searchBox}
- {picker&&<ManagedPicker status={picker}/>}
+ {picker&&withLaunch(single?.id,<ManagedPicker status={picker}/>)}
  {linked&&<div className="column hud-current-service">{(activeRoute!=='managed'||!picker)&&<h3>{serviceLabel(linked)} · <bdi>{linked.model}</bdi></h3>}
  {activeRoute==='managed'&&!picker&&<Button onClick={()=>go('connections','managed')}>{tr('Gestisci Basalt')}<ArrowRight size={17}/></Button>}
  {(activeRoute==='api'||activeRoute==='local')&&connectionButton(activeRoute)}
@@ -268,10 +272,11 @@ export function ModelChoice({manager,basalt=manager.status,profile,inventory,dis
      {Indicator&&<Indicator size={17} aria-hidden/>}
    </Button>
  })}
- {services.map(item=><Button className="listrow" key={item.id} onClick={()=>item.managed&&!fileIssue(inventory,item.id)?go('connections','managed:'+item.id):reviewFile(item.id)}>
+ {services.map(item=>withLaunch(item.managed?item.id:undefined,<Button className="listrow" key={item.id} onClick={()=>item.managed&&!fileIssue(inventory,item.id)?go('connections','managed:'+item.id):reviewFile(item.id)}>
    <Cpu size={18}/><span><bdi>{item.name}</bdi><small>{tr(fileIssue(inventory,item.id)||'Configura {engine}',{engine:item.engine})}</small></span><ArrowRight size={17}/>
- </Button>)}
+ </Button>))}
  </div>}
+ </>}</PickerLaunch>
  {!rows&&!picker&&query.trim()&&<small role="status">{tr('Nessun modello corrispondente')}</small>}
  {profile&&<PickerProfile choice={profile} dismiss={close}/>}
  <Button primary onClick={()=>go('hub')}>{tr('Apri Model Hub')}<ArrowRight size={18}/></Button>

@@ -71,7 +71,7 @@ fn manifest_matches_video_runtime_sorted_json() -> Result<()> {
     assert_eq!(manifest(&files)?, expected.as_bytes());
     assert_eq!(
         managed::basalt_manifest_pin()?,
-        "e337b4003afc2c8b00a8652bfea6be576b8fa678e467cd457405b307f298af1e"
+        "8eb689f5b0bdc45af0c99b119975a5ec603e885ee424fb4e0f15692ab1ca94ee"
     );
     Ok(())
 }
@@ -83,7 +83,7 @@ fn isolated_python_and_wheels_have_fixed_destinations_and_never_overwrite() -> R
     let check = || Ok(());
     tree.spread(
         "basalt",
-        archive(&[("basalt-v0.11.0-windows-x64/bin/test", b"sample")])?,
+        archive(&[("basalt-v0.12.0-windows-x64/bin/test", b"sample")])?,
         &check,
     )?;
     tree.spread(
@@ -198,7 +198,7 @@ fn reject_manifest_aliases_and_dangling_targets() -> Result<()> {
 }
 
 #[test]
-#[ignore = "EDEN_TEST_BASALT_BUNDLE must point to the 14 approved archives in an isolated folder"]
+#[ignore = "EDEN_TEST_BASALT_BUNDLE must point to the 19 approved archives in an isolated folder"]
 fn approved_archives_install_offline_without_launch() -> Result<()> {
     let src = PathBuf::from(
         std::env::var_os("EDEN_TEST_BASALT_BUNDLE").context("EDEN_TEST_BASALT_BUNDLE")?,
@@ -211,7 +211,7 @@ fn approved_archives_install_offline_without_launch() -> Result<()> {
         single_file(&file)?;
         sources.push(file);
     }
-    ensure!(sources.len() == 14);
+    ensure!(sources.len() == 19);
     let temp = tempfile::tempdir()?;
     let root = temp.path().join("Data");
     fs::create_dir(&root)?;
@@ -259,8 +259,8 @@ fn approved_archives_install_offline_without_launch() -> Result<()> {
         assert!(s.managed_installed());
         assert_eq!(record(&s, BASALT).unwrap()["hash"], installed["hash"]);
         let state = s.component_action("component.status", &json!({}))?;
-        assert_eq!(state["installed"]["basalt"]["version"], "0.11.0");
-        assert_eq!(state["groups"]["basalt"].as_array().unwrap().len(), 14);
+        assert_eq!(state["installed"]["basalt"]["version"], "0.12.0");
+        assert_eq!(state["groups"]["basalt"].as_array().unwrap().len(), 19);
         assert_eq!(state["packageIssues"], json!({}));
         assert_eq!(
             s.component_action("component.verify", &args)?,
@@ -324,7 +324,7 @@ fn approved_archives_install_offline_without_launch() -> Result<()> {
         assert_eq!(fs::read(&backups[0])?, content);
         assert_eq!(
             managed::verify_basalt_bundle(&s.root, &|| true)?.len(),
-            1620
+            1773
         );
         assert!(s.component_action("component.install", &args).is_err());
         assert!(!s.managed.busy());

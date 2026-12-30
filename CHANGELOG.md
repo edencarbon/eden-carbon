@@ -6,6 +6,13 @@
 
 These are Windows x64 development previews. Starting with 0.5.10, [Releases](https://github.com/edencarbon/eden-carbon/releases) offers an unsigned test installer with a SHA-256 checksum. Back up your work before updating.
 
+### 0.5.17
+
+- Load a Basalt model with its last successful settings or use the arrow to change tokens and reasoning. The GGUF loader offers project limits alongside the load action.
+- Mistral 5 Nano with Basalt 0.12.0 defaults to 100,000 tokens on the first manual launch. Choose up to 1M (1,048,576 tokens). Project settings show the loaded window, request size and reply allowance.
+- Reuse the local process, size hybrid memory to the PC and keep more checkpoints. Reply details show reported cache reuse and thinking time.
+- Send directly to EDEN-managed Basalt. Manual servers and cloud APIs retain their preview. Opening the sidebar and switching sections respect motion preferences.
+
 ### 0.5.16
 
 **[Windows x64 preview and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16)** · This release also includes the changes listed below for 0.5.12 through 0.5.15.
@@ -128,6 +135,13 @@ These are Windows x64 development previews. Starting with 0.5.10, [Releases](htt
 ## Cronologia delle versioni
 
 Queste versioni sono anteprime per Windows x64. Dalla 0.5.10 trovi in [Release](https://github.com/edencarbon/eden-carbon/releases) un installer di prova senza firma e il codice SHA-256. Prima di aggiornare, salva una copia del tuo lavoro.
+
+### Versione 0.5.17
+
+- Carica un modello Basalt con le ultime impostazioni riuscite o usa la freccia per scegliere token e ragionamento. La freccia per GGUF modifica i limiti del progetto.
+- Al primo avvio manuale di Mistral 5 Nano con Basalt 0.12.0, EDEN propone 100.000 token. Puoi scegliere fino a 1M (1.048.576 token). I parametri distinguono la finestra caricata, il contesto della richiesta e lo spazio per la risposta.
+- Il motore ibrido adatta il limite di memoria alle risorse del PC e riserva più spazio per riutilizzare i turni. La chat mostra i secondi di ragionamento e i token recuperati dalla cache quando il motore li comunica.
+- Invio diretto a Basalt gestito da EDEN. Server manuali e API cloud mantengono l’anteprima. Le animazioni della barra laterale e del cambio di sezione rispettano le preferenze di movimento.
 
 ### Versione 0.5.16
 

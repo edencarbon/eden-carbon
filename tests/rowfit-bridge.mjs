@@ -88,12 +88,15 @@ export function rowfitBridge({origin,layout}) {
       if(layout.resume){
         // SQLite snapshots and deltas are independent. In particular, a write
         // can commit before the corresponding batch reaches the window.
-        window.__storedReply=({text,attempt=1,status='running',notify=true})=>{
-          Object.assign(answer,{text,status:status==='running'?'streaming':status})
+        window.__storedReply=({text,attempt=1,status='running',notify=true,meta,messageStatus})=>{
+          Object.assign(answer,{text,status:messageStatus??(status==='running'?'streaming':status)})
+          if(meta)answer.meta=meta
           Object.assign(job,{status,attempt})
           if(notify)emit({kind:'refresh'})
         }
         window.__replyFrame=frame
+        window.__thinkingFrame=values=>emit({kind:'thinking',id:job.id,project,chat,
+          message:answer.id,attempt:job.attempt,thinkingMs:0,...values})
       }
       window.__readingChunk=text=>{
         check(typeof text==='string'&&state.chat===chat&&job.status==='running','invalid fixture stream')

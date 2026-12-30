@@ -1,0 +1,2 @@
+Token del prompt riutilizzati · {cached} di {total}|Prompt tokens reused · {cached} of {total}|Tokens del prompt reutilizados · {cached} de {total}|Jetons du prompt réutilisés · {cached} sur {total}|Wiederverwendete Prompt-Tokens · {cached} von {total}
+Token di risposta usati per il ragionamento · {count} di {total}|Output tokens used for reasoning · {count} of {total}|Tokens de respuesta usados para razonar · {count} de {total}|Jetons de réponse utilisés pour le raisonnement · {count} sur {total}|Für die Schlussfolgerung verwendete Ausgabe-Tokens · {count} von {total}

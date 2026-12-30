@@ -7,9 +7,8 @@ fn preferences() -> Value {
 #[test]
 fn startup_meter_follows_a_pending_launch_and_clears_on_stop() -> Result<()> {
     let (_temp, app) = crate::voice::isolated_voice_fixture()?;
-    let meter = || -> Result<Value> {
-        Ok(app.dispatch("system", &json!({}))?["managedStartup"].take())
-    };
+    let meter =
+        || -> Result<Value> { Ok(app.dispatch("system", &json!({}))?["managedStartup"].take()) };
     assert!(meter()?.is_null());
     app.managed.test_pending_voice_start();
     let initial = meter()?;
@@ -62,6 +61,13 @@ fn failed_launch_keeps_only_the_requested_chat_plan_without_saving_or_starting_i
     let initial = app.managed_view(&project)?;
     assert_eq!(initial["choices"].as_array().unwrap().len(), 2);
     assert_eq!(initial["selected"], previous["id"]);
+    let remembered = initial["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == previous["id"])
+        .unwrap();
+    assert_eq!(remembered["last"], previous);
     assert_eq!(initial["autoStart"], true);
     // A view that no longer owns the original command still needs to
     // re-read managedBusy once the native pending slot is gone.

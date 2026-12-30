@@ -1,0 +1,39 @@
+/* Keep management and loading distinct even in a narrow picker. The
+   expanded launch form gets the full width of its model's own row. */
+.picker-launch-row {
+  container: picker-launch / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: .3rem .6rem;
+  padding: .36rem .58rem .36rem .36rem;
+  border-radius: .72rem;
+  background: var(--tile);
+}
+.picker-launch-row > .button:is(.listrow, .managed-picker) {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: .55rem .48rem;
+  gap: .56rem;
+  background: transparent;
+}
+.picker-launch-row > .button:is(.listrow, .managed-picker):hover { background: var(--hover) }
+.picker-launch-row > .launch-split {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.picker-launch-row > .launch-split[data-open] { flex-basis: 100% }
+@container picker-launch (max-width: 28rem) {
+  .picker-launch-row > .launch-split {
+    flex-basis: 100%;
+    padding: 0 .26rem .3rem;
+  }
+  .picker-launch-row .launch-split-actions { width: 100% }
+  .picker-launch-row .launch-split-actions > .button:first-child { flex: 1 }
+}
+@media (forced-colors: active) {
+  .picker-launch-row { border: 1px solid CanvasText }
+}

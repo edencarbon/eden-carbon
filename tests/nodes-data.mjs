@@ -33,6 +33,9 @@ const cycle = { ...g, edges: g.edges.filter((e) => e.source !== '01') }
 assert.equal(accepts(cycle, wire('07', '05', 'text')), false)
 assert.equal(accepts(cycle, wire('01', '05', 'text')), true)
 const clean = template(3, 4096)
+for (const context of [100_001, 1_048_576, 2_147_483_647]) {
+  assert.equal(readGraph({ ...canonical(clean), context }).context, context)
+}
 for (const corrupt of [
   (x) => x.nodes.push(x.nodes[1]),
   (x) => (x.nodes[0].data.kind = 'constructor'),
@@ -46,7 +49,7 @@ for (const corrupt of [
   (x) => (x.edges[1].sourceHandle = 'memory'),
   (x) => (x.edges[1].target = '02'),
   (x) => x.edges.push(null),
-  (x) => (x.context = 100001),
+  (x) => (x.context = 2_147_483_648),
   (x) => (x.schemaVersion = 2),
 ]) {
   const next = canonical(clean)

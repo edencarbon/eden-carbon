@@ -130,7 +130,18 @@ impl Service {
         };
         binding.restore(db, p);
         let link = ConnectionInfo {
-            request_limits: None,
+            // The hybrid launch plan is the verified resident window. A
+            // previous 4K GGUF preset must not shrink a new 100K session.
+            request_limits: hybrid.then(|| {
+                let local = crate::store::options(db, p);
+                [
+                    context,
+                    local["limit"]
+                        .as_u64()
+                        .unwrap_or(512)
+                        .min(context.saturating_sub(128)),
+                ]
+            }),
             id: new_id(),
             engine: "Basalt".into(),
             port: model.port,
@@ -145,10 +156,7 @@ impl Service {
             models: vec![],
         };
         let tx = db.unchecked_transaction()?;
-        if setting(&tx, "managedBasalt") != prefs {
-            tx.execute("DELETE FROM settings WHERE key GLOB 'managedAuto:*'", [])?;
-        }
-        set(&tx, "managedBasalt", &prefs)?;
+        crate::managed::remember_launch(&tx, &prefs, hybrid)?;
         crate::store::service_choice::record(&tx, p, &choice, string(&prefs, "id"))?;
         tx.commit()?;
         slots.insert(p.to_owned(), link);

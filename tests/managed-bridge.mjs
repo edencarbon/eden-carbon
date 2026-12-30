@@ -27,7 +27,8 @@ export function managedBridge({origin}) {
   const first={id:'a'.repeat(64),name:'Sample A',bytes:8e9,requiredMiB:12288,reserveMiB:2048}
   const second={id:'b'.repeat(64),name:'Sample B',bytes:11e9,requiredMiB:18432,reserveMiB:2048}
   const hybrid={id:'c'.repeat(64),name:'Mistral-5-Nano-95B-Unbound-MXFP4',bytes:59e9,
-    requiredMiB:24576,reserveMiB:4096,hostRequiredMiB:39936,hybrid:true,contextLimit:8192,parallelLimit:1,spec:4}
+    requiredMiB:24576,reserveMiB:4096,hostRequiredMiB:39936,hybrid:true,contextLimit:1048576,
+    modelContext:1048576,contextMiB:[23858,23922,24050,24306,24576,24818,25842,27890,31986],parallelLimit:1,spec:4}
   const local={id:'7'.repeat(64),name:'Available local sample',bytes:16777216,context:8192,
     source:'fixture',installed:now,tested:0,architecture:'sample'}
   const weight=({id,name,bytes})=>({
@@ -62,7 +63,10 @@ export function managedBridge({origin}) {
     for(const name of ['Audio','AudioContext','AudioWorkletNode'])
       Object.defineProperty(window,name,{value:class{constructor(){reject('unexpected audio')}}})
   }
+  let nanoStart=0
   let counter=0,revision=1000,reads=0,approval='',hold='',pending=null,occupied=false
+  let prepared,failSend=false,invalidPreview=false
+  const sentHistory=[]
   let removalBlock=null
   function refresh(){
     check(events.size>0,'missing refresh listener')
@@ -235,7 +239,9 @@ export function managedBridge({origin}) {
         return
       case 'absent':status.installed=false;return
       case 'present':status.installed=true;return
-      case 'hold-start':case 'hold-status':hold=name.slice(5);return
+      case 'hold-start':case 'hold-status':case 'hold-preview':hold=name.slice(5);return
+      case 'fail-send':failSend=true;return
+      case 'invalid-preview':invalidPreview=true;return
       case 'release':check(!!pending,'no late action');pending.done();pending=null;return
       case 'other':
         check(!state.connection&&!status.ready,'conflicting fake service')
@@ -272,6 +278,7 @@ export function managedBridge({origin}) {
     state.connection={id:id(++revision),managed:true,cloud:false,engine:'Basalt',model:status.model,
       reasoning:status.reasoning,hybrid:status.selected===hybrid.id,
       residentContext:status.context,active:true,authenticated:false,tested:now,port:status.port,latency:1,pending:false}
+    if(status.selected===hybrid.id)state.connection.requestLimits={context:status.context,limit:4096}
   }
   function call(method,a){
     if(method==='snapshot')return state
@@ -374,6 +381,25 @@ export function managedBridge({origin}) {
       system.engine=null
       return null
     }
+    if(method==='connection.preview'&&!state.connection?.managed){
+      check(state.connection?.model==='Manual sample'&&!state.profile.offline&&
+        exact(a,base+' text refs connection history edenTools')&&a.edenTools===true&&
+        a.history===false&&a.connection===state.connection.id&&a.text===thread.draft&&a.text===prompt&&
+        Array.isArray(a.refs)&&!a.refs.length,'unexpected manual service preview')
+      return {text:a.text,bytes:a.text.length,digest:'d'.repeat(64),edenTools:false}
+    }
+    if(method==='chat.send'&&state.connection?.managed){
+      check(prepared&&exact(a,base+' text refs connection history edenTools digest directManaged')&&
+        a.directManaged===true&&a.digest===prepared.digest&&a.history===prepared.history&&
+        a.connection===prepared.connection&&a.connection===state.connection.id&&a.edenTools===true&&
+        a.text===thread.draft&&a.text===prompt&&Array.isArray(a.refs)&&!a.refs.length&&
+        state.connection.active&&!state.connection.cloud&&!state.paused&&!state.stopped,'unprepared managed send')
+      prepared=undefined
+      if(failSend){failSend=false;throw Error('Synthetic send failure')}
+      sentHistory.push(a.history)
+      thread.draft=''
+      return {id:id(++revision),message:id(++revision)}
+    }
     if(method==='chat.send'){
       check(exact(a,base+' text refs edenTools')&&a.edenTools===true&&!state.connection&&!status.ready&&!system.engine&&
         state.settings.model===local.id&&state.models[0]?.id===local.id&&a.text===thread.draft&&a.text===prompt&&
@@ -420,8 +446,12 @@ export function managedBridge({origin}) {
       check(a.id===first.id && a.context===8192 && a.parallel===1 && a.reasoning==='none' ||
         a.id===second.id && a.context===32768 && a.parallel===3 && a.reasoning==='high' ||
         a.id===hybrid.id && status.choices.includes(hybrid) && status.hostFreeMiB===48000 &&
-        a.context===8192 && a.parallel===1 && a.reasoning==='none','unreviewed model settings')
-      if(a.id===hybrid.id)status.spec=4
+        a.context===[100000,32768,32768][nanoStart] && a.parallel===1 && a.reasoning==='none','unreviewed model settings')
+      if(a.id===hybrid.id){
+        nanoStart++
+        status.spec=4
+        hybrid.last={id:a.id,context:a.context,parallel:a.parallel,reasoning:a.reasoning}
+      }
       Object.assign(status,{selected:a.id,context:a.context,parallel:a.parallel,reasoning:a.reasoning})
       if(hold==='start'){
         status.state='starting'
@@ -446,14 +476,14 @@ export function managedBridge({origin}) {
       check(exact(a,base+' text refs connection history edenTools') && a.edenTools===true && state.connection?.managed &&
         a.connection===state.connection.id && a.text===thread.draft && a.text===prompt &&
         Array.isArray(a.refs) && !a.refs.length && typeof a.history==='boolean' && (a.history||!!state.messages.length),'unreviewed text')
-      const text='Approved tool guide fixture.\n\nUser message:\n'+a.text
-      if(state.messages.length){
-        const messages=[{role:'system',content:'Fixture guide'},
-          ...(a.history?state.messages.map(row=>({role:row.role,content:row.text})):[]),{role:'user',content:a.text}]
-        return {text:JSON.stringify(messages),messages,historyIncluded:a.history?1:0,historyOmitted:0,
-          bytes:JSON.stringify(messages).length,digest:'e'.repeat(64),edenTools:true}
+      if(invalidPreview){invalidPreview=false;return {text:a.text,bytes:a.text.length,digest:'',edenTools:true}}
+      const digest=(++revision).toString(16).padStart(64,'0')
+      if(hold!=='preview'){
+        check(!prepared,'second preview before managed send')
+        prepared={digest,history:a.history,connection:a.connection}
+        approval='chat.send'
       }
-      return {text,bytes:text.length,digest:'f'.repeat(64),edenTools:true}
+      return delay('preview',{text:a.text,bytes:a.text.length,digest,edenTools:true})
     }
     reject('unknown method')
   }
@@ -486,7 +516,7 @@ export function managedBridge({origin}) {
   }
   Object.defineProperty(window,'__managedCommand',{value:command})
   Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({
-    faults,changes,approval,reads,pending:pending?.kind,offline:state.profile.offline,
+    faults,changes,approval,reads,pending:pending?.kind,offline:state.profile.offline,sentHistory,
     active:state.connection?.active===true,managed:state.connection?.managed===true,
     chatReasoning:state.connection?.reasoning,
     localContext:state.settings.context,localLimit:state.settings.limit,requestLimits:state.connection?.requestLimits||null,

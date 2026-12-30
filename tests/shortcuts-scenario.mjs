@@ -596,7 +596,7 @@ export async function shortcutsScenario(page,expect,problems,capture){
   for(const reopen of [failure.locator('[data-review-group="basalt"]'),page.locator('[data-setup-review="basalt"]')]){
     await reopen.click()
     await expect(runtimeReview).toBeVisible()
-    await expect(runtimeReview.locator('.pkg-list details')).toHaveCount(14)
+    await expect(runtimeReview.locator('.pkg-list details')).toHaveCount(19)
     await page.keyboard.press('Escape')
     await expect(runtimeReview).toHaveCount(0)
     await expect(resumePlan).toBeVisible()

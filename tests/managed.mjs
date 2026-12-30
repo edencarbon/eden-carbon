@@ -30,6 +30,8 @@ for (const row of [{ choices: [] }, { selected: 'unknown' }, { choices: [model, 
 }
 const other = { id: 'b', name: 'Example B', bytes: 12e9, requiredMiB: 18000, reserveMiB: 1536 }
 const both = statusOf({ ...example, choices: [model, other] })
+assert.deepEqual(defaults(both,other.id),{id:'b',context:8192,parallel:1,reasoning:'none'},
+  'A new file must not inherit parallel slots or context from another model')
 {
   const previous = {...example, autoStart:true}
   const attempted = statusOf({...previous, choices:[model,other], selected:other.id,
@@ -56,11 +58,12 @@ for (const edits of [{ id: 'z' }, { parallel: 0 }, { parallel: 65 }, { parallel:
 {
   // The backend owns both estimates. The file size is not a GPU requirement.
   const hybrid = { id: 'c'.repeat(64), name: 'Synthetic MXFP4', bytes: 59e9, hybrid: true,
-    requiredMiB: 24576, reserveMiB: 4096, hostRequiredMiB: 39936, spec: 4, contextLimit: 8192, parallelLimit: 1 }
+    requiredMiB: 24576, reserveMiB: 4096, hostRequiredMiB: 39936, spec: 4, contextLimit: 1048576, parallelLimit: 1,
+    modelContext: 1048576, contextMiB: [23858, 23922, 24050, 24306, 24576, 24818, 25842, 27890, 31986] }
   const raw = { ...example, choices: [model, hybrid], freeMiB: 24576, hostFreeMiB: 39936, spec: 16 }
   const status = statusOf(raw)
   const selected = defaults(status, hybrid.id)
-  assert.deepEqual(selected, { id: hybrid.id, context: 8192, parallel: 1, reasoning: 'high' })
+  assert.deepEqual(selected, { id: hybrid.id, context: 100000, parallel: 1, reasoning: 'high' })
   assert.deepEqual(defaults(status), options)
   assert.equal(defaults(status, 'missing').id, '')
   assert.deepEqual(memory(status, selected), {
@@ -76,7 +79,15 @@ for (const edits of [{ id: 'z' }, { parallel: 0 }, { parallel: 65 }, { parallel:
     assert.equal(homeStart(s, {status:saved}), true)
     assert.deepEqual(defaults(saved, model.id), { id: model.id, context: 8192, parallel: 1, reasoning: 'none' })
   }
-  for (const edit of [{ context: 16384 }, { parallel: 2 }, { reasoning: 'medium' }])
+  for (const [i,context] of [8192,16384,32768,65536,100000,131072,262144,524288,1048576].entries()) {
+    const next = { ...selected, context }
+    assert.equal(controls(s, status, next).start, true)
+    assert.equal(memory(status, next).requiredMiB, hybrid.contextMiB[i])
+    assert.equal(memory(status, next).changed, false)
+    const saved = statusOf({ ...raw, selected: hybrid.id, context, reasoning: 'none' })
+    assert.equal(defaults(saved).context, context, 'Remember an explicitly chosen Nano window')
+  }
+  for (const edit of [{ context: 16385 }, {context: 1048577}, { parallel: 2 }, { reasoning: 'medium' }])
     assert.equal(controls(s, status, { ...selected, ...edit }).start, false)
   const scarce = statusOf({ ...raw, freeMiB: 24575, hostFreeMiB: 39935 })
   assert.equal(memory(scarce, selected).hostLow, true)
@@ -86,11 +97,20 @@ for (const edits of [{ id: 'z' }, { parallel: 0 }, { parallel: 65 }, { parallel:
   assert.equal(memory({ ...scarce, state: 'ready', ready: true }, selected).hostLow, false)
   assert.equal(memory(statusOf({ ...raw, hostFreeMiB: null }), selected).hostLow, false)
   for (const edit of [{ hybrid: 'yes' }, { spec: 16 }, { parallelLimit: 2 }, { contextLimit: 16384 },
-    { hostRequiredMiB: 0 }, { requiredMiB: undefined }, { reserveMiB: 1e6 }]) {
+    { hostRequiredMiB: 0 }, { requiredMiB: undefined }, { reserveMiB: 1e6 }, { contextMiB: undefined },
+    {contextMiB:hybrid.contextMiB.slice(0,5)}, {contextMiB:[...hybrid.contextMiB].reverse()},
+    {contextMiB:[24576]}, {modelContext: 8192}]) {
     const malformed = statusOf({ ...raw, choices: [model, { ...hybrid, ...edit }] })
     assert.equal(controls(s, malformed, selected).start, false)
     assert.equal(controls(s, malformed, options).start, true)
   }
+  const last = {id:hybrid.id, context:32768, parallel:1, reasoning:'none'}
+  const recall = (plan) => defaults(statusOf({...raw, choices:[model,{...hybrid, last:plan}]}), hybrid.id)
+  assert.deepEqual(recall(last),last)
+  for(const stale of [{...last,id:model.id},{...last,parallel:2},{...last,context:12345},{...last,reasoning:'medium'}])
+    assert.deepEqual(recall(stale),selected)
+  const running=statusOf({...raw,choices:[{...hybrid,last}],selected:hybrid.id,context:65536,ready:true,state:'ready'})
+  assert.equal(defaults(running).context,65536)
   const regular = { ...model, name: 'Mistral-5-Nano-MXFP4', bytes: 59e9 }
   assert.deepEqual(defaults(statusOf({ ...example, choices: [regular] })), options)
 }

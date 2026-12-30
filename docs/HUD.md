@@ -1,12 +1,14 @@
-# EDEN Carbon 0.5.16 · Guida rapida / Quick reference
+# EDEN Carbon 0.5.17 · Guida rapida / Quick reference
 
 [Italiano](#italiano) · [English](#english)
 
 ## Italiano
 
-> [Anteprima Windows x64 e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) · L’installer è senza firma digitale.
+> [Anteprima pubblicata 0.5.16 per Windows x64 e SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) · L’installer è senza firma digitale.
 
 ### Regola il modello
+
+**Scegli modello → Carica** riprende le ultime impostazioni di avvio riuscite del file Basalt. Premi la freccia accanto al pulsante per scegliere il contesto in token e il ragionamento. Con **Esc** annulli la modifica. Cambiare la finestra caricata richiede di liberare il modello e avviarlo con i nuovi parametri.
 
 Apri **Parametri** in alto a destra sulla Home. In **Informazioni sul modello** trovi la precisione, la taglia indicata dal nome e i dati disponibili sul contesto. Per cambiare il numero di parametri devi scegliere un altro modello.
 
@@ -63,9 +65,11 @@ In **Impostazioni → Generali → Aspetto → Onda della Home** scegli **Metti 
 
 ## English
 
-> [Windows x64 preview and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) · The installer is unsigned.
+> [Published 0.5.16 Windows x64 preview and SHA-256](https://github.com/edencarbon/eden-carbon/releases/tag/v0.5.16) · The installer is unsigned.
 
 ### Adjust the model
+
+**Choose a model → Load** reuses the last successful startup settings for the Basalt file. Select the arrow beside it to choose the context in tokens and the reasoning level. **Esc** cancels the edit. To change the loaded window, free the model and start it again with the new settings.
 
 Open **Parameters** at the top right of Home. **Model information** shows the precision, nominal size from the model name and available context details. Choose another model to change the parameter count.
 

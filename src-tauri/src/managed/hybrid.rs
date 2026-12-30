@@ -6,28 +6,49 @@ use anyhow::{Result, ensure};
 use serde::Deserialize;
 use std::io::{Read, Seek, SeekFrom};
 
-pub(super) const CONTEXT: u64 = 8192;
+// Advertising the architecture's full window must not enlarge the
+// suggested manual start or an existing project grant.
+pub(super) const DEFAULT_CONTEXT: u64 = 100_000;
+pub(super) const MODEL_CONTEXT: u64 = 1_048_576;
+pub(super) const CONTEXT: u64 = MODEL_CONTEXT;
 pub(super) const PARALLEL: u64 = 1;
 pub(super) const HOST_START_MIB: u64 = 34 * 1024;
-pub(super) const HOST_RESERVE_MIB: u64 = 18 * 1024;
+pub(super) const HOST_RESERVE_MIB: u64 = 12 * 1024;
+pub(super) const WATCHDOG_MIB: u64 = 9 * 1024;
+pub(super) const CHECKPOINT_MIB: u64 = 1024;
 const EXPERTS: u64 = 49_627_004_928;
 const GIB: u64 = 1 << 30;
 
 pub(super) fn check(plan: &Plan) -> Result<()> {
-    // Basalt 0.11.0 predates upstream #4180. Stay below the sampled-key
-    // path at 16,384 positions, including any reused prefix. Do not silently
-    // downsize a prior grant, a restoration or a stale UI request.
+    // The pinned 0.12 engine includes the Mistral 5 long-prefix fix (#4180).
+    // Only the checked architecture can use this single-slot memory plan.
     ensure!(
-        plan.context == CONTEXT && plan.parallel == PARALLEL,
-        "Per Mistral 5 Nano usa 8K di contesto e una richiesta alla volta"
+        super::CONTEXTS.contains(&plan.context)
+            && plan.context <= CONTEXT
+            && plan.parallel == PARALLEL
+            && matches!(plan.reasoning.as_str(), "none" | "high"),
+        "Per Mistral 5 Nano scegli una finestra fino a 1.048.576 token, una richiesta e ragionamento basso o alto"
     );
     Ok(())
 }
 
-// Minimum available VRAM, not an upper bound on the adaptive expert cache.
-// 16 GiB covers the non-expert pack, workspace, prompt staging and one
-// 8K session. Basalt can spend additional free VRAM above the same reserve.
-pub(super) const GPU_START_MIB: u64 = 16 * 1024 + RESERVE;
+// The Windows job includes the Python host, the CUDA worker and private
+// buffers. Take the smaller of RAM and commit after EDEN's own reserve.
+// Leave the tier placement to Basalt, including its Windows page-lock cap.
+pub(super) fn host_limit_mib(usable: u64) -> Result<u64> {
+    ensure!(
+        usable >= HOST_START_MIB,
+        "Memoria di sistema insufficiente per avviare o mantenere il motore"
+    );
+    Ok((usable - HOST_RESERVE_MIB).min(56 * 1024))
+}
+
+// Basalt's Mistral 5 int8 cache uses about 6.4 KB per position. Budget
+// 8 KiB for growth above the original 8K single-slot startup estimate.
+// This is an admission floor. The adaptive expert cache uses spare VRAM.
+pub(super) fn required(context: u64) -> u64 {
+    16 * 1024 + RESERVE + (context.saturating_sub(8192) * 8).div_ceil(1024)
+}
 
 fn number(bytes: &[u8]) -> Option<u64> {
     Some(u64::from_le_bytes(bytes.try_into().ok()?))
@@ -162,18 +183,45 @@ mod tests {
         }
     }
     #[test]
-    fn stale_multi_slot_or_long_plans_cannot_reach_the_worker() {
+    fn hybrid_windows_have_a_bounded_kv_cost_and_one_slot() {
         let mut plan = Plan {
             id: "a".repeat(64),
             parallel: 1,
-            context: CONTEXT,
+            context: 8192,
             reasoning: "high".into(),
         };
-        assert!(check(&plan).is_ok());
+        for context in [
+            8192, 16384, 32768, 65536, 100000, 131072, 262144, 524288, 1048576,
+        ] {
+            plan.context = context;
+            assert!(Plan::read(&plan.save()).is_ok());
+            assert!(check(&plan).is_ok());
+        }
+        assert_eq!(required(8192), 16 * 1024 + RESERVE);
+        assert_eq!(required(100000) - required(8192), 718);
+        assert_eq!(required(1048576) - required(8192), 8128);
         plan.parallel = 6;
         assert!(check(&plan).is_err());
         plan.parallel = 1;
-        plan.context = 16384;
+        for context in [0, 16385, 100001, 1048575, 1048577] {
+            plan.context = context;
+            assert!(Plan::read(&plan.save()).is_err());
+            assert!(check(&plan).is_err());
+        }
+        plan.context = 1048576;
+        plan.reasoning = "medium".into();
         assert!(check(&plan).is_err());
+    }
+
+    #[test]
+    fn resident_budget_keeps_windows_headroom_and_grows_with_available_ram_and_commit() {
+        assert!(host_limit_mib(HOST_START_MIB - 1).is_err());
+        for free in [34, 40, 46, 64, 128] {
+            let usable = free * 1024;
+            let ceiling = host_limit_mib(usable).unwrap();
+            assert!(ceiling + HOST_RESERVE_MIB <= usable);
+            assert!(ceiling <= 56 * 1024);
+        }
+        assert_eq!(host_limit_mib(46 * 1024).unwrap(), 34 * 1024);
     }
 }

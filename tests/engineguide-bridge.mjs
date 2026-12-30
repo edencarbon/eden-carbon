@@ -11,12 +11,12 @@ export function engineguideBridge({origin,fixture:f}) {
   const model={id:'a'.repeat(64),repo:'test/internal',name:'Internal GGUF',file:'local.gguf',revision:'a'.repeat(40),
     format:'Q4',context:8192,license:'Fixture',bytes:1000,verified:false}
   const pin=(engine,key,format)=>({id:key.repeat(64),repo:'test/app',origin:'vendor',code:engine.toLowerCase(),
-    name:engine+' fixture',file:'app.'+format.toLowerCase(),format,revision:'fixture-1',bytes:1234,
+    name:engine+' fixture',file:'app.'+format.toLowerCase(),format,revision:engine==='Basalt'?'v0.12.0':'fixture-1',bytes:1234,
     source:'https://example.invalid/app',url:'https://example.invalid/license',license:'Fixture',component:'package'})
   const support=['python','numpy','psutil','pyyaml','pillow','jinja2','markupsafe','colorama','pypdf','regex',
-    'tqdm','basalt-cuda','basalt-ffmpeg'].map((code,i)=>({
+    'tqdm','attrs','jsonschema','jsonschema-specifications','referencing','rpds-py','basalt-cuda','basalt-ffmpeg'].map((code,i)=>({
     ...pin('Support '+i,'e','ZIP'),id:(i+2000).toString(16).padStart(64,'0'),file:'dependency-'+i+'.zip',
-    code,component:code==='basalt-cuda'?'cuda':'package',name:code==='basalt-cuda'?'CUDA libraries':'Library '+i,
+    code,component:code==='basalt-cuda'?'cuda':'package',name:code==='basalt-cuda'?'CUDA libraries':i<11?'Library '+i:code,
   }))
   const items=[pin('Basalt','b','ZIP'),{...pin('Strata','c','EXE'),file:'Strata-fixture-windows-x64-setup.exe'},...support]
   const bundle=[items[0],...support]
@@ -225,7 +225,7 @@ export function engineguideBridge({origin,fixture:f}) {
         break
       case 'restore-runtime-folder':
         check(!startup&&!state.managedInstalled&&!permit&&!inventory.installed.basalt,'unexpected manual restore')
-        inventory.installed.basalt={version:'0.11.0',name:'Basalt',hash:'d'.repeat(64),at:now}
+        inventory.installed.basalt={version:'0.12.0',name:'Basalt',hash:'d'.repeat(64),at:now}
         inventory.packageIssues=Object.fromEntries(bundle.map(m=>[m.id,{kind:'missing',updated:now}]))
         state.managedInstalled=true
         runtimeModel=true
@@ -553,7 +553,7 @@ export function engineguideBridge({origin,fixture:f}) {
           check(!pendingCheck,'verification already pending')
           return new Promise(resolve=>{pendingCheck=()=>{
             delete inventory.basaltIssue
-            resolve('Basalt 0.11.0 verificato. Nessun programma avviato.')
+            resolve('Basalt 0.12.0 verificato. Nessun programma avviato.')
           }})
         }
         if(interrupted){
@@ -561,7 +561,7 @@ export function engineguideBridge({origin,fixture:f}) {
           refresh()
           throw Error('Verifica interrotta')
         }
-        return 'Basalt 0.11.0 verificato. Nessun programma avviato.'
+        return 'Basalt 0.12.0 verificato. Nessun programma avviato.'
       }
       const operation=permit
       const verification=['allow-runtime-error','allow-runtime-verify','allow-runtime-slow',
@@ -574,7 +574,7 @@ export function engineguideBridge({origin,fixture:f}) {
       if(install){
         check(!state.managedInstalled&&bundle.every(m=>state.transfers.some(t=>
           t.id===m.id&&t.state==='done'&&t.meta.revision===m.revision)),'missing dependency or duplicate install')
-        inventory.installed.basalt={version:'0.11.0',name:'Basalt',hash:'d'.repeat(64),at:now}
+        inventory.installed.basalt={version:'0.12.0',name:'Basalt',hash:'d'.repeat(64),at:now}
         state.managedInstalled=true
         // Simulate cleaning up all original archives after a successful install.
         inventory.packageIssues=Object.fromEntries(bundle.map(m=>[m.id,{kind:'missing',updated:now}]))
@@ -599,7 +599,7 @@ export function engineguideBridge({origin,fixture:f}) {
       if(operation==='allow-runtime-slow')permit='slow-postcheck'
       if(operation==='allow-runtime-offline-read')permit='lost-postcheck'
       delete inventory.basaltIssue
-      return 'Basalt 0.11.0'
+      return 'Basalt 0.12.0'
     }
     if(startup&&method==='managed.start'){
       check(permit==='allow-startup-start'&&startup.state==='idle'&&startup.status&&

@@ -51,12 +51,12 @@ pub(super) struct Recipe {
 
 pub(super) const BASALT: Recipe = Recipe {
     code: "basalt",
-    family: "Basalt-0.11.0",
-    manifest: "Basalt-0.11.0.manifest.json",
+    family: "Basalt-0.12.0",
+    manifest: "Basalt-0.12.0.manifest.json",
     python: ".venv/Scripts/",
     pth: b"python313.zip\r\n.\r\nsite-packages\r\n..\\..\\\r\n",
     parts: super::BASALT_GROUP.len(),
-    success: "Basalt 0.11.0 verificato. Nessun programma avviato.",
+    success: "Basalt 0.12.0 verificato. Nessun programma avviato.",
 };
 pub(super) const VISION: Recipe = Recipe {
     code: "omnivision",
@@ -78,7 +78,7 @@ pub(super) const VOICE: Recipe = Recipe {
 };
 const HELPER: &str = include_str!("../../scripts/omnivision.py");
 const SPEAK: &str = include_str!("../../scripts/speak.py");
-const PREFIX: &str = "basalt-v0.11.0-windows-x64/";
+const PREFIX: &str = "basalt-v0.12.0-windows-x64/";
 const INVALID: &str =
     "I file del componente non corrispondono alla versione prevista. Controlla i pacchetti.";
 const OCCUPIED: &str = "Destinazione occupata o non sicura. Controlla la cartella Componenti.";
@@ -458,7 +458,7 @@ fn details(pin: &str, spec: Recipe) -> Value {
         return json!({"name":VOICE.family,"version":version,"hash":pin});
     }
     if spec == BASALT {
-        return json!({"name":"Basalt","version":"0.11.0","hash":pin});
+        return json!({"name":"Basalt","version":"0.12.0","hash":pin});
     }
     let version = if managed::vision_manifest_pin().ok() == Some(pin) {
         "1.32.0"

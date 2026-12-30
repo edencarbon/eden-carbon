@@ -80,21 +80,62 @@ async fn json(mut res: Response) -> Result<Value> {
     serde_json::from_slice(&body).context("Stato del motore non valido")
 }
 
-pub(super) async fn ready(model: &LocalModel) -> Result<bool> {
+#[derive(Debug, PartialEq)]
+pub(super) enum Readiness {
+    Loading,
+    Ready,
+    WrongContext,
+}
+
+// The pinned Basalt runtime reports its live context on both endpoints.
+// Don't attach chat budgets to a window the engine did not allocate.
+fn confirmed(info: &Value, row: &Value, requested: u64) -> Readiness {
+    if info["max_context"].as_u64() == Some(requested)
+        && row["context_length"].as_u64() == Some(requested)
+    {
+        Readiness::Ready
+    } else {
+        Readiness::WrongContext
+    }
+}
+
+pub(super) async fn ready(model: &LocalModel, requested: u64) -> Result<Readiness> {
     let state = send(model, "/health", None, || Ok(())).await?;
     if state.status().as_u16() == 503 {
-        return Ok(false);
+        return Ok(Readiness::Loading);
     }
     let info = json(state).await?;
     if info["loaded"] != true {
-        return Ok(false);
+        return Ok(Readiness::Loading);
     }
     let received = json(models(model).await?).await?;
-    ensure!(
-        received["data"]
-            .as_array()
-            .is_some_and(|rows| rows.len() == 1 && rows[0]["id"] == model.id),
-        "Identità del modello diversa da quella richiesta"
-    );
-    Ok(true)
+    let rows = received["data"]
+        .as_array()
+        .filter(|rows| rows.len() == 1 && rows[0]["id"] == model.id)
+        .context("Identità del modello diversa da quella richiesta")?;
+    Ok(confirmed(&info, &rows[0], requested))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn only_a_confirmed_resident_context_is_attached() {
+        let health = json!({"loaded":true,"max_context":100000});
+        let model = json!({"context_length":100000});
+        assert_eq!(confirmed(&health, &model, 100000), Readiness::Ready);
+        assert_eq!(confirmed(&health, &model, 8192), Readiness::WrongContext);
+        for n in [json!(8192), json!("100000"), Value::Null] {
+            assert_eq!(
+                confirmed(&health, &json!({"context_length":n}), 100000),
+                Readiness::WrongContext
+            );
+            assert_eq!(
+                confirmed(&json!({"max_context":n}), &model, 100000),
+                Readiness::WrongContext
+            );
+        }
+    }
 }

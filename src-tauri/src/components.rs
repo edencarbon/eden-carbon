@@ -60,7 +60,7 @@ const VISION_GROUP: [&str; 6] = [
 ];
 
 const BASALT_CUDA: &str = "basalt-cuda";
-const BASALT_GROUP: [&str; 14] = [
+const BASALT_GROUP: [&str; 19] = [
     "basalt",
     "python",
     "numpy",
@@ -73,6 +73,11 @@ const BASALT_GROUP: [&str; 14] = [
     "pypdf",
     "regex",
     "tqdm",
+    "attrs",
+    "jsonschema",
+    "jsonschema-specifications",
+    "referencing",
+    "rpds-py",
     BASALT_CUDA,
     "basalt-ffmpeg",
 ];

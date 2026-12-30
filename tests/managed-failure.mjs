@@ -26,7 +26,8 @@ function translated(key) {
 
 const hybrid = {
   id: 'a'.repeat(64), bytes: 59e9, name: 'Synthetic MXFP4', hybrid: true, spec: 4,
-  requiredMiB: 20480, reserveMiB: 4096, hostRequiredMiB: 34816, contextLimit: 8192, parallelLimit: 1,
+  requiredMiB: 20480, reserveMiB: 4096, hostRequiredMiB: 34816, contextLimit: 1048576, parallelLimit: 1,
+  modelContext: 1048576, contextMiB: [20480,20544,20672,20928,21198,21440,22464,24512,28608],
 }
 const sample = { installed: true, state: 'error', ready: false, attached: false, choices: [hybrid],
   selected: hybrid.id, context: 8192, parallel: 1, reasoning: 'high', freeMiB: 20479, hostFreeMiB: 34815 }
@@ -62,7 +63,8 @@ const known = [
   ['Scarica dalla memoria il modello GGUF prima di avviare Basalt', 'gguf'],
   ['Installazione in corso', 'installing'],
   ['Contesto non disponibile', 'settings'],
-  ['Per Mistral 5 Nano usa 8K di contesto e una richiesta alla volta', 'hybrid'],
+  ['Basalt ha segnalato una finestra di contesto diversa da quella richiesta', 'window'],
+  ['Per Mistral 5 Nano scegli una finestra fino a 1.048.576 token, una richiesta e ragionamento basso o alto', 'hybrid'],
   ['Scollega il servizio corrente', 'service'],
   ['Il progetto o la sessione è cambiato', 'changed'],
   ['Servizio locale sospeso o arrestato', 'stopped'],

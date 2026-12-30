@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const groups=[
-  'chat-find','chat-stream',
+  'chat-find','chat-stream','reply-usage',
   'launch','natural-app','natural-noca','eden-tools','coordinator','coordinator-plan','coordinator-activity','automations','planner','routines','continuity','contextui','recovery','noca-status','actionbridge','comfypack','toolbridge',
   'weightkit','generation','delegation','liveview','remote','benchview','deepread',
   'traffic','note-drafts','modelcopies','canvas-data','canvas-session','nodes-data','desktop','voice','chat-voice','studio-media',

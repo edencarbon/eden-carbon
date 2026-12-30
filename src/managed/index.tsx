@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, Cpu, Play, Plug, RefreshCw, ShieldCheck, SlidersHorizontal, Square, Unplug } from 'lucide-react'
+import { ArrowRight, Check, Cpu, Plug, RefreshCw, ShieldCheck, SlidersHorizontal, Square, Unplug } from 'lucide-react'
 import { formatBytes, getModel, getProject, go, kilo, useStateData } from '../client'
 import { localTitle, regional, tr } from '../i18n'
 import { Button, Select } from '../ui'
@@ -7,11 +7,13 @@ import { MemoryButton } from '../model-memory'
 import { CurrentService } from '../connection-guide'
 import { followBasalt } from '../noca/SetupReturn'
 import { useProfileRoute } from '../model-library/useProfileRoute'
-import { contexts, controls, defaults, levels, memory, type Options, type Reasoning, type Status } from './logic'
+import { contextsFor, controls, defaults, levels, memory, type Options, type Reasoning, type Status } from './logic'
 import { reviewRuntime, statusFailure } from './failure'
 import type { Managed } from './useManaged'
 import { homeStart } from './engineSwitch'
 import { useEngineSwitch } from './useEngineSwitch'
+import { useWindowSuggestion } from './windowRequest'
+import { LaunchSplit } from './LaunchSplit'
 import { StartupProgress } from './StartupProgress'
 import './style.css'
 
@@ -80,8 +82,8 @@ export function ManagedPicker({status}: {status: Status}) {
   </Button>
 }
 
-type OperationProps = { owner: Managed; status: Status; options: Options; compact?: boolean; switching?: boolean }
-function Actions({ owner, status, options, compact, switching }: OperationProps) {
+type OperationProps = { owner: Managed; status: Status; options: Options; onChange?: (options: Options) => void; compact?: boolean; switching?: boolean }
+function Actions({ owner, status, options, onChange, compact, switching }: OperationProps) {
   const {s, sys, gguf, basalt, review: reviewMemory} = useEngineSwitch(owner)
   const guidance = useId(), bootDescription = useId(), failureId = useId()
   const access = controls(s, status, options)
@@ -134,11 +136,10 @@ function Actions({ owner, status, options, compact, switching }: OperationProps)
         <ShieldCheck size={17} aria-hidden />{tr('Apri Componenti')}
       </Button>}
       {offerStart && !starting && action !== 'stop' && !(compact && review) && (
-        <Button data-managed="start" primary={!review} disabled={blocked || !access.start || switchNeeded}
-          aria-describedby={[explainSwitch && guidance, failure && failureId].filter(Boolean).join(' ') || undefined}
-          onClick={() => { void run('start', options) }}>
-          <Play size={16} aria-hidden />{tr('Avvia e collega Basalt')}
-        </Button>
+        <LaunchSplit status={status} options={options} primary={!review} compact={compact}
+          disabled={!!blocked || !access.start || switchNeeded}
+          describedBy={[explainSwitch && guidance, failure && failureId].filter(Boolean).join(' ') || undefined}
+          onChange={onChange} onStart={next => { void run('start', next) }} />
       )}
       {!switching && access.ready && !s.connection && !access.mismatch && !stale &&
         <Button data-managed="attach" primary disabled={blocked || !access.attach}
@@ -311,29 +312,30 @@ function Monitor({ status, options, estimate }: {
   </details>
 }
 
-type Selection = {owner: Managed; status: Status; initialId?: string}
-function Launch({ owner, status, initialId, choose }: Selection & {choose?: (id: string) => void}) {
+type Selection = {owner: Managed; status: Status; initialId?: string; startWindow?: number}
+function Launch({ owner, status, initialId, startWindow, choose }: Selection & {choose?: (id: string) => void}) {
   const s = useStateData()
   const [options, set] = useState(() => {
     // Never substitute another model if the selected file disappeared.
-    return selection(status, ['idle', 'error'].includes(status.state) ? initialId : undefined)
+    const idle = ['idle', 'error'].includes(status.state)
+    const plan = selection(status, idle ? initialId : undefined)
+    return idle && startWindow && plan.id === initialId ? { ...plan, context:startWindow } : plan
   })
-  const regular = useRef<Options | undefined>(undefined)
+  const drafts = useRef(new Map<string, Options>())
   const access = controls(s, status, options)
   const edit = access.idle && !owner.action && !owner.stale && !access.mismatch
   const selected = status.choices.find((choice) => choice.id === options.id)
   const requested = status.choices.find(choice => choice.id === initialId)
   const switching = !!initialId && access.ready && initialId !== (status.live?.id ?? status.selected)
+  const newWindow = access.ready && requested && !switching && startWindow && status.context && startWindow !== status.context
   const hybrid = selected?.hybrid ? selected : undefined
   const estimate = memory(status, options)
   const warning = memoryWarning(selected?.hybrid, estimate.low, estimate.hostLow)
   const maxParallel = hybrid?.parallelLimit ?? 64
   const numberValid = Number.isInteger(options.parallel) && options.parallel >= 1 && options.parallel <= maxParallel
   function changeModel(id: string) {
-    if (!hybrid) regular.current = options
-    const next = status.choices.find(choice => choice.id === id)
-    if (next?.hybrid) set(defaults(status, id))
-    else set({ ...(regular.current ?? defaults(status, id)), id })
+    if (options.id) drafts.current.set(options.id, options)
+    set(drafts.current.get(id) ?? defaults(status, id))
     choose?.(id)
   }
   return <div data-managed="panel" className="managed-layout">
@@ -359,15 +361,15 @@ function Launch({ owner, status, initialId, choose }: Selection & {choose?: (id:
                 ...status.choices.map((choice) => [choice.id, choice.name + ' · ' + formatBytes(choice.bytes)] as [string,string])]}
               onChange={changeModel} />
           </div>
-          {selected && <details className="managed-tuning">
+          {selected && <details className="managed-tuning" open={!!startWindow || undefined}>
             <summary>{tr('Ragionamento e impostazioni di avvio')}
               <span>{[hybrid && 'GPU + RAM', kilo(options.context), effort(options.reasoning)].filter(Boolean).join(' · ')}</span>
             </summary>
             <div className="managed-fields">
               <div>
                 <label>{tr('Contesto')}</label>
-                <Select label={tr('Contesto Basalt')} disabled={!edit || !!hybrid} value={String(options.context)}
-                  items={(hybrid ? [hybrid.contextLimit] : contexts).map((n) => [String(n), tr('{count} token', { count: kilo(n) })] as [string, string])}
+                <Select label={tr('Contesto Basalt')} disabled={!edit} value={String(options.context)}
+                  items={contextsFor(selected).map((n) => [String(n), tr('{count} token', { count: kilo(n) })] as [string, string])}
                   onChange={(value) => set({ ...options, context: Number(value) })} />
               </div>
               <label>
@@ -383,7 +385,7 @@ function Launch({ owner, status, initialId, choose }: Selection & {choose?: (id:
                   onChange={(value) => set({ ...options, reasoning: value as Reasoning })} />
               </div>
               {hybrid ? <small data-managed="hybrid" role="status">
-                {tr('GPU + RAM · Basalt 0.11 usa un contesto di 8K e una richiesta alla volta per questo modello. Dopo l’avvio puoi collegare NOCA.')}
+                {tr('GPU + RAM · Una richiesta alla volta. Il modello supporta fino a {model} token. Puoi collegare NOCA dopo l’avvio.', {model:hybrid.modelContext.toLocaleString(regional())})}
               </small> : <small>{tr('Più richieste simultanee o un contesto più ampio possono richiedere più VRAM. Il limite effettivo dipende dal motore.')}</small>}
             </div>
           </details>}
@@ -396,6 +398,15 @@ function Launch({ owner, status, initialId, choose }: Selection & {choose?: (id:
           {access.ready && !owner.stale && <small>{profile(status, options)}</small>}
         </div>
       )}
+      {newWindow && status.live && !owner.stale && <div className="managed-note" data-managed="window" role="status">
+        <span>
+          <strong>{tr('Finestra attuale {from} · Prossimo avvio {to} token', {
+            from:(status.context ?? 0).toLocaleString(regional()),to:startWindow.toLocaleString(regional()),
+          })}</strong>
+          <small>{tr('Quando hai finito, premi {release}. Controlla la nuova finestra e avvia Basalt.', {release:tr('Libera VRAM')})}</small>
+        </span>
+        <Button data-managed="keep" disabled={!!owner.action} onClick={manage}>{tr('Mantieni il modello attuale')}</Button>
+      </div>}
       {switching && <div className="managed-note" data-managed="switch" role="status">
         <span>
           {requested && <strong>{tr('Hai scelto {name}.', {name: requested.name})}</strong>}
@@ -406,8 +417,8 @@ function Launch({ owner, status, initialId, choose }: Selection & {choose?: (id:
         <Button data-managed="keep" disabled={!!owner.action} onClick={manage}>{tr('Mantieni il modello attuale')}</Button>
       </div>}
       {!owner.stale && warning && <p className="managed-note" data-managed="estimate" role="status">{warning}</p>}
-      <Actions owner={owner} status={status} options={options} switching={switching} />
-      {!switching && access.idle && selected && <small>{tr('EDEN gestisce un solo modello Basalt su questo PC. Per ogni messaggio puoi controllare il testo prima di confermare.')}</small>}
+      <Actions owner={owner} status={status} options={options} switching={switching} onChange={set} />
+      {!switching && access.idle && selected && <small>{tr('I messaggi vanno direttamente al modello locale. EDEN lo tiene in memoria tra una risposta e l’altra.')}</small>}
       {(access.ready || selected) && !owner.stale && <Monitor status={status} options={options} estimate={estimate} />}
     </section>
   </div>
@@ -415,15 +426,22 @@ function Launch({ owner, status, initialId, choose }: Selection & {choose?: (id:
 
 // Keep a deep link through a manual stop. A later choice in the same form
 // replaces that request and must survive the transition to the ready state.
-function SelectionPanel({owner, status, initialId}: Selection) {
+function SelectionPanel({owner, status, initialId, startWindow}: Selection) {
   const [requested, choose] = useState(initialId)
+  // Keep the requested window through an explicit unload. Consume the
+  // suggestion once a launch begins or a different model is chosen.
+  const [windowSize, setWindow] = useState(startWindow)
+  useLayoutEffect(() => {
+    if (owner.action === 'start' || status.state === 'starting' || requested !== initialId) setWindow(undefined)
+  }, [owner.action, status.state, requested, initialId])
   const key = JSON.stringify([status.live?.id, status.selected, status.context, status.parallel, status.reasoning,
     status.state === 'idle' || status.state === 'error'])
-  return <Launch key={key} owner={owner} status={status} initialId={requested} choose={initialId ? choose : undefined}/>
+  return <Launch key={key} owner={owner} status={status} initialId={requested} startWindow={windowSize} choose={initialId ? choose : undefined}/>
 }
 
 export function ManagedPanel({ owner, initialId }: { owner: Managed; initialId?: string }) {
   const { status } = owner
+  const suggestion = useWindowSuggestion(owner.scope, initialId)
   if (!status) return <div className="panel managed-note">
     {owner.reading ? <p role="status">{tr('Verifica in corso…')}</p> : <>
       <p role="status">{tr(owner.error || 'Basalt non è disponibile in questo profilo.')}</p>
@@ -433,5 +451,10 @@ export function ManagedPanel({ owner, initialId }: { owner: Managed; initialId?:
         </Button>}
     </>}
   </div>
-  return <SelectionPanel key={JSON.stringify([owner.scope, initialId])} owner={owner} status={status} initialId={initialId} />
+  const target = status.choices.find(item => item.id === initialId)
+  const requested = suggestion && target && contextsFor(target).includes(suggestion.context) &&
+    (!status.live || status.live.generation === suggestion.generation)
+    ? suggestion.context : undefined
+  return <SelectionPanel key={JSON.stringify([owner.scope, initialId, suggestion?.context, suggestion?.generation])}
+    owner={owner} status={status} initialId={initialId} startWindow={requested} />
 }

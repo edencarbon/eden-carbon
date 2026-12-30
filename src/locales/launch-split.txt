@@ -1,0 +1,5 @@
+Carica|Load|Cargar|Charger|Laden
+Token all’avvio|Startup tokens|Tokens al iniciar|Jetons au démarrage|Token beim Start
+Opzioni di avvio di Basalt|Basalt launch options|Opciones de inicio de Basalt|Options de démarrage de Basalt|Basalt-Startoptionen
+Richieste simultanee|Simultaneous requests|Solicitudes simultáneas|Requêtes simultanées|Gleichzeitige Anfragen
+Carica con {count} token|Load with {count} tokens|Cargar con {count} tokens|Charger avec {count} jetons|Mit {count} Token laden

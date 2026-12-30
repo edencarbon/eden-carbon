@@ -13,9 +13,14 @@ export function reasoningChoices(link?: ServiceConnection | null): ChatReasoning
   return link.reasoning && choices.includes(link.reasoning) ? choices : []
 }
 
+// The signed native context counter is a validation boundary only. It is
+// not a claim about a model whose actual window has not been reported.
+export const contextCeiling = 0x7fff_ffff
+export const contextSteps = [2048,4096,8192,16384,32768,65536,100000,131072,262144,524288,1048576]
+
 export function serviceMaximum(link?: ServiceConnection | null) {
   const size = link?.managed && !link.cloud ? link.residentContext : undefined
-  return size != null && Number.isSafeInteger(size) && size >= 512 ? Math.min(size, 100000) : 100000
+  return size != null && Number.isSafeInteger(size) && size >= 512 ? Math.min(size, contextCeiling) : contextCeiling
 }
 
 export function responseMaximum(context: number) {

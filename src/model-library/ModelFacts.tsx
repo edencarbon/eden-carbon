@@ -19,7 +19,7 @@ function known(value: number | null | undefined): value is number {
   return value != null && Number.isSafeInteger(value) && value > 0
 }
 
-export type BasaltInfo = { name: string; bytes: number; contextLimit?: number; residentContext?: number }
+export type BasaltInfo = { id: string; generation?: string; modelContext?: number; name: string; bytes: number; contextLimit?: number; residentContext?: number }
 
 export function ModelFacts({ model, link, meta, basalt }: {
   model?: Model
@@ -63,6 +63,10 @@ export function ModelFacts({ model, link, meta, basalt }: {
         <dd>{formatBytes(bytes)}<small>{tr('{count} byte', { count: bytes.toLocaleString(regional()) })}</small></dd>
       </div>}
       {architecture && <div><dt>{tr('Architettura')}</dt><dd><bdi>{architecture}</bdi></dd></div>}
+      {known(managed?.modelContext) && <div>
+        <dt>{tr('Finestra dell’architettura')}</dt>
+        <dd>{tr('{count} token', {count:managed.modelContext.toLocaleString(regional())})}</dd>
+      </div>}
       {known(context) && <div>
         <dt>{tr(known(loaded) ? 'Contesto caricato' : 'Contesto massimo')}</dt>
         <dd>{tr('{count} token', { count: context.toLocaleString(regional()) })}</dd>

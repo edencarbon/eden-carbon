@@ -162,7 +162,7 @@ pub fn inspect(p: &Path) -> Result<Info> {
     ensure!(end + tensors * 20 < bytes, "File GGUF troncato");
     Ok(Info {
         arch,
-        context: ctx.min(100000),
+        context: ctx.min(crate::store::MAX_CONTEXT),
         quant,
         bytes,
     })

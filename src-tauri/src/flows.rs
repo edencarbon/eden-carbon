@@ -149,7 +149,7 @@ pub fn validate(graph: &Value) -> Result<Vec<String>> {
         object_with_keys(graph, &["schemaVersion", "context", "nodes", "edges"])
             && graph["context"]
                 .as_u64()
-                .is_some_and(|v| (512..=100_000).contains(&v)),
+                .is_some_and(|v| (512..=store::MAX_CONTEXT).contains(&v)),
         "Formato o dimensioni del flusso non validi"
     );
     let nodes = graph["nodes"].as_array().context("Nodi assenti")?;
@@ -778,10 +778,13 @@ mod tests {
     fn typed_graph_and_malformed_imports() -> Result<()> {
         let g = direct();
         assert_eq!(validate(&g)?, ["i", "g", "d"]);
+        let mut wide = g.clone();
+        wide["context"] = json!(1_048_576);
+        assert_eq!(validate(&wide)?, ["i", "g", "d"]);
         for (pointer, value) in [
             ("/schemaVersion", json!(2)),
             ("/context", json!(0)),
-            ("/context", json!(100001)),
+            ("/context", json!(i32::MAX as u64 + 1)),
             ("/nodes/0/id", json!(" i")),
             ("/nodes/1/id", json!("i")),
             ("/nodes/0/data/value", json!("run")),

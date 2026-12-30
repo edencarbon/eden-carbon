@@ -16,7 +16,7 @@ import {useTurboReady} from './setup/useTurboReady'
 import {VisionSetup,visionSummary} from './setup/VisionSetup'
 import {visionProgress} from './setup/vision-live'
 import {useSetup} from './setup/service'
-import {busyStates,changed as setupChanged,extraction,interruptedGroup,localPackageChecks,planSetup,reviewScope,runtimes,sameScope,visionBlocked,visionRecovery} from './setup/plan'
+import {basaltVersion,busyStates,changed as setupChanged,extraction,interruptedGroup,localPackageChecks,planSetup,reviewScope,runtimes,sameScope,visionBlocked,visionRecovery} from './setup/plan'
 import {componentMatcher,dependencyMatch,setupAliases} from './setup/find'
 import {memoryAccess,memoryRoute,offerMemory} from './recall/access'
 import {Requirements} from './Home'
@@ -27,6 +27,7 @@ import {engineForPackage} from './engineguide/logic'
 import './packages.css'
 // Round up to a whole MB so the displayed minimum is never too small.
 const needed=(bytes:number)=>formatBytes(Math.ceil(bytes/1e6)*1e6,3)
+const basaltFolder='Basalt-'+basaltVersion
 const category={
  'Ambienti':['python','torch-cpu','torch-cu130','ffmpeg',voiceKit,'whisper','omnivision','recall-e5'],
  'Motori':['basalt','strata'],
@@ -472,7 +473,7 @@ export function PackageGroup({status,code,compact=false,turbo,takeReview,overvie
     if(!sameScope(current(),scope))return
     if(outcome==='interrupted')notify('Verifica interrotta',true)
     else if(!latest)notify('Stato non disponibile',true)
-    else if(outcome==='done'&&latest.installed.basalt&&!latest.basaltIssue)notify('Componente verificato')
+    else if(outcome==='done'&&latest.installed.basalt?.version===basaltVersion&&!latest.basaltIssue)notify('Componente verificato')
     else if(repair||!latest.basaltIssue)notify('Verifica non riuscita',true)
    }finally{start(false)}
  }
@@ -510,10 +511,11 @@ export function PackageGroup({status,code,compact=false,turbo,takeReview,overvie
      {tr(archive?'Per un server esterno. Estrai lo ZIP e configura Basalt separatamente.':
      installed&&busy?'Verifica in corso…':installed?basaltHelp:
      'Per chat, agenti e NOCA. EDEN prepara il motore con le librerie CUDA. Driver e modelli sono separati.')}</p>
+   {managed&&!installed&&<small>{tr('EDEN richiede Basalt {version}. Le versioni precedenti restano separate.',{version:basaltVersion})}</small>}
    {s.paused&&<small role="status">{tr(basaltIssue?'Riprendi la coda prima di iniziare':'Riprendi la coda prima di avviare o collegare Basalt.')}</small>}
    {basaltIssue==='cache'&&s.managedBusy&&<small role="status">{tr('Ferma Basalt prima di spostare i file temporanei.')}</small>}
    {basaltIssue==='incomplete'&&<small>{tr('Per reinstallare, sposta al sicuro la cartella {folder} e il file {manifest}, se presenti, poi premi Aggiorna.',
-     {folder:'Basalt-0.11.0',manifest:'Basalt-0.11.0.manifest.json'})}</small>}
+     {folder:basaltFolder,manifest:basaltFolder+'.manifest.json'})}</small>}
  </>}
  {failedCheck&&<><p role="status">{tr(visionBlocked)}</p><VisionManualHelp/></>}
  {turbo?<p data-turbo-ready="" role={turbo==='action'?'status':undefined}>{tr(turbo==='action'?

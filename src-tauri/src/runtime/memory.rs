@@ -94,7 +94,7 @@ impl Snapshot {
         let model = crate::models::digest_id(a.get("memoryModel")?.as_str()?).ok()?;
         let context = a.get("memoryContext")?.as_u64()?;
         let bytes = a.get("memoryBytes")?.as_u64()?;
-        if !(512..=100_000).contains(&context) || bytes == 0 {
+        if !(512..=crate::store::MAX_CONTEXT).contains(&context) || bytes == 0 {
             return None;
         }
         let required = self.required(load_estimate(bytes, context));
@@ -188,10 +188,13 @@ mod tests {
             assert_eq!(check["state"], expected);
             assert_eq!(check["required"], required);
             assert_eq!(sample.admit(extra).is_ok(), expected == "ok");
+            let mut wide = payload.clone();
+            wide["memoryContext"] = json!(1_048_576);
+            assert_eq!(sample.preview(&wide).unwrap()["state"], "both");
             for (field, bad) in [
                 ("memoryModel", json!("unregistered")),
                 ("memoryContext", json!(0)),
-                ("memoryContext", json!(100_001)),
+                ("memoryContext", json!(i32::MAX as u64 + 1)),
                 ("memoryBytes", json!(0)),
                 ("memoryBytes", json!(u64::MAX)),
             ] {

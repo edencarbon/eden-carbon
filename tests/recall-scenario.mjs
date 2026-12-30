@@ -186,12 +186,18 @@ export async function recallScenario(page,expect,problems,capture) {
   await expect(modal).toHaveCount(0)
   await expect(chat).toHaveValue(draft)
   await check()
-  await act('preview',button(page.locator('.composer'),'Preview'))
-  await expect(modal.locator('[data-managed=preview]')).toBeVisible()
-  await expect(modal.locator('.connection-preview')).toHaveText(draft)
-  await button(modal,'Cancel').click()
+  // The note was copied to a managed chat. If a manual endpoint takes its
+  // place during preparation, never forward the quote or consume the draft.
+  await act('preview',button(page.locator('.composer'),'Send'))
+  await pending('preview')
+  await command('manual')
+  await expect(page.locator('.connection-tag')).toContainText('This message and attachments only')
+  await command('release')
+  await expect(chat).toHaveJSProperty('readOnly',false)
   await expect(modal).toHaveCount(0)
   await expect(chat).toHaveValue(draft)
+  await check()
+  await command('managed')
 
   // Only confirming the second step can clear an index. Prior user copies
   // stay in the draft and the same project can still be searched by keyword.

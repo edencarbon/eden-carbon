@@ -58,7 +58,7 @@ if __name__=="__main__":
     entries=[linux(),asset("noca","NVIDIA NOCA CLI","NVIDIA/NOCA","v0.0.2","noca_0.0.2_linux_amd64.tar.gz","Apache-2.0"),
         asset("cosign","Sigstore Cosign","sigstore/cosign","v3.1.3","cosign-linux-amd64","Apache-2.0"),
         asset("ffmpeg","FFmpeg + ffprobe · Essentials","GyanD/codexffmpeg","9.1","ffmpeg-9.1-essentials_build.zip","GPL-3.0","https://www.gyan.dev/ffmpeg/builds/"),
-        asset("basalt","Basalt · Windows x64","jesdga95/basalt","v0.11.0","basalt-v0.11.0-windows-x64.zip","MIT"),
+        asset("basalt","Basalt · Windows x64","jesdga95/basalt","v0.12.0","basalt-v0.12.0-windows-x64.zip","MIT"),
         asset("strata","Strata · Windows x64","Niko1221/Strata","v0.2.41","Strata-0.2.41-windows-x64-setup.exe","MIT"),
         python(),torch("cpu"),torch("cu130")]
     # Windows ComfyUI archives use a separate reviewed transfer path in generation/comfypack.
@@ -89,7 +89,7 @@ if __name__=="__main__":
     for code,digest in separate.items():
         assert checked[code]["id"]==digest
         entries.append(checked[code])
-    # Windows CPython 3.13 wheels from the Basalt 0.11.0 lock file.
+    # Windows CPython 3.13 wheels from the Basalt 0.12.0 lock file.
     # Jinja2 and MarkupSafe already have shared entries above.
     runtime={
         'colorama':'0.4.6',
@@ -100,6 +100,11 @@ if __name__=="__main__":
         'pyyaml':'6.0.3',
         'regex':'2026.9.10',
         'tqdm':'4.70.1',
+        'attrs':'26.1.0',
+        'jsonschema':'4.26.0',
+        'jsonschema-specifications':'2025.9.1',
+        'referencing':'0.37.0',
+        'rpds-py':'2026.9.1',
     }
     for name,item in runtime.items():
         entry=pydep((name,item))

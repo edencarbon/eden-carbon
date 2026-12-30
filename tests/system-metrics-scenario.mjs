@@ -1,4 +1,5 @@
 import {strict as assert} from 'node:assert'
+import {ggufLoadScenario} from './gguf-load-scenario.mjs'
 
 // The pressure fixture supplies a 500 GiB drive with 200 GiB free.
 export async function systemMetricsScenario(page,expect,problems,capture){
@@ -102,6 +103,7 @@ export async function systemMetricsScenario(page,expect,problems,capture){
   await fit(360,780)
   assert.notEqual(contrast[0].color,contrast.at(-1).color,'Windows high contrast must distinguish filled and unfilled bars')
   assert.ok(contrast[0].height>contrast.at(-1).height,'High contrast bars must not rely on color alone')
+  await ggufLoadScenario(page,expect,command,fit)
   assert.deepEqual(await page.evaluate(()=>window.__isolatedReport().faults),[])
   assert.deepEqual(problems,[])
 }

@@ -61,7 +61,16 @@ fn request(socket: &TcpStream) -> Result<(HashMap<String, String>, Value)> {
 }
 
 fn reply(mut socket: TcpStream, response: &str, may_close: bool) -> Result<()> {
-    for part in response.as_bytes().chunks(17) {
+    // A client may reject a 400 as soon as the headers arrive. Splitting
+    // a short error body into further writes races that normal disconnect
+    // on Windows. Send these complete responses without ignoring I/O errors.
+    // Success responses still exercise the fragmented stream.
+    let chunk = if !may_close && response.starts_with("HTTP/1.1 400 ") && response.len() <= 1024 {
+        response.len()
+    } else {
+        17
+    };
+    for part in response.as_bytes().chunks(chunk) {
         if let Err(e) = socket.write_all(part) {
             // A cancellation or a header-level rejection can drop the peer
             // mid-response. Never suppress timeouts or unexpected I/O errors.

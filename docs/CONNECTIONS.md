@@ -2,6 +2,8 @@
 
 EDEN Carbon starts with local chat. You can connect one service at a time for the current project. **Settings → Data and privacy → Local only** blocks outbound connections. An existing local GGUF can still run through the built-in engine. A cloud service never takes over a failed local request.
 
+When [Basalt managed by EDEN](local-assistant.md#connect-a-model) is connected in the local 0.5.17 development build, pressing **Enter** or choosing **Send** delivers your chat message directly to the model on this PC. Check the model, draft, attachments and **Use chat history** first. With a manual server, including Basalt on the same PC, or a cloud API, review the preview and choose **Confirm send** for each message.
+
 ## First connection
 
 1. Open your project and choose **Tools → Models and services → Connections → Cloud API**. For a server you started yourself, such as Ollama, Basalt or Strata, choose **Manual server**.
@@ -14,7 +16,7 @@ EDEN Carbon starts with local chat. You can connect one service at a time for th
 
 Open **Home → Connections → Manual server**, then choose the engine. A completed file download, a running server and a successful text test are separate steps. When switching providers, check the project and confirm disconnection before testing the next service.
 
-- For [Basalt on Windows x64](https://raw.githubusercontent.com/jesdga95/basalt/v0.11.0/README.md), check the GPU, driver, Visual C++ runtime, cuBLAS and server environment against the instructions for your version. Extract the archive and run the supplier's diagnostic before starting the server.
+- For [Basalt on Windows x64](https://raw.githubusercontent.com/jesdga95/basalt/v0.12.0/README.md), check the GPU, driver, Visual C++ runtime, cuBLAS and server environment against the instructions for your version. Extract the archive and run the supplier's diagnostic before starting the server.
 - For [Strata](https://raw.githubusercontent.com/Niko1221/Strata/v0.2.41/README.md), choose the matching hardware setup. The guide links to the Strata file filter and an editable example for finding Muse-Glimmer GGUF variants. Check the exact model and quantization in the engine before downloading anything. The example runs no search until you confirm it.
 
 Load the model in the chosen program, start its loopback server and copy the model identifier and port into EDEN. Review the test request. A successful response confirms the endpoint can answer that request. It does not identify the GPU, measure speed or verify every model feature. Downloaded GGUF files have a **Show file** action that follows the active library copy after a verified relocation.
@@ -32,7 +34,7 @@ Type one command on its own in Home or Chat, then press Enter. The same names wo
 
 Never paste a key into a prompt, even after a command. Use the key field inside Connections. Chat and Home reject extra command arguments. A path such as `/api/docs` remains ordinary text.
 
-In Chat, select **@provider** to pin the active connection and model to this draft. Without an active service, it opens Connections. If the session ends or the model changes, remove the old reference before choosing a new one. The pin stays out of the prompt. Preview and confirmation still apply to every connected request.
+In Chat, select **@provider** to pin the active connection and model to this draft. Without an active service, it opens Connections. If the session ends or the model changes, remove the old reference before choosing a new one. The pin stays out of the prompt. Pinning a provider leaves the confirmation rules for that connection unchanged.
 
 ## What EDEN sends
 

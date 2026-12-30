@@ -22,6 +22,8 @@ export function pressureBridge({origin}){
     favorites:null,recent:null,jobs:[],downloads:{active:[],waiting:[]},tags:[],transfers:[],portable:false,
   }
   let counter=0,sample='ok',last='',measurements=0,withoutModel=0,leaving=false,suspended=false,review=false
+  let gguf=null,releaseSettings
+  const loaded=[]
   function refresh() {
     check(events.size>0,'missing refresh listener')
     for (const [handler,event] of events) if(event==='carbon'){
@@ -29,10 +31,21 @@ export function pressureBridge({origin}){
     }
   }
   function command(value){
+    if(value?.gguf){
+      check(!gguf&&!releaseSettings,'unused GGUF action')
+      gguf=value
+      return
+    }
     switch(value){
       case 'en':case 'it':case 'fr':case 'de':case 'es':state.profile.locale=value;break
       case 'advanced':state.profile.mode='advanced';state.profile.theme='light';break
       case 'choose':settings.model='';break
+      case 'hold-paused':state.paused=true;break
+      case 'resume-work':state.paused=false;break
+      case 'resolve-settings':
+        check(!!releaseSettings,'no pending settings')
+        releaseSettings();releaseSettings=undefined
+        return
       case 'service':case 'tested':
         state.profile.offline=false
         state.connection={active:value==='service',cloud:true,id:id(201),engine:'Anthropic',model:'Esempio',
@@ -56,6 +69,25 @@ export function pressureBridge({origin}){
   function call(method,a){
     calls.push(method)
     if(method==='snapshot')return state
+    if(method==='options'){
+      check(gguf?.gguf==='save'&&exact(a,'project chat value')&&a.project===project&&a.chat===chat&&
+        !state.paused&&!state.connection&&exact(a.value,Object.keys(settings).join(' '))&&
+        Object.entries(settings).every(([key,v])=>a.value[key]===(
+          key==='context'?gguf.context:key==='limit'?gguf.limit:v)),'unexpected GGUF settings')
+      const {hold,load}=gguf
+      gguf=load?{gguf:'load',context:gguf.context,limit:gguf.limit}:null
+      if(hold)return new Promise(resolve=>{releaseSettings=()=>{Object.assign(settings,a.value);resolve(null)}})
+      Object.assign(settings,a.value)
+      return null
+    }
+    if(method==='engine.load'){
+      check(gguf?.gguf==='load'&&exact(a,'project chat')&&a.project===project&&a.chat===chat&&
+        settings.context===gguf.context&&settings.limit===gguf.limit&&settings.model===model.id&&
+        !state.paused&&!state.connection&&!releaseSettings,'unexpected GGUF load')
+      loaded.push([settings.context,settings.limit])
+      gguf=null
+      return null
+    }
     // The API settings view checks for a saved credential. No actual
     // credential, provider, network operation or model catalog is involved.
     if(method==='connection.saved'){
@@ -77,7 +109,7 @@ export function pressureBridge({origin}){
     check(a.project===project && a.chat===chat,'wrong selection')
     if(selected){
       check(exact(a,'project chat memoryModel memoryBytes memoryContext') &&
-        a.memoryModel===model.id && a.memoryBytes===model.bytes && a.memoryContext===4096,'invalid assessment request')
+        a.memoryModel===model.id && a.memoryBytes===model.bytes && a.memoryContext===settings.context,'invalid assessment request')
     }else{
       check(exact(a,'project chat'),'unexpected model data')
       withoutModel++
@@ -88,7 +120,7 @@ export function pressureBridge({origin}){
     const lowCommit=['commit','both','resident'].includes(sample)
     const available=lowRam?3*GiB:12*GiB
     const memoryCheck=selected && sample!=='invalid' ? {
-      model:model.id,context:sample==='old-context'?8192:4096,required:6*GiB,
+      model:model.id,context:sample==='old-context'?8192:settings.context,required:6*GiB,
       state:sample==='resident'?'both':lowRam||lowCommit?sample:'ok',
     }:null
     const engine=['resident','unconfirmed'].includes(sample)?{
@@ -132,5 +164,6 @@ export function pressureBridge({origin}){
     },
   }
   Object.defineProperty(window,'__pressureCommand',{value:command})
-  Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,calls,measurements,last,withoutModel})})
+  Object.defineProperty(window,'__isolatedReport',{value:()=>structuredClone({faults,calls,measurements,last,withoutModel,
+    loaded,waitingSettings:!!releaseSettings,ggufPending:!!gguf,limits:[settings.context,settings.limit]})})
 }

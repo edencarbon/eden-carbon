@@ -67,12 +67,14 @@ Con un GGUF o Basalt gestito da EDEN, **Usa la cronologia** include gli scambi r
 
 In **Componenti → Tutti** cerca ciò che ti serve, per esempio *CUDA*, *Basalt*, *Visione locale* o *Dettatura e lettura*. Apri la scheda, controlla requisiti, dimensioni e licenze, poi scegli se installare. Trovi i modelli di chat nel **Model Hub**.
 
+Nella versione locale di sviluppo 0.5.17 i normali messaggi di chat arrivano direttamente a Basalt gestito da EDEN su questo PC. Controlla bozza, allegati e cronologia prima di premere **Invio**. Se usi un server manuale o un’API cloud, controlla l’anteprima e premi **Conferma invio** per ogni messaggio.
+
 Per usare un servizio, apri **Home → Connessioni**. Se compare un servizio già collegato, premi **Scegli un servizio** per tornare all’elenco. Prima di scollegarlo concludi le richieste in corso.
 
 | Per usare | Cosa fare |
 | --- | --- |
 | **Installa Basalt** | Su Windows x64 con NVIDIA Blackwell (Compute 12.0) scegli **Gestito da EDEN**. Leggi i **Dettagli** e premi **Scarica e configura**. Se tutti i file sono già presenti, premi **Verifica e installa**. Prosegui con **Gestisci Basalt**. [Dettagli di installazione](local-assistant.it.md#installa-basalt) |
-| **Basalt sul PC** | Seleziona un modello verificato e controlla la memoria video. Premi **Avvia e collega Basalt** oppure **Collega alla chat** se il modello è già in memoria. Con **Avvio leggero** il caricamento è manuale. Attendi il collegamento prima di cambiare chat. [Se la verifica di Basalt fallisce](local-assistant.it.md#se-la-verifica-di-basalt-fallisce) |
+| **Basalt sul PC** | Seleziona un modello verificato e controlla RAM e memoria video disponibili. Premi **Avvia e collega Basalt** oppure **Collega alla chat** se il modello è già in memoria. Con **Avvio leggero** il caricamento è manuale. Attendi il collegamento prima di cambiare chat. [Se la verifica di Basalt fallisce](local-assistant.it.md#se-la-verifica-di-basalt-fallisce) |
 | **API cloud** | Scegli il fornitore, inserisci la chiave e leggi le condizioni. Per Azure OpenAI inserisci anche **Nome risorsa Azure** e **Nome del deployment**. Se accetti, premi **Verifica accesso** per Azure o **Carica modelli** per gli altri fornitori. Controlla il modello selezionato e premi **Usa nella chat**. Controlla i dati prima dell’invio. Il servizio può addebitare costi. |
 | **Server manuale** | In **Componenti → Motori → Strata**, **Installer scaricato** indica che hai l’EXE di Strata. Per installarlo, premi **Verifica e mostra installer** e apri il file. In Strata carica un modello e avvia il server. Torna in **Connessioni → Server manuale**, scegli Strata e inserisci porta e ID del modello. Premi **Prova collegamento**, controlla indirizzo e richiesta, poi scegli **Invia prova → Usa nella chat**. Il server può inoltrare il testo o addebitare costi. |
 | **Strumenti MCP** | Premi **Aggiungi server MCP**, inserisci nome e indirizzo di un server fidato già avviato. Scegli **Rivedi connessione → Connetti e leggi strumenti**. Abilita solo gli strumenti necessari. |

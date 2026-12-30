@@ -13,7 +13,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub(super) const BASALT: &str = "Basalt-0.11.0";
+pub(super) const BASALT: &str = "Basalt-0.12.0";
 pub(crate) const VISION: &str = "OmniVision-2";
 const LEGACY_VISION: &str = "bf698f7240809c4a7c7ccf9e0d7d6b356e9eeea57064f68cc704b3a71d37584c";
 pub(super) const PYTHON: &str = ".venv/Scripts/python.exe";
@@ -24,7 +24,7 @@ type Inventory = BTreeMap<String, (u64, String)>;
 
 pub(super) fn family_hash(family: &str) -> Result<&'static str> {
     match family {
-        BASALT => Ok("e337b4003afc2c8b00a8652bfea6be576b8fa678e467cd457405b307f298af1e"),
+        BASALT => Ok("8eb689f5b0bdc45af0c99b119975a5ec603e885ee424fb4e0f15692ab1ca94ee"),
         VISION => Ok("b237e0b430e71f785624889eaa90daa6bec6b370a88b8d52cecf6951a427d60c"),
         _ => anyhow::bail!("Runtime non riconosciuto"),
     }
@@ -232,13 +232,22 @@ impl Candidate {
     }
     pub fn required(&self, settings: &super::Plan) -> u64 {
         if self.hybrid {
-            hybrid::GPU_START_MIB
+            hybrid::required(settings.context)
         } else {
             settings.estimate(self.bytes)
         }
     }
     pub fn spec(&self) -> u64 {
         if self.hybrid { 4 } else { 16 }
+    }
+    pub fn checkpoint_mib(&self) -> u64 {
+        // A Nano state checkpoint needs ~201 MiB. Keep space for the
+        // system prefix, the two latest turns and one in-progress save.
+        if self.hybrid {
+            hybrid::CHECKPOINT_MIB
+        } else {
+            512
+        }
     }
     pub fn view(&self, settings: &super::Plan) -> Value {
         let mut value = json!({"id":self.id,"name":self.name,"bytes":self.bytes,
@@ -247,6 +256,8 @@ impl Candidate {
             value["hybrid"] = json!(true);
             value["spec"] = json!(self.spec());
             value["contextLimit"] = json!(hybrid::CONTEXT);
+            value["modelContext"] = json!(hybrid::MODEL_CONTEXT);
+            value["contextMiB"] = json!(super::CONTEXTS.map(hybrid::required));
             value["parallelLimit"] = json!(hybrid::PARALLEL);
             value["hostRequiredMiB"] = json!(hybrid::HOST_START_MIB);
         }

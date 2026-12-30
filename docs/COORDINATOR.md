@@ -14,7 +14,7 @@ EDEN labels recognized local actions before you submit them. They work without l
 
 For other requests, compatible chat models can select a tool from a fixed catalog. Only a complete response in the current chat can display an interactive suggestion. The app supplies local status, checks the destination and handles confirmation. A model cannot supply an executable, address or credential. Suggestions vary by model. Look for an actual status change in EDEN before relying on a result.
 
-For ordinary conversation in this window, open **Tools** beside the message box and turn off **EDEN actions in chat** on the **Chat** tab. EDEN omits the model guide for attachments, very small contexts, long messages, other tasks and live voice calls. For linked services the preview includes the exact guide when used. It consumes part of the context and may count towards API usage.
+For ordinary conversation in this window, open **Tools** beside the message box and turn off **EDEN actions in chat** on the **Chat** tab. EDEN omits the model guide for attachments, very small contexts, long messages, other tasks and live voice calls. For manual servers and cloud APIs, the preview includes the exact guide when used. It consumes part of the context and may count towards API usage.
 
 ## Try a sales report
 

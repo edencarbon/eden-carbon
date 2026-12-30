@@ -4,11 +4,14 @@ mod autostart;
 mod engine;
 mod hybrid;
 mod integrity;
+mod launch_preferences;
 mod progress;
 #[cfg(test)]
 mod tests;
 mod transport;
 mod unload;
+
+pub(crate) const BASALT_RUNTIME: &str = integrity::BASALT;
 
 // Setup and launch must agree on exactly the same runtime and file list.
 pub(crate) fn basalt_manifest_pin() -> Result<&'static str> {
@@ -63,6 +66,7 @@ use engine::Resident;
 #[cfg(test)]
 use integrity::verified_tool;
 pub(crate) use integrity::{VISION, installed_pin};
+pub(crate) use launch_preferences::record as remember_launch;
 use progress::Pending;
 use serde_json::{Value, json};
 use std::{
@@ -85,6 +89,10 @@ pub(crate) struct LocalModel {
     pub pid: u32,
 }
 
+const CONTEXTS: [u64; 9] = [
+    8192, 16384, 32768, 65536, 100000, 131072, 262144, 524288, 1048576,
+];
+
 #[derive(Clone)]
 struct Plan {
     id: String,
@@ -97,7 +105,7 @@ impl Plan {
         let id = crate::models::digest_id(string(value, "id"))?.to_owned();
         let context = value["context"]
             .as_u64()
-            .filter(|n| matches!(n, 8192 | 16384 | 32768 | 65536 | 100000))
+            .filter(|n| CONTEXTS.contains(n))
             .context("Contesto non disponibile")?;
         let parallel = value["parallel"]
             .as_u64()
@@ -266,7 +274,7 @@ impl Service {
             );
         }
         let items = integrity::catalog(self)?;
-        let (saved, auto_start, active_chat) = {
+        let (saved, auto_start, active_chat, prefs, last) = {
             let db = self.conn()?;
             let saved = setting(&db, "managedBasalt");
             let enabled = autostart::allowed(&db, p, &saved);
@@ -275,23 +283,9 @@ impl Service {
             } else {
                 Value::Null
             };
-            (saved, enabled, chat)
+            let (prefs, last) = launch_preferences::read(&db, &items, &saved, enabled);
+            (saved, enabled, chat, prefs, last)
         };
-        let prefs = Plan::read(&saved).unwrap_or_else(|_| Plan {
-            id: if items.len() == 1 {
-                items[0].id.clone()
-            } else {
-                String::new()
-            },
-            parallel: 1,
-            context: 8192,
-            reasoning: (if items.len() == 1 && items[0].hybrid {
-                "high"
-            } else {
-                "none"
-            })
-            .into(),
-        });
         let (state, plan, port, model, reason, attached, identity, retrying) = {
             let mut slot = self.managed.inner.lock().unwrap();
             // A release may finish after the initiating command timed out.
@@ -340,7 +334,17 @@ impl Service {
                 attempt.is_some(),
             )
         };
-        let choices = items.iter().map(|v| v.view(&plan)).collect::<Vec<_>>();
+        let choices = items
+            .iter()
+            .zip(last)
+            .map(|(item, last)| {
+                let mut choice = item.view(&plan);
+                if let Some(loaded) = last {
+                    choice["last"] = loaded.save();
+                }
+                choice
+            })
+            .collect::<Vec<_>>();
         let current = items.iter().find(|x| x.id == plan.id);
         // Keep a vanished choice only for a retry. A sole remaining file
         // would otherwise become its default. An unlisted resident has a
@@ -360,7 +364,7 @@ impl Service {
             "autoStartDifferent":auto_start && plan.save() != saved,
             "model":model,"port":port,"reason":reason,"attached":attached,"live":identity,
             "selected":selected,"name":current.map(|c|c.name.clone()),
-            "context":plan.context,"parallel":plan.parallel,"reasoning":plan.reasoning,"kv":"int8","spec":current.map_or(16,|c|c.spec()),"checkpointPoolMiB":512,
+            "context":plan.context,"parallel":plan.parallel,"reasoning":plan.reasoning,"kv":"int8","spec":current.map_or(16,|c|c.spec()),"checkpointPoolMiB":current.map_or(512,|c|c.checkpoint_mib()),
             "hostFreeMiB":crate::runtime::memory::usable_mib(),
             "freeMiB":free,"requiredMiB":current.map(|c|c.required(&plan)),"reserveMiB":RESERVE,
             "choices":choices
@@ -489,7 +493,7 @@ impl Service {
             loop {
                 std::thread::sleep(Duration::from_secs(1));
                 let Some(service) = weak.upgrade() else { break };
-                let exit = {
+                let (exit, hybrid) = {
                     let mut slot = service.managed.inner.lock().unwrap();
                     if slot.stopping
                         && slot
@@ -513,12 +517,14 @@ impl Service {
                     else {
                         break;
                     };
-                    !matches!(live.child.try_wait(), Ok(None))
+                    (!matches!(live.child.try_wait(), Ok(None)), live.hybrid)
                 };
                 let reason = if exit {
                     Some("Il processo Basalt si è chiuso".into())
                 } else {
-                    engine::guard(&service, None).err().map(|e| safe_reason(&e))
+                    engine::guard(&service, None, hybrid)
+                        .err()
+                        .map(|e| safe_reason(&e))
                 };
                 if reason.is_some() {
                     let _ = service.shutdown_managed(Some(&generation), reason);
@@ -642,7 +648,8 @@ fn safe_reason(error: &anyhow::Error) -> String {
         "Contesto non disponibile",
         "Sessioni non valide",
         "Livello di ragionamento non valido",
-        "Per Mistral 5 Nano usa 8K di contesto e una richiesta alla volta",
+        "Per Mistral 5 Nano scegli una finestra fino a 1.048.576 token, una richiesta e ragionamento basso o alto",
+        "Basalt ha segnalato una finestra di contesto diversa da quella richiesta",
     ];
     let message = error.to_string();
     KNOWN

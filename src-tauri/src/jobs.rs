@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 pub(crate) mod eden_tools;
 #[cfg(test)]
 mod recovery_tests;
-mod stream;
+pub(crate) mod stream;
 
 #[derive(Clone)]
 pub struct Active {
@@ -205,6 +205,60 @@ impl Service {
     pub(crate) fn send_voice_turn(&self, a: &Value) -> Result<Value> {
         self.enqueue_chat(a, true)
     }
+    // A direct send applies only to the selected chat on the resident EDEN
+    // owns. A manual server can have the same model, port and engine name.
+    // The caller holds the queue transaction, as when attaching or unloading.
+    fn check_direct_managed_chat(
+        &self,
+        db: &Connection,
+        p: &str,
+        chat: &str,
+        a: &Value,
+        link: &Value,
+    ) -> Result<()> {
+        const CHANGED: &str = "La connessione è cambiata. Aggiorna lo stato di Basalt.";
+        ensure!(
+            a["directManaged"] == true
+                && a["history"].is_boolean()
+                && a["refs"].is_array()
+                && a.get("edenTools").is_none_or(Value::is_boolean)
+                && a.as_object()
+                    .is_some_and(|fields| fields.keys().all(|key| matches!(
+                        key.as_str(),
+                        "directManaged"
+                            | "project"
+                            | "chat"
+                            | "connection"
+                            | "digest"
+                            | "history"
+                            | "text"
+                            | "refs"
+                            | "edenTools"
+                    ))),
+            "Richiesta cambiata. Riapri l’anteprima"
+        );
+        ensure!(
+            setting(db, "project") == p
+                && setting(db, &format!("chat:{p}")) == chat
+                && link["active"] == true
+                && link["managed"] == true
+                && link["pending"] == false
+                && link["cloud"] == false
+                && link["engine"] == "Basalt"
+                && a["connection"] == link["id"],
+            CHANGED
+        );
+        // Check the child and its generation even before the watchdog has
+        // had a chance to remove a stale binding. Dispatch checks it again.
+        let (live, context, ..) = self.managed_team_info(p).context(CHANGED)?;
+        ensure!(
+            link["model"] == live.id
+                && link["port"] == live.port
+                && link["residentContext"] == context,
+            CHANGED
+        );
+        Ok(())
+    }
     // Only the native entry point selects the source. User JSON cannot
     // opt ordinary chat requests into automatic submission.
     fn enqueue_chat(&self, a: &Value, voice: bool) -> Result<Value> {
@@ -221,6 +275,11 @@ impl Service {
         let link = self.connection_info(p);
         let opts = crate::connectors::chat_options(&tx, p, &link);
         crate::store::validate_options(&opts)?;
+        let direct = a.get("directManaged").is_some();
+        if direct {
+            ensure!(!voice, "Autorizza una nuova sessione vocale");
+            self.check_direct_managed_chat(&tx, p, ch, a, &link)?;
+        }
         let permit = voice
             .then(|| self.claim_voice_turn(&tx, a, &opts, &link))
             .transpose()?;
@@ -231,7 +290,7 @@ impl Service {
             ensure!(
                 !regenerate
                     && a["connection"] == link["id"]
-                    && a["consent"] == true
+                    && (direct || a["consent"] == true)
                     && (!self.offline.load(SeqCst) || link["managed"] == true)
                     && !self.paused.load(SeqCst),
                 "Rivedi e conferma i dati da inviare a questo servizio"
@@ -663,6 +722,7 @@ impl Service {
                 },
                 call,
                 optional_system,
+                stream::Thinking::new(job, &|frame| self.emit(frame)),
                 delta,
                 |tokens, max| {
                     if let Some(turn) = call {
@@ -677,11 +737,8 @@ impl Service {
                     Ok(())
                 },
             )
-        } else if let Some(turn) = managed {
-            self.connector_generate_chat(p, spec, &turn, &active.flag, delta)
-                .map(|generated| (generated, tools))
         } else {
-            self.connector_generate(p, spec, &prompt, previous, &active.flag, delta)
+            self.connector_generate_chat(job, active, managed.as_ref(), &prompt, previous, delta)
                 .map(|generated| (generated, tools))
         };
         if !pending.is_empty() && call.is_none_or(|turn| turn.check().is_ok()) {
@@ -761,6 +818,11 @@ impl Service {
         } else {
             None
         };
+        let thinking_only = res
+            .as_ref()
+            .err()
+            .and_then(|e| e.downcast_ref::<stream::ThinkingOnly>())
+            .map(|duration| duration.0);
         let (state, detail, mut result) = match (stopped, res) {
             (1, _) if job["spec"]["voiceCall"] == true => {
                 ("cancelled", "Chiamata interrotta".to_owned(), Value::Null)
@@ -802,6 +864,12 @@ impl Service {
                 result = json!({});
             }
             result["metrics"] = metrics;
+        }
+        if state == "error"
+            && let Some(ms) = thinking_only
+        {
+            result["metrics"]["thinkingMs"] = json!(ms);
+            result["metrics"]["thinkingOnly"] = json!(true);
         }
         let msg = string(&job["spec"], "message");
         if !msg.is_empty() {

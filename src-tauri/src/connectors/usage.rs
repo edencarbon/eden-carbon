@@ -2,7 +2,7 @@
 //! response, key or error body into a failed message's metrics.
 use super::*;
 
-impl Stream {
+impl Stream<'_> {
     pub(super) fn metrics(
         &self,
         info: &ConnectionInfo,
@@ -14,6 +14,15 @@ impl Stream {
         let read = |key: &str| self.usage[key].as_u64().filter(|v| *v <= 10_000_000);
         let prompt = read("prompt_tokens");
         let output = read("completion_tokens");
+        // Basalt supplies the OpenAI-style nested details. Other adapters
+        // already reduce them to flat counts. Keep only bounded integers.
+        let detail = |key: &str, section: &str, total: Option<u64>| {
+            read(key)
+                .or_else(|| self.usage[section][key].as_u64())
+                .filter(|&n| total.is_some_and(|tokens| n <= tokens))
+        };
+        let cached = detail("cached_tokens", "prompt_tokens_details", prompt);
+        let reasoning = detail("reasoning_tokens", "completion_tokens_details", output);
         let (cache_read, cache_write) = if info.engine == "Anthropic" {
             (
                 read("cache_read_input_tokens"),
@@ -35,16 +44,20 @@ impl Stream {
         let cloud = info.port == 0;
         // Local service benchmarks historically consume total directly.
         let total = if cloud { reported } else { Some(charge) };
-        json!({
+        let mut metrics = json!({
             "backend":info.engine, "model":info.model, "external":true,
             "engine":if cloud {"API"} else {"Servizio locale"}, "cloud":cloud,
             "ttft":self.first, "duration":elapsed, "finish":self.turn.finish(&self.finish), "context":context,
             "prompt":prompt, "output":output, "total":total, "cacheRead":cache_read,
-            "cacheWrite":cache_write, "cachedPrompt":read("cached_tokens").filter(|&n| prompt.is_some_and(|p| n<=p)),
-            "reasoning":read("reasoning_tokens").filter(|&n| output.is_some_and(|p| n<=p)),
+            "cacheWrite":cache_write, "cachedPrompt":cached, "reasoning":reasoning,
             "budgetTokens":charge, "estimated":reported.is_none(),
             "partialUsage":!ended
-        })
+        });
+        if info.managed.is_some() {
+            metrics["managed"] = json!(true);
+        }
+        self.thinking.record(&mut metrics);
+        metrics
     }
 }
 

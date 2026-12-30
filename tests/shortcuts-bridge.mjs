@@ -32,8 +32,8 @@ export function shortcutsBridge({origin}) {
       file:code+'.zip',name:code,repo:'fixture',revision:'v1',source:'https://example.invalid/'+code,
       url:'https://example.invalid/license',license:'test'}))}
   const runtime=['basalt','python','numpy','psutil','pyyaml','pillow','jinja2','markupsafe',
-    'colorama','pypdf','regex','tqdm','basalt-cuda','basalt-ffmpeg']
-  const pins=runtime.map((code,i)=>({...inventory.items[0],code,name:code,file:code+'.zip',
+    'colorama','pypdf','regex','tqdm','attrs','jsonschema','jsonschema-specifications','referencing','rpds-py','basalt-cuda','basalt-ffmpeg']
+  const pins=runtime.map((code,i)=>({...inventory.items[0],code,name:code,file:code+'.zip',revision:code==='basalt'?'v0.12.0':'v1',
     component:code==='basalt-cuda'?'cuda':'package',id:(5000+i).toString(16).padStart(64,'0')}))
   const weight={id:'b'.repeat(64),name:'Fixture model',bytes:4096,origin:'hf',external:true,
     file:'fixture.basalt',container:'Basalt',format:'Basalt',repo:'fixture/example',revision:'c'.repeat(40),

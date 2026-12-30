@@ -1,7 +1,7 @@
 import { labeledModels } from './model-library/labels'
 import {ModelFacts,type BasaltInfo} from './model-library/ModelFacts'
 import {useEffect,useId,useLayoutEffect,useState} from 'react'
-import {changedTarget,chatSettings,presetData,reasoningChoices,responseMaximum,serviceLimitError,serviceMaximum,settingsTarget,targetReady,type SettingsTarget} from './serviceLimits'
+import {changedTarget,chatSettings,contextCeiling,presetData,reasoningChoices,responseMaximum,serviceLimitError,serviceMaximum,settingsTarget,targetReady,type SettingsTarget} from './serviceLimits'
 import {ArrowRight,Plus,ChevronRight,Check,LockKeyhole,Globe,Folder,Copy,ShieldCheck,Notebook,Settings2,Download} from 'lucide-react'
 import {Button,Dialog,Mark,Row,Select,Field,Help,SearchBox} from './ui'
 import {api,change,go,close,dismiss,modal,open,notify,getChat,getSpace,getProject,current,refresh,route,chooseProject,setSettings,useStateData,listObjects,date,exportText,fail,type ConfirmationStep} from './client'
@@ -19,11 +19,14 @@ import {HistoryDialog} from './chat-layout/HistoryDialog'
 import {effortName,effortTitle,presets,tasks} from './controls'
 import type {ChatReasoning,Dialog as DialogData,Profile,Settings,View,Note} from './types'
 import {MotionChoice} from './hud/MotionChoice'
+import {ContextSummary} from './managed/ContextSummary'
+import {prepareWindow} from './managed/windowRequest'
+import {contexts as launchSizes} from './managed/logic'
 import './chat-parameters.css'
 const help:Record<string,string>={
  'Modello':'Passare al GGUF scollega il servizio di chat. Il GGUF si carica alla prima richiesta. Se Basalt è ancora in memoria, usa /libera in chat.',
  'Compito':'Cambia le istruzioni della prossima richiesta. Per esempio, Studio chiede una spiegazione guidata. Chat ripristina la conversazione generale.',
- 'Modalità':'Diretta usa il modello scelto. Se hai collegato un servizio locale o cloud, controlla l’anteprima e conferma l’invio. Con Delega a un agente… rivedi i dati prima di avviare il lavoro.',
+ 'Modalità':'Diretta invia al modello locale. Con un server manuale o un’API cloud rivedi e conferma l’invio. Con Delega a un agente… controlli i dati prima di avviare il lavoro.',
  'Temperatura':'Tra 0 e 2. Un valore basso riduce la variabilità, per esempio 0,2 per il codice. Il profilo Bilanciato usa 0,55.',
  'Limite risposta':'Numero massimo di token da generare. Il valore iniziale è 512. Riserva spazio nella finestra, riducilo per lasciare più spazio agli allegati.',
  'Contesto':'Finestra per una singola richiesta, in token. Il valore iniziale è 4096. Una finestra più ampia richiede più RAM. I messaggi che non entrano restano in cronologia.',
@@ -35,7 +38,7 @@ const help:Record<string,string>={
  'Solo locale':'Quando è attivo blocca le nuove richieste al catalogo online e mette in pausa i trasferimenti. I modelli installati continuano a funzionare. La chat locale non utilizza il cloud neppure quando questa opzione è disattivata.',
  'Profilo':'Le modifiche restano in questo archivio. Il nome è indipendente dai file e dall’account Windows.',
  'Preset':'Copia una configurazione nelle impostazioni del progetto. Bilanciato usa un massimo di 512 token e temperatura 0,55. Apri Gestisci preset per salvare, duplicare o ripristinare.',
- 'Invio per inviare':'Premi Invio per inviare il messaggio o aprire l’anteprima del servizio collegato. Se richiesto, conferma il modello. Maiusc + Invio va a capo. Esc interrompe la risposta.',
+ 'Invio per inviare':'Invio invia al modello locale o apre l’anteprima per i server manuali e le API cloud. Maiusc + Invio va a capo. Esc interrompe la risposta.',
  'Allega file':'Importa nel progetto una copia di testo UTF-8 fino a 1 MB. I riferimenti si possono rimuovere prima di inviare.',
  'Riferimenti':'Digita @ per cercare note, allegati, chat e risorse del progetto. Premi Tab per confermare un riferimento. Esc chiude il menu.',
  'Comandi':'Digita / e usa le frecce per scegliere un comando. Invio o Tab attiva la voce selezionata. Esc chiude i suggerimenti.',
@@ -236,7 +239,7 @@ function StaleParameters({title}:{title:string}){
 
 type ParameterTarget=SettingsTarget & {expanded?:boolean;basalt?:BasaltInfo}
 type PresetTarget=SettingsTarget & {draft?:Settings;onApplied?:(settings:Settings)=>void}
-const sizeSteps=[1024,2048,4096,8192,16384,32768,65536]
+const sizeSteps=[1024,2048,4096,...launchSizes]
 const fieldHints={context:'Memoria della conversazione',limit:'Token per risposta',temperature:'Variabilità delle risposte'}
 
 export function SettingsDialog({page=false,initial}:{page?:boolean;initial?:ParameterTarget}){
@@ -267,13 +270,26 @@ export function SettingsDialog({page=false,initial}:{page?:boolean;initial?:Para
  const matching=Object.entries(presets).find(([,values])=>Object.entries(values).every(([key,v])=>cfg[key as keyof Settings]===v))?.[0]
  const quickPresets:[string,string][]=Object.keys(presets).map(n=>[n,tr(n)])
  if(!matching)quickPresets.unshift(['',tr('Personalizzato')])
- const maxContext=linked?serviceMaximum(linked):planned?planned.contextLimit??100000:Math.min(100000,selected?.context||100000)
+ // A larger choice prepares a new Basalt launch. It must not be sent to
+ // the currently loaded process as a per-request setting.
+ const managed=linked?.managed&&linked.engine==='Basalt'&&!linked.cloud&&linked.model===basalt?.name?basalt:undefined
+ const resident=serviceMaximum(linked)
+ const modelMaximum=managed?.modelContext??managed?.contextLimit
+ const launchMaximum=launchSizes[launchSizes.length-1]
+ const maxContext=managed?modelMaximum??resident:
+   linked?resident:planned?planned.modelContext??planned.contextLimit??launchMaximum:
+   Math.min(contextCeiling,selected?.context||contextCeiling)
  const maxReply=responseMaximum(Number.isFinite(cfg.context)?cfg.context:512)
  const limits=[['context','Contesto',512,maxContext],['limit','Limite risposta',1,maxReply],['temperature','Temperatura',0,2]] as const
  const invalid=limits.find(([key,,min,max])=>!Number.isFinite(cfg[key])||cfg[key]<min||cfg[key]>max||
    (key!=='temperature'&&!Number.isSafeInteger(cfg[key])))
  const issue=linked&&Number.isSafeInteger(cfg.context)&&Number.isSafeInteger(cfg.limit)&&serviceLimitError(linked,cfg)
- const problem=invalid&&[issue?tr(issue):tr(invalid[1]),tr(invalid[0]==='temperature'
+ const tooLarge=!!managed&&Number.isSafeInteger(cfg.context)&&
+   cfg.context>resident&&cfg.context<=maxContext
+ const requested=tooLarge?launchSizes.find(size=>size>=cfg.context&&size<=maxContext):undefined
+ const problem=tooLarge?tr('Basalt è caricato con {loaded} token. Per usarne {next} serve un nuovo caricamento.',{
+   loaded:resident.toLocaleString(regional()),next:cfg.context.toLocaleString(regional())
+ }):invalid&&[issue?tr(issue):tr(invalid[1]),tr(invalid[0]==='temperature'
    ?'Inserisci un valore da {min} a {max}.':'Inserisci un numero intero da {min} a {max} token.',{
    min:invalid[2].toLocaleString(regional()),max:invalid[3].toLocaleString(regional())
  })].join(' · ')
@@ -315,24 +331,34 @@ export function SettingsDialog({page=false,initial}:{page?:boolean;initial?:Para
      </div>
      <small id={effortId}>{tr('Un livello più alto può richiedere più tempo.')}</small>
    </fieldset>}
+   <ContextSummary link={linked} planned={planned} modelMaximum={modelMaximum} settings={cfg}/>
    <details className="parameters-advanced" open={advanced||!!problem} onToggle={e=>expand(e.currentTarget.open)}>
      <summary aria-label={tr('Impostazioni avanzate')}>{tr('Impostazioni avanzate')}<small>{limits.map(([key,label])=>tr(label)+' '+cfg[key].toLocaleString(regional())).join(' · ')}</small></summary>
      <section className="parameters-sizes" role="group" aria-label={tr('Contesto rapido')}>
        {maxContext>=sizeSteps[0]&&<span aria-hidden="true">{tr('Contesto')}</span>}
        {sizeSteps.filter(n=>n<=maxContext).map(context=><Button key={context} className="small plain"
          aria-pressed={cfg.context===context} hint={tr('{count} token',{count:context.toLocaleString(regional())})}
-         onClick={()=>set({context})}>{context/1024}K</Button>)}
+         onClick={()=>set({context})}>{context===1048576?'1M':context===100000?'100K':context/1024+'K'}</Button>)}
      </section>
      <div>
        {limits.map(([k,label,min,max])=>
        <Field label={tr(label)} key={k}><input type="number" aria-label={tr(label)}
          aria-invalid={invalid?.[0]===k||undefined} aria-describedby={invalid?.[0]===k?issueId:k==='context'?contextId:undefined}
          value={Number.isFinite(cfg[k])?cfg[k]:''} min={min} max={max} step={k==='temperature'?'any':1}
-         onChange={e=>set({[k]:e.currentTarget.valueAsNumber})}/><small>{tr(fieldHints[k])}</small></Field>)}
+         onChange={e=>set({[k]:e.currentTarget.valueAsNumber})}/><small>{tr(k==='context'&&linked?.managed?'Contesto per richiesta':fieldHints[k])}</small></Field>)}
      </div>
      {linked&&<small data-service-limits-hint="">{tr('I limiti di contesto e risposta valgono per questa connessione.')}</small>}
    </details>
    {problem&&<small id={issueId} role="alert">{problem}</small>}
+   {tooLarge&&<section className="context-recovery">
+     <Button data-use-resident="" className="small" onClick={()=>set({context:resident})}>
+       {tr('Usa {count} adesso',{count:resident.toLocaleString(regional())})}
+     </Button>
+     {basalt&&requested&&<Button data-prepare-window="" className="small" onClick={()=>prepareWindow(s,basalt,requested)}>
+       {tr('Prepara {count} all’avvio',{count:requested.toLocaleString(regional())})}<ArrowRight size={15}/>
+     </Button>}
+     {basalt&&requested&&<small>{tr('Apri le impostazioni di avvio senza fermare il modello. Le modifiche non applicate andranno perse.')}</small>}
+   </section>}
    <Field label={tr("Istruzioni")}><textarea rows={2} aria-label={tr("Istruzioni personalizzate")} maxLength={4000} value={cfg.instructions} onChange={e=>set({instructions:e.target.value})} placeholder={tr("Per esempio, spiega ogni passaggio con un esempio.")}/></Field>
    <div className="parameters-scope">
      <small>{tr('Dalla prossima risposta in')} <bdi>{localTitle(getProject(s).name)}</bdi></small>

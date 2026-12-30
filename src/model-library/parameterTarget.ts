@@ -17,8 +17,10 @@ function basaltInfo(s: State, manager?: Managed) {
   const item = status.choices.find(row => row.id === id)
   if (!item || (link && item.name !== link.model)) return
   return {
-    name: item.name, bytes: item.bytes,
-    contextLimit: item.hybrid ? item.contextLimit : undefined,
+    id:item.id, name: item.name, bytes: item.bytes,
+    generation:status.live?.generation,
+    modelContext:item.modelContext,
+    contextLimit: item.contextLimit,
     residentContext: status.ready ? status.context : undefined,
   }
 }

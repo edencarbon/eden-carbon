@@ -6,10 +6,12 @@ Apri il progetto in cui vuoi lavorare. Per gestire Basalt da EDEN servono il mot
 
 ## Installa Basalt
 
+La versione locale di sviluppo EDEN Carbon 0.5.17 richiede **Basalt 0.12.0**. Le versioni precedenti restano nelle loro cartelle. Installa il nuovo motore da **Componenti**. I file dei modelli rimangono nel profilo corrente.
+
 Il motore gestito richiede Windows x64 e una GPU NVIDIA Blackwell con Compute 12.0. EDEN controlla i requisiti hardware quando avvii il motore.
 
 1. Apri **Componenti → Motori → Basalt**. Per chat, agenti e NOCA lascia selezionato **Gestito da EDEN**.
-2. Apri **Dettagli** per controllare dimensioni, origine, licenza e hash SHA-256 di ogni file. Il gruppo comprende le librerie CUDA e FFmpeg. Driver e modelli sono separati. Se hai già i file originali, scegli **Importa cartella**.
+2. Apri **Dettagli** per controllare dimensioni, origine, licenza e impronta SHA-256 dei **19 archivi**. Il gruppo comprende le librerie CUDA e FFmpeg. Driver e modelli sono separati. Se hai già i file originali, scegli **Importa cartella**.
 3. Premi **Scarica e configura**. Con un solo clic autorizzi EDEN a scaricare i file mancanti, verificare tutti i pacchetti e installare Basalt nel profilo corrente. Se tutti i file sono già presenti, premi **Verifica e installa**. Il motore resta spento. Puoi cambiare pagina restando nel progetto e nella chat correnti. **Interrompi** ferma la configurazione e conserva i file completati.
 4. Scegli **Gestisci Basalt**. Se l’elenco è vuoto, con la rete abilitata scegli **Cerca modelli Basalt**. Leggi la scheda del modello e la licenza prima di scaricarlo.
 
@@ -24,14 +26,16 @@ Se nella Home compare **Modello da avviare**, il nome indicato è quello scelto 
 3. Con Basalt fermo, scegli **Ripara file temporanei → Sposta e verifica**. EDEN sposta quei file in una cartella separata sotto `Componenti`, poi ricontrolla il motore. Il nome della cartella inizia con `Basalt-cache-`. EDEN non cancella né scarica file e lascia intatti i modelli.
 4. Se la verifica riesce, apri **Gestisci Basalt**. Controlla il progetto e il modello, poi premi **Avvia e collega Basalt**. La riparazione lascia il motore spento.
 
+Se EDEN segnala un’installazione incompleta, premi **Apri cartella Componenti** e sposta al sicuro la cartella `Basalt-0.12.0` e il file `Basalt-0.12.0.manifest.json`, se presenti. Premi **Aggiorna** e ricontrolla i dettagli dell’installazione. Lascia al loro posto le versioni precedenti.
+
 ## Collega il modello
 
 1. Apri **Strumenti → Modelli e servizi → Connessioni → Basalt sul PC** e seleziona un modello. Puoi anche selezionare un file in **Model Hub → Installati** e scegliere **Apri Basalt con questo modello**. Apri **Ragionamento e impostazioni di avvio** per controllare contesto, richieste parallele e ragionamento.
-   - Nell’anteprima 0.5.16 il profilo per **[Mistral 5 Nano MXFP4](MODELS.md#mistral-5-nano-mxfp4-su-windows)** è ancora in fase di verifica. Con Basalt 0.11.0 su Windows il profilo **GPU + RAM** usa un contesto fisso di 8K e gestisce una richiesta alla volta. Apri **Memoria e dettagli del modello** per controllare RAM e VRAM.
+   - Per [Mistral 5 Nano MXFP4](MODELS.md#mistral-5-nano-mxfp4-su-windows) apri **Memoria e dettagli del modello** e verifica RAM e VRAM disponibili. Il profilo **GPU + RAM** gestisce una richiesta alla volta. Scegli il contesto prima del caricamento. All’avvio manuale EDEN propone **100.000 token**. Il massimo selezionabile è **1M** (1.048.576 token). In Chat puoi ridurre il contesto per richiesta mantenendo il modello in memoria.
 2. Scegli **Avvia e collega Basalt**. EDEN verifica motore, modello, memoria disponibile e temperatura della GPU. Mantieni aperto il progetto fino a quando leggi **Chat collegata**. Se la memoria non basta, chiudi le app inutilizzate e aggiorna lo stato di Basalt. Per i modelli con parametri regolabili puoi anche ridurre il contesto o le richieste parallele.
    - Durante l’avvio EDEN mostra il tempo trascorso e la fase corrente. Le quattro fasi sono **Verifica del motore**, **Verifica del file del modello**, **Caricamento del modello** e **Attesa della connessione**.
    - Solo durante la verifica del file del modello, la barra mostra i byte effettivamente letti rispetto alla dimensione del file. Quando la barra è piena, restano il caricamento e la connessione.
-3. Scegli **Apri chat**. Prova a scrivere “Suggeriscimi due modi per organizzare gli appunti di studio”. Controlla l’anteprima prima dell’invio. Per le richieste successive, **Usa la cronologia** include gli scambi recenti che entrano nel contesto. L’anteprima mostra il testo che riceve il modello.
+3. Scegli **Apri chat**. Prova a scrivere “Suggeriscimi due modi per organizzare gli appunti di studio”. Controlla bozza e allegati prima di premere **Invio**. Nella versione locale 0.5.17, i normali messaggi di chat arrivano direttamente al modello collegato e gestito da EDEN. **Usa la cronologia** include gli scambi recenti che entrano nel contesto. Per escluderli puoi disattivarla per un invio. I server manuali e le API cloud richiedono ancora anteprima e conferma.
 4. Per ritrovare il modello pronto, torna in **Connessioni → Basalt sul PC**. In **Avvio automatico e altre azioni** attiva **Carica il modello quando apri EDEN con questo progetto**. L’opzione usa la GPU all’apertura. Parte disattivata, vale per il progetto selezionato e si disattiva se il caricamento automatico fallisce. Le copie ripristinate non avviano il modello da sole.
 
 Se un tentativo manuale fallisce e vedi **Avvio automatico con la configurazione precedente**, EDEN conserva le impostazioni già approvate. Per sostituirle, carica il modello con le opzioni desiderate e riattiva l’avvio automatico.

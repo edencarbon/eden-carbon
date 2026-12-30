@@ -322,6 +322,29 @@ export async function chatLayoutScenario(page,expect,problems,capture){
   await expect(mode).toHaveAttribute('title',/Open Tools/)
   await expect(page.locator('.easy-bar')).toBeVisible()
   await capture(page,'chat-layout-light')
+  // The earlier reply keeps its own measured counts after switching to
+  // another model. The same details must be available in Essential mode.
+  async function checkReuse(lang){
+    const trigger=page.locator('[data-chat-seq="1"] [data-managed-usage]')
+    await trigger.click()
+    const detail=page.locator('dialog[open] [data-prompt-reuse]')
+    const fmt=n=>n.toLocaleString(lang)
+    await expect(detail).toContainText(fmt(1234))
+    await expect(detail).toContainText(fmt(2345))
+    await expect(page.locator('dialog[open] [data-reasoning-tokens]')).toContainText('75')
+    if(lang==='it'){
+      await expect(detail).toContainText('Token del prompt riutilizzati')
+      await capture(page,'chat-usage-small')
+    }
+    if(lang==='en')await capture(page,'chat-usage-light')
+    assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+    await page.locator('.messages').evaluate(el=>{el.scrollTop=el.scrollHeight})
+    await box.focus()
+    await ready()
+  }
+  await checkReuse('en')
   // The essential HUD used to clamp both views to 67rem on large windows.
   // Verify the actual transcript and composer, beyond hiding the shelf.
   const essential=await fit(1920,1080)
@@ -344,6 +367,7 @@ export async function chatLayoutScenario(page,expect,problems,capture){
   for(const [name,lang] of [['de','de'],['fr','fr'],['es','es'],['leaf','it']]){
     await variant(name,lang)
     for(const [w,h] of [[1440,900],[1100,720],[760,740],[410,740],[360,720]])await fit(w,h)
+    await checkReuse(lang)
     await expect(box).toHaveValue(draft)
   }
   await fit(1366,768)

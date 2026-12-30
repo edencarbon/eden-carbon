@@ -172,3 +172,38 @@
   .parameters-effort input:checked + span { border: 2px solid Highlight }
   .parameters-effort input:focus-visible + span { outline-color: Highlight }
 }
+
+.context-summary {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  min-width: 0;
+  gap: .6rem 1rem;
+  padding: .8rem .9rem;
+  border: 1px solid var(--line);
+  background: var(--tile);
+  border-radius: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+.context-summary > div { display:grid; gap:.2rem; min-width:0; overflow-wrap:anywhere }
+.context-summary span { color:var(--dim); font-size:.86rem }
+.context-summary > :is(.context-allocation,small,:first-child:last-child) { grid-column:1/-1 }
+.context-summary > .context-allocation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap:.35rem .7rem;
+}
+.context-breakdown { display:flex; flex:1 0 100%; background:var(--line); height:.34rem; border-radius:1rem; overflow:hidden }
+.context-breakdown i { background:var(--dim) }
+.context-breakdown i+i { background:var(--accent); border-inline-start:1px solid var(--tile) }
+.context-recovery { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem }
+.context-recovery small { flex:1 0 100% }
+.context-recovery button { max-width:100%; white-space:normal; overflow-wrap:anywhere }
+@container parameters (width < 32rem) {
+  .context-summary { gap:.5rem }
+}
+.context-summary > div:first-child:has(+ .context-allocation) { grid-column:1/-1 }
+.context-summary > div:has(+ small) { grid-column: 1/-1 }
+.context-summary strong { font-weight:580 }
+.context-summary > .context-allocation { border-top:1px solid var(--line); padding-top:.55rem }

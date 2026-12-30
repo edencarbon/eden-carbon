@@ -1,6 +1,6 @@
 # Chat, profiles and local models
 
-EDEN Carbon 0.5.16 · [Italiano](CHAT-AND-PROFILES.it.md) · [First steps](FIRST-STEPS.md) · [Controls and shortcuts](HUD.md#english)
+EDEN Carbon 0.5.17 · [Italiano](CHAT-AND-PROFILES.it.md) · [First steps](FIRST-STEPS.md) · [Controls and shortcuts](HUD.md#english)
 
 ## Open EDEN without starting a model
 
@@ -105,8 +105,8 @@ For typed messages, the history choice applies to **one send**. It resets after 
 | Destination | Earlier messages |
 |---|---|
 | Built-in GGUF | **Use chat history** starts on. EDEN includes the most recent complete exchanges that fit the model’s context. |
-| Basalt managed by EDEN | History starts on. Expand **Context to send** in the preview to check the selected exchanges and instructions. |
-| Manually connected service, including Basalt | Automatic history is off. Review the current message and any attachments you chose before confirming. |
+| Basalt managed by EDEN | History starts on. In the local 0.5.17 development build, **Send** goes directly to the model on this PC. Check your draft, attachments and **Use chat history** first. Version 0.5.16 shows a preview. |
+| Manually connected service, including Basalt | Automatic history is off. Review the message and attachments in the preview and confirm each send. |
 | Cloud API | History starts off. **Include up to 8 earlier messages** adds up to four complete exchanges. Review the text, including any earlier local replies, before confirming. |
 
 History uses completed questions and answers and leaves out old attachment files. Anything you attach explicitly goes with the current request even when history is off. A note supplies its text. An attached chat supplies up to eight recent exchanges from that project. To highlight a detail from far back, quote it in your message.
@@ -114,6 +114,8 @@ History uses completed questions and answers and leaves out old attachment files
 ## Adjust context and thinking effort
 
 Open **Parameters → Project settings → Advanced settings** in **Chat**. **Context** is the space shared by instructions, previous exchanges, the message, attachments and the reply. A smaller **Response limit** can leave room for more history. Basalt uses a conservative size estimate, so it may include fewer exchanges than a GGUF with the same context setting.
+
+For managed Basalt, **Context per request** can use up to the window you chose when loading the model. **Response limit** caps the reply within that space. You can adjust both in Chat while the model stays loaded. To increase the loaded window, follow the [Mistral 5 Nano setup steps](MODELS.md#mistral-5-nano-mxfp4-on-windows) for that profile.
 
 When supported by EDEN-managed Basalt, choose **Thinking effort** beside the message box, select an available level and choose **Apply**. **Low** favors speed. Higher levels can take longer. **Maximum** appears only on compatible models.
 

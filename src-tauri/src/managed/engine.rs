@@ -30,7 +30,7 @@ mod startup_tests;
 mod unload_tests;
 
 const MIB: u64 = 1024 * 1024;
-const MAX_HOST_MIB: u64 = 26624;
+const DENSE_HOST_MIB: u64 = 26624;
 const GPU_MEMORY_UNKNOWN: &str = "Dati sulla memoria GPU non disponibili";
 const PORT_UNAVAILABLE: &str = "Impossibile riservare la porta locale per Basalt";
 const SERVICE_UNAVAILABLE: &str = "Avvio del servizio non disponibile";
@@ -112,11 +112,11 @@ impl Drop for Resident {
     }
 }
 
-fn bound(group: &OwnedHandle, hybrid: bool) -> Result<()> {
+fn bound(group: &OwnedHandle, hybrid: bool, max_host_mib: u64) -> Result<()> {
     let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
     limits.BasicLimitInformation.LimitFlags =
         JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_JOB_MEMORY;
-    limits.JobMemoryLimit = (MAX_HOST_MIB * MIB) as usize;
+    limits.JobMemoryLimit = (max_host_mib * MIB) as usize;
     let rate = JOBOBJECT_CPU_RATE_CONTROL_INFORMATION {
         ControlFlags: JOB_OBJECT_CPU_RATE_CONTROL_ENABLE | JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP,
         Anonymous: JOBOBJECT_CPU_RATE_CONTROL_INFORMATION_0 {
@@ -143,10 +143,14 @@ fn bound(group: &OwnedHandle, hybrid: bool) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn guard(s: &Service, required: Option<u64>) -> Result<()> {
+pub(super) fn guard(s: &Service, required: Option<u64>, hybrid: bool) -> Result<()> {
     let initial = required.is_some();
     let host = if initial {
         super::hybrid::HOST_START_MIB
+    } else if hybrid {
+        // Basalt first trims its own caches at HOST_RESERVE_MIB. Leave
+        // space for this recovery before EDEN's last-resort shutdown.
+        super::hybrid::WATCHDOG_MIB
     } else {
         16 * 1024
     };
@@ -245,10 +249,8 @@ fn command(root: &Path, candidate: &Candidate, plan: &Plan, model: &LocalModel) 
             "dynamic",
             "--spec",
             &candidate.spec().to_string(),
-            // Share a small pinned host pool across all slots. No reduction
-            // to the context length, precision, or reply budget.
             "--checkpoint-pool-mib",
-            "512",
+            &candidate.checkpoint_mib().to_string(),
             "--vram-reserve-mib",
             &super::RESERVE.to_string(),
             "--image-remote-only",
@@ -301,7 +303,7 @@ pub(super) fn start(
         super::hybrid::check(plan)?;
     }
     let estimate = item.required(plan);
-    guard(s, Some(estimate))?;
+    guard(s, Some(estimate), item.hybrid)?;
     let mut files = verify_input(&keep, RUNTIME_FAILED, |check| {
         verified(&s.root, BASALT, &[PYTHON, EXE], check)
     })?;
@@ -319,7 +321,14 @@ pub(super) fn start(
         item.lock(check, &progress)
     })?);
     s.managed.set_phase(generation, Phase::Loading);
-    guard(s, Some(estimate))?;
+    guard(s, Some(estimate), item.hybrid)?;
+    let max_host_mib = if item.hybrid {
+        let available = memory::usable_mib()
+            .context("Memoria di sistema insufficiente per avviare o mantenere il motore")?;
+        super::hybrid::host_limit_mib(available)?
+    } else {
+        DENSE_HOST_MIB
+    };
     let held = TcpListener::bind((Ipv4Addr::LOCALHOST, 8082))
         .or_else(|_| TcpListener::bind((Ipv4Addr::LOCALHOST, 0)))
         .map_err(|_| anyhow!(PORT_UNAVAILABLE))?;
@@ -350,7 +359,7 @@ pub(super) fn start(
     // The launcher blocks on an inherited pipe. Only after admission to our
     // kill-on-close job may it receive a secret and start the CUDA process.
     let group = crate::runtime::child_group(&running.child)?;
-    bound(&group, item.hybrid)?;
+    bound(&group, item.hybrid, max_host_mib)?;
     running.group = Some(group);
     ensure!(keep(), "Avvio annullato");
     let mut pipe = running.child.stdin.take().context(SERVICE_UNAVAILABLE)?;
@@ -367,14 +376,24 @@ pub(super) fn start(
     while start.elapsed() < Duration::from_secs(if item.hybrid { 240 } else { 150 }) {
         ensure!(keep(), "Avvio annullato");
         check_launcher(running.child.try_wait())?;
-        guard(s, None)?;
+        guard(s, None, item.hybrid)?;
         if crate::loopback::listener(running.model.port, running.model.pid).is_ok() {
             s.managed.set_phase(generation, Phase::Connecting);
             let ready = rt.block_on(async {
-                tokio::time::timeout(Duration::from_secs(2), transport::ready(&running.model)).await
+                tokio::time::timeout(
+                    Duration::from_secs(2),
+                    transport::ready(&running.model, plan.context),
+                )
+                .await
             });
-            if matches!(ready, Ok(Ok(true))) && keep() {
-                return Ok(running);
+            match ready {
+                Ok(Ok(transport::Readiness::Ready)) if keep() => return Ok(running),
+                Ok(Ok(transport::Readiness::WrongContext)) => {
+                    bail!(
+                        "Basalt ha segnalato una finestra di contesto diversa da quella richiesta"
+                    );
+                }
+                _ => {}
             }
         }
         std::thread::sleep(Duration::from_millis(300));

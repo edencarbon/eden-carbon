@@ -1,0 +1,14 @@
+.conversation .author [data-reply-time] {
+  font-variant-numeric:tabular-nums;
+  line-height:1.4;
+  max-inline-size:100%;
+}
+.conversation .author span[data-reply-time] {
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+}
+.conversation .author [data-reply-time] [role=timer] {
+  white-space:nowrap;
+  min-inline-size:3.4ch;
+}

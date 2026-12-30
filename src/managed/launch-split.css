@@ -1,0 +1,102 @@
+/* Keep the saved launch and its disclosure in a single, wrapping-safe row. */
+.launch-split {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  min-width:0;
+  max-width:100%;
+  flex:0 1 auto;
+  gap:.5rem;
+  font-variant-numeric:tabular-nums;
+  scroll-margin-block:1rem;
+}
+.launch-split[data-open] { width:100%; flex-basis:100% }
+.launch-split-actions {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) max(2.4rem,36px);
+  align-items:stretch;
+  max-width:100%;
+}
+.launch-split[data-open]:not([data-picker])>.launch-split-actions { justify-self:end }
+.launch-split :is(.launch-split-actions,.launch-split-footer)>.button {
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.28;
+}
+.launch-split>.launch-split-actions>button.button:first-child {
+  border-start-end-radius:0;
+  border-end-end-radius:0;
+  gap:.46rem;
+}
+.launch-split>.launch-split-actions>button.button:last-child {
+  min-height:2.4rem;
+  width:100%;
+  padding-inline:0;
+  border-start-start-radius:0;
+  border-end-start-radius:0;
+  border-inline-start:1px solid color-mix(in srgb,currentColor 23%,transparent);
+}
+.launch-split-actions>.button:focus-visible { z-index:1; outline-offset:1px }
+.launch-split-actions .launch-split-count {
+  flex:none;
+  padding:.15rem .34rem;
+  background:color-mix(in srgb,currentColor 10%,transparent);
+  border-radius:.33rem;
+  font-size:.87em;
+  font-weight:600;
+  white-space:nowrap;
+}
+.launch-split-actions [aria-expanded=true]>svg { rotate:180deg }
+.launch-split-options {
+  container:launch-options / inline-size;
+  display:grid;
+  min-width:0;
+  gap:.7rem;
+  padding:.78rem;
+  border:1px solid var(--line);
+  border-radius:.78rem;
+  background:var(--tile);
+  text-align:start;
+  overflow-wrap:anywhere;
+}
+.launch-split-fields {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,9.1rem),1fr));
+  align-items:end;
+  gap:.65rem;
+}
+.launch-split-fields>* {
+  display:grid;
+  gap:.35rem;
+  font-size:.88rem;
+  color:var(--dim);
+}
+.launch-split-fields :is(.select,select,input) {
+  width:100%;
+  min-width:0;
+  min-height:2.45rem;
+  font-size:.96rem;
+}
+.launch-split-fields :is(select,input) { padding-block:.45rem; padding-inline-start:.6rem }
+.launch-split-options>small { color:var(--dim); font-size:.85rem; line-height:1.4 }
+.launch-split-footer {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-end;
+  gap:.4rem;
+}
+@container launch-options (width < 23rem) {
+  .launch-split-footer>.button { flex:1 1 auto; padding-inline:.56rem }
+}
+@container managed-row (width < 32rem) {
+  .managed-home .launch-split { flex:1 1 auto }
+}
+@container managed (width < 31rem) {
+  .managed-main .launch-split { width:100% }
+}
+@media (forced-colors:none) {
+  html[data-motion=on] .launch-split-options { animation:var(--eden-panel) }
+  html[data-motion=on] .launch-split-actions [aria-expanded]>svg { transition:rotate 175ms var(--eden-ease) }
+}

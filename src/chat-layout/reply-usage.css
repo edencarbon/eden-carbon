@@ -1,0 +1,23 @@
+.reply-usage {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:.52rem;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+  line-height:1.45;
+}
+.reply-usage>strong { font-weight:600 }
+.reply-usage [data-prompt-reuse] {
+  margin-block:.28rem;
+  padding-block:.8rem;
+  border-block:1px solid var(--line);
+}
+.reply-usage-track {
+  display:block;
+  overflow:hidden;
+  height:.38rem;
+  margin-block-start:.63rem;
+  border-radius:1rem;
+  background:var(--line);
+}
+.reply-usage-track>span { display:block; height:100%; background:var(--accent); border-radius:inherit }

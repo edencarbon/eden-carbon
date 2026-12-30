@@ -119,6 +119,88 @@ async function homeWave(page,expect,shell){
   await checkWaveCanvas(canvas,expect,false)
 }
 
+// Freeze the real transition rather than hoping that a timeout samples a
+// particular frame. The arrow turns inside a stationary, full-size panel.
+async function navigationMotion(page,expect,shell){
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await expect(page.locator('html')).toHaveAttribute('data-motion','on')
+  const steps=await shell.evaluate(async root=>{
+    const rail=root.querySelector('#hud-desktop-nav')
+    const button=root.querySelector('[data-hud-toggle]')
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+    function read(){
+      const box=el=>el.getBoundingClientRect()
+      const panel=button.querySelector('svg')
+      return {
+        rail:box(rail).width,
+        overflow:Math.max(rail.scrollWidth-rail.clientWidth,root.scrollWidth-root.clientWidth),
+        fixed:[panel,rail.querySelector('[data-view=home] svg'),rail.querySelector('.avatar'),
+          root.querySelector('.hud-brand'),root.querySelector('.goal-box')].map(el=>{
+            const {x,y,width,height}=box(el)
+            return [x,y,width,height]
+          }).flat(),
+        opacity:Number(getComputedStyle(panel).opacity),
+        angle:parseFloat(getComputedStyle(panel.querySelector('path:last-child')).rotate),
+      }
+    }
+    const steps=[]
+    for(let i=0;i<2;i++){
+      const before=read()
+      button.click()
+      await frame()
+      const transition=root.getAnimations().find(a=>a.transitionProperty==='--hud-unfold')
+      if(!transition)break
+      transition.pause()
+      transition.currentTime=transition.effect.getTiming().duration*.25
+      const during=read()
+      transition.finish()
+      await frame()
+      steps.push({before,during,after:read()})
+    }
+    return steps
+  })
+  assert.equal(steps.length,2,'Opening and closing the rail must both have intermediate frames')
+  for(const {before,during,after} of steps){
+    for(const key of ['rail','angle'])
+      assert.ok(during[key]>Math.min(before[key],after[key])&&during[key]<Math.max(before[key],after[key]),
+        key+' must interpolate '+[before[key],during[key],after[key]])
+    assert.ok(during.overflow<=1,'Horizontal overflow during the rail transition')
+    assert.equal(during.opacity,1,'The toggle frame disappeared')
+    for(const sample of [during,after])sample.fixed.forEach((value,i)=>{
+      assert.ok(Math.abs(value-before.fixed[i])<=.5,'Control '+i+' moved by '+(value-before.fixed[i]))
+    })
+  }
+  const toggle=shell.locator('[data-hud-toggle]')
+  await toggle.press('Enter')
+  await expect(toggle).toHaveAttribute('aria-expanded','false')
+  await page.keyboard.press('Control+Shift+b')
+  await expect(toggle).toHaveAttribute('aria-expanded','true')
+  await expect.poll(()=>shell.locator('#hud-desktop-nav').evaluate(el=>el.getBoundingClientRect().width))
+    .toBe(steps[0].before.rail)
+  await navigateTo(page,'settings')
+  const current=page.locator('#hud-desktop-nav [data-view=settings]')
+  await expect(page.locator('.view-settings>main')).toHaveCSS('animation-name','eden-view')
+  assert.ok(await current.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--hud-marker-y'))<0),
+    'The marker should approach from the previous link')
+  await navigateTo(page,'home')
+  await expect(shell.locator('main')).toHaveCSS('animation-name','eden-view')
+  const home=shell.locator('#hud-desktop-nav [data-view=home]')
+  assert.ok(await home.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--hud-marker-y'))>0))
+  await page.setViewportSize({width:790,height:800})
+  await expect(shell).toHaveAttribute('data-hud-layout','drawer')
+  await toggle.press('Enter')
+  await expect(page.locator('dialog[open] #hud-drawer-nav')).toHaveCSS('animation-name','eden-drawer')
+  await page.keyboard.press('Escape')
+  await expect(toggle).toBeFocused()
+  await page.setViewportSize({width:1440,height:1000})
+  await expect(shell).toHaveAttribute('data-hud-layout','expanded')
+  assert.equal(await shell.evaluate(el=>el.getAnimations().some(a=>a.transitionProperty==='--hud-unfold')),false,
+    'Returning from the drawer is not a request to animate the desktop preference')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(page.locator('html')).toHaveAttribute('data-motion','off')
+  await expect(shell.locator('main')).toHaveCSS('animation-name','none')
+}
+
 // Normal synthetic Home. Compare the same controls before and after the
 // desktop rail changes width, independently at each viewport size.
 export async function railAlignmentScenario(page,expect,problems,capture){
@@ -185,6 +267,7 @@ export async function railAlignmentScenario(page,expect,problems,capture){
   await measure('expanded',1180)
   for(const [width,height] of [[1440,1000],[1110,800],[2560,1392]]){
     await page.setViewportSize({width,height})
+    if(width===1440)await navigationMotion(page,expect,shell)
     const baseline=await measure('expanded',width)
     if(width===1440)await capture(page,'rail-expanded')
     for(const layout of ['icons','expanded']){

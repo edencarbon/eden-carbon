@@ -50,7 +50,7 @@ export function marker(s:Snapshot|null) {
   if (!s || !m || !id(s.profile.id) || s.connection?.active || !id(m.project) || !id(m.chat) || !id(m.through) ||
       m.project!==s.project || m.chat!==s.chat || !Number.isSafeInteger(m.revision) || m.revision<0 ||
       typeof m.estimated!=='boolean' || typeof m.revoked!=='boolean' ||
-      !Number.isSafeInteger(m.capacity) || m.capacity<512 || m.capacity>100_000 ||
+      !Number.isSafeInteger(m.capacity) || m.capacity<512 || m.capacity>2_147_483_647 ||
       !Number.isSafeInteger(m.used) || 4*m.used<3*m.capacity || m.used>m.capacity) return
   if (m.tailJob!==undefined) return afterFailure(s,m) ? m : undefined
   const last = s.messages.at(-1)

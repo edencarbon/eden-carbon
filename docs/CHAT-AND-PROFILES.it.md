@@ -1,6 +1,6 @@
 # Chat, profili e modelli locali
 
-EDEN Carbon 0.5.16 · [English](CHAT-AND-PROFILES.md) · [Primi passi](FIRST-STEPS.it.md) · [Guida ai comandi](HUD.md#italiano)
+EDEN Carbon 0.5.17 · [English](CHAT-AND-PROFILES.md) · [Primi passi](FIRST-STEPS.it.md) · [Guida ai comandi](HUD.md#italiano)
 
 ## Apri EDEN senza avviare un modello
 
@@ -105,8 +105,8 @@ Quando scrivi, la scelta sulla cronologia vale per **un solo invio**. Dopo l’i
 | Destinazione | Messaggi precedenti |
 |---|---|
 | GGUF integrato | **Usa la cronologia** è selezionato per impostazione predefinita. EDEN include gli scambi completi più recenti che entrano nel contesto. |
-| Basalt gestito da EDEN | La cronologia è già attiva. Espandi **Contesto da inviare** nell’anteprima per leggere gli scambi scelti e le istruzioni. |
-| Servizio collegato manualmente, incluso Basalt | La cronologia automatica è disattivata. Verifica il messaggio e gli allegati che hai scelto prima di confermare. |
+| Basalt gestito da EDEN | La cronologia è già attiva. Nella versione locale di sviluppo 0.5.17, **Invia** manda il messaggio direttamente al modello sul PC. Controlla prima bozza, allegati e **Usa la cronologia**. La 0.5.16 mostra un’anteprima. |
+| Servizio collegato manualmente, incluso Basalt | La cronologia automatica è disattivata. Controlla messaggio e allegati nell’anteprima e conferma ogni invio. |
 | API cloud | La cronologia è disattivata per impostazione predefinita. **Includi fino a 8 messaggi precedenti** aggiunge fino a quattro scambi completi. Prima di confermare, controlla il testo e le eventuali risposte dei modelli locali. |
 
 La cronologia usa domande e risposte completate ed esclude i file allegati in passato. Gli allegati scelti per la richiesta corrente entrano nel contesto anche con la cronologia disattivata. Se alleghi una nota invii il suo testo. Se alleghi una chat dello stesso progetto invii fino a otto scambi recenti. Per richiamare un dettaglio lontano, citalo nel messaggio.
@@ -114,6 +114,8 @@ La cronologia usa domande e risposte completate ed esclude i file allegati in pa
 ## Regola contesto e ragionamento
 
 In **Chat** apri **Parametri → Parametri del progetto → Impostazioni avanzate**. Il **Contesto** è lo spazio condiviso fra istruzioni, scambi precedenti, messaggio, allegati e risposta. Ridurre il **Limite risposta** può lasciare più spazio alla cronologia. Basalt usa una stima prudente della dimensione del testo, quindi può includere meno scambi di un GGUF a parità di contesto.
+
+Con Basalt gestito, **Contesto per richiesta** può arrivare fino alla finestra scelta al caricamento. **Limite risposta** stabilisce quanto può occupare la risposta in quello spazio. Puoi regolare entrambi in Chat lasciando il modello in memoria. Se usi [Mistral 5 Nano](MODELS.md#mistral-5-nano-mxfp4-su-windows), trovi nella guida del modello i passaggi per caricarlo con una finestra più ampia.
 
 Se il modello Basalt gestito da EDEN lo supporta, premi **Ragionamento** vicino al campo del messaggio, scegli un livello e premi **Applica**. **Basso** privilegia la rapidità. I livelli più alti possono richiedere più tempo. **Massimo** compare solo con i modelli compatibili.
 

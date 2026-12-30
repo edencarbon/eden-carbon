@@ -161,7 +161,7 @@ export function readGraph(input: unknown): Graph {
     g.schemaVersion !== 1 ||
     !Number.isInteger(g.context) ||
     g.context < 512 ||
-    g.context > 100000 ||
+    g.context > 2_147_483_647 ||
     !Array.isArray(g.nodes) ||
     !Array.isArray(g.edges) ||
     g.nodes.length > 128 ||

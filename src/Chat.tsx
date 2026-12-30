@@ -1,5 +1,6 @@
 import {DeleteChat} from './chat-layout/DeleteChat'
 import {draftOverflow} from './chat-layout/draftBuffer'
+import {replyUsageDetails} from './chat-layout/ReplyUsageDetails'
 import {Proposal,tool} from './assistant/Proposal'
 import {WindowsChat} from './assistant/WindowsChat'
 import {windowsIntent,type WindowsIntent} from './assistant/windows'
@@ -19,10 +20,11 @@ import {loadText} from './chat-layout/loadText'
 import {ConfigBar,FocusModelPicker,ProjectRows,effortTitle,effortName} from './controls'
 import {ModelSetup} from './ModelSetup'
 import {useChatViewport} from './useChatViewport'
-import {api,change,go,open,notify,getChat,getModel,useStateData,chunks,activeChat,action,attempt,current,route,fail,kilo,date,formatBytes,statusLabel,newChat,writeDraft} from './client'
+import {api,change,go,open,notify,getChat,getModel,useStateData,chunks,activeChat,action,attempt,current,route,stopping,fail,kilo,date,formatBytes,statusLabel,newChat,writeDraft} from './client'
 import {Button,Mark,Empty,Dialog,Help} from './ui'
 import {ChatShelf} from './chat-layout/ChatShelf'
 import {ChatFind,type LiveMatch} from './chat-layout/ChatFind'
+import {ReplyClock,ThoughtTime} from './chat-layout/ReplyClock'
 import {projectPassage,reveal} from './chat-layout/findRanges'
 import {messageQuery,searchAgain} from './library/historySearch'
 import {chatCaption,chatPositions} from './chat-layout/chatTitles'
@@ -35,6 +37,7 @@ import {MemoryButton} from './model-memory'
 import {ChatDestination,checkTarget,chooseChatModel,regenerateLocal,reviewLocalSend} from './model-memory/chatChoice'
 import {acceptChoice,confirmedFields,pendingSwitch,type Switch} from './model-memory/chatSession'
 import {useManaged,type Managed} from './managed/useManaged'
+import {managedSession} from './agents-guide/routing'
 import {parameterTarget} from './model-library/parameterTarget'
 import {Maximize2,Minimize2,PanelLeftClose,PanelLeftOpen,SquarePen,Folder,BrainCircuit,ArrowDown,ArrowLeft,Search,Box,UnfoldVertical} from 'lucide-react'
 import {searchCommands,runCommand,exportChat,serviceAction} from './registry'
@@ -67,7 +70,7 @@ function ResponseMetrics({meta:m}:{meta:Message['meta']}){
  if(m.external){
   const show=()=>open('help',{
     title:tr('Risposta del servizio'),
-    text:[m.backend,m.model,
+    text:replyUsageDetails(m)??[m.backend,m.model,
      m.ttft!=null&&tr('Primo testo dopo {first} ms · Durata {total} ms.',{first:number(m.ttft),total:number(m.duration)}),
      tr('Token comunicati dal servizio · input {input} · output {output}',{input:number(m.prompt),output:number(m.output)}),
      (!!m.cacheRead||!!m.cacheWrite)&&tr('Token della cache · lettura {read} · scrittura {write}',{read:number(m.cacheRead),write:number(m.cacheWrite)}),
@@ -76,7 +79,8 @@ function ResponseMetrics({meta:m}:{meta:Message['meta']}){
      m.cloud&&tr('Costo API')+' · '+tr('Non disponibile')
     ].filter(Boolean).join(' · ')
   })
-  return <Button className="plain small" hint={tr('Metriche della risposta del servizio')} onClick={show}>{[m.backend,m.estimated?tr('Stima'):'',count(m.budgetTokens??m.total)].filter(Boolean).join(' · ')}</Button>
+  return <Button className="plain small" aria-haspopup="dialog" data-managed-usage={m.managed||undefined}
+    hint={tr('Metriche della risposta del servizio')} onClick={show}>{[m.backend,m.estimated?tr('Stima'):'',count(m.budgetTokens??m.total)].filter(Boolean).join(' · ')}</Button>
  }
  if(m.total==null)return null
  const show=()=>open('help',{
@@ -92,12 +96,12 @@ function ResponseMetrics({meta:m}:{meta:Message['meta']}){
 // A token should update only its streaming reply. Completed Markdown can
 // also be reused across snapshots and draft saves within the same locale.
 const AnswerText=memo(RichText)
-function StreamingReply({jobId,m,follow}:{jobId?:string;m:Message;follow:()=>void}){
+function StreamingReply({jobId,m,follow,chat}:{jobId?:string;m:Message;follow:()=>void;chat:string}){
  const output=useSyncExternalStore(chunks.subscribe,()=>(jobId&&chunks.get()[jobId])||(m.status==='queued'?'':m.text))
  useLayoutEffect(follow,[follow,output])
  return <>
    <div className="author"><Mark size={23}/>EDEN Carbon
-     <span className="muted loading" role="status"><LoaderCircle size={16} className="spin"/>{m.status==='queued'&&!output?tr("Preparazione…"):tr("Generazione…")}</span>
+     <ReplyClock job={jobId} chat={chat} message={m.id} started={/\S/.test(output)} queued={m.status==='queued'}/>
    </div>
    <div className="stream">{/^\s*EDEN(?::|$)/.test(output)?tr('Scelta dello strumento…'):output}<span className="cursor"/></div>
  </>
@@ -108,17 +112,19 @@ const Bubble=memo(function Bubble({m,last,recover,read,grant,dismiss,follow}:{gr
  if(m.role==='user')return <article className="bubble user" data-chat-seq={m.seq}><div>{m.text}</div>{m.meta.refs?.map(a=><small key={a.id}><bdi>{referenceName(a.name)}</bdi></small>)}{recover&&<EditRequest open={recover}/>}</article>
  const generating=['queued','streaming'].includes(m.status)
  const job=generating||last?s.jobs.find(j=>j.spec.message===m.id):undefined
- const output=m.text
+ const thinkingOnly=m.meta.thinkingOnly&&!m.text.trim()
+ const output=thinkingOnly?'':m.text
  return <article className="bubble assistant" data-chat-seq={m.seq}>
-  {generating?<StreamingReply m={m} jobId={job?.id} follow={follow}/>:<>
-   <div className="author"><Mark size={23}/>EDEN Carbon</div>
+  {generating?<StreamingReply m={m} jobId={job?.id} follow={follow} chat={s.chat}/>:<>
+   <div className="author"><Mark size={23}/>EDEN Carbon<ThoughtTime ms={m.meta.thinkingMs}/></div>
+   {thinkingOnly&&<small>{tr('Nessun testo di risposta. Prova ad aumentare il limite della risposta.')}</small>}
    {m.status==='done'&&tool(m.meta.edenTool)?<>
      <small>{tr('Proposta di EDEN')} · {tr(tool(m.meta.edenTool)!.name)}</small>
      {last&&grant&&<Proposal key={grant.id} message={m} grant={grant} dismiss={dismiss}/>}
    </>:output&&<AnswerText key={s.profile.locale} text={output}/>}
   </>}
- {m.status!=='done'&&!generating&&<p className="callout"><AlertCircle size={18}/>{m.meta.reason?tr(m.meta.reason):statusLabel(m.status)}</p>}
- {m.meta.finish==='length'&&<small>{tr("Raggiunto il limite della risposta. Puoi aumentarlo da Limiti.")}</small>}
+ {m.status!=='done'&&!generating&&!thinkingOnly&&<p className="callout"><AlertCircle size={18}/>{m.meta.reason?tr(m.meta.reason):statusLabel(m.status)}</p>}
+ {m.meta.finish==='length'&&!thinkingOnly&&<small>{tr("Raggiunto il limite della risposta. Puoi aumentarlo da Limiti.")}</small>}
  {m.meta.skipped? <small>{tr('Messaggi precedenti esclusi dal contesto · {count}. Gli originali restano salvati.',{count:m.meta.skipped})}</small>:null}
  {!generating&&<div className="actions wrap answer-actions">
   {output&&!tool(m.meta.edenTool)&&<>{m.status==='done'&&<Button className="icon" data-read-reply="" label={tr('Leggi risposta')} disabled={!read||s.stopped||s.paused}
@@ -134,7 +140,7 @@ const Bubble=memo(function Bubble({m,last,recover,read,grant,dismiss,follow}:{gr
  {m.status==='done'&&<Button className="icon answer-reuse" label={tr('Apri come bozza')} onClick={()=>setShare(true)}><ArrowRight aria-hidden/></Button>}
  {s.profile.mode==='advanced'&&<Button className="icon" label={tr("Delega")} onClick={()=>open('delegate',{prompt:output,refs:s.messages[s.messages.indexOf(m)-1]?.meta.refs})}><Waypoints aria-hidden/></Button>}</>}
  {last&&!s.connection?.active&&!m.meta.external&&!job?.spec.connection&&m.status!=='paused'&&<Button className="icon" label={tr("Rigenera risposta")} onClick={()=>regenerateLocal(s,m.id)}><RotateCcw size={18}/></Button>}
- {(s.profile.mode==='advanced'||m.meta.cloud)&&<ResponseMetrics meta={m.meta}/>}
+ {(s.profile.mode==='advanced'||m.meta.cloud||m.meta.managed)&&<ResponseMetrics meta={m.meta}/>}
  </div>}
  {share && m.status==='done' && output && <SendDraft key={m.id} project={s.project}
     text={output} choices={['automations','image','video','chat','note','coordinator','skills','plugins','mcp']} untrusted
@@ -144,6 +150,10 @@ const Bubble=memo(function Bubble({m,last,recover,read,grant,dismiss,follow}:{gr
 })
 type Suggestion={id:string;name:string;icon:React.ElementType;category:string;command?:CommandItem;ref?:Ref;local?:boolean;run?:()=>unknown}
 type ComposerTrigger=NonNullable<ReturnType<typeof triggerAt>>&{picker?:ReturnType<typeof referenceShortcut>}
+function directManagedChat(s:State){
+ const session=managedSession(s)
+ return !!session?.id&&session.engine==='Basalt'
+}
 function refsOf(s:State):Suggestion[]{
  const link=s.connection?.active?s.connection:null
  const provider:Suggestion=link
@@ -217,7 +227,10 @@ export function Composer({recovery,closeRecovery,voiceStage,onVoice,assistant,ma
  const linked=s.connection?.active?s.connection:null
  const requestSettings=chatSettings(s),requestScope=settingsTarget(s).key
  const managed=!!linked?.managed&&!linked.cloud
- const suspended=managed&&(s.paused||s.stopped)
+ const directManaged=directManagedChat(s)
+ const reviewService=!!linked&&!directManaged
+ const stoppingNow=stopping.use()
+ const suspended=managed&&(s.paused||s.stopped||!!stoppingNow)
  const inventory=useInventory(s)
  const problem=!linked&&getModel(s)&&fileIssue(inventory,s.settings.model)
  const active=activeChat(s),model=linked||(!problem&&getModel(s))
@@ -281,7 +294,7 @@ export function Composer({recovery,closeRecovery,voiceStage,onVoice,assistant,ma
  useLayoutEffect(()=>{
    setPreview(null)
    return ()=>{reviewEpoch.current++}
-  },[assistant.enabled,plain,requestScope,linked?.reasoning,managed,suspended,requestSettings.limit,requestSettings.context,requestSettings.temperature,requestSettings.budget,text,refs,withHistory])
+  },[theRoute,assistant.enabled,enableGuide,plain,requestScope,linked?.reasoning,managed,directManaged,suspended,requestSettings.limit,requestSettings.context,requestSettings.temperature,requestSettings.budget,requestSettings.task,requestSettings.instructions,text,refs,withHistory])
  const items:Suggestion[]=trigger?(trigger.mode==='/'?searchCommands(s,'/'+trigger.search,s.profile.mode!=='advanced').map(c=>({id:c.id,name:tr(c.name),icon:c.icon,category:c.usage||tr(c.example||c.category),command:c})):refsOf(s).filter(r=>r.name.toLowerCase().includes(trigger.search.toLowerCase()))).slice(0,60):[]
  function persist(){
   window.clearTimeout(timer.current)
@@ -522,6 +535,7 @@ export function Composer({recovery,closeRecovery,voiceStage,onVoice,assistant,ma
  }
  async function send(approved=false,confirmed?:Switch):Promise<void>{
   if(sending.current||voiceLock.current||attaching.current||trigger?.picker||temporary)return
+  if(approved&&(!reviewService||!preview||preview.connection!==linked?.id))throw Error('Servizio cambiato. Riapri la richiesta.')
   if(desktop){if(!approved&&!confirmed)reviewWindows(desktop);return}
   if(service)return runService()
   if(active)return
@@ -561,29 +575,52 @@ export function Composer({recovery,closeRecovery,voiceStage,onVoice,assistant,ma
     await send(false,pending)
    })
   }
-  const epoch=reviewEpoch.current
+  const epoch=reviewEpoch.current,draft=latest.current
   sending.current=true;B(true)
   try{
    await persist()
-   if(epoch!==reviewEpoch.current||dirty.current)return
+   if(epoch!==reviewEpoch.current||dirty.current||draft!==latest.current||route.get()!==theRoute)return
    if(!linked){
     checkTarget(s)
     if(route.get()!==theRoute||pendingSwitch(current())!==confirmed||!getModel(current())||knownIssue(current(),s.settings.model))
      throw Error(tr('La selezione è cambiata. Scegli di nuovo il modello.'))
    }
-   if(managed&&(current().paused||current().stopped||!current().connection?.managed||current().connection?.id!==linked?.id))return
-   if(linked&&!matchesPreview(s,current()))throw Error('Servizio cambiato. Riapri la richiesta.')
-   if(linked&&!approved){
-     const result=await api<Omit<ServicePreview,'connection'>>('connection.preview',{...key.current,text,refs,...guideArgs,connection:linked.id,history:(!!linked.cloud||managed)&&withHistory})
-     if(epoch!==reviewEpoch.current||!matchesPreview(s,current()))return
-     setPreview({...result,connection:linked.id})
-     return
+   const request={...key.current,text,refs,...guideArgs}
+   let serviceFields={}
+   let toolsAccepted=enableGuide
+   if(linked){
+     const stillHere=()=>{
+       const now=current()
+       return epoch===reviewEpoch.current&&route.get()===theRoute&&draft===latest.current&&
+         !dirty.current&&matchesPreview(s,now)&&!activeChat(now)&&
+         (!managed||!now.paused&&!now.stopped&&!stopping.get())&&
+         directManagedChat(now)===directManaged&&receiptTarget(s)===receiptTarget(now)&&
+         now.settings.instructions===s.settings.instructions
+     }
+     if(!stillHere())throw Error('Servizio cambiato. Riapri la richiesta.')
+     const target={connection:linked.id,history:(!!linked.cloud||managed)&&withHistory}
+     let prepared=preview
+     if(!approved){
+       let result:Omit<ServicePreview,'connection'>
+       try{result=await api('connection.preview',{...request,...target})}
+       catch(error){if(!stillHere())return;throw error}
+       if(!stillHere())return
+       prepared={...result,connection:linked.id}
+       if(!directManaged){setPreview(prepared);return}
+     }
+     // Only EDEN's managed Basalt may consume its freshly prepared digest
+     // in this same turn. Manual and cloud services require dialog consent.
+     if(!prepared||prepared.connection!==linked.id||directManaged&&(
+       approved||typeof prepared.digest!=='string'||!/^[a-f0-9]{64}$/.test(prepared.digest)||
+       prepared.edenTools&&!enableGuide||!withHistory&&prepared.historyIncluded
+     ))throw Error('Servizio cambiato. Riapri la richiesta.')
+     serviceFields={...target,digest:prepared.digest,...(directManaged?{directManaged:true}:{consent:true})}
+     toolsAccepted=enableGuide&&prepared.edenTools===true
    }
-   if(approved&&(!preview||preview.connection!==linked?.id))throw Error('Servizio cambiato. Riapri la richiesta.')
     // Once the native queue has accepted a message, a failed snapshot must
     // never turn a retry of the refresh into a second model submission.
-    const queued=await api<{id:string;message:string}>('chat.send',{...key.current,text,refs,...guideArgs,...confirmedFields(confirmed,s.settings.model),...(!linked&&!withHistory?{history:false}:{}),...(approved?{consent:true,history:(!!linked?.cloud||managed)&&withHistory,digest:preview?.digest,connection:linked?.id}:{})})
-    assistant.onReceipt(enableGuide&&(!approved||preview?.edenTools===true)&&
+    const queued=await api<{id:string;message:string}>('chat.send',{...request,...confirmedFields(confirmed,s.settings.model),...(!linked&&!withHistory?{history:false}:{}),...serviceFields})
+    assistant.onReceipt(toolsAccepted&&
       receiptTarget(current())===receiptTarget(s)&&route.get()===theRoute?receipt(s,theRoute,queued,Date.now()):undefined)
     asText(false)
     setPreview(null)
@@ -773,9 +810,9 @@ export function Composer({recovery,closeRecovery,voiceStage,onVoice,assistant,ma
    if(mark==='/'&&text.trim())return open('palette')
    if(input.current)pendingMark.current={mark,draft:latest.current,field:input.current,page:theRoute}
  }
- const primaryLabel=shortcutLabel||(linked?tr("Anteprima"):model?tr("Invia"):tr("Modello"))
+ const primaryLabel=shortcutLabel||(reviewService?tr("Anteprima"):model?tr("Invia"):tr("Modello"))
  const sendHint=s.stopped&&!service?tr("Riabilita le richieste dalla barra in alto"):shortcutLabel||
-   (linked?tr('Controlla il testo prima di confermare l’invio al servizio collegato.'):
+   (reviewService?tr('Controlla il testo prima di confermare l’invio al servizio collegato.'):
     model?tr("Invio per inviare"):tr("Scegli il modello prima di inviare"))
  return <>
  {media.dialog}
@@ -816,7 +853,7 @@ export function Composer({recovery,closeRecovery,voiceStage,onVoice,assistant,ma
   <Button className="question" label={tr('Aiuto · {topic}',{topic:it.name})} onClick={()=>pick(it)}>?</Button>:
   <Help topic={it.name} text={it.command?tr(it.command.help):it.local?
    tr('Scegli il modello GGUF del progetto. Se usi un servizio, conferma lo scollegamento prima di cambiare.'):
-   it.id==='provider'?tr('Blocca il servizio e il modello per questa bozza. Conferma sempre l’invio in anteprima.'):tr('Allega questo elemento del progetto per la prossima richiesta.')}/>}</div>)}
+   it.id==='provider'?tr(directManaged?'Blocca il servizio e il modello per questa bozza.':'Blocca il servizio e il modello per questa bozza. Conferma sempre l’invio in anteprima.'):tr('Allega questo elemento del progetto per la prossima richiesta.')}/>}</div>)}
  {!items.length&&<p className="muted">{tr("Nessun risultato. Prova con un altro nome.")}</p>}</div></div>}
  {attachment&&!refs.length&&<div className="chips"><Button onClick={()=>file.current?.click()}>{tr("Scegli un file di testo")}</Button><Button className="icon" label={tr("Chiudi allegato")} onClick={()=>A(false)}><X/></Button></div>}
  {!voiceLive&&refs.length>0&&<div className="chips">
@@ -890,7 +927,7 @@ export function Composer({recovery,closeRecovery,voiceStage,onVoice,assistant,ma
   onActiveChange={voiceChanged} onDictate={dictate}/>
  {active&&!service?<Button primary disabled={voiceLive} onClick={stop}>
    {resume?tr("Riprendi"):tr("Interrompi")}<Square size={15}/>
- </Button>:<Button primary className={model&&!linked&&!shortcutLabel?'send-direct':''}
+ </Button>:<Button primary className={model&&!reviewService&&!shortcutLabel?'send-direct':''}
    label={primaryLabel} hint={sendHint} onClick={()=>send()}
    disabled={temporary||voiceLive||adding||busy||!!trigger?.picker||!!service?.extra||(!service&&(s.stopped||suspended&&!shortcut||(!text.trim()&&!!model)))}>
    <span>{primaryLabel}</span><ArrowUp size={19}/>
@@ -903,14 +940,17 @@ const EarlierMessage=memo(function EarlierMessage({m}:{m:Message}){
    {m.meta.refs?.map(a=><small key={a.id}><bdi>{referenceName(a.name)}</bdi></small>)}
  </article>
  const proposal=tool(m.meta.edenTool)
+ const thinkingOnly=m.meta.thinkingOnly&&!m.text.trim()
  return <article className="bubble assistant" data-chat-seq={m.seq} data-earlier-message="">
-   <div className="author"><Mark size={23}/>EDEN Carbon <small>{date(m.created)}</small></div>
-   {proposal?<small>{tr('Proposta di EDEN')} · {tr(proposal.name)}</small>:m.text&&<AnswerText text={m.text}/>}
-   {m.status!=='done'&&<small>{m.meta.reason?tr(m.meta.reason):statusLabel(m.status)}</small>}
-   {!proposal&&m.text&&<div className="actions wrap answer-actions">
+  <div className="author"><Mark size={23}/>EDEN Carbon <small>{date(m.created)}</small><ThoughtTime ms={m.meta.thinkingMs}/></div>
+  {thinkingOnly?<small>{tr('Nessun testo di risposta. Prova ad aumentare il limite della risposta.')}</small>:
+   proposal?<small>{tr('Proposta di EDEN')} · {tr(proposal.name)}</small>:m.text&&<AnswerText text={m.text}/>}
+  {m.status!=='done'&&!thinkingOnly&&<small>{m.meta.reason?tr(m.meta.reason):statusLabel(m.status)}</small>}
+  {!proposal&&!thinkingOnly&&m.text&&<div className="actions wrap answer-actions">
      <Button className="answer-label" label={tr('Copia')} onClick={async()=>{await navigator.clipboard.writeText(m.text);notify('Risposta copiata')}}>
        <Copy aria-hidden/><span>{tr('Copia')}</span>
      </Button>
+     {m.meta.managed&&<ResponseMetrics meta={m.meta}/>}
    </div>}
  </article>
 })
@@ -1104,7 +1144,7 @@ function Thread({manager,find}:{manager:Managed;find:React.RefObject<(()=>void)|
  {s.messages.map((m,i)=><Bubble key={m.id} follow={follow} grant={enabled&&!voice&&i===s.messages.length-1?grant:undefined} dismiss={dismissProposal} read={voice?undefined:read} m={m} last={i===s.messages.length-1} recover={m.id===recovery.user?recovery.open:undefined}/>)}
  {!s.messages.length?<Empty icon={Mark} title={tr(needsModel?'Scegli il modello per la chat':'Come posso aiutarti?')}
    action={needsModel?<ModelSetup place="chat"/>:undefined}>
-   {s.connection?.active?tr('Controlla il testo prima di confermare l’invio al servizio collegato.'):needsModel?
+   {s.connection?.active&&!directManagedChat(s)?tr('Controlla il testo prima di confermare l’invio al servizio collegato.'):needsModel?
      tr(s.restored?'Questa copia ripristinata usa soltanto il suo profilo.':'Cerca tra i modelli installati o verifica il profilo usato per il download.'):
      enabled&&eligible?tr('Chiedimi qualcosa o scrivi «Avvia NOCA». Ti chiederò conferma prima di avviarlo.'):tr('Scrivi un messaggio, allega un file o digita @ per usare una nota del progetto.')}
  </Empty>:needsModel&&!activeChat(s)&&<ModelSetup place="thread"/>}

@@ -223,7 +223,7 @@ impl Service {
                 && link["managed"] == true
                 && link["model"] == model.0.id
                 && (1..=64).contains(&parallel)
-                && (1..=100_000).contains(&context)
+                && (1..=store::MAX_CONTEXT).contains(&context)
                 && matches!(reasoning.as_str(), "none" | "medium" | "high"),
             Issue::Offline
         );

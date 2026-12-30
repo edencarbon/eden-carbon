@@ -115,3 +115,41 @@ fn basalt_model_read_reports_chunks_and_the_last_partial_block() -> Result<()> {
     assert_eq!(reports.into_inner(), [chunk as u64, item.bytes]);
     Ok(())
 }
+
+#[test]
+fn nano_launcher_passes_the_chosen_context_and_keeps_turn_checkpoints() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path();
+    let mut item = candidate(root);
+    item.hybrid = true;
+    let plan = Plan {
+        id: item.id.clone(),
+        parallel: 1,
+        context: 100000,
+        reasoning: "high".into(),
+    };
+    let model = LocalModel {
+        id: item.name.clone(),
+        port: 8082,
+        pid: 0,
+        token: String::new(),
+        generation: new_id(),
+    };
+    let cmd = command(root, &item, &plan, &model)?;
+    let args: Vec<_> = cmd.get_args().collect();
+    for pair in [
+        ["--max-context", "100000"],
+        ["--max-running", "1"],
+        ["--ram-reserve-mib", "12288"],
+        ["--vram-reserve-mib", "4096"],
+        ["--checkpoint-pool-mib", "1024"],
+        ["--spec", "4"],
+    ] {
+        assert!(
+            args.windows(2).any(|p| p[0] == pair[0] && p[1] == pair[1]),
+            "{pair:?}"
+        );
+    }
+    assert!(!args.contains(&OsStr::new("--resident-budget-gib")));
+    Ok(())
+}

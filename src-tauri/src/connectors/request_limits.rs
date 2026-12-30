@@ -1,7 +1,7 @@
 //! Request limits belong to this particular connection. A local GGUF has
 //! its own persistent context and output budget, including during a call.
 use super::*;
-use crate::store::{options, validate_options};
+use crate::store::{MAX_CONTEXT, options, validate_options};
 use rusqlite::{Connection, Transaction};
 
 const CHANGED: &str = "La connessione è cambiata";
@@ -21,8 +21,8 @@ pub(crate) fn chat_options(db: &Connection, p: &str, link: &Value) -> Value {
         // An explicit choice, validated below, is never silently truncated.
         let cap = link["residentContext"]
             .as_u64()
-            .unwrap_or(100000)
-            .min(100000);
+            .unwrap_or(MAX_CONTEXT)
+            .min(MAX_CONTEXT);
         let ctx = ctx.min(cap);
         cfg["context"] = json!(ctx);
         cfg["limit"] = json!(out.min(ctx.saturating_sub(128)));

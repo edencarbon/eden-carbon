@@ -18,7 +18,12 @@ pub(crate) use request_limits::chat_options;
 mod tests;
 mod usage;
 mod vault;
-use crate::{Service, runtime::Generation, util::*};
+use crate::{
+    Service,
+    jobs::{Active, stream::Thinking},
+    runtime::Generation,
+    util::*,
+};
 use anyhow::{Context, Result, bail, ensure};
 pub(crate) use checks::{chat_usage, preflight, reserve};
 use reqwest::{
@@ -146,7 +151,7 @@ impl ConnectionInfo {
     }
 }
 #[derive(Default)]
-struct Stream {
+struct Stream<'a> {
     accepted_cloud: bool,
     provider: String,
     text: String,
@@ -155,6 +160,7 @@ struct Stream {
     finished: bool,
     finish: String,
     turn: crate::runtime::TurnEnd,
+    thinking: Thinking<'a>,
 }
 
 // Inspect only structured refusal markers. A normal message may discuss
@@ -178,7 +184,7 @@ fn refusal_event(event: &Value) -> bool {
         })
 }
 
-impl Stream {
+impl Stream<'_> {
     fn accept(
         &mut self,
         data: &str,
@@ -225,9 +231,13 @@ impl Stream {
             .or_else(|| choice["delta"]["content"].as_str())
             .or_else(|| choice["message"]["content"].as_str())
             .filter(|s| !s.is_empty());
+        let elapsed = started.elapsed().as_millis() as u64;
+        if !self.accepted_cloud || self.provider == "OpenRouter" {
+            self.thinking
+                .observe(&item["choices"][0]["delta"], content, elapsed);
+        }
         if let Some(text) = content {
-            self.first
-                .get_or_insert_with(|| started.elapsed().as_millis() as u64);
+            self.first.get_or_insert(elapsed);
             self.text.push_str(text);
             delta(text, &self.text)?;
         }
@@ -320,6 +330,7 @@ impl Service {
                     0,
                     &AtomicU8::new(0),
                     false,
+                    Thinking::default(),
                     |_, _| Ok(()),
                 );
                 let mut slots = self.connections.lock().unwrap();
@@ -416,20 +427,42 @@ impl Service {
         flag: &AtomicU8,
         delta: impl FnMut(&str, &str) -> Result<()>,
     ) -> Result<Generation> {
-        self.connector_generate_input(p, spec, ServicePrompt::Single(text), previous, flag, delta)
+        self.connector_generate_input(
+            p,
+            spec,
+            ServicePrompt::Single(text),
+            previous,
+            flag,
+            Thinking::default(),
+            delta,
+        )
     }
 
     pub(crate) fn connector_generate_chat(
         &self,
-        p: &str,
-        spec: &Value,
-        turn: &ManagedConversation,
-        flag: &AtomicU8,
+        job: &Value,
+        active: &Active,
+        turn: Option<&ManagedConversation>,
+        text: &str,
+        previous: u64,
         delta: impl FnMut(&str, &str) -> Result<()>,
     ) -> Result<Generation> {
-        self.connector_generate_input(p, spec, ServicePrompt::Conversation(turn), 0, flag, delta)
+        let (input, previous) = match turn {
+            Some(turn) => (ServicePrompt::Conversation(turn), 0),
+            None => (ServicePrompt::Single(text), previous),
+        };
+        self.connector_generate_input(
+            &active.project,
+            &job["spec"],
+            input,
+            previous,
+            &active.flag,
+            Thinking::new(job, &|frame| self.emit(frame)),
+            delta,
+        )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn connector_generate_input(
         &self,
         p: &str,
@@ -437,6 +470,7 @@ impl Service {
         input: ServicePrompt<'_>,
         previous: u64,
         flag: &AtomicU8,
+        thinking: Thinking<'_>,
         delta: impl FnMut(&str, &str) -> Result<()>,
     ) -> Result<Generation> {
         let info = self
@@ -476,6 +510,7 @@ impl Service {
             previous,
             flag,
             spec["voiceCall"] == true,
+            thinking,
             delta,
         )
     }
@@ -489,6 +524,7 @@ impl Service {
         previous: u64,
         flag: &AtomicU8,
         voice_call: bool,
+        thinking: Thinking<'_>,
         mut delta: impl FnMut(&str, &str) -> Result<()>,
     ) -> Result<Generation> {
         let input = input.into();
@@ -532,7 +568,10 @@ impl Service {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        let mut output = Stream::default();
+        let mut output = Stream {
+            thinking,
+            ..Stream::default()
+        };
         let transfer = async {
             if let Some(binding) = &info.managed {
                 let model = self.managed_basalt()?;

@@ -228,6 +228,9 @@ pub fn options(db: &Connection, p: &str) -> Value {
     cfg["locale"] = setting(db, "profile")["locale"].clone();
     cfg
 }
+// Native token positions are signed. Model and resident windows may be smaller.
+pub(crate) const MAX_CONTEXT: u64 = i32::MAX as u64;
+
 pub fn validate_options(v: &Value) -> Result<()> {
     ensure!(
         crate::devices::is_local_backend(string(v, "backend")),
@@ -236,7 +239,7 @@ pub fn validate_options(v: &Value) -> Result<()> {
     let ctx = v["context"].as_u64().unwrap_or(0);
     let limit = v["limit"].as_u64().unwrap_or(0);
     ensure!(
-        (512..=100000).contains(&ctx) && (1..=16384).contains(&limit) && limit + 128 <= ctx,
+        (512..=MAX_CONTEXT).contains(&ctx) && (1..=16384).contains(&limit) && limit + 128 <= ctx,
         "La risposta deve lasciare spazio alle istruzioni e al messaggio"
     );
     ensure!(
